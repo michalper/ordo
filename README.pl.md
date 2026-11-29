@@ -118,9 +118,10 @@ strukturalnie nie widzą.
   tagi silnika kampanii, z opcjonalnym mostem wysyłającym śledzone zdarzenia do `dataLayer` istniejącego
   Google Tag Managera sklepu, triggerem exit-intent do popupów "ostatnia szansa" oraz triggerem/warunkiem
   wyszukiwania bez wyników na stronie.
-- GraphQL API dla storefrontu — śledzenie, Moje oferty, status limitu kredytowego, obserwacja cen i subskrypcje
-  Web Push, dla headlessowego/PWA Studio storefrontu bez żadnej strony renderowanej po stronie Magento. Cienkie
-  wrappery nad tymi samymi klasami serwisowymi, które wywołują już istniejące endpointy REST — bez duplikacji logiki.
+- GraphQL API dla storefrontu — śledzenie, Moje oferty, Moje segmenty, status limitu kredytowego, obserwacja cen
+  i subskrypcje Web Push, dla headlessowego/PWA Studio storefrontu bez żadnej strony renderowanej po stronie
+  Magento. Cienkie wrappery nad tymi samymi klasami serwisowymi, które wywołują już istniejące endpointy REST —
+  bez duplikacji logiki.
 - Panel administracyjny — dashboard, kreator kampanii (edytowalny diagram [Drawflow](https://github.com/jerosoler/Drawflow)
   trigger(y) → warunki → akcje, wiele triggerów na kampanię), kalendarz kampanii (trigger/harmonogram akcji wszystkich
   kampanii w jednym miejscu), kreator ofert gratisów, diagnostyczny grid cykli reorder.
