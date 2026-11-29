@@ -69,7 +69,7 @@ class MySegments implements ResolverInterface
 
             $segmentId = (int) $segment->getEntityId();
             if ($this->segmentMatcher->isCustomerInSegment($segmentId, $customerId)) {
-                $matches[] = ['entity_id' => $segmentId, 'name' => (string) $segment->getName()];
+                $matches[] = ['entity_id' => $segmentId, 'name' => $segment->getName()];
             }
         }
 
