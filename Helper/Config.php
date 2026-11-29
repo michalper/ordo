@@ -1158,6 +1158,19 @@ class Config
         );
     }
 
+    /**
+     * isSmsEnabled() alone doesn't mean a send_sms action can actually send — the toggle can be
+     * on with no Twilio credentials saved yet. Same "enabled AND credential present" pattern as
+     * Block\Adminhtml\Setup\SetupWizardViewModel::isChannelConfigured() (kept separate there
+     * rather than extracted to here, to avoid rippling into that unrelated view model's own test
+     * doubles for this change) — used by
+     * Model\Campaign\UnconfiguredChannelActionsChecker to warn at campaign-save time.
+     */
+    public function isSmsFullyConfigured(?int $storeId = null): bool
+    {
+        return $this->isSmsEnabled($storeId) && $this->getTwilioAccountSid($storeId) !== '';
+    }
+
     public function getTwilioAccountSid(?int $storeId = null): string
     {
         return (string) $this->scopeConfig->getValue(
@@ -1497,6 +1510,15 @@ class Config
         );
     }
 
+    /**
+     * See isSmsFullyConfigured()'s own docblock — same "enabled AND credential present" reasoning,
+     * for WhatsApp's access token instead of a Twilio SID.
+     */
+    public function isWhatsAppFullyConfigured(?int $storeId = null): bool
+    {
+        return $this->isWhatsAppEnabled($storeId) && $this->getWhatsAppAccessToken($storeId) !== '';
+    }
+
     public function getWhatsAppAccessToken(?int $storeId = null): string
     {
         return $this->decryptedConfig(self::XML_PATH_WHATSAPP_ACCESS_TOKEN, $storeId);
@@ -1640,6 +1662,19 @@ class Config
             ScopeInterface::SCOPE_STORE,
             $storeId
         );
+    }
+
+    /**
+     * See isSmsFullyConfigured()'s own docblock — same "enabled AND credential present"
+     * reasoning. Both VAPID keys, not just one: Model\Push\PushSender::send() needs both to build
+     * the outbound auth header (VapidTokenBuilder::buildAuthorizationHeader()), so either being
+     * empty means push can't actually send regardless of the other.
+     */
+    public function isPushFullyConfigured(?int $storeId = null): bool
+    {
+        return $this->isPushEnabled($storeId)
+            && $this->getVapidPublicKey($storeId) !== ''
+            && $this->getVapidPrivateKey($storeId) !== '';
     }
 
     /**

@@ -1035,3 +1035,50 @@ project lacks, or touches the standing no-auto-charge constraint.
   customer attribute (not a `ordo_customer_consent` column - see that ADR for why);
   `FrequencyCapManager::hasCapacity()` takes the tighter of the admin cap and the customer's own
   value.
+
+**A fresh 2026-11-29 brainstorm round, this time checked hard against the actual codebase before
+listing anything** - several ideas that looked like gaps at first (cross-campaign frequency
+capping, progressive 80%/100% credit-limit alert thresholds, a generic webhook campaign action, a
+CLV-based segment/campaign condition) turned out to already be shipped
+(`Model\Campaign\FrequencyCapManager`, `Cron\SendCreditLimitAlerts`,
+`Model\Campaign\Action\SendWebhook`, `Model\Campaign\Condition\ClvAtLeast`) once actually grepped
+for, so they're deliberately not listed below - only genuinely confirmed-open items are.
+
+- ~~**Segment condition groups only nested one level deep, a pure UI/save-processor limitation,
+  not a limit of the evaluation engine itself.**~~ Shipped, see
+  `docs/adr/0095-arbitrarily-deep-condition-groups.md`. `GroupWalker` already recursed to
+  unbounded depth (fuzz-tested); `segment-group-modal.js`'s `readTypeOptions()` just excluded
+  `"group"` from a nested row's own Type dropdown, and `SegmentSaveProcessor`/`DataProvider`
+  weren't recursive to match. Now both are. Campaigns are unaffected - no group UI exists there at
+  all (see the Drawflow item below).
+- **A campaign using `send_sms`/`send_whatsapp`/`send_push` saves with no validation that channel
+  is actually configured - confirmed via a dedicated UX audit** (`Model\Campaign\Action\
+  AbstractPhoneMessageAction::execute()`/`SendPush::execute()` both just log a `debug` line and
+  silently return at dispatch time, nothing admin-visible). Being fixed now: a non-blocking
+  `addWarningMessage()` at campaign-save time (`Controller\Adminhtml\Campaign\Save`,
+  new `Model\Campaign\UnconfiguredChannelActionsChecker`, new `Helper\Config::
+  isSmsFullyConfigured()`/`isWhatsAppFullyConfigured()`/`isPushFullyConfigured()` - "enabled" alone
+  isn't enough, same gap `Block\Adminhtml\Setup\SetupWizardViewModel::isChannelConfigured()` was
+  already written around).
+- **The Setup Guide dashboard banner becomes unreachable once every step is done - no menu entry,
+  only a bookmarked/guessed URL** (`Block\Adminhtml\Setup\SetupWizardViewModel::isComplete()`
+  permanently hides it, confirmed via the same UX audit above). A returning admin troubleshooting
+  a channel/feature later has no in-product way back to it.
+- **No group-of-conditions concept exists anywhere in the campaign Flow (Drawflow) editor** -
+  only a flat AND/OR condition list plus the separate hand-JSON `exit_conditions` field (which
+  already has no depth limit, since it's raw JSON never passed through any UI restriction).
+  Segments got arbitrarily-deep groups this round (see above); campaigns would need a real new
+  Drawflow node type plus `CampaignSaveProcessor` wiring - a separate, materially larger piece of
+  work, not a UI tweak.
+- **No GraphQL exposure of segment membership for a headless/PWA storefront** - confirmed absent
+  from `etc/schema.graphqls` (no `ordoSegment*` type/resolver at all). Would let a decoupled
+  storefront personalize content by segment the way `ordoOffers`/`ordoCreditLimit` already let it
+  read offer/credit-limit state (same `UserContextInterface`-based identity model as the rest of
+  the "GraphQL storefront API" section above).
+- **Possible optimization, not a confirmed bug: no shared condition-result cache within one
+  campaign-dispatch tick** - when several campaigns listen for the same trigger and share an
+  overlapping condition, `ConditionGroupEvaluator` currently re-evaluates each campaign's own
+  condition list independently, even if two campaigns ask the identical
+  `{type, params, customer_id}` question. Worth profiling against a real multi-campaign dispatch
+  before committing to a cache (own invalidation/staleness risk), not assumed to be worth it on
+  reasoning alone.

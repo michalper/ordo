@@ -6,6 +6,7 @@ namespace Ordo\Automation\Controller\Adminhtml\Campaign;
 use Magento\Backend\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
 use Ordo\Automation\Model\Campaign\CampaignSaveProcessor;
+use Ordo\Automation\Model\Campaign\UnconfiguredChannelActionsChecker;
 
 /**
  * Persists the campaign row plus its trigger/condition/action child rows in one request. The
@@ -16,7 +17,8 @@ class Save extends AbstractCampaignAction implements HttpPostActionInterface
 {
     public function __construct(
         Context $context,
-        private readonly CampaignSaveProcessor $saveProcessor
+        private readonly CampaignSaveProcessor $saveProcessor,
+        private readonly UnconfiguredChannelActionsChecker $unconfiguredChannelActionsChecker
     ) {
         parent::__construct($context);
     }
@@ -37,6 +39,22 @@ class Save extends AbstractCampaignAction implements HttpPostActionInterface
             $campaign = $this->saveProcessor->process($data);
 
             $this->messageManager->addSuccessMessage(__('The campaign has been saved.'));
+
+            // Non-blocking — the campaign still saves either way. Channel actions whose channel
+            // isn't fully configured just silently never send at dispatch time otherwise (see
+            // UnconfiguredChannelActionsChecker's own docblock), with nothing admin-visible until
+            // someone notices messages never went out.
+            $unconfiguredChannels = $this->unconfiguredChannelActionsChecker->findUnconfiguredChannelLabels(
+                (array) ($data['actions']['actions'] ?? [])
+            );
+            if ($unconfiguredChannels !== []) {
+                $this->messageManager->addWarningMessage(__(
+                    'This campaign uses %1, which %2 not fully configured yet (Stores > Configuration > '
+                    . 'Ordo Automation > Channels) — it will send nothing on that channel until configured.',
+                    implode(', ', $unconfiguredChannels),
+                    count($unconfiguredChannels) > 1 ? 'are' : 'is'
+                ));
+            }
 
             if ($this->getRequest()->getParam('back')) {
                 return $resultRedirect->setPath('*/*/edit', ['entity_id' => $campaign->getEntityId()]);

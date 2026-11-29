@@ -89,6 +89,67 @@ class ConfigTest extends TestCase
         self::assertTrue($this->config->isCheckoutAbandonmentEnabled());
     }
 
+    public function testIsSmsFullyConfiguredTrueWhenEnabledWithACredential(): void
+    {
+        $this->scopeConfig->method('isSetFlag')->willReturn(true);
+        $this->scopeConfig->method('getValue')->willReturn('AC123');
+
+        self::assertTrue($this->config->isSmsFullyConfigured());
+    }
+
+    public function testIsSmsFullyConfiguredFalseWhenEnabledButNoCredentialSaved(): void
+    {
+        $this->scopeConfig->method('isSetFlag')->willReturn(true);
+        $this->scopeConfig->method('getValue')->willReturn('');
+
+        self::assertFalse($this->config->isSmsFullyConfigured());
+    }
+
+    public function testIsSmsFullyConfiguredFalseWhenDisabledEvenWithACredentialSaved(): void
+    {
+        $this->scopeConfig->method('isSetFlag')->willReturn(false);
+        $this->scopeConfig->method('getValue')->willReturn('AC123');
+
+        self::assertFalse($this->config->isSmsFullyConfigured());
+    }
+
+    public function testIsWhatsAppFullyConfiguredTrueWhenEnabledWithACredential(): void
+    {
+        $this->scopeConfig->method('isSetFlag')->willReturn(true);
+        $this->scopeConfig->method('getValue')->willReturn('access-token');
+
+        self::assertTrue($this->config->isWhatsAppFullyConfigured());
+    }
+
+    public function testIsWhatsAppFullyConfiguredFalseWhenEnabledButNoAccessTokenSaved(): void
+    {
+        $this->scopeConfig->method('isSetFlag')->willReturn(true);
+        $this->scopeConfig->method('getValue')->willReturn('');
+
+        self::assertFalse($this->config->isWhatsAppFullyConfigured());
+    }
+
+    public function testIsPushFullyConfiguredRequiresEnabledAndBothVapidKeys(): void
+    {
+        $this->scopeConfig->method('isSetFlag')->willReturn(true);
+        $this->scopeConfig->method('getValue')->willReturnMap([
+            ['ordo_channels/push/vapid_public_key', 'store', null, 'public-key'],
+            ['ordo_channels/push/vapid_private_key', 'store', null, 'private-key'],
+        ]);
+        self::assertTrue($this->config->isPushFullyConfigured());
+    }
+
+    public function testIsPushFullyConfiguredFalseWhenOnlyOneVapidKeyIsSaved(): void
+    {
+        $this->scopeConfig->method('isSetFlag')->willReturn(true);
+        $this->scopeConfig->method('getValue')->willReturnMap([
+            ['ordo_channels/push/vapid_public_key', 'store', null, 'public-key'],
+            ['ordo_channels/push/vapid_private_key', 'store', null, ''],
+        ]);
+
+        self::assertFalse($this->config->isPushFullyConfigured(), 'public key alone cannot sign the VAPID auth header');
+    }
+
     public function testWalletPassGettersDelegateToScopeConfig(): void
     {
         $this->scopeConfig->method('getValue')->willReturnMap([
