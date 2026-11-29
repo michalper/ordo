@@ -201,7 +201,16 @@ define([
             existing = [];
         }
 
-        $logicSelect.val(logic).on('change', sync);
+        $logicSelect.val(logic).on('change', function (e) {
+            // Without this, a change here bubbles up into an ANCESTOR row's own $valueWrap
+            // (see the identical reasoning on appendInlineRow()'s own bindings below) - every
+            // ancestor level up to the outermost real $jsonField is bound to the exact same
+            // `sync`, so letting the event keep bubbling calls it once per level instead of
+            // once total (caught by a real CI run: 2 calls expected 1, for just one level of
+            // nesting - deeper nesting would multiply further).
+            e.stopPropagation();
+            sync();
+        });
         $('<label></label>').text('Group matches').appendTo($logicRow);
         $logicRow.append($logicSelect);
 
@@ -329,12 +338,22 @@ define([
             sync();
         });
 
-        $typeSelect.on('change', function () {
+        $typeSelect.on('change', function (e) {
+            // stopPropagation() for the same reason buildGroupPanel()'s own logic-select
+            // handler needs it: this row's $typeSelect is a sibling of $valueWrap, not inside
+            // it, but a CHANGE on it still bubbles up through $rows/$panel into an ANCESTOR
+            // row's own $valueWrap once this row is itself nested inside a group - every level
+            // up to the outermost real $jsonField binds the same `sync`, so an un-stopped event
+            // calls it once per level instead of once total.
+            e.stopPropagation();
             renderValueField($valueWrap, $typeSelect.val(), {}, sync);
             sync();
         });
 
-        $valueWrap.on('change input', sync);
+        $valueWrap.on('change input', function (e) {
+            e.stopPropagation();
+            sync();
+        });
 
         $row.append($typeSelect).append($valueWrap).append($delete);
         $rows.append($row);

@@ -190,6 +190,12 @@ class SegmentSaveProcessor
             }
 
             if ($nestedRow['type'] === 'group') {
+                // json_decode(..., true)'s own return type is too loose for PHPStan to carry
+                // the is_array($nestedRow) check above into "array<string, mixed>" -
+                // buildGroupConditions() itself re-validates every key it actually reads
+                // (group_logic/group_conditions_json, both via ?? with a safe default), so this
+                // is a type-level assertion only, not a new runtime assumption.
+                /** @var array<string, mixed> $nestedRow */
                 $conditions[] = [
                     'type' => 'group',
                     'params' => $this->buildGroupConditions($nestedRow),
