@@ -2,12 +2,21 @@
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
     <menu>
         <!--
-            Single flat entry point, no dropdown/submenu — clicking "Ordo Automation"
-            goes straight to the dashboard. Campaigns / Reorder Cycles / Configuration
-            are still real admin controllers (unchanged), just linked as cards from
-            the dashboard itself instead of being separate menu items.
+            Clicking "Ordo Automation" itself still goes straight to the dashboard. Campaigns /
+            Reorder Cycles / Configuration are still real admin controllers (unchanged), just
+            linked as cards from the dashboard itself instead of being separate menu items.
+
+            One child node now exists (Setup Guide, below) — not a second flat top-level item,
+            because the dashboard's own "Open Setup Guide" banner link (setup_wizard_banner.phtml)
+            is the only way to reach that page once SetupWizardViewModel::isComplete() hides the
+            banner for good, with no way back short of a bookmarked/guessed URL. The page itself
+            (Controller\Adminhtml\Setup\Index, view/adminhtml/templates/setup/index.phtml) never
+            checks isComplete() and was always fully usable — this only fixes *reaching* it.
         -->
         <add id="Ordo_Automation::top_level" title="Ordo Automation" module="Ordo_Automation"
              sortOrder="61" resource="Ordo_Automation::campaigns" action="ordo/dashboard/index"/>
+        <add id="Ordo_Automation::setup" title="Setup Guide" module="Ordo_Automation"
+             sortOrder="10" parent="Ordo_Automation::top_level" resource="Ordo_Automation::campaigns"
+             action="ordo/setup/index"/>
     </menu>
 </config>

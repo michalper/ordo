@@ -30,7 +30,7 @@ class Index extends Action implements HttpGetActionInterface
 
     protected function activeMenu(): string
     {
-        return 'Ordo_Automation::top_level';
+        return 'Ordo_Automation::setup';
     }
 
     protected function pageTitle(): Phrase

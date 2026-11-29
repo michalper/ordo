@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tests xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="urn:magento:mftf:Test/etc/testSchema.xsd">
+    <test name="AdminSetupGuideReachableFromMenuTest">
+        <annotations>
+            <features value="Ordo Automation"/>
+            <stories value="Setup Guide"/>
+            <title value="Setup Guide has a real menu entry, not just a bookmarked URL"/>
+            <description value="Before this fix, the ONLY in-product link to admin/ordo/setup/index was the dashboard's own 'Open Setup Guide' banner (setup_wizard_banner.phtml), which SetupWizardViewModel::isComplete() permanently hides once every step is done - leaving a returning admin with no way back short of a bookmarked/guessed URL, even though the page itself (Controller\Adminhtml\Setup\Index) never checked isComplete() and was always fully usable on its own. etc/adminhtml/menu.xml now has a real 'Setup Guide' child node under 'Ordo Automation' regardless of completion state. Proves: (1) the admin nav tree contains a link to ordo/setup/index with the right label, surviving a page reload rather than being an ephemeral banner artifact; (2) the page it points to actually renders the real Setup Guide content when reached that way."/>
+            <severity value="MAJOR"/>
+            <group value="ordo_automation"/>
+        </annotations>
+        <before>
+            <actionGroup ref="AdminLoginActionGroup" stepKey="loginAsAdmin"/>
+        </before>
+        <after>
+            <actionGroup ref="AdminLogoutActionGroup" stepKey="logoutAsAdmin"/>
+        </after>
+
+        <!-- Any admin page carries the same persistent nav tree - the dashboard is used here only
+             because AdminViewDashboardTest.xml already establishes it as this module's own
+             "ordinary admin page" fixture, not because the menu entry is dashboard-specific. -->
+        <amOnPage url="admin/ordo/dashboard/index" stepKey="goToDashboard"/>
+        <waitForPageLoad stepKey="waitForDashboard"/>
+
+        <!-- The real artifact this test exists to prove: a standing link in the admin nav tree
+             itself (#nav - the admin__menu's own <ul id="nav">), not an ephemeral banner that
+             disappears once SetupWizardViewModel::isComplete() is true. Scoped to #nav so this
+             can never accidentally match the dashboard's OWN "Open Setup Guide" banner link,
+             which points at the exact same URL for an unrelated reason.
+
+             Read via executeJS, not waitForElementVisible/seeElement/grabAttributeFrom: this
+             submenu <li> is a real admin__menu dropdown (confirmed live - visibility: hidden on
+             the <li>/<ul> until the top-level "Ordo Automation" item is :hover'd, standard
+             Magento admin CSS, not a bug), and MFTF has no declarative hover action at all
+             (confirmed - no hover-capable action exists in this framework's own action schema).
+             Querying the DOM directly sidesteps Selenium's visibility-gated element lookups
+             entirely, which is exactly the right tool here - this test cares whether the link
+             EXISTS in the document with the right href/label, not about actually opening the
+             dropdown. -->
+        <executeJS function="var a = document.querySelector('#nav a[href*=\'ordo/setup/index\']'); return a ? a.textContent.trim() : '';" stepKey="grabSetupGuideMenuLinkText"/>
+        <executeJS function="var a = document.querySelector('#nav a[href*=\'ordo/setup/index\']'); return a ? a.getAttribute('href') : '';" stepKey="grabSetupGuideMenuLinkHref"/>
+        <assertEquals stepKey="assertSetupGuideMenuLinkLabel">
+            <expectedResult type="string">Setup Guide</expectedResult>
+            <actualResult type="variable">grabSetupGuideMenuLinkText</actualResult>
+        </assertEquals>
+        <assertStringContainsString stepKey="assertSetupGuideMenuLinkHref">
+            <expectedResult type="string">ordo/setup/index</expectedResult>
+            <actualResult type="variable">grabSetupGuideMenuLinkHref</actualResult>
+        </assertStringContainsString>
+
+        <!-- Follow the real grabbed href - still proves the destination the menu points to is
+             the real, working page, without needing to actually open the hover dropdown. -->
+        <amOnUrl url="{$grabSetupGuideMenuLinkHref}" stepKey="followSetupGuideMenuLink"/>
+        <waitForPageLoad stepKey="waitForSetupGuidePage"/>
+        <see selector="h1.page-title" userInput="Setup Guide" stepKey="seeSetupGuidePageTitle"/>
+    </test>
+</tests>
