@@ -101,6 +101,27 @@ class MySegmentsTest extends TestCase
         self::assertSame([], $this->resolve($resolver, 42));
     }
 
+    public function testSkipsAnItemThatIsNotActuallySegmentInstanceInsteadOfErroring(): void
+    {
+        // The Collection's own iterator has no generic item-type annotation for PHPStan/static
+        // analysis to enforce at the type level (see MySegments::resolve()'s own comment) - this
+        // proves the real, runtime instanceof guard actually does something, not just satisfies
+        // a type checker.
+        $vip = $this->stubSegment(1, 'VIP customers');
+        $collection = $this->createStub(SegmentCollection::class);
+        $collection->method('addFieldToFilter')->willReturnSelf();
+        $collection->method('getIterator')->willReturn(new \ArrayIterator([$vip, 'not a segment', null]));
+
+        $resolver = $this->makeResolver($this->makeFactory($collection));
+
+        $this->segmentMatcher->method('isCustomerInSegment')->willReturn(true);
+
+        self::assertSame(
+            [['entity_id' => 1, 'name' => 'VIP customers']],
+            $this->resolve($resolver, 42)
+        );
+    }
+
     public function testReturnsOnlyTheSegmentsTheCustomerActuallyMatches(): void
     {
         $vip = $this->stubSegment(1, 'VIP customers');
