@@ -45,8 +45,9 @@ class implementing `Api/Campaign/ConditionInterface` / `ActionInterface`, collec
 `Model/Campaign/ConditionPool` / `ActionPool`. Adding a new condition/action type means adding a class and
 a `di.xml` entry, not touching the dispatcher. `Model/CampaignDispatcher` is the runtime entry point:
 trigger name + context in, it looks up which campaigns listen for that trigger (cached — see AGENTS.md's
-cache-invalidation note), evaluates conditions (AND-joined, with one level of `{"logic": "all"|"any"}`
-group nesting), and runs actions. Conditions can defer an action (`deferActionUntil()` — quiet hours,
+cache-invalidation note), evaluates conditions (AND-joined, with arbitrarily deep `{"logic": "all"|"any"}`
+group nesting — see `docs/adr/0095-arbitrarily-deep-condition-groups.md`), and runs actions. Conditions can
+defer an action (`deferActionUntil()` — quiet hours,
 `delay_minutes` chaining, send-time optimization) rather than running it inline; `Cron/RunScheduledCampaignActions`
 resumes those later. An unknown condition/action type fails closed (campaign doesn't run), not open.
 
@@ -57,7 +58,7 @@ so request-path code (checkout, registration) never waits on condition/action ev
 how this works with no RabbitMQ in the dev sandbox (DB-backed queue, supervisord-managed consumers).
 
 **Segmentation reuses the campaign engine's own matching logic.** `Model/Segment` conditions are the same
-flat-list-plus-one-level-of-nested-group shape as campaign conditions, and `Model/Segment/SegmentMatcher`
+flat-list-plus-arbitrarily-nested-group shape as campaign conditions, and `Model/Segment/SegmentMatcher`
 recurses into nested groups the same way `CampaignDispatcher` does — a segment is conceptually "a saved
 condition set with no trigger/action," not a separate engine.
 

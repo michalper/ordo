@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tests xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="urn:magento:mftf:Test/etc/testSchema.xsd">
+    <test name="AdminCreateSegmentWithDoublyNestedGroupConditionTest">
+        <annotations>
+            <features value="Ordo Automation"/>
+            <stories value="Saved segments"/>
+            <title value="Admin can nest a group inside another group, arbitrarily deep"/>
+            <description value="Sibling to AdminCreateSegmentWithNestedGroupConditionTest, which only covers one level of nesting (the limit that UI/the save-processor used to enforce - see docs/adr/0095-arbitrarily-deep-condition-groups.md). This proves the lifted restriction actually works end to end, not just at the unit-test level: (1) the 'Group (nested AND/OR)' type is now a selectable option on a ROW INSIDE another group's own inline panel (readTypeOptions() no longer excludes it); (2) selecting it renders a further-nested panel with its own 'Group matches' selector, recursively (buildGroupPanel()); (3) a condition added inside that doubly-nested panel round-trips through save and a fresh page reload, proving SegmentSaveProcessor::buildGroupConditions()/DataProvider::loadGroupRow() correctly recurse rather than flattening or dropping the second level."/>
+            <severity value="MAJOR"/>
+            <group value="ordo_automation"/>
+            <group value="segment"/>
+        </annotations>
+        <before>
+            <actionGroup ref="AdminLoginActionGroup" stepKey="loginAsAdmin"/>
+        </before>
+        <after>
+            <actionGroup ref="AdminLogoutActionGroup" stepKey="logoutAsAdmin"/>
+        </after>
+
+        <amOnPage url="admin/ordo/segment/new" stepKey="goToNewSegmentPage"/>
+        <waitForPageLoad stepKey="waitForNewSegmentPage"/>
+        <waitForElementVisible selector="[name='name']" stepKey="waitForNameField"/>
+        <fillField selector="[name='name']" userInput="Test Doubly Nested Group Segment" stepKey="fillName"/>
+        <executeJS function="document.evaluate(&quot;//input[@name='enabled']/following-sibling::label&quot;, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue.click();" stepKey="enableSegment"/>
+
+        <!-- Row 0: the outer group. -->
+        <click selector="//*[contains(text(), 'Add Condition')]" stepKey="addGroupConditionRow"/>
+        <waitForElementVisible selector="[name='conditions[conditions][0][type]']" stepKey="waitForGroupConditionRow"/>
+        <selectOption selector="[name='conditions[conditions][0][type]']" userInput="group" stepKey="selectGroupConditionType"/>
+        <waitForElementVisible selector=".ordo-group-inline" stepKey="waitForInlineGroupPanel"/>
+        <selectOption selector="[name='conditions[conditions][0][group_logic]']" userInput="All conditions (AND)" stepKey="selectOuterGroupLogic"/>
+
+        <!-- Row 0-0 (direct child of the outer group, NOT a second top-level row): a plain leaf
+             condition, same structural targeting AdminCreateSegmentWithNestedGroupConditionTest
+             already establishes for the outer group's own unnamed inline rows. -->
+        <click selector=".ordo-group-inline .ordo-group-inline-add" stepKey="addLeafRowInsideOuterGroup"/>
+        <waitForElementVisible selector="(//div[contains(@class, 'ordo-group-row')])[1]" stepKey="waitForLeafRowInsideOuterGroup"/>
+        <selectOption selector="(//div[contains(@class, 'ordo-group-row')])[1]//select" userInput="Score At Least" stepKey="selectLeafRowType"/>
+        <fillField selector="(//div[contains(@class, 'ordo-group-row')])[1]//input" userInput="999" stepKey="fillLeafRowValue"/>
+
+        <!-- Row 0-1: a SECOND row inside the outer group, this time itself set to type "group" -
+             the exact capability this test exists to prove. Before this change, "group" was
+             never offered as an option on a row inside another group's own inline panel at all. -->
+        <click selector=".ordo-group-inline .ordo-group-inline-add" stepKey="addNestedGroupRowInsideOuterGroup"/>
+        <waitForElementVisible selector="(//div[contains(@class, 'ordo-group-row')])[2]" stepKey="waitForNestedGroupRowInsideOuterGroup"/>
+        <selectOption selector="(//div[contains(@class, 'ordo-group-row')])[2]//select" userInput="Group (nested AND/OR)" stepKey="selectNestedGroupType"/>
+        <waitForElementVisible selector=".ordo-group-nested-panel" stepKey="waitForDoublyNestedPanel"/>
+        <selectOption selector=".ordo-group-nested-panel .ordo-group-nested-logic" userInput="Match ANY" stepKey="selectInnerGroupLogic"/>
+
+        <!-- The innermost condition, two levels of nesting below the top-level conditions list. -->
+        <click selector=".ordo-group-nested-panel .ordo-group-inline-add" stepKey="addLeafRowInsideInnerGroup"/>
+        <waitForElementVisible selector=".ordo-group-nested-panel .ordo-group-row" stepKey="waitForLeafRowInsideInnerGroup"/>
+        <selectOption selector=".ordo-group-nested-panel .ordo-group-row select" userInput="Monetary Total At Least" stepKey="selectInnerLeafRowType"/>
+        <fillField selector=".ordo-group-nested-panel .ordo-group-row input" userInput="1" stepKey="fillInnerLeafRowValue"/>
+
+        <click selector="//button[contains(., 'Save &amp; Continue Edit')]" stepKey="clickSaveAndContinue"/>
+        <waitForPageLoad stepKey="waitForSegmentSave"/>
+        <see selector=".message-success" userInput="The segment has been saved." stepKey="seeSuccessMessage"/>
+        <grabFromCurrentUrl regex="/entity_id\/(\d+)/" stepKey="grabSegmentId"/>
+
+        <!-- Reload-and-verify: a fresh page load, proving the doubly-nested tree survives the
+             round trip through SegmentSaveProcessor::buildGroupConditions()/
+             DataProvider::loadGroupRow() rather than collapsing to one level. -->
+        <amOnPage url="admin/ordo/segment/edit/entity_id/{$grabSegmentId}" stepKey="goToSegmentEditPage"/>
+        <waitForPageLoad stepKey="waitForSegmentEditPage"/>
+        <executeJS function="require(['uiRegistry'], function (uiRegistry) { uiRegistry.get('ordo_segment_form.ordo_segment_form.conditions_fieldset', function (fieldset) { fieldset.opened(true); fieldset.visible(true); }); });" stepKey="expandConditionsFieldset"/>
+        <waitForElementVisible selector="[name='conditions[conditions][0][type]']" stepKey="waitForReloadedOuterGroupRow"/>
+        <waitForElementVisible selector=".ordo-group-inline" stepKey="waitForReloadedOuterPanel"/>
+        <!-- Same race as AdminCreateSegmentWithNestedGroupConditionTest's own reload step
+             (isStaleEmptyPanel() in segment-group-modal.js): the panel can render visible with
+             zero rows for a moment before the MutationObserver-driven rescan rebuilds it from the
+             real saved group_conditions_json. Waiting for the DEEPEST expected element first
+             (the innermost group's own leaf row) makes every assertion below one about the fully
+             settled tree, not about which async rebuild happened to win the race. -->
+        <waitForElementVisible selector=".ordo-group-nested-panel .ordo-group-row" stepKey="waitForReloadedInnerPanelRow"/>
+        <seeNumberOfElements selector="[class~='ordo-group-row']" userInput="3" stepKey="seeThreeReloadedGroupRows"/>
+        <seeNumberOfElements selector="[class~='ordo-group-nested-panel']" userInput="1" stepKey="seeOneReloadedInnerPanel"/>
+        <executeJS function="return document.querySelector('.ordo-group-nested-panel .ordo-group-nested-logic').value;" stepKey="grabInnerLogicAfterReload"/>
+        <assertEquals stepKey="assertInnerLogicStillAny">
+            <expectedResult type="string">any</expectedResult>
+            <actualResult type="variable">grabInnerLogicAfterReload</actualResult>
+        </assertEquals>
+    </test>
+</tests>

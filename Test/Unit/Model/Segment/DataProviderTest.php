@@ -206,6 +206,55 @@ class DataProviderTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testGetDataMapsAGroupNestedInsideAGroupArbitrarilyDeep(): void
+    {
+        // Read-side counterpart of
+        // SegmentSaveProcessorTest::testProcessSavesAGroupNestedInsideAGroupArbitrarilyDeep() -
+        // a saved double-nested group must reload into the UI row shape
+        // (group_logic/group_conditions_json) at every level, not just the outermost one, or an
+        // admin re-opening the segment would see the inner group silently collapse/disappear.
+        $segment = $this->createStub(Segment::class);
+        $segment->method('getData')->willReturn(['entity_id' => 1, 'name' => 'VIP customers']);
+        $segment->method('getEntityId')->willReturn(1);
+
+        $collection = $this->createStub(SegmentCollection::class);
+        $collection->method('getItems')->willReturn([$segment]);
+
+        $groupRow = $this->createStub(SegmentCondition::class);
+        $groupRow->method('getType')->willReturn('group');
+        $groupRow->method('getParams')->willReturn([
+            'logic' => 'all',
+            'conditions' => [
+                ['type' => 'tag', 'params' => ['tag' => 'vip']],
+                ['type' => 'group', 'params' => [
+                    'logic' => 'any',
+                    'conditions' => [
+                        ['type' => 'monetary_total_at_least', 'params' => ['amount' => '1']],
+                    ],
+                ]],
+            ],
+        ]);
+        $conditionCollection = $this->createStub(ConditionCollection::class);
+        $conditionCollection->method('addSegmentFilter')->willReturnSelf();
+        $conditionCollection->method('getIterator')->willReturn(new \ArrayIterator([$groupRow]));
+        $this->conditionCollectionFactory->method('create')->willReturn($conditionCollection);
+
+        $this->dataPersistor->method('get')->willReturn(null);
+
+        $data = $this->makeProvider($collection)->getData();
+        $groupRowData = $data[1]['conditions']['conditions'][0];
+        $nestedItems = json_decode($groupRowData['group_conditions_json'], true);
+
+        self::assertSame('tag', $nestedItems[0]['type']);
+        self::assertSame('group', $nestedItems[1]['type']);
+        self::assertSame('any', $nestedItems[1]['group_logic']);
+        self::assertSame(
+            [['type' => 'monetary_total_at_least', 'params' => ['amount' => '1']]],
+            json_decode($nestedItems[1]['group_conditions_json'], true)
+        );
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testGetDataSkipsMalformedNestedGroupItems(): void
     {
         $segment = $this->createStub(Segment::class);

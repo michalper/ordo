@@ -83,9 +83,10 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
 
 - `Model/Segment.php`, `Model/SegmentCondition.php` — a segment's own condition rows (flat list,
   AND-joined by default) plus one reserved `'group'` pseudo-type per row holding its own nested
-  `{"logic": "all"|"any", "conditions": [...]}` blob (one level of nesting)
+  `{"logic": "all"|"any", "conditions": [...]}` blob, arbitrarily deep (a `'group'` item's own
+  `params` is this same shape, recursively — see `docs/adr/0095-arbitrarily-deep-condition-groups.md`)
 - `Model/Segment/SegmentSaveProcessor.php` — delete-and-reinsert persistence for a segment's conditions,
-  including `normalizeGroupRow()` for the nested-group blob
+  including `normalizeGroupRow()`/`buildGroupConditions()` for the (recursive) nested-group blob
 - `Model/Segment/SegmentMemberResolver.php`, `Model/Segment/SegmentMatcher.php` — segment-membership
   matching, recursing into nested groups the same way `CampaignDispatcher` does for campaign conditions
   (see "Campaign engine" below)

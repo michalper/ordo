@@ -137,6 +137,32 @@ class ConditionGroupEvaluatorTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testGroupNestedTwoLevelsDeepIsEvaluatedCorrectly(): void
+    {
+        // Proves the evaluator (not just the underlying GroupWalker, covered directly in
+        // GroupWalkerTest) correctly resolves a leaf condition type through a double-nested
+        // group - the shape a segment with "group inside a group" now persists.
+        $evaluator = $this->makeEvaluator(['tag' => $this->makeCondition(true), 'inner' => $this->makeCondition(true)]);
+
+        $specs = [
+            ['type' => 'tag', 'params' => []],
+            ['type' => 'group', 'params' => [
+                'logic' => 'all',
+                'conditions' => [
+                    ['type' => 'group', 'params' => [
+                        'logic' => 'any',
+                        'conditions' => [
+                            ['type' => 'inner', 'params' => []],
+                        ],
+                    ]],
+                ],
+            ]],
+        ];
+
+        self::assertTrue($evaluator->evaluate($specs, 'all', [], 'test condition'));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testEmptyNestedGroupFailsClosedRegardlessOfOuterLogic(): void
     {
         $evaluator = $this->makeEvaluator([]);
