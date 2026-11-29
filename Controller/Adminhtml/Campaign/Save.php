@@ -44,8 +44,9 @@ class Save extends AbstractCampaignAction implements HttpPostActionInterface
             // isn't fully configured just silently never send at dispatch time otherwise (see
             // UnconfiguredChannelActionsChecker's own docblock), with nothing admin-visible until
             // someone notices messages never went out.
+            $actionsField = $data['actions'] ?? [];
             $unconfiguredChannels = $this->unconfiguredChannelActionsChecker->findUnconfiguredChannelLabels(
-                (array) ($data['actions']['actions'] ?? [])
+                is_array($actionsField) ? (array) ($actionsField['actions'] ?? []) : []
             );
             if ($unconfiguredChannels !== []) {
                 $this->messageManager->addWarningMessage(__(
