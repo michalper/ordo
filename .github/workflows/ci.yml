@@ -134,7 +134,15 @@ jobs:
         # (laminas/*, doctrine/annotations), not anything this module requires directly, so
         # there's nothing this repo can do about them beyond waiting on MFTF's own upstream.
         # Real security advisories (a different, more serious flag) still fail the build.
-        run: composer audit --no-interaction --abandoned=report
+        # Retried: packagist.org's security-advisories API has a short (~10s) timeout and
+        # occasionally drops the connection from GitHub-hosted runners (curl error 28).
+        run: |
+          for attempt in 1 2 3; do
+            composer audit --no-interaction --abandoned=report && exit 0
+            echo "composer audit attempt $attempt failed, retrying in 10s..." >&2
+            sleep 10
+          done
+          exit 1
 
       - name: Run unit tests
         # Show (and fail on) every PHPUnit-level notice/warning/deprecation, not just genuine
