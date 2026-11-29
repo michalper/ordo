@@ -25,7 +25,7 @@ class IndexTest extends AbstractAdminActionTestCase
         $pageConfig->method('getTitle')->willReturn($title);
 
         $resultPage = $this->createMock(Page::class);
-        $resultPage->expects(self::once())->method('setActiveMenu')->with('Ordo_Automation::top_level')->willReturnSelf();
+        $resultPage->expects(self::once())->method('setActiveMenu')->with('Ordo_Automation::setup')->willReturnSelf();
         $resultPage->method('getConfig')->willReturn($pageConfig);
 
         $resultPageFactory = $this->createStub(PageFactory::class);
