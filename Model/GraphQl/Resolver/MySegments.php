@@ -9,6 +9,7 @@ use Magento\Framework\GraphQl\Query\ResolverInterface;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
 use Ordo\Automation\Model\GraphQl\CustomerIdResolver;
 use Ordo\Automation\Model\ResourceModel\Segment\CollectionFactory as SegmentCollectionFactory;
+use Ordo\Automation\Model\Segment;
 use Ordo\Automation\Model\Segment\SegmentMatcher;
 
 /**
@@ -58,6 +59,14 @@ class MySegments implements ResolverInterface
 
         $matches = [];
         foreach ($segments as $segment) {
+            // The Collection's own iterator has no generic item-type annotation for PHPStan to
+            // carry through, hence the real (not type-level-only) instanceof guard - a Segment
+            // row that somehow isn't one is skipped the same safe-failure direction as a
+            // malformed one elsewhere in this module, not a mixed-type override.
+            if (!$segment instanceof Segment) {
+                continue;
+            }
+
             $segmentId = (int) $segment->getEntityId();
             if ($this->segmentMatcher->isCustomerInSegment($segmentId, $customerId)) {
                 $matches[] = ['entity_id' => $segmentId, 'name' => (string) $segment->getName()];
