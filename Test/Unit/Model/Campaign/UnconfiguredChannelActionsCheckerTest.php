@@ -114,6 +114,7 @@ class UnconfiguredChannelActionsCheckerTest extends TestCase
             ['params' => []],
             ['type' => '', 'params' => []],
             ['type' => 42, 'params' => []],
+            'not even an array',
         ];
 
         self::assertSame([], $this->checker->findUnconfiguredChannelLabels($rows));

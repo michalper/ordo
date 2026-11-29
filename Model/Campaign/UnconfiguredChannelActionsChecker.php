@@ -23,7 +23,14 @@ class UnconfiguredChannelActionsChecker
     }
 
     /**
-     * @param array<int, array<string, mixed>> $actionRows posted action rows, same shape
+     * $actionRows is genuinely untyped at this boundary - it's cast from raw POST data in
+     * Controller\Adminhtml\Campaign\Save (PHPStan can't carry a stricter shape through that cast
+     * any more than Model\Campaign\CampaignSaveProcessor's own identical
+     * `(array) ($data['actions']['actions'] ?? [])` can), so this defensively re-validates each
+     * row's own shape itself rather than trusting a type declaration a hand-crafted/malformed
+     * POST could violate anyway.
+     *
+     * @param array<int|string, mixed> $actionRows posted action rows, same shape
      *     Model\Campaign\CampaignSaveProcessor reads ('type' is the action type string, e.g.
      *     'send_sms')
      * @return string[] channel labels (e.g. ['SMS', 'WhatsApp']) this campaign uses but that
@@ -33,7 +40,7 @@ class UnconfiguredChannelActionsChecker
     {
         $usedTypes = [];
         foreach ($actionRows as $row) {
-            if (!empty($row['type']) && is_string($row['type'])) {
+            if (is_array($row) && !empty($row['type']) && is_string($row['type'])) {
                 $usedTypes[$row['type']] = true;
             }
         }
