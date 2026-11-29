@@ -71,6 +71,7 @@ class SegmentSaveProcessor
 
         $segment->setName((string) ($data['name'] ?? ''));
         $segment->setEnabled(!empty($data['enabled']));
+        $segment->setCustomerFacing(!empty($data['customer_facing']));
         $segment->setConditionLogic((string) ($data['condition_logic'] ?? 'all'));
 
         /** @var array<int, array<string, mixed>> $conditionRows */

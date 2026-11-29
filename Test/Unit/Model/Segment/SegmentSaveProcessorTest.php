@@ -428,6 +428,36 @@ class SegmentSaveProcessorTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testProcessSetsCustomerFacingWhenPosted(): void
+    {
+        $processor = $this->makeProcessor();
+
+        $segment = $this->createMock(Segment::class);
+        $segment->method('getEntityId')->willReturn(1);
+        $segment->expects(self::once())->method('setCustomerFacing')->with(true);
+        $this->segmentFactory->method('create')->willReturn($segment);
+
+        $this->segmentConditionCollectionFactory->method('create')->willReturn($this->emptyConditionCollection());
+
+        $processor->process(['name' => 'VIP', 'customer_facing' => '1']);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testProcessDefaultsCustomerFacingToFalseWhenNotPosted(): void
+    {
+        $processor = $this->makeProcessor();
+
+        $segment = $this->createMock(Segment::class);
+        $segment->method('getEntityId')->willReturn(1);
+        $segment->expects(self::once())->method('setCustomerFacing')->with(false);
+        $this->segmentFactory->method('create')->willReturn($segment);
+
+        $this->segmentConditionCollectionFactory->method('create')->willReturn($this->emptyConditionCollection());
+
+        $processor->process(['name' => 'Internal cohort']);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testProcessSavesGroupRowAsNestedJson(): void
     {
         $processor = $this->makeProcessor();

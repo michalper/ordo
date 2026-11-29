@@ -37,6 +37,15 @@ class SegmentTest extends AbstractModelTestCase
         self::assertTrue($model->isEnabled());
     }
 
+    public function testCustomerFacingRoundTrip(): void
+    {
+        $model = $this->makeModel();
+        self::assertFalse($model->isCustomerFacing());
+
+        $model->setCustomerFacing(true);
+        self::assertTrue($model->isCustomerFacing());
+    }
+
     public function testConditionLogicDefaultsToAllWhenNeverSet(): void
     {
         self::assertSame('all', $this->makeModel()->getConditionLogic());

@@ -74,6 +74,26 @@
                 </checkbox>
             </formElements>
         </field>
+        <field name="customer_facing" formElement="checkbox" sortOrder="21">
+            <settings>
+                <dataType>boolean</dataType>
+                <label translate="true">Customer-facing</label>
+                <tooltip>
+                    <description>Exposes this segment's id/name to the storefront via the ordoMySegments GraphQL query, for personalization. Leave off for internal/operational segments (e.g. ones only used by a Segment Blast campaign trigger or an "In Segment" condition) - most segments should stay off.</description>
+                </tooltip>
+            </settings>
+            <formElements>
+                <checkbox>
+                    <settings>
+                        <valueMap>
+                            <map name="false" xsi:type="number">0</map>
+                            <map name="true" xsi:type="number">1</map>
+                        </valueMap>
+                        <prefer>toggle</prefer>
+                    </settings>
+                </checkbox>
+            </formElements>
+        </field>
         <field name="website_ids" formElement="multiselect" sortOrder="30">
             <settings>
                 <dataType>number</dataType>
