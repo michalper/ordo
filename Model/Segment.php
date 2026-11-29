@@ -31,6 +31,17 @@ class Segment extends AbstractNamedToggleableEntityModel
         return $this;
     }
 
+    public function isCustomerFacing(): bool
+    {
+        return (bool) $this->getData('customer_facing');
+    }
+
+    public function setCustomerFacing(bool $customerFacing): self
+    {
+        $this->setData('customer_facing', $customerFacing);
+        return $this;
+    }
+
     /**
      * 'all' (AND, the historical/default behavior) or 'any' (OR) across this segment's
      * conditions — see SegmentMatcher/SegmentMemberResolver, the two places that actually read

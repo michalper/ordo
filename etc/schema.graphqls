@@ -10,6 +10,8 @@ type Query {
     ordoLoyaltyPointsBalance: Int @resolver(class: "Ordo\\Automation\\Model\\GraphQl\\Resolver\\LoyaltyPointsBalance") @doc(description: "The logged-in customer's real loyalty points balance, same data as GET /V1/ordo/loyalty-points/mine. Requires a logged-in customer - a guest request is a GraphQL authorization error, not a null/empty result.")
 
     ordoConsentPreferences: OrdoConsentPreferences @resolver(class: "Ordo\\Automation\\Model\\GraphQl\\Resolver\\ConsentPreferences") @doc(description: "The logged-in customer's own channel/topic consent, same data as GET /V1/ordo/consent-preferences/mine and the storefront Communication Preferences account page. Requires a logged-in customer - a guest request is a GraphQL authorization error, not a null/empty result.")
+
+    ordoMySegments: [OrdoSegment] @resolver(class: "Ordo\\Automation\\Model\\GraphQl\\Resolver\\MySegments") @doc(description: "The enabled segments the logged-in customer currently matches, for storefront personalization - only segments an admin has explicitly marked customer_facing (see Model\\Segment, Stores > Ordo Automation segment form's own \"Customer-facing\" field); most segments stay internal/operational and are never returned here regardless of membership. Empty for a guest - there is no customer to match segments against.")
 }
 
 type Mutation {
@@ -126,6 +128,11 @@ type OrdoOffer {
     expires_at: String
     can_self_extend: Boolean @doc(description: "Whether the storefront should show an Extend button for this offer - mirrors Block/Frontend/OfferViewModel::canSelfExtend().")
     self_extension_days: Int @doc(description: "How many days extendOrdoOffer would push the expiry back by, if canSelfExtend is true.")
+}
+
+type OrdoSegment {
+    entity_id: Int
+    name: String
 }
 
 type OrdoCreditLimit {

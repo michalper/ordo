@@ -249,6 +249,7 @@
             "entity_id": true,
             "name": true,
             "enabled": true,
+            "customer_facing": true,
             "condition_logic": true,
             "estimated_audience_size": true,
             "audience_size_computed_at": true,

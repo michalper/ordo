@@ -306,6 +306,7 @@
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="varchar" name="name" nullable="false" length="255" comment="Admin-facing name"/>
         <column xsi:type="boolean" name="enabled" nullable="false" default="1" comment="Enabled"/>
+        <column xsi:type="boolean" name="customer_facing" nullable="false" default="0" comment="Opt-in: exposes this segment's id/name via the ordoMySegments GraphQL query for storefront personalization. Off by default - most segments (e.g. ones built only for segment_blast/in_segment) are internal/operational and name/exist for an admin's own purposes, not a customer-safe label - see docs/adr/0096-graphql-my-segments.md"/>
         <column xsi:type="varchar" name="condition_logic" nullable="false" length="3" default="all" comment="'all' (AND, default) or 'any' (OR) across this segment's conditions - see Model\Segment\SegmentMatcher/SegmentMemberResolver"/>
         <column xsi:type="int" name="estimated_audience_size" padding="10" unsigned="true" nullable="true"
                 comment="Cached count of customers currently matching this segment, refreshed periodically by Cron\RecalculateSegmentAudienceSizes for the segment grid. Null means never computed yet (e.g. brand new segment) - see Model\Segment\SegmentMemberResolver for the live, on-demand equivalent used on the edit page and by BulkAction."/>
