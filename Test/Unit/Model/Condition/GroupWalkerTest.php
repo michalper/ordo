@@ -93,6 +93,78 @@ class GroupWalkerTest extends TestCase
         self::assertTrue($result);
     }
 
+    public function testBooleanGroupNestedTwoLevelsDeepUsesEachLevelsOwnLogic(): void
+    {
+        // No test anywhere exercised a group inside a group before (CLAUDE.md/ARCHITECTURE.md
+        // used to describe "one level of nesting" as the contract) despite walkGroup() always
+        // having recursed into walk() unconditionally - this is the depth>1 case that was never
+        // actually proven, not new walker behavior.
+        $leaf = fn (array $spec): bool => $spec['type'] === 'c';
+
+        // Top-level AND: a(true) AND group{OR: never-reached-if-short-circuit, group{AND: b(false
+        // via leaf), c(true)}} - the inner group's own AND must see both members, so this also
+        // proves the inner group doesn't short-circuit the outer OR prematurely.
+        $result = $this->walker->walk(
+            [
+                ['type' => 'a', 'params' => []],
+                [
+                    'type' => 'group',
+                    'params' => [
+                        'logic' => 'all',
+                        'conditions' => [
+                            [
+                                'type' => 'group',
+                                'params' => [
+                                    'logic' => 'all',
+                                    'conditions' => [
+                                        ['type' => 'b', 'params' => []],
+                                        ['type' => 'c', 'params' => []],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            'all',
+            fn (array $spec): bool => $spec['type'] !== 'b',
+            new BooleanGroupCombineStrategy()
+        );
+
+        self::assertFalse($result, 'the doubly-nested AND must fail because its "b" member fails');
+
+        // Same shape, but every leaf passes - proves the doubly-nested group can also pass and
+        // propagate true all the way back up.
+        $result = $this->walker->walk(
+            [
+                ['type' => 'a', 'params' => []],
+                [
+                    'type' => 'group',
+                    'params' => [
+                        'logic' => 'all',
+                        'conditions' => [
+                            [
+                                'type' => 'group',
+                                'params' => [
+                                    'logic' => 'all',
+                                    'conditions' => [
+                                        ['type' => 'b', 'params' => []],
+                                        ['type' => 'c', 'params' => []],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            'all',
+            fn (): bool => true,
+            new BooleanGroupCombineStrategy()
+        );
+
+        self::assertTrue($result);
+    }
+
     public function testBooleanEmptyOrMalformedGroupFailsClosedRegardlessOfTopLevelLogic(): void
     {
         $leaf = fn (): bool => true;
@@ -205,6 +277,42 @@ class GroupWalkerTest extends TestCase
         // Nested group under OR resolves to [3, 4, 5]; intersected with the top-level [1, 2, 3]
         // under AND leaves only 3.
         self::assertSame([3], $result);
+    }
+
+    public function testSetGroupNestedTwoLevelsDeepUsesEachLevelsOwnLogic(): void
+    {
+        $leaf = fn (array $spec): array => $spec['params']['ids'];
+
+        $result = $this->walker->walk(
+            [
+                ['type' => 'a', 'params' => ['ids' => [1, 2, 3, 4]]],
+                [
+                    'type' => 'group',
+                    'params' => [
+                        'logic' => 'all',
+                        'conditions' => [
+                            [
+                                'type' => 'group',
+                                'params' => [
+                                    'logic' => 'any',
+                                    'conditions' => [
+                                        ['type' => 'b', 'params' => ['ids' => [3, 4]]],
+                                        ['type' => 'c', 'params' => ['ids' => [5]]],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            'all',
+            $leaf,
+            new SetGroupCombineStrategy()
+        );
+
+        // Innermost OR resolves to [3, 4, 5]; the outer group (single-member AND) passes that
+        // through unchanged; intersected with the top-level [1, 2, 3, 4] under AND leaves [3, 4].
+        self::assertSame([3, 4], $result);
     }
 
     public function testSetEmptyOrMalformedGroupResolvesToNoCustomers(): void

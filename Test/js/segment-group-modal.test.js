@@ -12,7 +12,7 @@ function wait(ms) {
 }
 
 QUnit.module('Ordo_Automation/js/segment-group-modal', function () {
-    QUnit.test('readTypeOptions() excludes "group" and preserves each option\'s label text', function (assert) {
+    QUnit.test('readTypeOptions() includes "group" (nesting is arbitrarily deep) and preserves each option\'s label text', function (assert) {
         const api = loadModule(
             MODULE_PATH,
             '<div data-index="conditions"><select>'
@@ -21,7 +21,10 @@ QUnit.module('Ordo_Automation/js/segment-group-modal', function () {
             + '</select></div>'
         );
 
-        assert.deepEqual(api.readTypeOptions(), [{ value: 'tag', label: 'Has Tag' }]);
+        assert.deepEqual(api.readTypeOptions(), [
+            { value: 'tag', label: 'Has Tag' },
+            { value: 'group', label: 'Group (nested AND/OR)' }
+        ]);
     });
 
     QUnit.test('renderValueField() renders a labeled text input for a type with a dedicated field', function (assert) {
@@ -483,6 +486,149 @@ QUnit.module('Ordo_Automation/js/segment-group-modal', function () {
         await wait(10);
 
         assert.strictEqual($tbody.find('.ordo-group-inline').length, 1, 'observer-triggered scan built the panel');
+    });
+
+    QUnit.test('appendInlineRow() renders a nested group panel for a "group" condition, recursively', function (assert) {
+        const api = loadModule(
+            MODULE_PATH,
+            '<div data-index="conditions"><select>'
+            + '<option value="tag">Has Tag</option>'
+            + '<option value="group">Group (nested AND/OR)</option>'
+            + '</select></div>'
+        );
+        const $rows = global.$('<div></div>');
+
+        api.appendInlineRow(
+            $rows,
+            [{ value: 'group', label: 'Group (nested AND/OR)' }],
+            {
+                type: 'group',
+                group_logic: 'any',
+                group_conditions_json: JSON.stringify([{ type: 'tag', params: { tags: ['vip'] } }])
+            },
+            function () {}
+        );
+
+        const $panel = $rows.find('.ordo-group-nested-panel');
+
+        assert.strictEqual($panel.length, 1, 'renders exactly one nested panel');
+        assert.strictEqual($panel.find('.ordo-group-nested-logic').val(), 'any');
+        assert.strictEqual($panel.find('.ordo-group-rows').children('.ordo-group-row').length, 1, 'renders the one saved nested condition');
+    });
+
+    QUnit.test('readRows() round-trips a single level of nested group', function (assert) {
+        const api = loadModule(
+            MODULE_PATH,
+            '<div data-index="conditions"><select>'
+            + '<option value="score_at_least">Score At Least</option>'
+            + '<option value="group">Group (nested AND/OR)</option>'
+            + '</select></div>'
+        );
+        const $rows = global.$('<div></div>');
+        const nested = JSON.stringify([{ type: 'score_at_least', params: { threshold: '10' } }]);
+
+        api.appendInlineRow(
+            $rows,
+            [{ value: 'group', label: 'Group (nested AND/OR)' }],
+            { type: 'group', group_logic: 'any', group_conditions_json: nested },
+            function () {}
+        );
+
+        assert.deepEqual(api.readRows($rows), [{ type: 'group', group_logic: 'any', group_conditions_json: nested }]);
+    });
+
+    QUnit.test('readRows() round-trips a group nested two levels deep - nesting is arbitrarily deep', function (assert) {
+        const api = loadModule(
+            MODULE_PATH,
+            '<div data-index="conditions"><select>'
+            + '<option value="score_at_least">Score At Least</option>'
+            + '<option value="group">Group (nested AND/OR)</option>'
+            + '</select></div>'
+        );
+        const $rows = global.$('<div></div>');
+        const innermost = JSON.stringify([{ type: 'score_at_least', params: { threshold: '5' } }]);
+        const middle = JSON.stringify([{ type: 'group', group_logic: 'all', group_conditions_json: innermost }]);
+
+        api.appendInlineRow(
+            $rows,
+            [{ value: 'group', label: 'Group (nested AND/OR)' }],
+            { type: 'group', group_logic: 'any', group_conditions_json: middle },
+            function () {}
+        );
+
+        assert.deepEqual(api.readRows($rows), [{ type: 'group', group_logic: 'any', group_conditions_json: middle }]);
+    });
+
+    QUnit.test('a nested group panel\'s own "+ Add Condition" button adds a row and calls the threaded sync', function (assert) {
+        const api = loadModule(
+            MODULE_PATH,
+            '<div data-index="conditions"><select><option value="tag">Has Tag</option>'
+            + '<option value="group">Group (nested AND/OR)</option></select></div>'
+        );
+        const $rows = global.$('<div></div>');
+        let syncCalls = 0;
+
+        api.appendInlineRow(
+            $rows,
+            [{ value: 'group', label: 'Group (nested AND/OR)' }],
+            { type: 'group', group_logic: 'all', group_conditions_json: '[]' },
+            function () { syncCalls++; }
+        );
+
+        $rows.find('.ordo-group-nested-panel .ordo-group-inline-add').trigger('click');
+
+        assert.strictEqual($rows.find('.ordo-group-nested-panel .ordo-group-row').length, 1);
+        assert.strictEqual(syncCalls, 1, 'the OUTERMOST sync is called, not a disconnected no-op');
+    });
+
+    QUnit.test('changing a nested group\'s own "Group matches" selector calls the threaded sync', function (assert) {
+        const api = loadModule(
+            MODULE_PATH,
+            '<div data-index="conditions"><select><option value="group">Group (nested AND/OR)</option></select></div>'
+        );
+        const $rows = global.$('<div></div>');
+        let syncCalls = 0;
+
+        api.appendInlineRow(
+            $rows,
+            [{ value: 'group', label: 'Group (nested AND/OR)' }],
+            { type: 'group', group_logic: 'all', group_conditions_json: '[]' },
+            function () { syncCalls++; }
+        );
+
+        $rows.find('.ordo-group-nested-logic').val('any').trigger('change');
+
+        assert.strictEqual(syncCalls, 1);
+        assert.deepEqual(api.readRows($rows), [{ type: 'group', group_logic: 'any', group_conditions_json: '[]' }]);
+    });
+
+    QUnit.test('buildGroupPanel() defaults sync to a no-op when none is given', function (assert) {
+        const api = loadModule(
+            MODULE_PATH,
+            '<div data-index="conditions"><select><option value="tag">Has Tag</option></select></div>'
+        );
+        const $container = global.$('<div></div>');
+
+        api.buildGroupPanel($container, {});
+        $container.find('.ordo-group-inline-add').trigger('click');
+
+        assert.strictEqual($container.find('.ordo-group-row').length, 1, 'does not throw with no sync supplied');
+    });
+
+    QUnit.test('renderValueField() renders a nested group panel for type "group", seeded from group_logic/group_conditions_json', function (assert) {
+        const api = loadModule(
+            MODULE_PATH,
+            '<div data-index="conditions"><select><option value="tag">Has Tag</option></select></div>'
+        );
+        const $wrap = global.$('<div></div>');
+
+        api.renderValueField($wrap, 'group', {
+            group_logic: 'any',
+            group_conditions_json: JSON.stringify([{ type: 'tag', params: { tags: ['vip'] } }])
+        }, function () {});
+
+        assert.strictEqual($wrap.find('.ordo-group-nested-logic').val(), 'any');
+        assert.strictEqual($wrap.find('.ordo-group-row').length, 1);
     });
 
     QUnit.test('refreshGroupRows() rebuilds a panel that was built empty before the saved group JSON was available', function (assert) {

@@ -464,6 +464,58 @@ class SegmentSaveProcessorTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testProcessSavesAGroupNestedInsideAGroupArbitrarilyDeep(): void
+    {
+        // Nesting used to be documented as "one level only" (a UI/save-processor limitation, not
+        // a GroupWalker one - see Model\Condition\GroupWalker, already arbitrarily deep) -
+        // buildGroupConditions() now recurses, so a 'group' item posted inside another group's
+        // own group_conditions_json must persist as a real nested {logic, conditions} structure
+        // instead of being flattened or dropped as an unrecognized leaf type.
+        $processor = $this->makeProcessor();
+
+        $segment = $this->createMock(Segment::class);
+        $segment->method('getEntityId')->willReturn(1);
+        $this->segmentFactory->method('create')->willReturn($segment);
+
+        $this->segmentConditionCollectionFactory->method('create')->willReturn($this->emptyConditionCollection());
+
+        $condition = $this->createMock(SegmentCondition::class);
+        $condition->expects(self::once())->method('setData')->with(self::callback(
+            fn (array $data) => $data['type'] === 'group'
+                && json_decode($data['params'], true) === [
+                    'logic' => 'all',
+                    'conditions' => [
+                        ['type' => 'tag', 'params' => ['tag' => 'vip']],
+                        ['type' => 'group', 'params' => [
+                            'logic' => 'any',
+                            'conditions' => [
+                                ['type' => 'monetary_total_at_least', 'params' => ['amount' => '1']],
+                            ],
+                        ]],
+                    ],
+                ]
+        ));
+        $this->segmentConditionFactory->method('create')->willReturn($condition);
+
+        $processor->process([
+            'conditions' => ['conditions' => [[
+                'type' => 'group',
+                'group_logic' => 'all',
+                'group_conditions_json' => json_encode([
+                    ['type' => 'tag', 'params' => ['tag' => 'vip']],
+                    [
+                        'type' => 'group',
+                        'group_logic' => 'any',
+                        'group_conditions_json' => json_encode([
+                            ['type' => 'monetary_total_at_least', 'params' => ['amount' => '1']],
+                        ]),
+                    ],
+                ]),
+            ]]],
+        ]);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testProcessSkipsNestedGroupRowsWithoutType(): void
     {
         $processor = $this->makeProcessor();

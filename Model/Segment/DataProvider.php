@@ -127,10 +127,12 @@ class DataProvider extends AbstractDataProvider
 
     /**
      * group_conditions_json feeds Ordo_Automation/js/segment-group-modal.js's modal directly (a
-     * plain JSON array of {type, params}) - see that file and
+     * plain JSON array of {type, params}, or {type: 'group', group_logic, group_conditions_json}
+     * for a nested group row) - see that file and
      * Model\Segment\SegmentSaveProcessor::normalizeGroupRow(), the save-side counterpart, for why
      * this isn't a nested dynamicRows shape (that pattern is not supported by this Magento_Ui
-     * version - confirmed against every core module).
+     * version - confirmed against every core module). Recurses on a nested 'group' item so an
+     * arbitrarily deep saved tree reloads correctly instead of only the first level.
      *
      * @param array<mixed> $groupParams
      * @return array<string, mixed>
@@ -146,6 +148,14 @@ class DataProvider extends AbstractDataProvider
                 if (!is_array($item) || !isset($item['type']) || !is_string($item['type'])) {
                     continue;
                 }
+
+                if ($item['type'] === 'group') {
+                    $nestedConditions[] = $this->loadGroupRow(
+                        is_array($item['params'] ?? null) ? $item['params'] : []
+                    );
+                    continue;
+                }
+
                 $params = is_array($item['params'] ?? null) ? $item['params'] : new \stdClass();
                 $nestedConditions[] = ['type' => $item['type'], 'params' => $params];
             }

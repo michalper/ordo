@@ -149,7 +149,8 @@ class SegmentSaveProcessor
 
     /**
      * A 'group' row's own conditions come from group_conditions_json - a plain JSON array of
-     * {type, params} built client-side by Ordo_Automation/js/segment-group-modal.js's modal (see
+     * {type, params} (or, for a nested group, {type: 'group', group_logic, group_conditions_json})
+     * built client-side by Ordo_Automation/js/segment-group-modal.js's modal (see
      * ordo_segment_form.xml's own comment on group_conditions_json). Nested dynamicRows-inside-
      * dynamicRows was tried first and is NOT a supported Magento_Ui pattern in this version
      * (confirmed against every core module: no dynamicRows anywhere nests another dynamicRows in
@@ -158,14 +159,24 @@ class SegmentSaveProcessor
      * "field-per-type-with-a-single-value-slot" model the dedicated fields already established,
      * just built in vanilla JS instead of another declarative dynamicRows. Re-validated and
      * re-serialized here (not trusted verbatim) so a hand-crafted/tampered POST can't smuggle
-     * more than MAX_CONDITIONS_PER_LIST rows or a non-array shape into a saved segment. One level
-     * of nesting only: a nested condition can't itself be type 'group' (the modal's own Type
-     * dropdown never offers it - see ordo_segment_form.xml's own comment on
-     * Model\Config\Source\ConditionTypeWithGroup), so this never needs to recurse further.
+     * more than MAX_CONDITIONS_PER_LIST rows per list, or a non-array shape, into a saved segment.
+     * Nesting is arbitrarily deep (buildGroupConditions() recurses on a nested 'group' row) -
+     * GroupWalker already evaluates arbitrarily deep trees today (fuzz-tested up to ~150 levels in
+     * Test/Fuzz/group_walker_target.php), the only limit left is json_decode()'s own 512-level
+     * default depth.
      *
      * @param array<string, mixed> $row
      */
     private function normalizeGroupRow(array $row): string
+    {
+        return json_encode($this->buildGroupConditions($row)) ?: '{}';
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array{logic: string, conditions: array<int, array<string, mixed>>}
+     */
+    private function buildGroupConditions(array $row): array
     {
         $logic = ($row['group_logic'] ?? 'all') === 'any' ? 'any' : 'all';
 
@@ -178,6 +189,20 @@ class SegmentSaveProcessor
                 continue;
             }
 
+            if ($nestedRow['type'] === 'group') {
+                // json_decode(..., true)'s own return type is too loose for PHPStan to carry
+                // the is_array($nestedRow) check above into "array<string, mixed>" -
+                // buildGroupConditions() itself re-validates every key it actually reads
+                // (group_logic/group_conditions_json, both via ?? with a safe default), so this
+                // is a type-level assertion only, not a new runtime assumption.
+                /** @var array<string, mixed> $nestedRow */
+                $conditions[] = [
+                    'type' => 'group',
+                    'params' => $this->buildGroupConditions($nestedRow),
+                ];
+                continue;
+            }
+
             $params = $nestedRow['params'] ?? [];
             $conditions[] = [
                 'type' => $nestedRow['type'],
@@ -185,6 +210,6 @@ class SegmentSaveProcessor
             ];
         }
 
-        return json_encode(['logic' => $logic, 'conditions' => $conditions]) ?: '{}';
+        return ['logic' => $logic, 'conditions' => $conditions];
     }
 }

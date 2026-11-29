@@ -621,6 +621,49 @@ input[name$="[event_only_warning]"] {
     margin-top: 4px;
 }
 
+/* A nested "group" row's own panel (segment-group-modal.js's buildGroupPanel()) - nesting is now
+   arbitrarily deep, so this is written to look the same at every depth rather than assuming a
+   fixed one level: each level indents a bit further right and gets its own left accent border,
+   reading as "a sub-container of rules inside a sub-container of rules" (e.g. "Tag AND (Score OR
+   (Big Spender AND VIP))") the same way the top-level group row already does against the flat
+   list (see tr.data-row:has(select option[value="group"]:checked) above). min-width: 0 for the
+   same flex-shrink reason as .ordo-group-value above - this panel lives INSIDE one. */
+.ordo-group-nested-panel {
+    width: 100%;
+    min-width: 0;
+    margin-top: 8px;
+    padding: 10px 12px 10px 16px;
+    background: #fff;
+    border: 1px solid var(--ordo-accent-border);
+    border-left: 3px solid var(--ordo-accent);
+    border-radius: 6px;
+}
+
+.ordo-group-nested-logic-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.ordo-group-nested-logic-row label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ordo-accent-dark);
+}
+
+.ordo-group-nested-logic {
+    font-weight: 600;
+}
+
+/* A 'group' row nested inside another group's panel - same left-accent treatment as the top-level
+   group row (tint background), so it stands out from its plain sibling rows at the same depth. */
+.ordo-group-row:has(> .ordo-group-value > .ordo-group-nested-panel) {
+    background: var(--ordo-accent-tint);
+    border-radius: 4px;
+    padding: 6px 8px;
+}
+
 /* "Bulk actions on current members" (bulkactions.phtml) - same card treatment (radius, border,
    spacing scale) as the conditions card above instead of Magento's default two-column field grid,
    so it reads as part of the same page rather than a bolted-on afterthought below it. */

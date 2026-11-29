@@ -563,6 +563,44 @@ class SegmentMemberResolverTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testGroupNestedTwoLevelsDeepIsResolvedWithEachLevelsOwnLogic(): void
+    {
+        // Set-level (SetGroupCombineStrategy) counterpart of GroupWalkerTest's own
+        // testSetGroupNestedTwoLevelsDeepUsesEachLevelsOwnLogic() - proves the resolver, not just
+        // the walker in isolation, handles a group inside a group when building the actual member
+        // set for a saved segment. Top level AND: tag=vip AND (group, AND: (group, OR:
+        // score_at_least OR high_score)).
+        $this->stubSegment(1, [
+            ['type' => 'tag', 'params' => ['tag' => 'vip']],
+            [
+                'type' => 'group',
+                'params' => [
+                    'logic' => 'all',
+                    'conditions' => [
+                        [
+                            'type' => 'group',
+                            'params' => [
+                                'logic' => 'any',
+                                'conditions' => [
+                                    ['type' => 'score_at_least', 'params' => ['threshold' => '999']],
+                                    ['type' => 'high_score', 'params' => ['threshold' => '1']],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        $this->primeFactory();
+
+        $this->stubTagCondition([2, 3]);
+        $this->stubCondition('score_at_least', []);
+        $this->stubCondition('high_score', [2]);
+
+        self::assertSame([2], array_values($this->resolver->getMatchingCustomerIds(1)));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testEmptyNestedGroupResolvesToNobody(): void
     {
         $this->stubSegmentConditionLogic('any');

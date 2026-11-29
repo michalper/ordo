@@ -133,9 +133,10 @@ define([
 
     /**
      * The outer conditions list's own Type <select> already has every ConditionTypeWithGroup
-     * option, correctly translated - cloned here (minus "group" itself, since a group's own
-     * conditions can't themselves be groups - one level of nesting only) instead of hard-coding
-     * type/label pairs a second time in JS where they could drift out of sync.
+     * option, correctly translated - cloned here (including "group" itself now, so a nested row
+     * can open its own further-nested group - see buildGroupPanel() and readRows()'s 'group'
+     * branch for the recursive render/read side) instead of hard-coding type/label pairs a second
+     * time in JS where they could drift out of sync.
      *
      * @return {Array} [{value, label}]
      */
@@ -146,7 +147,7 @@ define([
         $anySelect.find('option').each(function () {
             var value = $(this).val();
 
-            if (value && value !== 'group') {
+            if (value) {
                 options.push({value: value, label: $(this).text()});
             }
         });
@@ -155,14 +156,94 @@ define([
     }
 
     /**
+     * Renders a nested "group" row's own AND/OR selector + rows panel inside $container (that
+     * row's own .ordo-group-value) - the recursive counterpart to buildInlinePanel() for the
+     * outermost, real-dynamicRows-backed group. There is no hidden textarea to write into at this
+     * depth (a nested group row isn't backed by any Magento_Ui field at all), so every row/logic
+     * change here calls the passed-down `sync` directly instead - always the SAME function the
+     * outermost buildInlinePanel() built, threaded unchanged through every level of recursion, so
+     * a change at any depth ends up recomputing and writing the one real group_conditions_json
+     * textarea. readRows()'s own 'group' branch is the read-side counterpart that walks this same
+     * markup back into {group_logic, group_conditions_json} - the shapes must stay in sync, same
+     * as Model\Segment\SegmentSaveProcessor::buildGroupConditions() /
+     * Model\Segment\DataProvider::loadGroupRow() on the PHP side.
+     *
+     * @param {jQuery} $container the row's own .ordo-group-value wrapper
+     * @param {Object} existingCondition {group_logic, group_conditions_json}, or {} for a
+     *     freshly-switched-to-group row with nothing saved yet
+     * @param {Function} [sync] always the outermost buildInlinePanel()'s own sync; defaults to a
+     *     no-op only so a direct renderValueField()/buildGroupPanel() unit test can exercise this
+     *     without providing one
+     */
+    function buildGroupPanel($container, existingCondition, sync) {
+        var logic = (existingCondition.group_logic || 'all') === 'any' ? 'any' : 'all',
+            existing,
+            typeOptions = readTypeOptions(),
+            $panel = $('<div class="ordo-group-nested-panel"></div>'),
+            $logicRow = $('<div class="ordo-group-nested-logic-row"></div>'),
+            $logicSelect = $(
+                '<select class="admin__control-select ordo-group-nested-logic">'
+                + '<option value="all">Match ALL</option>'
+                + '<option value="any">Match ANY</option>'
+                + '</select>'
+            ),
+            $rows = $('<div class="ordo-group-rows"></div>'),
+            $addButton = $('<button type="button" class="ordo-group-inline-add">+ Add Condition</button>');
+
+        sync = sync || function () {};
+
+        try {
+            existing = JSON.parse(existingCondition.group_conditions_json || '[]');
+        } catch (e) {
+            existing = [];
+        }
+        if (!Array.isArray(existing)) {
+            existing = [];
+        }
+
+        $logicSelect.val(logic).on('change', function (e) {
+            // Without this, a change here bubbles up into an ANCESTOR row's own $valueWrap
+            // (see the identical reasoning on appendInlineRow()'s own bindings below) - every
+            // ancestor level up to the outermost real $jsonField is bound to the exact same
+            // `sync`, so letting the event keep bubbling calls it once per level instead of
+            // once total (caught by a real CI run: 2 calls expected 1, for just one level of
+            // nesting - deeper nesting would multiply further).
+            e.stopPropagation();
+            sync();
+        });
+        $('<label></label>').text('Group matches').appendTo($logicRow);
+        $logicRow.append($logicSelect);
+
+        existing.forEach(function (nestedCondition) {
+            appendInlineRow($rows, typeOptions, nestedCondition, sync);
+        });
+
+        $addButton.on('click', function () {
+            appendInlineRow($rows, typeOptions, {type: typeOptions[0].value, params: {}}, sync);
+            sync();
+        });
+
+        $panel.append($logicRow).append($rows).append($addButton);
+        $container.append($panel);
+    }
+
+    /**
      * @param {jQuery} $valueWrap
      * @param {String} type
-     * @param {Object} existingParams
+     * @param {Object} existingParams a leaf condition's flat params object, OR - for type
+     *     'group' only - the whole {group_logic, group_conditions_json} condition, since a
+     *     group's own data doesn't live under a "params" key at all (see buildGroupPanel())
+     * @param {Function} [sync] only read for type 'group' (threaded into buildGroupPanel())
      */
-    function renderValueField($valueWrap, type, existingParams) {
+    function renderValueField($valueWrap, type, existingParams, sync) {
         var field = VALUE_FIELD_BY_TYPE[type];
 
         $valueWrap.empty();
+
+        if (type === 'group') {
+            buildGroupPanel($valueWrap, existingParams || {}, sync);
+            return;
+        }
 
         if (field?.select) {
             var $select = $('<select class="admin__control-select ordo-group-value-select"></select>'),
@@ -257,31 +338,68 @@ define([
             sync();
         });
 
-        $typeSelect.on('change', function () {
-            renderValueField($valueWrap, $typeSelect.val(), {});
+        $typeSelect.on('change', function (e) {
+            // stopPropagation() for the same reason buildGroupPanel()'s own logic-select
+            // handler needs it: this row's $typeSelect is a sibling of $valueWrap, not inside
+            // it, but a CHANGE on it still bubbles up through $rows/$panel into an ANCESTOR
+            // row's own $valueWrap once this row is itself nested inside a group - every level
+            // up to the outermost real $jsonField binds the same `sync`, so an un-stopped event
+            // calls it once per level instead of once total.
+            e.stopPropagation();
+            renderValueField($valueWrap, $typeSelect.val(), {}, sync);
             sync();
         });
 
-        $valueWrap.on('change input', sync);
+        $valueWrap.on('change input', function (e) {
+            e.stopPropagation();
+            sync();
+        });
 
         $row.append($typeSelect).append($valueWrap).append($delete);
         $rows.append($row);
 
-        renderValueField($valueWrap, condition.type, condition.params || {});
+        renderValueField(
+            $valueWrap,
+            condition.type,
+            condition.type === 'group' ? condition : (condition.params || {}),
+            sync
+        );
     }
 
     /**
+     * Recurses on a 'group' row's own nested rows panel (see buildGroupPanel()) so an arbitrarily
+     * deep tree round-trips correctly, not just its top level. `.children()`, not `.find()`, is
+     * used throughout precisely so that scoping stays to each row's own immediate markup instead
+     * of also matching a nested group's own rows/type-select/value-wrap several levels down -
+     * every row/select/wrap here is always a direct child of its own container by construction
+     * (appendInlineRow()/buildGroupPanel() only ever .append() them there), so this is exact, not
+     * an approximation.
+     *
      * @param {jQuery} $rows
-     * @return {Array} [{type, params}]
+     * @return {Array} [{type, params}] or [{type: 'group', group_logic, group_conditions_json}]
      */
     function readRows($rows) {
         var conditions = [];
 
-        $rows.find('.ordo-group-row').each(function () {
+        $rows.children('.ordo-group-row').each(function () {
             var $row = $(this),
-                type = $row.find('.ordo-group-type-select').val(),
-                $valueWrap = $row.find('.ordo-group-value'),
-                valueKey = $valueWrap.data('valueKey'),
+                type = $row.children('.ordo-group-type-select').val(),
+                $valueWrap = $row.children('.ordo-group-value');
+
+            if (type === 'group') {
+                var $panel = $valueWrap.children('.ordo-group-nested-panel'),
+                    $logicSelect = $panel.children('.ordo-group-nested-logic-row').children('.ordo-group-nested-logic'),
+                    $nestedRows = $panel.children('.ordo-group-rows');
+
+                conditions.push({
+                    type: 'group',
+                    group_logic: $logicSelect.val() === 'any' ? 'any' : 'all',
+                    group_conditions_json: JSON.stringify(readRows($nestedRows))
+                });
+                return;
+            }
+
+            var valueKey = $valueWrap.data('valueKey'),
                 params = {};
 
             if (valueKey) {
@@ -471,6 +589,7 @@ define([
         appendInlineRow: appendInlineRow,
         readRows: readRows,
         buildInlinePanel: buildInlinePanel,
+        buildGroupPanel: buildGroupPanel,
         refreshGroupRows: refreshGroupRows
     };
 });
