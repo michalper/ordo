@@ -30,18 +30,23 @@ name: Auto-release
 # steps are themselves idempotent (re-running a successful ordo-site PR+merge would just fail
 # harmlessly on a duplicate branch name - safe to retry).
 #
-# Second known limitation, found cutting 1.15.0: update-site's own "has_bullets" check can be a
-# false negative, not just the HTTP-failure case above - the Claude API call itself returned 200
-# with the CHANGELOG section verbatim as input (two clearly user-visible new storefront widgets),
-# but `.content[0].text` came back empty, so the job concluded "nothing user-visible" and exited 0
-# (a genuine success, not a failure - the "re-run failed jobs" recovery above doesn't even apply).
-# A manual re-run of the same job reproduced the exact same empty-bullets outcome a second time.
-# Root cause not confirmed (the raw /tmp/claude-response.json is gone by the time this is
-# noticed), but the prompt's own "if truly nothing in the section is user-visible, output nothing
-# at all" instruction is the most likely culprit - skip-on-doubt phrasing failing closed on an
-# input that actually did warrant bullets. Recovery used both times so far: draft the
-# plain-language bullets by hand, in the same voice, and open the ordo-site PR manually (see that
-# repo's own #3 and #4).
+# Second known limitation, found cutting 1.15.0, root cause confirmed and fixed cutting 1.18.0:
+# update-site's own "has_bullets" check was a false negative, not just the HTTP-failure case
+# above - the Claude API call itself returned 200 with the CHANGELOG section verbatim as input
+# (clearly user-visible changes), but `.content[0].text` came back empty, so the job concluded
+# "nothing user-visible" and exited 0 (a genuine success, not a failure - the "re-run failed
+# jobs" recovery above doesn't even apply). Root cause: `claude-sonnet-5` runs adaptive thinking
+# by default even when the request omits `thinking` entirely (unlike Opus 4.7/4.8, where omitting
+# it meant no thinking) - see the claude-api skill's thinking-config table. So `content[0]` was a
+# `thinking` block (no `.text` field, and an empty `.thinking` string since `display` also
+# defaults to "omitted"), not the actual bullets, which were sitting in a later content block the
+# `.content[0]` index never looked at. Fixed by sending `thinking: {type: "disabled"}` (accepted
+# on this model) and by extracting every `type: "text"` block instead of blindly indexing
+# `content[0]`, so a future content-block reordering degrades gracefully instead of silently
+# empty. This silently ate the 1.17.0 and 1.18.0 ordo-site updates before being caught - recovered
+# by hand both times (draft the plain-language bullets, same voice, open the ordo-site PR
+# manually - see that repo's own #3 and #4 for the format, and its changelog PRs for 1.17.0/
+# 1.18.0 for this recovery).
 #
 # Third known limitation, found cutting 1.16.0: a genuine failure, not a false negative this
 # time - the Claude-drafted bullets were correct and the changelog.html commit/push to
@@ -310,8 +315,11 @@ jobs:
           PROMPT_EOF
           )"
 
+          # thinking explicitly disabled - this is a plain rewrite task with no need for it, and
+          # claude-sonnet-5 runs adaptive thinking by default if the field is omitted, which
+          # pushes a `thinking` content block (no `.text` field) in ahead of the real text block.
           http_code="$(jq -n --arg sys "$system_prompt" --arg user "$CHANGELOG_SECTION" \
-            '{model: "claude-sonnet-5", max_tokens: 1024, system: $sys, messages: [{role: "user", content: $user}]}' | \
+            '{model: "claude-sonnet-5", max_tokens: 1024, system: $sys, thinking: {type: "disabled"}, messages: [{role: "user", content: $user}]}' | \
             curl -sS -o /tmp/claude-response.json -w '%{http_code}' \
               https://api.anthropic.com/v1/messages \
               -H "authorization: Bearer $ANTHROPIC_ACCESS_TOKEN" \
@@ -326,10 +334,15 @@ jobs:
             exit 0
           fi
 
-          bullets="$(jq -r '.content[0].text // empty' /tmp/claude-response.json)"
+          # Join every "text" content block rather than indexing content[0] - don't assume
+          # position/shape of the content array (see this job's own "Second known limitation"
+          # comment at the top of this file for what indexing [0] blindly already broke once).
+          bullets="$(jq -r '[.content[]? | select(.type == "text") | .text] | join("\n") // empty' /tmp/claude-response.json)"
 
           if [[ -z "$bullets" ]]; then
             echo "Claude returned no bullets - nothing user-visible to add. Not touching ordo-site." >&2
+            echo "Raw response for debugging:" >&2
+            cat /tmp/claude-response.json >&2
             echo "has_bullets=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
