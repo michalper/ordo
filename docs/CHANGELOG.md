@@ -9,6 +9,26 @@ no manual step needed here anymore.
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-11-29
+
+### Added
+
+- Segment condition groups can now nest to arbitrary depth, not just one level - `GroupWalker`/
+  `ConditionGroupEvaluator` already supported it, so this lifts a UI/save-path-only restriction.
+  See `docs/adr/0095-arbitrarily-deep-condition-groups.md`.
+- `ordoMySegments` GraphQL query - lets a headless/PWA storefront read which segments the logged-in
+  customer currently matches, the way `ordoOffers`/`ordoCreditLimit` already expose offer/credit-limit
+  state. New opt-in "Customer-facing" flag on segments controls what's exposed. See
+  `docs/adr/0096-graphql-my-segments.md`.
+
+### Changed
+
+- Saving a campaign with an `send_sms`/`send_whatsapp`/`send_push` action whose channel isn't fully
+  configured now shows a non-blocking admin warning naming the unconfigured channel(s), instead of
+  silently no-opping forever at dispatch time.
+- The Setup Guide now has a real admin menu entry, reachable even after its dashboard banner hides
+  itself once setup is complete.
+
 ## [1.17.0] - 2026-11-28
 
 A sixth brainstorm pass against current cart-recovery and zero-party-data preference-center

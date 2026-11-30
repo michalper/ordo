@@ -119,9 +119,9 @@ access to that data.
   tags, with an optional bridge mirroring tracked events into a store's existing Google Tag Manager `dataLayer`,
   an exit-intent trigger for last-chance popups, and an on-site search trigger/condition for a query that returned
   no results.
-- GraphQL storefront API — tracking, My Offers, credit-limit status, price-watch and Web Push subscriptions, for a
-  headless/PWA Studio storefront with no server-rendered Magento page. Thin wrappers over the same service classes
-  the REST routes already call, so no logic is duplicated between the two.
+- GraphQL storefront API — tracking, My Offers, My Segments, credit-limit status, price-watch and Web Push
+  subscriptions, for a headless/PWA Studio storefront with no server-rendered Magento page. Thin wrappers over the
+  same service classes the REST routes already call, so no logic is duplicated between the two.
 - Admin UI — dashboard, campaign builder (editable [Drawflow](https://github.com/jerosoler/Drawflow) trigger(s) →
   conditions → actions canvas, multiple triggers per campaign), campaign calendar (trigger/action timing across all
   campaigns), free gift offer builder, reorder-cycles diagnostic grid.
