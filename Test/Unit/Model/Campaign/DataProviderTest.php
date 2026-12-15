@@ -241,7 +241,8 @@ class DataProviderTest extends TestCase
         $collection->method('getItems')->willReturn([$campaign]);
 
         $triggerRow = $this->createStub(\Ordo\Automation\Model\CampaignTrigger::class);
-        $triggerRow->method('getTriggerEvent')->willReturn('order_placed');
+        $triggerRow->method('getTriggerEvent')->willReturn('customer_inactive');
+        $triggerRow->method('getParamsJson')->willReturn('{"days":"30"}');
         $triggerCollection = $this->createStub(TriggerCollection::class);
         $triggerCollection->method('addCampaignFilter');
         $triggerCollection->method('getIterator')->willReturn(new \ArrayIterator([$triggerRow]));
@@ -255,7 +256,12 @@ class DataProviderTest extends TestCase
         $provider = $this->makeProvider($collection);
         $data = $provider->getData();
 
-        self::assertSame(['trigger_event' => 'order_placed'], $data[1]['triggers']['triggers'][0]);
+        // params_json too: the plain "Save Campaign" posts these rows back as they are, and
+        // without it the trigger's own settings were saved as {}.
+        self::assertSame(
+            ['trigger_event' => 'customer_inactive', 'params_json' => '{"days":"30"}'],
+            $data[1]['triggers']['triggers'][0]
+        );
     }
 
     public function testGetDataAppliesPersistedDataAndClearsIt(): void

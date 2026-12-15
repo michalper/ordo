@@ -180,6 +180,14 @@
                         </select>
                     </formElements>
                 </field>
+                <!-- Carries the trigger's saved settings through a plain "Save Campaign" (see
+                     DataProvider::loadTriggerRows()); the Flow canvas posts them as fields. -->
+                <field name="params_json" formElement="input" sortOrder="20">
+                    <settings>
+                        <dataType>text</dataType>
+                        <visible>false</visible>
+                    </settings>
+                </field>
             </container>
         </dynamicRows>
     </fieldset>
