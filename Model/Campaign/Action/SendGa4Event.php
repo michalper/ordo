@@ -49,13 +49,18 @@ class SendGa4Event implements ActionInterface
 
     public function execute(array &$context, array $params): void
     {
-        if (!$this->config->isGa4Enabled()) {
+        // Settings are read for the order's own store view - this runs in the queue consumer/cron,
+        // where the ambient scope is the default store.
+        $order = $this->orderContextResolver->resolveOrder($context);
+        $storeId = $order instanceof OrderInterface && $order->getStoreId() !== null ? (int) $order->getStoreId() : null;
+
+        if (!$this->config->isGa4Enabled($storeId)) {
             $this->logger->debug('Ordo_Automation: send_ga4_event action skipped, GA4 reporting is disabled.');
             return;
         }
 
-        $measurementId = $this->config->getGa4MeasurementId();
-        $apiSecret = $this->config->getGa4ApiSecret();
+        $measurementId = $this->config->getGa4MeasurementId($storeId);
+        $apiSecret = $this->config->getGa4ApiSecret($storeId);
         if ($measurementId === '' || $apiSecret === '') {
             $this->logger->error(
                 'Ordo_Automation: send_ga4_event action skipped, GA4 Measurement ID/API Secret is not configured.'
@@ -63,7 +68,6 @@ class SendGa4Event implements ActionInterface
             return;
         }
 
-        $order = $this->orderContextResolver->resolveOrder($context);
         if (!$order instanceof OrderInterface) {
             $this->logger->error(
                 'Ordo_Automation: send_ga4_event action skipped, context has no loadable order_id.'

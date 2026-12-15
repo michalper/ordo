@@ -1,0 +1,1 @@
+- The GA4, Meta and webhook campaign actions now use the settings of the order's (or customer's) own store view, not only the main setting.

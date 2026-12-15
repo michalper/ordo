@@ -97,6 +97,24 @@ class SendMetaConversionEventTest extends TestCase
         );
     }
 
+    /**
+     * Settings are read for the order's own store view, not the default store - the action runs
+     * in the queue consumer/cron.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testReadsTheSettingsOfTheOrdersStoreView(): void
+    {
+        $order = $this->createStub(OrderInterface::class);
+        $order->method('getStoreId')->willReturn(3);
+        $this->orderRepository->method('get')->willReturn($order);
+        $this->config = $this->createMock(Config::class);
+        $this->config->expects(self::once())->method('isMetaCapiEnabled')->with(3)->willReturn(false);
+        $this->jsonApiClient->expects(self::never())->method('postJson');
+
+        $context = ['order_id' => 55, 'customer_id' => 7];
+        $this->makeAction()->execute($context, []);
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testSendsPurchaseEventWithHashedEmailAndOrderData(): void
     {

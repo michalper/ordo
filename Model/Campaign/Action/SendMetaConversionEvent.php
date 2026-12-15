@@ -54,15 +54,20 @@ class SendMetaConversionEvent implements ActionInterface
 
     public function execute(array &$context, array $params): void
     {
-        if (!$this->config->isMetaCapiEnabled()) {
+        // Settings are read for the order's own store view - this runs in the queue consumer/cron,
+        // where the ambient scope is the default store.
+        $order = $this->orderContextResolver->resolveOrder($context);
+        $storeId = $order instanceof OrderInterface && $order->getStoreId() !== null ? (int) $order->getStoreId() : null;
+
+        if (!$this->config->isMetaCapiEnabled($storeId)) {
             $this->logger->debug(
                 'Ordo_Automation: send_meta_conversion_event action skipped, Meta CAPI reporting is disabled.'
             );
             return;
         }
 
-        $pixelId = $this->config->getMetaCapiPixelId();
-        $accessToken = $this->config->getMetaCapiAccessToken();
+        $pixelId = $this->config->getMetaCapiPixelId($storeId);
+        $accessToken = $this->config->getMetaCapiAccessToken($storeId);
         if ($pixelId === '' || $accessToken === '') {
             $this->logger->error(
                 'Ordo_Automation: send_meta_conversion_event action skipped, Pixel ID/Access Token is not'
@@ -71,7 +76,6 @@ class SendMetaConversionEvent implements ActionInterface
             return;
         }
 
-        $order = $this->orderContextResolver->resolveOrder($context);
         if (!$order instanceof OrderInterface) {
             $this->logger->error(
                 'Ordo_Automation: send_meta_conversion_event action skipped, context has no loadable order_id.'

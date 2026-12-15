@@ -3,7 +3,14 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Model\Campaign\Action;
 
+use Magento\Customer\Api\CustomerRepositoryInterface;
+use Magento\Customer\Api\Data\CustomerInterface;
+use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Sales\Api\Data\OrderInterface;
+use Magento\Sales\Api\OrderRepositoryInterface;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Campaign\Action\OrderContextResolver;
+use Ordo\Automation\Model\CustomerStoreResolver;
 use Ordo\Automation\Model\Campaign\Action\OutboundConversionApiSender;
 use Ordo\Automation\Model\Campaign\Action\SendRetrier;
 use Ordo\Automation\Model\Campaign\Action\SendWebhook;
@@ -27,9 +34,13 @@ class SendWebhookTest extends TestCase
     private LoggerInterface $logger;
     private OutboundConversionApiSender $sender;
     private PushEndpointValidator $endpointValidator;
+    private OrderRepositoryInterface $orderRepository;
+    private CustomerRepositoryInterface $customerRepository;
 
     protected function setUp(): void
     {
+        $this->orderRepository = $this->createStub(OrderRepositoryInterface::class);
+        $this->customerRepository = $this->createStub(CustomerRepositoryInterface::class);
         $this->config = $this->createMock(Config::class);
         $this->config->method('isWebhookEnabled')->willReturn(true);
         $this->config->method('getWebhookOutboundUrl')->willReturn('https://erp.example.com/inbound');
@@ -69,8 +80,63 @@ class SendWebhookTest extends TestCase
             $this->signatureValidator,
             $this->sender,
             $this->endpointValidator,
-            $this->logger
+            $this->logger,
+            new OrderContextResolver($this->orderRepository),
+            $this->customerRepository,
+            new CustomerStoreResolver()
         );
+    }
+
+    private function configDisabledFor(int $storeId): Config
+    {
+        $config = $this->createMock(Config::class);
+        $config->expects(self::once())->method('isWebhookEnabled')->with($storeId)->willReturn(false);
+
+        return $config;
+    }
+
+    /**
+     * Settings are read for the order's store view when the context has an order - the action
+     * runs in the queue consumer/cron, where the ambient scope is the default store.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testReadsTheSettingsOfTheOrdersStoreView(): void
+    {
+        $order = $this->createStub(OrderInterface::class);
+        $order->method('getStoreId')->willReturn(3);
+        $this->orderRepository = $this->createStub(OrderRepositoryInterface::class);
+        $this->orderRepository->method('get')->willReturn($order);
+        $this->config = $this->configDisabledFor(3);
+        $this->jsonApiClient->expects(self::never())->method('postJson');
+
+        $context = ['order_id' => 55, 'customer_id' => 7];
+        $this->makeAction()->execute($context, []);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testReadsTheSettingsOfTheCustomersStoreViewWhenThereIsNoOrder(): void
+    {
+        $customer = $this->createStub(CustomerInterface::class);
+        $customer->method('getStoreId')->willReturn(4);
+        $this->customerRepository = $this->createStub(CustomerRepositoryInterface::class);
+        $this->customerRepository->method('getById')->willReturn($customer);
+        $this->config = $this->configDisabledFor(4);
+        $this->jsonApiClient->expects(self::never())->method('postJson');
+
+        $context = ['customer_id' => 7];
+        $this->makeAction()->execute($context, []);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testFallsBackToTheMainSettingWhenTheCustomerCannotBeLoaded(): void
+    {
+        $this->customerRepository = $this->createStub(CustomerRepositoryInterface::class);
+        $this->customerRepository->method('getById')->willThrowException(new NoSuchEntityException());
+        $this->config = $this->createMock(Config::class);
+        $this->config->expects(self::once())->method('isWebhookEnabled')->with(null)->willReturn(false);
+
+        $context = ['customer_id' => 7];
+        $this->makeAction()->execute($context, []);
     }
 
     #[AllowMockObjectsWithoutExpectations]
