@@ -71,7 +71,7 @@ class SegmentMatcherTest extends TestCase
     private function makeConditionRow(string $type, array $params): SegmentCondition
     {
         $row = $this->createMock(SegmentCondition::class);
-        $row->method('getData')->willReturnMap([['type', $type]]);
+        $row->method('getType')->willReturn($type);
         $row->method('getParams')->willReturn($params);
 
         return $row;
@@ -80,8 +80,11 @@ class SegmentMatcherTest extends TestCase
     #[AllowMockObjectsWithoutExpectations]
     public function testNotInSegmentWhenSegmentHasNoConditions(): void
     {
-        $this->collection->method('getSize')->willReturn(0);
-        $this->collection->expects(self::never())->method('getIterator');
+        $this->collection->method('getIterator')->willReturn(new \ArrayIterator([]));
+        // An empty segment is decided from the loaded rows alone - no COUNT query, and the
+        // segment row itself is never loaded.
+        $this->collection->expects(self::never())->method('getSize');
+        $this->segmentResource->expects(self::never())->method('load');
 
         self::assertFalse($this->matcher->isCustomerInSegment(3, 42));
     }
@@ -90,7 +93,6 @@ class SegmentMatcherTest extends TestCase
     public function testInSegmentWhenAllConditionsAreSatisfied(): void
     {
         $row = $this->makeConditionRow('tag', ['tag' => 'vip']);
-        $this->collection->method('getSize')->willReturn(1);
         $this->collection->method('getIterator')->willReturn(new \ArrayIterator([$row]));
 
         $condition = $this->createMock(ConditionInterface::class);
@@ -107,7 +109,6 @@ class SegmentMatcherTest extends TestCase
     public function testNotInSegmentWhenAnyConditionFails(): void
     {
         $row = $this->makeConditionRow('tag', ['tag' => 'vip']);
-        $this->collection->method('getSize')->willReturn(1);
         $this->collection->method('getIterator')->willReturn(new \ArrayIterator([$row]));
 
         $condition = $this->createMock(ConditionInterface::class);
@@ -121,7 +122,6 @@ class SegmentMatcherTest extends TestCase
     public function testFailsClosedOnUnknownConditionType(): void
     {
         $row = $this->makeConditionRow('this_type_does_not_exist', []);
-        $this->collection->method('getSize')->willReturn(1);
         $this->collection->method('getIterator')->willReturn(new \ArrayIterator([$row]));
 
         $this->conditionPool->method('get')->willReturn(null);
@@ -137,7 +137,6 @@ class SegmentMatcherTest extends TestCase
         // in_segment condition points back at a segment already in the call chain (segment 3
         // referencing itself, directly or via a longer cycle) — must short-circuit before even
         // querying its conditions, not recurse until the stack overflows.
-        $this->collection->expects(self::never())->method('getSize');
         $this->collection->expects(self::never())->method('getIterator');
 
         self::assertFalse($this->matcher->isCustomerInSegment(3, 42, [3]));
@@ -150,7 +149,6 @@ class SegmentMatcherTest extends TestCase
 
         $satisfiedRow = $this->makeConditionRow('tag', ['tag' => 'vip']);
         $unsatisfiedRow = $this->makeConditionRow('score_at_least', ['threshold' => 100]);
-        $this->collection->method('getSize')->willReturn(2);
         $this->collection->method('getIterator')->willReturn(new \ArrayIterator([$unsatisfiedRow, $satisfiedRow]));
 
         $failing = $this->createStub(ConditionInterface::class);
@@ -171,7 +169,6 @@ class SegmentMatcherTest extends TestCase
         $this->stubSegmentConditionLogic('any');
 
         $row = $this->makeConditionRow('tag', ['tag' => 'vip']);
-        $this->collection->method('getSize')->willReturn(1);
         $this->collection->method('getIterator')->willReturn(new \ArrayIterator([$row]));
 
         $condition = $this->createStub(ConditionInterface::class);
@@ -196,7 +193,6 @@ class SegmentMatcherTest extends TestCase
                 ['type' => 'score_at_least', 'params' => ['threshold' => 1]],
             ],
         ]);
-        $this->collection->method('getSize')->willReturn(2);
         $this->collection->method('getIterator')->willReturn(new \ArrayIterator([$tagRow, $groupRow]));
 
         $tagCondition = $this->createStub(ConditionInterface::class);
@@ -228,7 +224,6 @@ class SegmentMatcherTest extends TestCase
                 ['type' => 'score_at_least', 'params' => ['threshold' => 999]],
             ],
         ]);
-        $this->collection->method('getSize')->willReturn(2);
         $this->collection->method('getIterator')->willReturn(new \ArrayIterator([$tagRow, $groupRow]));
 
         $tagCondition = $this->createStub(ConditionInterface::class);
@@ -250,7 +245,6 @@ class SegmentMatcherTest extends TestCase
         $this->stubSegmentConditionLogic('any');
 
         $groupRow = $this->makeConditionRow('group', ['logic' => 'all', 'conditions' => []]);
-        $this->collection->method('getSize')->willReturn(1);
         $this->collection->method('getIterator')->willReturn(new \ArrayIterator([$groupRow]));
 
         self::assertFalse($this->matcher->isCustomerInSegment(3, 42));
@@ -268,7 +262,6 @@ class SegmentMatcherTest extends TestCase
             'logic' => 'any',
             'conditions' => ['not-an-array', ['type' => 42]],
         ]);
-        $this->collection->method('getSize')->willReturn(1);
         $this->collection->method('getIterator')->willReturn(new \ArrayIterator([$groupRow]));
 
         self::assertFalse($this->matcher->isCustomerInSegment(3, 42));
@@ -283,7 +276,6 @@ class SegmentMatcherTest extends TestCase
             'logic' => 'all',
             'conditions' => [['type' => 'score_at_least', 'params' => 'not-an-array']],
         ]);
-        $this->collection->method('getSize')->willReturn(1);
         $this->collection->method('getIterator')->willReturn(new \ArrayIterator([$groupRow]));
 
         $scoreCondition = $this->createMock(ConditionInterface::class);

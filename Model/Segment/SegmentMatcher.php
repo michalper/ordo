@@ -6,6 +6,7 @@ namespace Ordo\Automation\Model\Segment;
 use Ordo\Automation\Model\Condition\ConditionGroupEvaluator;
 use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
 use Ordo\Automation\Model\ResourceModel\Segment\Condition\CollectionFactory as SegmentConditionCollectionFactory;
+use Ordo\Automation\Model\SegmentCondition;
 use Ordo\Automation\Model\SegmentFactory;
 
 /**
@@ -59,7 +60,19 @@ class SegmentMatcher
         $conditions = $this->segmentConditionCollectionFactory->create();
         $conditions->addSegmentFilter($segmentId);
 
-        if ($conditions->getSize() === 0) {
+        // Build the specs straight from the loaded rows and test emptiness on them - a
+        // getSize() check up front would run its own COUNT query on top of the SELECT the loop
+        // runs anyway, on every in_segment/not_in_segment evaluation (nested segments included).
+        $specs = [];
+        /** @var SegmentCondition $conditionRow */
+        foreach ($conditions as $conditionRow) {
+            $specs[] = [
+                'type' => $conditionRow->getType(),
+                'params' => $conditionRow->getParams(),
+            ];
+        }
+
+        if ($specs === []) {
             return false;
         }
 
@@ -67,14 +80,6 @@ class SegmentMatcher
 
         $segment = $this->segmentFactory->create();
         $this->segmentResource->load($segment, $segmentId);
-
-        $specs = [];
-        foreach ($conditions as $conditionRow) {
-            $specs[] = [
-                'type' => (string) $conditionRow->getData('type'),
-                'params' => $conditionRow->getParams(),
-            ];
-        }
 
         return $this->conditionGroupEvaluator->evaluate(
             $specs,
