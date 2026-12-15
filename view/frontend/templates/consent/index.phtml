@@ -11,6 +11,13 @@ $channelLabels = [
     \Ordo\Automation\Model\ConsentChannel::WhatsApp->value => __('WhatsApp'),
     \Ordo\Automation\Model\ConsentChannel::Rcs->value => __('RCS'),
 ];
+$setChannelUrl = $escaper->escapeUrl($block->getUrl('ordo/consent/setchannel'));
+$setTopicUrl = $escaper->escapeUrl($block->getUrl('ordo/consent/settopic'));
+$promotionalTopic = $escaper->escapeHtmlAttr(\Ordo\Automation\Model\ConsentTopic::Promotional->value);
+$accountUpdatesTopic = $escaper->escapeHtmlAttr(\Ordo\Automation\Model\ConsentTopic::AccountUpdates->value);
+$adsChannel = $escaper->escapeHtmlAttr(\Ordo\Automation\Model\ConsentChannel::Ads->value);
+$primaryButtonClass = 'action lg:rounded lg:bg-gray-800 lg:px-3 lg:py-1 lg:text-white';
+$topicButtonClass = 'action lg:rounded lg:border lg:px-3 lg:py-1';
 ?>
 <!--
     Same Luma-classes-plus-inert-Tailwind-utility-classes dual styling as offer/index.phtml -
@@ -59,17 +66,19 @@ $channelLabels = [
                     $channel,
                     \Ordo\Automation\Model\ConsentTopic::AccountUpdates
                 );
+                $channelCode = $escaper->escapeHtmlAttr($channel->value);
+                $topicDisabled = $channelConsented ? '' : 'disabled';
                 ?>
                 <tr>
                     <td data-th="<?= $escaper->escapeHtmlAttr(__('Channel')) ?>" class="lg:border-b lg:p-2">
                         <?= $escaper->escapeHtml((string) ($channelLabels[$channel->value] ?? $channel->value)) ?>
                     </td>
                     <td data-th="<?= $escaper->escapeHtmlAttr(__('Status')) ?>" class="lg:border-b lg:p-2">
-                        <form method="post" action="<?= $escaper->escapeUrl($block->getUrl('ordo/consent/setchannel')) ?>">
+                        <form method="post" action="<?= /* @noEscape */ $setChannelUrl ?>">
                             <?= $block->getBlockHtml('formkey') ?>
-                            <input type="hidden" name="channel" value="<?= $escaper->escapeHtmlAttr($channel->value) ?>"/>
+                            <input type="hidden" name="channel" value="<?= /* @noEscape */ $channelCode ?>"/>
                             <input type="hidden" name="consented" value="<?= $channelConsented ? '0' : '1' ?>"/>
-                            <button type="submit" class="action lg:rounded lg:bg-gray-800 lg:px-3 lg:py-1 lg:text-white">
+                            <button type="submit" class="<?= /* @noEscape */ $primaryButtonClass ?>">
                                 <?= $channelConsented
                                     ? $escaper->escapeHtml(__('Subscribed - click to unsubscribe'))
                                     : $escaper->escapeHtml(__('Unsubscribed - click to subscribe')) ?>
@@ -77,12 +86,13 @@ $channelLabels = [
                         </form>
                     </td>
                     <td data-th="<?= $escaper->escapeHtmlAttr(__('Marketing')) ?>" class="lg:border-b lg:p-2">
-                        <form method="post" action="<?= $escaper->escapeUrl($block->getUrl('ordo/consent/settopic')) ?>">
+                        <form method="post" action="<?= /* @noEscape */ $setTopicUrl ?>">
                             <?= $block->getBlockHtml('formkey') ?>
-                            <input type="hidden" name="channel" value="<?= $escaper->escapeHtmlAttr($channel->value) ?>"/>
-                            <input type="hidden" name="topic" value="<?= \Ordo\Automation\Model\ConsentTopic::Promotional->value ?>"/>
+                            <input type="hidden" name="channel" value="<?= /* @noEscape */ $channelCode ?>"/>
+                            <input type="hidden" name="topic" value="<?= /* @noEscape */ $promotionalTopic ?>"/>
                             <input type="hidden" name="consented" value="<?= $promotionalConsented ? '0' : '1' ?>"/>
-                            <button type="submit" class="action lg:rounded lg:border lg:px-3 lg:py-1" <?= !$channelConsented ? 'disabled' : '' ?>>
+                            <button type="submit" class="<?= /* @noEscape */ $topicButtonClass ?>"
+                                <?= /* @noEscape */ $topicDisabled ?>>
                                 <?= $promotionalConsented
                                     ? $escaper->escapeHtml(__('On'))
                                     : $escaper->escapeHtml(__('Off')) ?>
@@ -90,12 +100,14 @@ $channelLabels = [
                         </form>
                     </td>
                     <td data-th="<?= $escaper->escapeHtmlAttr(__('Account updates')) ?>" class="lg:border-b lg:p-2">
-                        <form method="post" action="<?= $escaper->escapeUrl($block->getUrl('ordo/consent/settopic')) ?>">
+                        <form method="post" action="<?= /* @noEscape */ $setTopicUrl ?>">
                             <?= $block->getBlockHtml('formkey') ?>
-                            <input type="hidden" name="channel" value="<?= $escaper->escapeHtmlAttr($channel->value) ?>"/>
-                            <input type="hidden" name="topic" value="<?= \Ordo\Automation\Model\ConsentTopic::AccountUpdates->value ?>"/>
-                            <input type="hidden" name="consented" value="<?= $accountUpdatesConsented ? '0' : '1' ?>"/>
-                            <button type="submit" class="action lg:rounded lg:border lg:px-3 lg:py-1" <?= !$channelConsented ? 'disabled' : '' ?>>
+                            <input type="hidden" name="channel" value="<?= /* @noEscape */ $channelCode ?>"/>
+                            <input type="hidden" name="topic" value="<?= /* @noEscape */ $accountUpdatesTopic ?>"/>
+                            <input type="hidden" name="consented"
+                                   value="<?= $accountUpdatesConsented ? '0' : '1' ?>"/>
+                            <button type="submit" class="<?= /* @noEscape */ $topicButtonClass ?>"
+                                <?= /* @noEscape */ $topicDisabled ?>>
                                 <?= $accountUpdatesConsented
                                     ? $escaper->escapeHtml(__('On'))
                                     : $escaper->escapeHtml(__('Off')) ?>
@@ -108,12 +120,14 @@ $channelLabels = [
                     <td data-th="<?= $escaper->escapeHtmlAttr(__('Channel')) ?>" class="lg:border-b lg:p-2">
                         <?= $escaper->escapeHtml(__('Ad audience matching')) ?>
                     </td>
-                    <td colspan="3" data-th="<?= $escaper->escapeHtmlAttr(__('Status')) ?>" class="lg:border-b lg:p-2">
-                        <form method="post" action="<?= $escaper->escapeUrl($block->getUrl('ordo/consent/setchannel')) ?>">
+                    <td colspan="3" data-th="<?= $escaper->escapeHtmlAttr(__('Status')) ?>"
+                        class="lg:border-b lg:p-2">
+                        <form method="post" action="<?= /* @noEscape */ $setChannelUrl ?>">
                             <?= $block->getBlockHtml('formkey') ?>
-                            <input type="hidden" name="channel" value="<?= \Ordo\Automation\Model\ConsentChannel::Ads->value ?>"/>
-                            <input type="hidden" name="consented" value="<?= $viewModel->isAdsConsented() ? '0' : '1' ?>"/>
-                            <button type="submit" class="action lg:rounded lg:bg-gray-800 lg:px-3 lg:py-1 lg:text-white">
+                            <input type="hidden" name="channel" value="<?= /* @noEscape */ $adsChannel ?>"/>
+                            <input type="hidden" name="consented"
+                                   value="<?= $viewModel->isAdsConsented() ? '0' : '1' ?>"/>
+                            <button type="submit" class="<?= /* @noEscape */ $primaryButtonClass ?>">
                                 <?= $viewModel->isAdsConsented()
                                     ? $escaper->escapeHtml(__('Allowed - click to disallow'))
                                     : $escaper->escapeHtml(__('Disallowed - click to allow')) ?>

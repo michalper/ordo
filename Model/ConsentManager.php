@@ -138,7 +138,10 @@ class ConsentManager
         $collection->addCustomerFilter($customerId);
 
         $states = array_fill_keys(
-            array_map(static fn (ConsentChannel $channel): string => $channel->value, ConsentChannel::deliveryChannels()),
+            array_map(
+                static fn (ConsentChannel $channel): string => $channel->value,
+                ConsentChannel::deliveryChannels()
+            ),
             []
         );
         foreach ($collection as $topicConsent) {

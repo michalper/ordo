@@ -115,7 +115,8 @@ class LeadAssigner
         // is 0, the same first position the old $lastPosition === false branch produced.
         $connection->query(
             // phpcs:ignore Magento2.SQL.RawQuery.FoundRawSql
-            'INSERT IGNORE INTO ' . $connection->quoteIdentifier($table) . ' (rule_id, last_assigned_position) VALUES (?, ?)',
+            'INSERT IGNORE INTO ' . $connection->quoteIdentifier($table)
+                . ' (rule_id, last_assigned_position) VALUES (?, ?)',
             [$ruleId, $repCount - 1]
         );
 

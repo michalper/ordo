@@ -99,7 +99,9 @@ class CountryIn implements ConditionInterface, BulkResolvableConditionInterface
             [
                 'name' => 'countries',
                 'label' => (string) __('Countries (comma-separated ISO codes)'),
-                'notice' => (string) __('2-letter codes, e.g. US,PL,DE - matches the customer\'s default billing address.'),
+                'notice' => (string) __(
+                    '2-letter codes, e.g. US,PL,DE - matches the customer\'s default billing address.'
+                ),
             ],
         ];
     }

@@ -58,7 +58,7 @@ abstract class AbstractDispatchOrderSubEntityCampaigns implements ObserverInterf
             return;
         }
 
-        $this->campaignDispatchPublisher->publish($this->triggerEventCode(), array_merge([
+        $orderContext = [
             'customer_id' => (int) $order->getCustomerId(),
             // Same reasoning as AbstractDispatchOrderCampaigns's own order_total: the order's
             // base_grand_total, never the shipment/refund's own total - see each subclass's
@@ -66,6 +66,10 @@ abstract class AbstractDispatchOrderSubEntityCampaigns implements ObserverInterf
             'order_total' => (float) $order->getBaseGrandTotal(),
             'order_increment_id' => $order->getIncrementId(),
             'order_id' => (int) $order->getEntityId(),
-        ], $this->extraContext($subEntity)));
+        ];
+        $this->campaignDispatchPublisher->publish(
+            $this->triggerEventCode(),
+            array_merge($orderContext, $this->extraContext($subEntity))
+        );
     }
 }
