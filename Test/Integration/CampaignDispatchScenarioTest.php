@@ -338,6 +338,27 @@ class CampaignDispatchScenarioTest extends TestCase
         $this->deleteCustomer($generalId);
     }
 
+    public function testRemoveTagActionRemovesOnlyTheListedTags(): void
+    {
+        $customerId = $this->createCustomer();
+        $removedTag = 'cart-abandoner-' . uniqid('', true);
+        $keptTag = 'vip-' . uniqid('', true);
+        $this->tagManager->addTags($customerId, [$removedTag, $keptTag]);
+        $this->tagsToClean[] = ['customerId' => $customerId, 'tag' => $removedTag];
+        $this->tagsToClean[] = ['customerId' => $customerId, 'tag' => $keptTag];
+
+        $triggerEvent = 'test_remove_tag_' . uniqid('', true);
+        $campaignId = $this->createCampaign($triggerEvent);
+        $this->addAction($campaignId, 'remove_tag', ['tags' => [$removedTag, 'never-had-' . uniqid('', true)]]);
+        $this->flushCampaignCache();
+
+        $this->dispatcher->dispatch($triggerEvent, ['customer_id' => $customerId]);
+
+        self::assertFalse($this->tagManager->hasTag($customerId, $removedTag));
+        self::assertTrue($this->tagManager->hasTag($customerId, $keptTag));
+        $this->deleteCustomer($customerId);
+    }
+
     public function testTagConditionNotSatisfiedSkipsAction(): void
     {
         $customerId = $this->createCustomer();
