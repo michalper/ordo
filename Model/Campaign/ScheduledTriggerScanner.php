@@ -22,8 +22,11 @@ use Psr\Log\LoggerInterface;
  * same way Magento's own cron scheduler matches a job's <schedule> (via
  * Magento\Cron\Model\Schedule::matchCronExpression() - reused here rather than adding a new
  * cron-expression-parsing dependency). Precision for both is bounded by how often THIS scanner
- * itself runs: a scheduled_at datetime or a recurring_schedule minute field that doesn't land on
- * a 5-minute boundary won't be caught until the next tick that does reach or pass it.
+ * itself runs (every 5 minutes): a scheduled_at datetime fires at the first tick at or after it,
+ * and a recurring_schedule fires at the first tick after a matching minute - each tick looks back
+ * over the last RECURRING_CATCH_UP_MINUTES for the latest matching minute it hasn't fired for yet,
+ * so a minute that isn't on a 5-minute boundary (e.g. "7 9 * * *"), or a tick Magento's cron ran
+ * late, still fires instead of being silently skipped.
  *
  * Fire-tracking lives in a separate table (ScheduledTriggerState, keyed by
  * (campaign_id, trigger_event) + a hash of the trigger's own params) rather than on
@@ -36,6 +39,13 @@ use Psr\Log\LoggerInterface;
  */
 class ScheduledTriggerScanner
 {
+    /**
+     * How far back each tick looks for a recurring_schedule minute it hasn't fired for yet - three
+     * 5-minute ticks, so one late or missed tick is still caught. A longer outage isn't replayed:
+     * a schedule missed by more than this is skipped rather than fired hours late.
+     */
+    private const int RECURRING_CATCH_UP_MINUTES = 15;
+
     private const array SCHEDULED_TRIGGER_EVENTS = [
         CampaignTriggerInterface::TRIGGER_SCHEDULED_AT,
         CampaignTriggerInterface::TRIGGER_RECURRING_SCHEDULE,
@@ -61,9 +71,9 @@ class ScheduledTriggerScanner
     /**
      * @return int Number of triggers fired.
      */
-    public function scan(): int
+    public function scan(?\DateTimeImmutable $now = null): int
     {
-        $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        $now ??= new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
         $fired = 0;
 
         $triggers = $this->campaignTriggerCollectionFactory->create();
@@ -124,18 +134,47 @@ class ScheduledTriggerScanner
             return $scheduledAt instanceof \DateTimeImmutable && $scheduledAt <= $now;
         }
 
-        // recurring_schedule: due every time it matches AND hasn't already fired for this exact
-        // minute (under this exact config) - guards against firing twice if the scan cron runs
-        // more than once within the same minute.
+        // recurring_schedule: due when a minute in the catch-up window matches AND it hasn't
+        // already fired at or after that minute (under this exact config) - last_fired_at is the
+        // tick's own time, so a later tick seeing the same matched minute, or two runs within the
+        // same minute, don't fire it twice.
+        $cronExpression = (string) ($trigger->getParams()['cron_expression'] ?? '');
+        $matchedMinute = $cronExpression !== ''
+            ? $this->latestMatchingMinute($cronExpression, $now)
+            : null;
+
+        if ($matchedMinute === null) {
+            return false;
+        }
+
         if ($alreadyFiredUnderThisConfig) {
-            $lastFiredMinute = $this->parseDateTime((string) $state['last_fired_at'])?->format('Y-m-d H:i');
-            if ($lastFiredMinute === $now->format('Y-m-d H:i')) {
+            $lastFiredAt = $this->parseDateTime((string) $state['last_fired_at']);
+            if ($lastFiredAt instanceof \DateTimeImmutable
+                && $lastFiredAt->format('Y-m-d H:i') >= $matchedMinute->format('Y-m-d H:i')
+            ) {
                 return false;
             }
         }
 
-        $cronExpression = (string) ($trigger->getParams()['cron_expression'] ?? '');
-        return $cronExpression !== '' && $this->matchesCronExpression($cronExpression, $now);
+        return true;
+    }
+
+    /**
+     * The most recent minute in (now - RECURRING_CATCH_UP_MINUTES, now] the cron expression
+     * matches, or null if none does.
+     */
+    private function latestMatchingMinute(string $cronExpression, \DateTimeImmutable $now): ?\DateTimeImmutable
+    {
+        $minute = $now->setTime((int) $now->format('H'), (int) $now->format('i'));
+
+        for ($i = 0; $i < self::RECURRING_CATCH_UP_MINUTES; $i++) {
+            if ($this->matchesCronExpression($cronExpression, $minute)) {
+                return $minute;
+            }
+            $minute = $minute->modify('-1 minute');
+        }
+
+        return null;
     }
 
     /**
