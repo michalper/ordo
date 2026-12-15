@@ -136,6 +136,23 @@ class CustomerTagManager implements CustomerTagManagementInterface
         );
     }
 
+    /**
+     * One DELETE for the whole list, not one per tag.
+     *
+     * @param string[] $tags
+     */
+    public function removeTags(int $customerId, array $tags): void
+    {
+        if ($tags === []) {
+            return;
+        }
+
+        $this->connection()->delete(
+            $this->table(),
+            ['customer_id = ?' => $customerId, 'tag IN (?)' => $tags]
+        );
+    }
+
     public function hasTag(int $customerId, string $tag): bool
     {
         $connection = $this->connection();

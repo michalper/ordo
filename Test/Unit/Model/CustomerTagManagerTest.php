@@ -190,6 +190,31 @@ class CustomerTagManagerTest extends TestCase
         $manager->removeTag(42, 'vip');
     }
 
+    public function testRemoveTagsDeletesTheWholeListInOneQuery(): void
+    {
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->expects(self::once())->method('delete')->with(
+            'ordo_customer_tag',
+            ['customer_id = ?' => 42, 'tag IN (?)' => ['vip', 'loyal']]
+        );
+
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
+
+        $manager = new CustomerTagManager($resourceConnection, $this->createStub(EventManagerInterface::class));
+        $manager->removeTags(42, ['vip', 'loyal']);
+    }
+
+    public function testRemoveTagsWithEmptyListRunsNoQuery(): void
+    {
+        $resourceConnection = $this->createMock(ResourceConnection::class);
+        $resourceConnection->expects(self::never())->method('getConnection');
+
+        $manager = new CustomerTagManager($resourceConnection, $this->createStub(EventManagerInterface::class));
+        $manager->removeTags(42, []);
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testHasTagReturnsTrueWhenCountPositive(): void
     {
