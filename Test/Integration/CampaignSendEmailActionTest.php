@@ -107,7 +107,7 @@ class CampaignSendEmailActionTest extends TestCase
         $reinitableConfig = self::$objectManager->get(\Magento\Framework\App\Config\ReinitableConfigInterface::class);
         $defaultStore = $storeManager->getDefaultStoreView();
         $store = self::$objectManager->create(\Magento\Store\Model\Store::class);
-        $store->setCode('ordo_email_toggle_' . substr(md5(uniqid('', true)), 0, 8));
+        $store->setCode('ordo_email_toggle_' . bin2hex(random_bytes(4)));
         $store->setName('Ordo email toggle test');
         $store->setWebsiteId((int) $defaultStore->getWebsiteId());
         $store->setGroupId((int) $defaultStore->getStoreGroupId());
