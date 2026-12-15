@@ -304,6 +304,102 @@ class ScheduledTriggerScannerTest extends TestCase
         self::assertSame(0, $this->makeScanner()->scan());
     }
 
+    /**
+     * Magento's own cron-expression matcher, not a stub - it's a pure function of its arguments,
+     * so the catch-up tests below can check real minute arithmetic.
+     */
+    private function useRealCronMatcher(): void
+    {
+        $this->cronScheduleFactory->method('create')->willReturn(
+            $this->getMockBuilder(CronSchedule::class)->disableOriginalConstructor()->onlyMethods([])->getMock()
+        );
+    }
+
+    /**
+     * @param array{config_hash: string, last_fired_at: string|null}|null $state
+     */
+    private function scanRecurringAt(string $cronExpression, string $now, ?array $state = null): int
+    {
+        $paramsJson = json_encode(['cron_expression' => $cronExpression], JSON_THROW_ON_ERROR);
+        $trigger = $this->makeTrigger(1, 5, CampaignTriggerInterface::TRIGGER_RECURRING_SCHEDULE, $paramsJson);
+        $this->triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
+        $this->configureStates($state === null ? [] : [
+            '5:' . CampaignTriggerInterface::TRIGGER_RECURRING_SCHEDULE => $state + ['config_hash' => hash('sha256', $paramsJson)],
+        ]);
+        $this->useRealCronMatcher();
+
+        return $this->makeScanner()->scan(new \DateTimeImmutable($now, new \DateTimeZone('UTC')));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRecurringScheduleWithNoCronExpressionNeverFires(): void
+    {
+        $this->campaignDispatcher->expects(self::never())->method('dispatchScheduledTrigger');
+
+        self::assertSame(0, $this->scanRecurringAt('', '2026-12-15 09:10:00'));
+    }
+
+    /**
+     * The scan cron runs every 5 minutes, so minute 7 is never a tick minute - it used to never
+     * fire at all.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRecurringScheduleOffTheFiveMinuteGridFiresAtTheNextTick(): void
+    {
+        $this->campaignDispatcher->expects(self::once())->method('dispatchScheduledTrigger');
+
+        self::assertSame(1, $this->scanRecurringAt('7 9 * * *', '2026-12-15 09:10:00'));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRecurringScheduleStillFiresWhenTheTickRunsLate(): void
+    {
+        $this->campaignDispatcher->expects(self::once())->method('dispatchScheduledTrigger');
+
+        self::assertSame(1, $this->scanRecurringAt('30 9 * * *', '2026-12-15 09:31:00'));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRecurringScheduleDoesNotFireAgainAtTheFollowingTickForTheSameMatchedMinute(): void
+    {
+        $this->campaignDispatcher->expects(self::never())->method('dispatchScheduledTrigger');
+
+        self::assertSame(0, $this->scanRecurringAt('7 9 * * *', '2026-12-15 09:15:00', [
+            'last_fired_at' => '2026-12-15 09:10:00',
+        ]));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRecurringScheduleFiresAgainOnItsNextOccurrence(): void
+    {
+        $this->campaignDispatcher->expects(self::once())->method('dispatchScheduledTrigger');
+
+        self::assertSame(1, $this->scanRecurringAt('7 9 * * *', '2026-12-16 09:10:00', [
+            'last_fired_at' => '2026-12-15 09:10:00',
+        ]));
+    }
+
+    /**
+     * A schedule missed by longer than the catch-up window is skipped, not fired hours late.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRecurringScheduleMissedByMoreThanTheCatchUpWindowIsNotFired(): void
+    {
+        $this->campaignDispatcher->expects(self::never())->method('dispatchScheduledTrigger');
+
+        self::assertSame(0, $this->scanRecurringAt('7 9 * * *', '2026-12-15 09:30:00'));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRecurringScheduleWithAnUnreadableLastFiredTimeIsTreatedAsNotFiredYet(): void
+    {
+        $this->campaignDispatcher->expects(self::once())->method('dispatchScheduledTrigger');
+
+        self::assertSame(1, $this->scanRecurringAt('7 9 * * *', '2026-12-15 09:10:00', [
+            'last_fired_at' => 'not a date',
+        ]));
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testMalformedCronExpressionIsTreatedAsNotDueRatherThanThrowing(): void
     {
