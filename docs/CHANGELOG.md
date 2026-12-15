@@ -9,6 +9,12 @@ no manual step needed here anymore.
 
 ## [Unreleased]
 
+### Added
+
+- `remove_tag` campaign action - the counterpart of `add_tag`: removes the listed tags from the
+  customer (e.g. drop a "cart abandoner" tag once they order). Tags the customer doesn't have are
+  skipped. Shares `add_tag`'s param handling via `AbstractTagListAction`.
+
 ## [1.18.0] - 2026-11-29
 
 ### Added
