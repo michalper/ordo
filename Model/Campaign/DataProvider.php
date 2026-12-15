@@ -195,7 +195,13 @@ class DataProvider extends AbstractDataProvider
 
         $rows = [];
         foreach ($collection as $row) {
-            $rows[] = ['trigger_event' => $row->getTriggerEvent()];
+            // params_json too, not just the event: the plain "Save Campaign" button posts these
+            // rows straight back, and without it a trigger's own settings (customer_inactive's
+            // days, recurring_schedule's cron expression, ...) were saved as {}.
+            $rows[] = [
+                'trigger_event' => $row->getTriggerEvent(),
+                'params_json' => $row->getParamsJson(),
+            ];
         }
 
         return $rows;

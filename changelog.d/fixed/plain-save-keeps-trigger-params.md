@@ -1,0 +1,1 @@
+- Saving a campaign with the plain "Save Campaign" button no longer wipes its trigger settings (e.g. the number of inactive days, or a schedule).
