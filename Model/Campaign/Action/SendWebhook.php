@@ -3,8 +3,11 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Model\Campaign\Action;
 
+use Magento\Customer\Api\CustomerRepositoryInterface;
+use Magento\Sales\Api\Data\OrderInterface;
 use Ordo\Automation\Api\Campaign\ActionInterface;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\CustomerStoreResolver;
 use Ordo\Automation\Model\Push\PushEndpointValidator;
 use Ordo\Automation\Model\Webhook\WebhookSignatureValidator;
 use Psr\Log\LoggerInterface;
@@ -52,26 +55,31 @@ class SendWebhook implements ActionInterface
         private readonly WebhookSignatureValidator $signatureValidator,
         private readonly OutboundConversionApiSender $sender,
         private readonly PushEndpointValidator $endpointValidator,
-        private readonly LoggerInterface $logger
+        private readonly LoggerInterface $logger,
+        private readonly OrderContextResolver $orderContextResolver,
+        private readonly CustomerRepositoryInterface $customerRepository,
+        private readonly CustomerStoreResolver $customerStoreResolver
     ) {
     }
 
     public function execute(array &$context, array $params): void
     {
-        if (!$this->config->isWebhookEnabled()) {
+        $storeId = $this->contextStoreId($context);
+
+        if (!$this->config->isWebhookEnabled($storeId)) {
             $this->logger->debug(
                 'Ordo_Automation: send_webhook action skipped, webhooks are disabled in config.'
             );
             return;
         }
 
-        $url = $this->config->getWebhookOutboundUrl();
+        $url = $this->config->getWebhookOutboundUrl($storeId);
         if ($url === '') {
             $this->logger->error('Ordo_Automation: send_webhook action skipped, no Outbound URL is configured.');
             return;
         }
 
-        $secret = $this->config->getWebhookOutboundSecret();
+        $secret = $this->config->getWebhookOutboundSecret($storeId);
         if ($secret === '') {
             $this->logger->error(
                 'Ordo_Automation: send_webhook action skipped, no Outbound Signing Secret is configured.'
@@ -126,5 +134,32 @@ class SendWebhook implements ActionInterface
                 ),
             ],
         ];
+    }
+
+    /**
+     * The store view whose webhook settings apply: the order's, else the customer's, else
+     * default scope (as before) - this runs in the queue consumer/cron, where the ambient scope
+     * is the default store.
+     *
+     * @param array<string, mixed> $context
+     */
+    private function contextStoreId(array $context): ?int
+    {
+        $order = $this->orderContextResolver->resolveOrder($context);
+        if ($order instanceof OrderInterface) {
+            return $order->getStoreId() !== null ? (int) $order->getStoreId() : null;
+        }
+
+        $rawCustomerId = $context['customer_id'] ?? 0;
+        $customerId = is_numeric($rawCustomerId) ? (int) $rawCustomerId : 0;
+        if ($customerId <= 0) {
+            return null;
+        }
+
+        try {
+            return $this->customerStoreResolver->resolveStoreId($this->customerRepository->getById($customerId));
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }
