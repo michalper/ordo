@@ -298,7 +298,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">true</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">true</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <rule name="1">
                                     <value>order_total_gte</value>
@@ -428,7 +428,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <rule name="2">
                                     <value>visitor_tag</value>
@@ -558,7 +558,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">true</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">true</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <rule name="3">
                                     <value>score_at_least</value>
@@ -688,7 +688,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <rule name="4">
                                     <value>recency_days_at_most</value>
@@ -818,7 +818,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <rule name="5">
                                     <value>order_frequency_at_least</value>
@@ -948,7 +948,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <rule name="6">
                                     <value>monetary_total_at_least</value>
@@ -1078,7 +1078,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <rule name="7">
                                     <value>recency_percentile_at_least</value>
@@ -1208,7 +1208,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <rule name="8">
                                     <value>order_frequency_percentile_at_least</value>
@@ -1338,7 +1338,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <rule name="9">
                                     <value>monetary_percentile_at_least</value>
@@ -1468,7 +1468,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <!--
                                     The 3 types with no dedicated field yet (in_segment,
@@ -1608,7 +1608,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <rule name="11">
                                     <value>loyalty_tier_at_least</value>
@@ -1738,7 +1738,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <rule name="12">
                                     <value>nps_score_at_least</value>
@@ -1868,7 +1868,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <rule name="13">
                                     <value>group</value>
@@ -1998,7 +1998,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <rule name="14">
                                     <value>purchased_sku</value>
@@ -2128,7 +2128,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <rule name="15">
                                     <value>purchased_category</value>
@@ -2258,7 +2258,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <!--
                                     not_in_segment: same params shape (segment_id) as in_segment
@@ -2395,7 +2395,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <!--
                                     event_occurred: the only type whose dedicated fields are
@@ -2531,7 +2531,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <rule name="18">
                                     <value>reorder_cycle_at_risk</value>
@@ -2661,7 +2661,7 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">false</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
                                 <rule name="19">
                                     <value>message_engaged</value>
@@ -2791,12 +2791,272 @@
                                             <params>
                                                 <param name="0" xsi:type="boolean">true</param>
                                             </params>
-                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
                                 </rule>
-                        <rule name="20"><value>churn_risk_at_least</value><actions><action name="0"><target>${ $.parentName }.tags</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="1"><target>${ $.parentName }.amount</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="2"><target>${ $.parentName }.threshold</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="3"><target>${ $.parentName }.days</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="4"><target>${ $.parentName }.count</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="5"><target>${ $.parentName }.percentile</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="6"><target>${ $.parentName }.params_json</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="7"><target>${ $.parentName }.group_logic</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="8"><target>${ $.parentName }.group_conditions_json</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="9"><target>${ $.parentName }.sku</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="10"><target>${ $.parentName }.category_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="11"><target>${ $.parentName }.event_type</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="12"><target>${ $.parentName }.event_key</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="13"><target>${ $.parentName }.within_days</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="14"><target>${ $.parentName }.segment_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="15"><target>${ $.parentName }.tier</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="16"><target>${ $.parentName }.event_only_warning</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="17"><target>${ $.parentName }.ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="18"><target>${ $.parentName }.campaign_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="19"><target>${ $.parentName }.engagement_type</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="20"><target>${ $.parentName }.engagement_within_days</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">true</param></params></action></actions></rule>
+                        <rule name="20"><value>churn_risk_at_least</value><actions><action name="0"><target>${ $.parentName }.tags</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="1"><target>${ $.parentName }.amount</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="2"><target>${ $.parentName }.threshold</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="3"><target>${ $.parentName }.days</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="4"><target>${ $.parentName }.count</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="5"><target>${ $.parentName }.percentile</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="6"><target>${ $.parentName }.params_json</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="7"><target>${ $.parentName }.group_logic</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="8"><target>${ $.parentName }.group_conditions_json</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="9"><target>${ $.parentName }.sku</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="10"><target>${ $.parentName }.category_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="11"><target>${ $.parentName }.event_type</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="12"><target>${ $.parentName }.event_key</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="13"><target>${ $.parentName }.within_days</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="14"><target>${ $.parentName }.segment_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="15"><target>${ $.parentName }.tier</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="16"><target>${ $.parentName }.event_only_warning</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="17"><target>${ $.parentName }.ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="18"><target>${ $.parentName }.campaign_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="19"><target>${ $.parentName }.engagement_type</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="20"><target>${ $.parentName }.engagement_within_days</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">true</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions></rule>
                                 <!-- "nps_score_at_most" reuses the same "threshold" field nps_score_at_least
                                      already does - see Model\Campaign\Condition\NpsScoreAtMost's own docblock. -->
-                                <rule name="21"><value>nps_score_at_most</value><actions><action name="0"><target>${ $.parentName }.tags</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="1"><target>${ $.parentName }.amount</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="2"><target>${ $.parentName }.threshold</target><callback>visible</callback><params><param name="0" xsi:type="boolean">true</param></params></action><action name="3"><target>${ $.parentName }.days</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="4"><target>${ $.parentName }.count</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="5"><target>${ $.parentName }.percentile</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="6"><target>${ $.parentName }.params_json</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="7"><target>${ $.parentName }.group_logic</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="8"><target>${ $.parentName }.group_conditions_json</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="9"><target>${ $.parentName }.sku</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="10"><target>${ $.parentName }.category_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="11"><target>${ $.parentName }.event_type</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="12"><target>${ $.parentName }.event_key</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="13"><target>${ $.parentName }.within_days</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="14"><target>${ $.parentName }.segment_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="15"><target>${ $.parentName }.tier</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="16"><target>${ $.parentName }.event_only_warning</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="17"><target>${ $.parentName }.ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="18"><target>${ $.parentName }.campaign_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="19"><target>${ $.parentName }.engagement_type</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="20"><target>${ $.parentName }.engagement_within_days</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions></rule>
+                                <rule name="21"><value>nps_score_at_most</value><actions><action name="0"><target>${ $.parentName }.tags</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="1"><target>${ $.parentName }.amount</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="2"><target>${ $.parentName }.threshold</target><callback>visible</callback><params><param name="0" xsi:type="boolean">true</param></params></action><action name="3"><target>${ $.parentName }.days</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="4"><target>${ $.parentName }.count</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="5"><target>${ $.parentName }.percentile</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="6"><target>${ $.parentName }.params_json</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="7"><target>${ $.parentName }.group_logic</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="8"><target>${ $.parentName }.group_conditions_json</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="9"><target>${ $.parentName }.sku</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="10"><target>${ $.parentName }.category_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="11"><target>${ $.parentName }.event_type</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="12"><target>${ $.parentName }.event_key</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="13"><target>${ $.parentName }.within_days</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="14"><target>${ $.parentName }.segment_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="15"><target>${ $.parentName }.tier</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="16"><target>${ $.parentName }.event_only_warning</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="17"><target>${ $.parentName }.ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="18"><target>${ $.parentName }.campaign_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="19"><target>${ $.parentName }.engagement_type</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="20"><target>${ $.parentName }.engagement_within_days</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions></rule>
+                                <rule name="22">
+                                    <value>country_in</value>
+                                    <actions><action name="0">
+                                            <target>${ $.parentName }.tags</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="1">
+                                            <target>${ $.parentName }.amount</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="2">
+                                            <target>${ $.parentName }.threshold</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="3">
+                                            <target>${ $.parentName }.days</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="4">
+                                            <target>${ $.parentName }.count</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="5">
+                                            <target>${ $.parentName }.percentile</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="6">
+                                            <target>${ $.parentName }.params_json</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="7">
+                                            <target>${ $.parentName }.group_logic</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="8">
+                                            <target>${ $.parentName }.group_conditions_json</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="9">
+                                            <target>${ $.parentName }.sku</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="10">
+                                            <target>${ $.parentName }.category_id</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="11">
+                                            <target>${ $.parentName }.event_type</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="12">
+                                            <target>${ $.parentName }.event_key</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="13">
+                                            <target>${ $.parentName }.within_days</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="14">
+                                            <target>${ $.parentName }.segment_id</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="15">
+                                            <target>${ $.parentName }.tier</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="16">
+                                            <target>${ $.parentName }.event_only_warning</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="17">
+                                            <target>${ $.parentName }.ratio_at_least</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="18">
+                                            <target>${ $.parentName }.campaign_id</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="19">
+                                            <target>${ $.parentName }.engagement_type</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="20">
+                                            <target>${ $.parentName }.engagement_within_days</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">true</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action></actions>
+                                </rule>
+                                <rule name="23">
+                                    <value>customer_group_is</value>
+                                    <actions><action name="0">
+                                            <target>${ $.parentName }.tags</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="1">
+                                            <target>${ $.parentName }.amount</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="2">
+                                            <target>${ $.parentName }.threshold</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="3">
+                                            <target>${ $.parentName }.days</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="4">
+                                            <target>${ $.parentName }.count</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="5">
+                                            <target>${ $.parentName }.percentile</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="6">
+                                            <target>${ $.parentName }.params_json</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="7">
+                                            <target>${ $.parentName }.group_logic</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="8">
+                                            <target>${ $.parentName }.group_conditions_json</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="9">
+                                            <target>${ $.parentName }.sku</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="10">
+                                            <target>${ $.parentName }.category_id</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="11">
+                                            <target>${ $.parentName }.event_type</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="12">
+                                            <target>${ $.parentName }.event_key</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="13">
+                                            <target>${ $.parentName }.within_days</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="14">
+                                            <target>${ $.parentName }.segment_id</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="15">
+                                            <target>${ $.parentName }.tier</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="16">
+                                            <target>${ $.parentName }.event_only_warning</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="17">
+                                            <target>${ $.parentName }.ratio_at_least</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="18">
+                                            <target>${ $.parentName }.campaign_id</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="19">
+                                            <target>${ $.parentName }.engagement_type</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="20">
+                                            <target>${ $.parentName }.engagement_within_days</target>
+                                            <callback>visible</callback>
+                                            <params>
+                                                <param name="0" xsi:type="boolean">false</param>
+                                            </params>
+                                        </action><action name="21"><target>${ $.parentName }.match_mode</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="22"><target>${ $.parentName }.churn_risk_ratio_at_least</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="23"><target>${ $.parentName }.countries</target><callback>visible</callback><params><param name="0" xsi:type="boolean">false</param></params></action><action name="24"><target>${ $.parentName }.group_id</target><callback>visible</callback><params><param name="0" xsi:type="boolean">true</param></params></action></actions>
+                                </rule>
                             </rules>
                         </switcherConfig>
                     </settings>
@@ -3123,6 +3383,34 @@
                         <select>
                             <settings>
                                 <options class="Ordo\Automation\Model\Config\Source\LoyaltyTier"/>
+                            </settings>
+                        </select>
+                    </formElements>
+                </field>
+                <!--
+                    Dedicated fields for "Country Is" (country_in) and "Customer Group Is"
+                    (customer_group_is), so neither needs a hand-typed Params (JSON) value. Saved
+                    and reloaded through the same generic getParamFields() path as every other
+                    dedicated field here (ParamFieldsNormalizer / DataProvider).
+                -->
+                <field name="countries" formElement="input" sortOrder="27">
+                    <settings>
+                        <dataType>text</dataType>
+                        <label translate="true">Countries (comma-separated ISO codes)</label>
+                        <notice translate="true">2-letter codes, e.g. US,PL,DE - matches the customer's default billing address.</notice>
+                        <visible>false</visible>
+                    </settings>
+                </field>
+                <field name="group_id" formElement="select" sortOrder="27">
+                    <settings>
+                        <dataType>text</dataType>
+                        <label translate="true">Customer group</label>
+                        <visible>false</visible>
+                    </settings>
+                    <formElements>
+                        <select>
+                            <settings>
+                                <options class="Magento\Customer\Model\Customer\Attribute\Source\GroupSourceLoggedInOnlyInterface"/>
                             </settings>
                         </select>
                     </formElements>

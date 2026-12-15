@@ -109,7 +109,9 @@ define([
         loyalty_tier_at_least: {key: 'tier', label: 'Minimum tier', select: true, optionsSelector: '[data-index="tier"] select'},
         nps_score_at_least: {key: 'threshold', label: 'Minimum score (0-10)'},
         reorder_cycle_at_risk: {key: 'ratio_at_least', label: 'Drift ratio, at least (1.0 = exactly on schedule)'},
-        churn_risk_at_least: {key: 'churn_risk_ratio_at_least', label: 'Churn risk ratio, at least (1.0 = exactly on their own cadence)'}
+        churn_risk_at_least: {key: 'churn_risk_ratio_at_least', label: 'Churn risk ratio, at least (1.0 = exactly on their own cadence)'},
+        country_in: {key: 'countries', label: 'Countries (comma-separated ISO codes)'},
+        customer_group_is: {key: 'group_id', label: 'Customer group', select: true, optionsSelector: '[data-index="group_id"] select'}
     };
 
     /**
@@ -145,14 +147,46 @@ define([
             options = [];
 
         $anySelect.find('option').each(function () {
-            var value = $(this).val();
+            var value = $(this).val(),
+                option = {value: value, label: $(this).text().trim()},
+                group = optionCategory($(this));
 
             if (value) {
-                options.push({value: value, label: $(this).text()});
+                if (group) {
+                    option.group = group;
+                }
+                options.push(option);
             }
         });
 
         return options;
+    }
+
+    /**
+     * The main dropdown's category for one option, so the nested panel can group its own type
+     * dropdown the same way. Magento_Ui's optgroup binding does not nest options inside the
+     * <optgroup>: it renders an EMPTY <optgroup label="Segments"> as a header, followed by
+     * indented sibling <option>s whose data-title is "Segments/In Segment". A real nested
+     * <optgroup> parent is handled too.
+     *
+     * @param {jQuery} $option
+     * @return {String} the category label, or '' for an ungrouped option
+     */
+    function optionCategory($option) {
+        var $parent = $option.parent('optgroup'),
+            $header = $option.prevAll('optgroup').first(),
+            title = $option.attr('data-title') || '',
+            headerLabel;
+
+        if ($parent.length) {
+            return $parent.attr('label');
+        }
+        headerLabel = $header.attr('label');
+        if (headerLabel && title.indexOf(headerLabel + '/') === 0) {
+            return headerLabel;
+        }
+
+        return '';
     }
 
     /**
@@ -317,6 +351,31 @@ define([
     }
 
     /**
+     * Fills a nested row's type <select>: options read from inside an <optgroup> go back into an
+     * <optgroup> of the same label (one per label, in first-seen order); ungrouped ones go in as
+     * plain <option>s.
+     *
+     * @param {jQuery} $select
+     * @param {Array} typeOptions as returned by readTypeOptions()
+     */
+    function appendTypeOptions($select, typeOptions) {
+        var groups = {};
+
+        typeOptions.forEach(function (opt) {
+            var $option = $('<option></option>').attr('value', opt.value).text(opt.label);
+
+            if (!opt.group) {
+                $select.append($option);
+                return;
+            }
+            if (!groups[opt.group]) {
+                groups[opt.group] = $('<optgroup></optgroup>').attr('label', opt.group).appendTo($select);
+            }
+            groups[opt.group].append($option);
+        });
+    }
+
+    /**
      * @param {jQuery} $rows
      * @param {Array} typeOptions
      * @param {Object} condition {type, params}
@@ -328,9 +387,7 @@ define([
             $valueWrap = $('<div class="ordo-group-value"></div>'),
             $delete = $('<button type="button" class="ordo-group-row-delete" title="Remove">✕</button>');
 
-        typeOptions.forEach(function (opt) {
-            $('<option></option>').attr('value', opt.value).text(opt.label).appendTo($typeSelect);
-        });
+        appendTypeOptions($typeSelect, typeOptions);
         $typeSelect.val(condition.type);
 
         $delete.on('click', function () {
@@ -585,6 +642,8 @@ define([
     // so adding a return object here changes nothing about how the module behaves in the browser.
     return {
         readTypeOptions: readTypeOptions,
+        optionCategory: optionCategory,
+        appendTypeOptions: appendTypeOptions,
         renderValueField: renderValueField,
         appendInlineRow: appendInlineRow,
         readRows: readRows,

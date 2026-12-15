@@ -27,6 +27,63 @@ QUnit.module('Ordo_Automation/js/segment-group-modal', function () {
         ]);
     });
 
+    QUnit.test('readTypeOptions() keeps each option\'s <optgroup> category', function (assert) {
+        const api = loadModule(
+            MODULE_PATH,
+            '<div data-index="conditions"><select>'
+            + '<optgroup label="Segments"><option value="in_segment">In Segment</option></optgroup>'
+            + '<option value="group">Group (nested AND/OR)</option>'
+            + '</select></div>'
+        );
+
+        assert.deepEqual(api.readTypeOptions(), [
+            { value: 'in_segment', label: 'In Segment', group: 'Segments' },
+            { value: 'group', label: 'Group (nested AND/OR)' }
+        ]);
+    });
+
+    QUnit.test('readTypeOptions() reads categories from Magento_Ui\'s flat header-optgroup markup and trims indentation', function (assert) {
+        // What Magento_Ui's optgroup binding really renders: an empty <optgroup> as a header,
+        // then indented sibling options whose data-title is "Category/Label".
+        const api = loadModule(
+            MODULE_PATH,
+            '<div data-index="conditions"><select>'
+            + '<optgroup label="Segments"></optgroup>'
+            + '<option value="in_segment" data-title="Segments/In Segment">      In Segment</option>'
+            + '<optgroup label="Customer Profile"></optgroup>'
+            + '<option value="country_in" data-title="Customer Profile/Country Is">      Country Is</option>'
+            + '<option value="group" data-title="Group (nested AND/OR)">Group (nested AND/OR)</option>'
+            + '</select></div>'
+        );
+
+        assert.deepEqual(api.readTypeOptions(), [
+            { value: 'in_segment', label: 'In Segment', group: 'Segments' },
+            { value: 'country_in', label: 'Country Is', group: 'Customer Profile' },
+            { value: 'group', label: 'Group (nested AND/OR)' }
+        ]);
+    });
+
+    QUnit.test('appendTypeOptions() rebuilds one <optgroup> per category and leaves ungrouped options plain', function (assert) {
+        const api = loadModule(MODULE_PATH);
+        const $select = global.$('<select></select>');
+
+        api.appendTypeOptions($select, [
+            { value: 'tag', label: 'Has Tag', group: 'Tags & Behavior' },
+            { value: 'in_segment', label: 'In Segment', group: 'Segments' },
+            { value: 'visitor_tag', label: 'Visitor Has Tag', group: 'Tags & Behavior' },
+            { value: 'group', label: 'Group (nested AND/OR)' }
+        ]);
+
+        const groups = $select.children('optgroup');
+        assert.strictEqual(groups.length, 2);
+        assert.strictEqual(groups.eq(0).attr('label'), 'Tags & Behavior');
+        assert.deepEqual(groups.eq(0).find('option').map(function () {
+            return this.value;
+        }).get(), ['tag', 'visitor_tag']);
+        assert.strictEqual(groups.eq(1).attr('label'), 'Segments');
+        assert.strictEqual($select.children('option').val(), 'group');
+    });
+
     QUnit.test('renderValueField() renders a labeled text input for a type with a dedicated field', function (assert) {
         const api = loadModule(MODULE_PATH);
         const $wrap = global.$('<div></div>');
