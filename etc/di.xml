@@ -339,6 +339,7 @@
                 <item name="tag" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\HasTag</item>
                 <item name="order_total_gte" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\OrderTotalAtLeast</item>
                 <item name="cart_subtotal_gte" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\CartSubtotalAtLeast</item>
+                <item name="refund_total_gte" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\RefundTotalAtLeast</item>
                 <item name="visitor_tag" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\VisitorHasTag</item>
                 <item name="score_at_least" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\ScoreAtLeast</item>
                 <item name="recency_days_at_most" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\RecencyDaysAtMost</item>
