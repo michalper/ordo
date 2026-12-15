@@ -143,7 +143,7 @@ class ScheduledTriggerScanner
             ? $this->latestMatchingMinute($cronExpression, $now)
             : null;
 
-        if ($matchedMinute === null) {
+        if (!$matchedMinute instanceof \DateTimeImmutable) {
             return false;
         }
 

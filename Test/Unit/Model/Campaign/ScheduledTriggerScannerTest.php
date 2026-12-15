@@ -331,6 +331,14 @@ class ScheduledTriggerScannerTest extends TestCase
         return $this->makeScanner()->scan(new \DateTimeImmutable($now, new \DateTimeZone('UTC')));
     }
 
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRecurringScheduleWithNoCronExpressionNeverFires(): void
+    {
+        $this->campaignDispatcher->expects(self::never())->method('dispatchScheduledTrigger');
+
+        self::assertSame(0, $this->scanRecurringAt('', '2026-12-15 09:10:00'));
+    }
+
     /**
      * The scan cron runs every 5 minutes, so minute 7 is never a tick minute - it used to never
      * fire at all.
