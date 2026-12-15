@@ -77,7 +77,7 @@ class DispatchCustomerAnniversaryCampaigns extends AbstractTriggerRowClaimedDisp
     protected function buildClaimRow(CampaignTrigger $trigger, int $customerId): array
     {
         $campaignId = $trigger->getCampaignId();
-        $firedYear = (int) date('Y');
+        $firedYear = (int) $this->today()->format('Y');
 
         return [
             // Real pre-existing bug fixed here: a bare column name (no '?') makes
@@ -115,14 +115,15 @@ class DispatchCustomerAnniversaryCampaigns extends AbstractTriggerRowClaimedDisp
         $connection = $this->resourceConnection->getConnection();
         $customerTable = $this->resourceConnection->getTableName('customer_entity');
 
+        $today = $this->today();
         $select = $connection->select()
             ->from($customerTable, ['entity_id'])
             ->where("{$dateColumn} IS NOT NULL")
-            ->where("MONTH({$dateColumn}) = ?", (int) date('n'))
-            ->where("DAY({$dateColumn}) = ?", (int) date('j'))
+            ->where("MONTH({$dateColumn}) = ?", (int) $today->format('n'))
+            ->where("DAY({$dateColumn}) IN (?)", self::anniversaryDaysFor($today))
             // An anniversary is at least a year old - without this, a customer who registered
             // earlier today (before this 05:00 cron) got a "happy anniversary" on day zero.
-            ->where("YEAR({$dateColumn}) < ?", (int) date('Y'));
+            ->where("YEAR({$dateColumn}) < ?", (int) $today->format('Y'));
 
         /** @var array<int, int|string> $customerIds */
         $customerIds = $connection->fetchCol($select);
@@ -153,15 +154,41 @@ class DispatchCustomerAnniversaryCampaigns extends AbstractTriggerRowClaimedDisp
             ->where('customer_id IS NOT NULL')
             ->group('customer_id');
 
+        $today = $this->today();
         $select = $connection->select()
             ->from(['fo' => new \Zend_Db_Expr('(' . $firstOrders->assemble() . ')')], ['customer_id'])
-            ->where('MONTH(fo.first_order_at) = ?', (int) date('n'))
-            ->where('DAY(fo.first_order_at) = ?', (int) date('j'))
-            ->where('YEAR(fo.first_order_at) < ?', (int) date('Y'));
+            ->where('MONTH(fo.first_order_at) = ?', (int) $today->format('n'))
+            ->where('DAY(fo.first_order_at) IN (?)', self::anniversaryDaysFor($today))
+            ->where('YEAR(fo.first_order_at) < ?', (int) $today->format('Y'));
 
         /** @var array<int, int|string> $customerIds */
         $customerIds = $connection->fetchCol($select);
 
         return array_map(static fn (int|string $id): int => (int) $id, $customerIds);
+    }
+
+    /**
+     * The days of the current month whose anniversary falls today: today's own day, plus Feb 29
+     * on Feb 28 of a non-leap year - otherwise a Feb 29 birthday/registration/first order would
+     * only ever be celebrated once every four years.
+     *
+     * @return int[]
+     */
+    public static function anniversaryDaysFor(\DateTimeImmutable $today): array
+    {
+        $days = [(int) $today->format('j')];
+        if ($today->format('m-d') === '02-28' && $today->format('L') === '0') {
+            $days[] = 29;
+        }
+
+        return $days;
+    }
+
+    /**
+     * Overridable so a test can run the cron as of a fixed date (e.g. Feb 28 of a non-leap year).
+     */
+    protected function today(): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable();
     }
 }
