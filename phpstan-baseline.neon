@@ -1880,12 +1880,6 @@ parameters:
 			path: Model/Campaign/Condition/OrderFrequencyAtLeast.php
 
 		-
-			message: '#^Cannot cast mixed to float\.$#'
-			identifier: cast.double
-			count: 2
-			path: Model/Campaign/Condition/OrderTotalAtLeast.php
-
-		-
 			message: '#^Cannot cast mixed to string\.$#'
 			identifier: cast.string
 			count: 2

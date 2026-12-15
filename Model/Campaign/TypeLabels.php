@@ -33,6 +33,7 @@ class TypeLabels
         return [
             'tag' => (string) __('Has Tag'),
             'order_total_gte' => (string) __('Order Total ≥'),
+            'cart_subtotal_gte' => (string) __('Cart Subtotal ≥'),
             'visitor_tag' => (string) __('Visitor Has Tag (anonymous)'),
             'score_at_least' => (string) __('Score At Least'),
             'recency_days_at_most' => (string) __('Recency (days since last order) At Most'),
