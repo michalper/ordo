@@ -339,6 +339,84 @@ function groupItemsToPosted(items) {
 }
 
 /**
+ * The inverse of groupItemsToPosted(): turns a posted group_conditions_json list back into the
+ * in-memory {type, params} items renderConditionGroupEditor() pre-fills from.
+ *
+ * @param {Array<Object>} items
+ * @return {Array<{type: String, params: Object}>}
+ */
+function postedGroupItemsToParams(items) {
+    return (Array.isArray(items) ? items : []).map(function (item) {
+        if (item?.type === 'group') {
+            return { type: 'group', params: postedGroupToParams(item.group_logic, item.group_conditions_json) };
+        }
+
+        return { type: item?.type, params: item?.params };
+    });
+}
+
+/**
+ * @param {String} logic
+ * @param {String} conditionsJson
+ * @return {{logic: String, conditions: Array}}
+ */
+function postedGroupToParams(logic, conditionsJson) {
+    var items;
+
+    try {
+        items = JSON.parse(conditionsJson || '[]');
+    } catch (e) {
+        items = [];
+    }
+
+    return { logic: logic === 'any' ? 'any' : 'all', conditions: postedGroupItemsToParams(items) };
+}
+
+/**
+ * A node's current field values (each `[data-field]` value, as collectNodeFields() reads them
+ * for Apply) turned back into the params shape renderFields() pre-fills a node from - so an
+ * undo/redo snapshot can carry what the admin typed, not just the node's page-load params.
+ * Returns null when the values can't be turned back into params (an invalid JSON textarea):
+ * the caller then keeps the node's previous params rather than guessing.
+ *
+ * @param {Boolean} isGroup the node is a condition 'group'
+ * @param {Array<{name: String, type: String}>} descriptors the type's field descriptors
+ * @param {Object<String, String>} values
+ * @return {Object|null}
+ */
+function nodeFieldValuesToParams(isGroup, descriptors, values) {
+    var params = {};
+
+    if (isGroup) {
+        return postedGroupToParams(values.group_logic, values.group_conditions_json);
+    }
+
+    if (Object.hasOwn(values, 'params_json')) {
+        try {
+            params = JSON.parse(values.params_json || '{}');
+        } catch (e) {
+            return null;
+        }
+        return params && typeof params === 'object' && !Array.isArray(params) ? params : null;
+    }
+
+    descriptors.forEach(function (field) {
+        var value = values[field.name];
+
+        if (field.type === 'tag_multiselect' || field.type === 'variant_list') {
+            try {
+                value = JSON.parse(value || '[]');
+            } catch (e) {
+                value = [];
+            }
+        }
+        params[field.name] = value ?? '';
+    });
+
+    return params;
+}
+
+/**
  * Whether a posted group_conditions_json value has an empty list anywhere in its tree. An empty
  * group never matches (GroupWalker's emptyGroupValue() is false for dispatch), so saving one
  * would silently stop the campaign from ever firing - validateFlow() blocks it instead.
@@ -962,7 +1040,10 @@ define([
              * burn an undo step.
              */
             function pushHistory() {
-                var snapshot = JSON.stringify(editor.export());
+                var snapshot;
+
+                captureNodeStates();
+                snapshot = JSON.stringify(editor.export());
 
                 if (historyIndex >= 0 && history[historyIndex] === snapshot) {
                     return;
@@ -986,6 +1067,44 @@ define([
             function scheduleHistoryPush() {
                 clearTimeout(historyDebounceTimer);
                 historyDebounceTimer = setTimeout(pushHistory, 400);
+            }
+
+            /**
+             * Drawflow's export keeps each node's original HTML string and fills in only `df-*`
+             * inputs, which this editor doesn't use - so on its own a snapshot never holds what
+             * the admin typed, and undo/redo re-rendered every node from its page-load params.
+             * Each node's current type, params and delay are stored in its own Drawflow `data`
+             * (which export/import do carry) for bindNode() to restore from.
+             */
+            function captureNodeStates() {
+                var nodes = editor.drawflow.drawflow[editor.module].data;
+
+                $(container).find('.drawflow-node').each(function () {
+                    var node = nodes[this.id.replace(/^node-/, '')],
+                        $inner = $(this).find('[data-kind]').first(),
+                        kind = $inner.attr('data-kind'),
+                        type = $inner.find('.ordo-flow-type-select').first().val(),
+                        values = {},
+                        params;
+
+                    $inner.children('[data-field]').add($inner.children('.ordo-flow-fields').find('[data-field]'))
+                        .each(function () {
+                            collectFieldValue($(this), values);
+                        });
+                    params = nodeFieldValuesToParams(
+                        kind === 'condition' && type === 'group',
+                        fieldsFor(kind, type),
+                        values
+                    );
+
+                    node.data = {
+                        ordoState: {
+                            type: type,
+                            params: params ?? node.data?.ordoState?.params ?? readInitialParams($inner),
+                            delay: values.delay_minutes
+                        }
+                    };
+                });
             }
 
             function restoreHistorySnapshot(snapshot) {
@@ -1180,17 +1299,40 @@ define([
 
             /**
              * @param {jQuery} $node
+             * @return {Object}
+             */
+            function readInitialParams($node) {
+                try {
+                    return JSON.parse($node.attr('data-params') || '{}');
+                } catch (e) {
+                    return {};
+                }
+            }
+
+            /**
+             * @param {jQuery} $node
              * @param {String} kind
              */
             function bindNode($node, kind) {
-                var initialParams = {},
-                    initialType = $node.find('.ordo-flow-type-select').val();
+                var nodeId = $node.closest('.drawflow-node').attr('id').replace(/^node-/, ''),
+                    state = editor.drawflow.drawflow[editor.module].data[nodeId]?.data?.ordoState,
+                    $typeSelect = $node.find('.ordo-flow-type-select'),
+                    initialParams = readInitialParams($node),
+                    initialType;
 
-                try {
-                    initialParams = JSON.parse($node.attr('data-params') || '{}');
-                } catch (e) {
-                    initialParams = {};
+                // Restored by undo/redo - see captureNodeStates().
+                if (state) {
+                    if (state.type && $typeSelect.find('option').filter(function () {
+                        return this.value === state.type;
+                    }).length) {
+                        $typeSelect.val(state.type);
+                    }
+                    initialParams = state.params;
+                    if (state.delay !== undefined) {
+                        $node.find('[data-field="delay_minutes"]').val(state.delay);
+                    }
                 }
+                initialType = $typeSelect.val();
 
                 renderFields($node, kind, initialType, initialParams);
                 updateTestSendButtonVisibility($node, initialType);
@@ -2176,6 +2318,12 @@ define([
                     return;
                 }
 
+                // Inside a node's own text field, Ctrl/Cmd+Z is the browser's own text undo (fix a
+                // typo) - not a whole-canvas step back.
+                if ($(event.target).is('input, textarea, select, [contenteditable="true"]')) {
+                    return;
+                }
+
                 var isCtrlOrCmd = event.ctrlKey || event.metaKey;
                 if (!isCtrlOrCmd) {
                     return;
@@ -2250,6 +2398,8 @@ define([
     initCampaignFlowEditor.renderConditionGroupEditor = renderConditionGroupEditor;
     initCampaignFlowEditor.cloneGroupParams = cloneGroupParams;
     initCampaignFlowEditor.groupItemsToPosted = groupItemsToPosted;
+    initCampaignFlowEditor.postedGroupItemsToParams = postedGroupItemsToParams;
+    initCampaignFlowEditor.nodeFieldValuesToParams = nodeFieldValuesToParams;
     initCampaignFlowEditor.postedGroupHasEmptyList = postedGroupHasEmptyList;
     initCampaignFlowEditor.buildFieldSelectOptionsHtml = buildFieldSelectOptionsHtml;
     initCampaignFlowEditor.paletteItemMatchesQuery = paletteItemMatchesQuery;
