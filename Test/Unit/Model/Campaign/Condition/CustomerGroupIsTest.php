@@ -30,13 +30,13 @@ class CustomerGroupIsTest extends TestCase
         return new CustomerGroupIs($resourceConnection, $groups);
     }
 
-    private function connectionReturning(string $method, mixed $value, ?array &$wheres = null): AdapterInterface
+    private function connectionReturning(string $method, mixed $value, ?array &$whereClauses = null): AdapterInterface
     {
-        $wheres = [];
+        $whereClauses = [];
         $select = $this->createStub(Select::class);
         $select->method('from')->willReturnSelf();
-        $select->method('where')->willReturnCallback(function (string $cond, mixed $bind) use (&$wheres, $select) {
-            $wheres[] = [$cond, $bind];
+        $select->method('where')->willReturnCallback(function (string $cond, mixed $bind) use (&$whereClauses, $select) {
+            $whereClauses[] = [$cond, $bind];
 
             return $select;
         });
@@ -51,10 +51,10 @@ class CustomerGroupIsTest extends TestCase
     #[AllowMockObjectsWithoutExpectations]
     public function testSatisfiedWhenCustomerIsInTheSelectedGroup(): void
     {
-        $connection = $this->connectionReturning('fetchOne', '2', $wheres);
+        $connection = $this->connectionReturning('fetchOne', '2', $whereClauses);
 
         self::assertTrue($this->makeCondition($connection)->isSatisfied(['customer_id' => 42], ['group_id' => '2']));
-        self::assertSame([['entity_id = ?', 42]], $wheres);
+        self::assertSame([['entity_id = ?', 42]], $whereClauses);
     }
 
     #[AllowMockObjectsWithoutExpectations]
@@ -104,10 +104,10 @@ class CustomerGroupIsTest extends TestCase
     #[AllowMockObjectsWithoutExpectations]
     public function testResolveCustomerIdsReturnsEveryCustomerInTheGroup(): void
     {
-        $connection = $this->connectionReturning('fetchCol', ['3', '7'], $wheres);
+        $connection = $this->connectionReturning('fetchCol', ['3', '7'], $whereClauses);
 
         self::assertSame([3, 7], $this->makeCondition($connection)->resolveCustomerIds(['group_id' => '2']));
-        self::assertSame([['group_id = ?', 2]], $wheres);
+        self::assertSame([['group_id = ?', 2]], $whereClauses);
     }
 
     public function testResolveCustomerIdsWithInvalidGroupReturnsNothingWithoutQuerying(): void
