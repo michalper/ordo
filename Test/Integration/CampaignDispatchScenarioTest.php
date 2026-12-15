@@ -397,6 +397,37 @@ class CampaignDispatchScenarioTest extends TestCase
         $this->deleteCustomer($customerId);
     }
 
+    /**
+     * order_refunded's context carries both the order's own total and the credit memo's
+     * refund_total - a small partial refund on a big order must not pass the refund threshold.
+     */
+    public function testRefundTotalConditionGatesOnTheRefundNotTheOrderTotal(): void
+    {
+        $customerId = $this->createCustomer();
+
+        $triggerEvent = 'test_refund_total_' . uniqid('', true);
+        $campaignId = $this->createCampaign($triggerEvent);
+        $this->addCondition($campaignId, 'refund_total_gte', ['amount' => '100']);
+        $resultTag = 'big-refund-' . uniqid('', true);
+        $this->addAction($campaignId, 'add_tag', ['tags' => [$resultTag]]);
+        $this->flushCampaignCache();
+
+        $this->dispatcher->dispatch(
+            $triggerEvent,
+            ['customer_id' => $customerId, 'order_total' => 500.0, 'refund_total' => 20.0]
+        );
+        self::assertFalse($this->tagManager->hasTag($customerId, $resultTag), 'small refund must not tag');
+
+        $this->dispatcher->dispatch(
+            $triggerEvent,
+            ['customer_id' => $customerId, 'order_total' => 500.0, 'refund_total' => 150.0]
+        );
+        self::assertTrue($this->tagManager->hasTag($customerId, $resultTag), 'large refund must tag');
+
+        $this->tagsToClean[] = ['customerId' => $customerId, 'tag' => $resultTag];
+        $this->deleteCustomer($customerId);
+    }
+
     public function testMultipleConditionsMustAllBeSatisfied(): void
     {
         $customerId = $this->createCustomer();
