@@ -52,7 +52,11 @@ class ProtectAdminOnlyCustomerAttributesPlugin
 
         $customer->setCustomAttributes(array_values(array_filter(
             $customer->getCustomAttributes() ?? [],
-            static fn ($attribute): bool => !in_array($attribute->getAttributeCode(), self::PROTECTED_ATTRIBUTE_CODES, true)
+            static fn ($attribute): bool => !in_array(
+                $attribute->getAttributeCode(),
+                self::PROTECTED_ATTRIBUTE_CODES,
+                true
+            )
         )));
 
         return [$customer, $passwordHash];

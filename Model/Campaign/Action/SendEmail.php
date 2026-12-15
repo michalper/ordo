@@ -130,7 +130,13 @@ class SendEmail implements ActionInterface
                 'Ordo_Automation: send_email action skipped for customer #%d, email consent withdrawn.',
                 $customerId
             ));
-            $this->messageLogWriter->recordOptedOut(self::CHANNEL, $customerId, $customer->getEmail(), $campaignId, $variant);
+            $this->messageLogWriter->recordOptedOut(
+                self::CHANNEL,
+                $customerId,
+                $customer->getEmail(),
+                $campaignId,
+                $variant
+            );
             return;
         }
 

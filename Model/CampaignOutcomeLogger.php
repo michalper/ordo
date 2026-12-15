@@ -321,7 +321,11 @@ class CampaignOutcomeLogger implements OutcomeLoggerInterface
         }
 
         /**
-         * @var array<int, array{campaign_id: string|int, holdout_count: string|int, holdout_converted: string|int}> $rows
+         * @var array<int, array{
+         *     campaign_id: string|int,
+         *     holdout_count: string|int,
+         *     holdout_converted: string|int
+         * }> $rows
          */
         $rows = $connection->fetchAll($select);
 
