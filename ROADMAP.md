@@ -1051,32 +1051,26 @@ for, so they're deliberately not listed below - only genuinely confirmed-open it
   `"group"` from a nested row's own Type dropdown, and `SegmentSaveProcessor`/`DataProvider`
   weren't recursive to match. Now both are. Campaigns are unaffected - no group UI exists there at
   all (see the Drawflow item below).
-- **A campaign using `send_sms`/`send_whatsapp`/`send_push` saves with no validation that channel
-  is actually configured - confirmed via a dedicated UX audit** (`Model\Campaign\Action\
-  AbstractPhoneMessageAction::execute()`/`SendPush::execute()` both just log a `debug` line and
-  silently return at dispatch time, nothing admin-visible). Being fixed now: a non-blocking
-  `addWarningMessage()` at campaign-save time (`Controller\Adminhtml\Campaign\Save`,
-  new `Model\Campaign\UnconfiguredChannelActionsChecker`, new `Helper\Config::
-  isSmsFullyConfigured()`/`isWhatsAppFullyConfigured()`/`isPushFullyConfigured()` - "enabled" alone
-  isn't enough, same gap `Block\Adminhtml\Setup\SetupWizardViewModel::isChannelConfigured()` was
-  already written around).
-- **The Setup Guide dashboard banner becomes unreachable once every step is done - no menu entry,
-  only a bookmarked/guessed URL** (`Block\Adminhtml\Setup\SetupWizardViewModel::isComplete()`
-  permanently hides it, confirmed via the same UX audit above). A returning admin troubleshooting
-  a channel/feature later has no in-product way back to it.
+- ~~**A campaign using `send_sms`/`send_whatsapp`/`send_push` saved with no validation that channel
+  is actually configured.**~~ Shipped: `Model\Campaign\UnconfiguredChannelActionsChecker` adds a
+  non-blocking warning at campaign-save time, using `Helper\Config::isSmsFullyConfigured()`/
+  `isWhatsAppFullyConfigured()`/`isPushFullyConfigured()` ("enabled" alone isn't enough).
+- ~~**The Setup Guide dashboard banner becomes unreachable once every step is done.**~~ Shipped in
+  #562: a real Ordo Automation > Setup Guide menu entry (`etc/adminhtml/menu.xml`).
 - ~~**No group-of-conditions concept exists anywhere in the campaign Flow (Drawflow) editor**~~
   Shipped, see `docs/adr/0098-flow-editor-condition-groups.md`. A "Group (nested AND/OR)" condition
   node holds its own AND/OR rows (nesting allowed); saving shares `Model\Condition\GroupRowNormalizer`
   with segments, and dispatch already evaluated `group` rows via `GroupWalker`.
-- **No GraphQL exposure of segment membership for a headless/PWA storefront** - confirmed absent
-  from `etc/schema.graphqls` (no `ordoSegment*` type/resolver at all). Would let a decoupled
-  storefront personalize content by segment the way `ordoOffers`/`ordoCreditLimit` already let it
-  read offer/credit-limit state (same `UserContextInterface`-based identity model as the rest of
-  the "GraphQL storefront API" section above).
-- **Possible optimization, not a confirmed bug: no shared condition-result cache within one
-  campaign-dispatch tick** - when several campaigns listen for the same trigger and share an
-  overlapping condition, `ConditionGroupEvaluator` currently re-evaluates each campaign's own
-  condition list independently, even if two campaigns ask the identical
-  `{type, params, customer_id}` question. Worth profiling against a real multi-campaign dispatch
-  before committing to a cache (own invalidation/staleness risk), not assumed to be worth it on
-  reasoning alone.
+- ~~**No GraphQL exposure of segment membership for a headless/PWA storefront.**~~ Shipped:
+  `ordoMySegments` (only segments an admin marked customer-facing), see
+  `docs/adr/0096-graphql-my-segments.md`.
+- ~~**Possible optimization: a shared condition-result cache within one campaign-dispatch tick.**~~
+  Measured 2026-12-15 and rejected. Dev sandbox, one `order_placed` dispatch, extra campaigns all
+  asking the same three conditions (the best case for a cache), in a rolled-back transaction:
+  12 campaigns - 79 queries / 310 ms, a cache would save 18 queries / 2.7 ms; 52 campaigns -
+  189 queries / 371 ms, a cache would save 98 queries / 18.8 ms (~5%). Those savings assume every
+  condition is evaluated; a real AND list stops at the first false one, so they'd be smaller.
+  Each condition query is an indexed lookup (~0.2 ms), and dispatch runs in the queue consumer,
+  not the request path. Not worth a cache's staleness risk - e.g. one campaign's `add_tag`
+  changing the next campaign's `tag` condition within the same tick. Re-measure only if a store
+  runs hundreds of campaigns on one trigger.
