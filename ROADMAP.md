@@ -1074,3 +1074,46 @@ for, so they're deliberately not listed below - only genuinely confirmed-open it
   not the request path. Not worth a cache's staleness risk - e.g. one campaign's `add_tag`
   changing the next campaign's `tag` condition within the same tick. Re-measure only if a store
   runs hundreds of campaigns on one trigger.
+- **Order contains product / category condition (`order_contains_sku` / `order_contains_category`).**
+  "Bought a coffee machine → descaling guide in 30 days." `purchased_sku` is a lifetime check, so it
+  also matches every later unrelated order. Every order trigger already publishes `order_id`
+  (`Observer/AbstractDispatchOrderCampaigns.php`); no condition reads it. Reuse
+  `Model/Purchase/PurchasedProductResolver`'s query narrowed to one order. Effort S.
+- **Assign customer group action (`assign_customer_group`).** Move a customer into e.g. a
+  Wholesale/VIP group once lifetime spend passes a threshold, unlocking Magento group prices and
+  cart rules. Pairs with `monetary_total_at_least` / `clv_at_least`. `customer_group_is` exists,
+  nothing can change the group. Changes pricing only, never places or charges an order. Effort S.
+- **Minimum price-drop condition (`price_drop_at_least_percent`).** Price-drop alerts fire on any
+  drop, even 0.01. `Cron/ScanPriceDropAlerts` already puts `old_price`/`new_price` in context; no
+  condition reads them. Effort S.
+- **"Already reviewed" condition, optionally a `review_submitted` trigger.**
+  `Cron/ScanReviewRequestDue`'s docblock says a store can skip customers who already reviewed "with
+  a campaign condition", but none exists. Condition on Magento's `review`/`review_detail` by
+  customer (optionally the order's products): S. Trigger on review save (thank-you + loyalty points
+  via `add_loyalty_points`) needs a soft dependency on `Magento_Review`: M.
+- **Loyalty points balance condition (`loyalty_points_balance_at_least`).** "You have 640 points,
+  come use them." `loyalty_tier_at_least` reads the lead score, not the spendable ledger. Wrap
+  `LoyaltyPointsManager::getBalance()`, default threshold = redemption cost. Same PR: an
+  at-least condition on the `at_risk_points` context key `SendLoyaltyPointsExpiringReminders` already
+  sets. Effort S.
+- **Order payment method / shipping method / coupon used condition.** COD → SMS confirmation, bank
+  transfer → payment instructions, carrier X → its tracking page, welcome-coupon first order →
+  full-price nurture. Same `order_id`-from-context lookup as above; `order_shipped` already
+  publishes `carrier_titles`, unread. Effort S.
+- **"Has NONE of these tags" mode on the tag condition.** Today needs a segment + `not_in_segment`
+  workaround. Add `none` to `Model/Config/Source/TagMatchMode`, handle in `HasTag`; segment bulk
+  side needs "all minus tagged" or must fail closed. Effort S.
+- **Invoice paid trigger (B2B).** Thank-you / sales-rep note / `paid-on-time` tag when a payment-
+  terms invoice is paid. Observer on `sales_order_invoice_pay` on top of
+  `AbstractDispatchOrderSubEntityCampaigns` (same base as shipment/credit memo). Effort S.
+- **Duplicate campaign button.** 30- vs 90-day variants of one flow, or an A/B copy, without
+  export/import or rebuilding a Flow by hand. One admin controller reusing the Export/Import
+  logic in memory, copy saved disabled as "(copy)". Effort S.
+- **Campaign active-from / active-until dates.** A Black Friday campaign that switches itself on and
+  off. Two nullable columns on `ordo_campaign`, form fields, a filter in `CampaignDispatcher` next to
+  `filterByWebsite()`. Decide whether delayed steps already queued stop after the end date (exit
+  conditions, ADR 0055, are the precedent). Effort M.
+- **"Why didn't this customer get it?" campaign check.** Admin panel on the campaign form: enter an
+  email, see pass/fail per condition and group plus holdout, frequency cap and consent - read-only,
+  sends nothing. Today a skipped campaign leaves no trace. Reuses `ConditionPool` and
+  `SearchesCustomerByEmailTrait`. Effort M.
