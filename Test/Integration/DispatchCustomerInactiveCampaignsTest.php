@@ -253,4 +253,25 @@ class DispatchCustomerInactiveCampaignsTest extends TestCase
         );
         self::assertSame(1, $claimCount, 'A second run inside the cooldown must not add another claim row.');
     }
+
+    /**
+     * A campaign scoped to another website (website 0, the admin website - always present, and
+     * never a customer's own website) must not reach this website's inactive customers.
+     */
+    public function testDoesNotDispatchACampaignScopedToAnotherWebsite(): void
+    {
+        $campaignId = $this->createCampaignWithInactiveTrigger(days: 30);
+        $resource = self::$objectManager->get(ResourceConnection::class);
+        $resource->getConnection()->insert(
+            $resource->getTableName('ordo_campaign_website'),
+            ['campaign_id' => $campaignId, 'website_id' => 0]
+        );
+        $this->flushCampaignCache();
+        $customerId = $this->createCustomerRegisteredDaysAgo(daysAgo: 45);
+
+        $this->makeCron()->execute();
+
+        $tagManager = self::$objectManager->get(CustomerTagManager::class);
+        self::assertSame([], $tagManager->getCustomerIdsWithTagFromSet([$customerId], 'win_back_candidate'));
+    }
 }

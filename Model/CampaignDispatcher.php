@@ -203,18 +203,34 @@ class CampaignDispatcher
             return;
         }
 
+        $logic = (string) $campaign->getData('condition_logic') === 'any' ? 'any' : 'all';
+        // Not $campaign->getHoldoutPercent() - same reason condition_logic above reads
+        // getData() directly rather than calling Campaign::getConditionLogic(): $campaign
+        // here is a collection's getFirstItem() result, which PHPStan can't narrow past
+        // \Magento\Framework\DataObject, so a typed accessor call resolves as mixed.
+        $holdoutPercent = max(0, min(100, (int) $campaign->getData('holdout_percent')));
+
+        // Per-customer scheduled triggers (customer_inactive, anniversary, segment blast) honor
+        // the campaign's website scope the same way dispatch() does - otherwise a campaign scoped
+        // to website B also reached website A's customers. scheduled_at/recurring_schedule fire
+        // with no customer_id at all and stay unfiltered: there's no customer to scope.
+        if ($this->customerIdFromContext($context) !== null
+            && $this->filterByWebsite(
+                [$campaignId => ['logic' => $logic, 'holdout_percent' => $holdoutPercent]],
+                $context
+            ) === []
+        ) {
+            return;
+        }
+
         // Unlike before this shared runCampaign() extraction, the entry-guard check now sits
         // inside the try - a guard failure is logged and swallowed here exactly as it always was
         // in dispatch(), instead of propagating up into the scheduled-trigger cron.
         try {
             $this->runCampaign(
                 $campaignId,
-                (string) $campaign->getData('condition_logic') === 'any' ? 'any' : 'all',
-                // Not $campaign->getHoldoutPercent() - same reason condition_logic above reads
-                // getData() directly rather than calling Campaign::getConditionLogic(): $campaign
-                // here is a collection's getFirstItem() result, which PHPStan can't narrow past
-                // \Magento\Framework\DataObject, so a typed accessor call resolves as mixed.
-                max(0, min(100, (int) $campaign->getData('holdout_percent'))),
+                $logic,
+                $holdoutPercent,
                 function () use ($campaignId): array {
                     $conditionCollection = $this->campaignConditionCollectionFactory->create();
                     $conditionCollection->addCampaignFilter($campaignId);
