@@ -17,6 +17,7 @@ use Magento\Sales\Model\ResourceModel\Order as OrderResource;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Cron\DispatchCustomerAnniversaryCampaigns;
+use Ordo\Automation\Test\Integration\Fixture\FixedDateCustomerAnniversaryCampaigns;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Campaign;
 use Ordo\Automation\Model\CampaignActionFactory;
@@ -439,5 +440,77 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
 
         $tagManager = self::$objectManager->get(CustomerTagManager::class);
         self::assertSame([], $tagManager->getCustomerIdsWithTagFromSet([$customerId], 'anniversary_greeted'));
+    }
+
+    private function runCronOn(string $today): void
+    {
+        FixedDateCustomerAnniversaryCampaigns::$today = $today;
+        try {
+            self::$objectManager->create(FixedDateCustomerAnniversaryCampaigns::class, [
+                'config' => $this->makeEnabledConfig(),
+            ])->execute();
+        } finally {
+            FixedDateCustomerAnniversaryCampaigns::$today = 'now';
+        }
+    }
+
+    private function createCustomerBornOnFeb29(): int
+    {
+        $customerId = $this->createPlainCustomer();
+        $customerRepository = self::$objectManager->get(CustomerRepositoryInterface::class);
+        $customer = $customerRepository->getById($customerId);
+        $customer->setDob('1992-02-29');
+        $customerRepository->save($customer);
+
+        return $customerId;
+    }
+
+    public function testAFeb29BirthdayIsCelebratedOnFeb28OfANonLeapYear(): void
+    {
+        $this->createCampaignWithAnniversaryTrigger('dob');
+        $this->flushCampaignCache();
+        $customerId = $this->createCustomerBornOnFeb29();
+
+        $this->runCronOn('2027-02-28 05:00:00');
+
+        $tagManager = self::$objectManager->get(CustomerTagManager::class);
+        self::assertContains(
+            $customerId,
+            $tagManager->getCustomerIdsWithTagFromSet([$customerId], 'anniversary_greeted')
+        );
+    }
+
+    public function testAFeb29BirthdayWaitsForFeb29InALeapYear(): void
+    {
+        $this->createCampaignWithAnniversaryTrigger('dob');
+        $this->flushCampaignCache();
+        $customerId = $this->createCustomerBornOnFeb29();
+
+        $this->runCronOn('2028-02-28 05:00:00');
+
+        $tagManager = self::$objectManager->get(CustomerTagManager::class);
+        self::assertSame([], $tagManager->getCustomerIdsWithTagFromSet([$customerId], 'anniversary_greeted'));
+    }
+
+    public function testAFeb29FirstOrderIsCelebratedOnFeb28OfANonLeapYear(): void
+    {
+        $this->createCampaignWithAnniversaryTrigger('first_order');
+        $this->flushCampaignCache();
+        $customerId = $this->createPlainCustomer();
+        $this->createOrderOnThisDayInAPastYear($customerId, 1);
+        $connection = self::$objectManager->get(ResourceConnection::class)->getConnection();
+        $connection->update(
+            self::$objectManager->get(ResourceConnection::class)->getTableName('sales_order'),
+            ['created_at' => '2024-02-29 12:00:00'],
+            ['customer_id = ?' => $customerId]
+        );
+
+        $this->runCronOn('2027-02-28 05:00:00');
+
+        $tagManager = self::$objectManager->get(CustomerTagManager::class);
+        self::assertContains(
+            $customerId,
+            $tagManager->getCustomerIdsWithTagFromSet([$customerId], 'anniversary_greeted')
+        );
     }
 }

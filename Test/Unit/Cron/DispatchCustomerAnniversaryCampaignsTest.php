@@ -102,6 +102,35 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
         );
     }
 
+    /**
+     * @return array<string, array{string, int[]}>
+     */
+    public static function anniversaryDaysCases(): array
+    {
+        return [
+            'an ordinary day' => ['2027-06-15', [15]],
+            'Feb 28 of a non-leap year also covers Feb 29' => ['2027-02-28', [28, 29]],
+            'Feb 28 of a leap year does not (Feb 29 comes tomorrow)' => ['2028-02-28', [28]],
+            'Feb 29 of a leap year' => ['2028-02-29', [29]],
+            'the 28th of another month' => ['2027-03-28', [28]],
+        ];
+    }
+
+    /**
+     * @param int[] $expected
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('anniversaryDaysCases')]
+    public function testAnniversaryDaysFor(string $today, array $expected): void
+    {
+        $cron = $this->makeCron(
+            $this->createStub(Config::class),
+            $this->createStub(ResourceConnection::class),
+            $this->createStub(TriggerCollectionFactory::class)
+        );
+
+        self::assertSame($expected, $cron->anniversaryDaysFor(new \DateTimeImmutable($today)));
+    }
+
     public function testExecuteSkipsEntirelyWhenDisabled(): void
     {
         $config = $this->createStub(Config::class);

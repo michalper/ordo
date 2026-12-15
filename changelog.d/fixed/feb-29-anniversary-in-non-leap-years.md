@@ -1,0 +1,1 @@
+- Customers born (or registered, or with a first order) on 29 February now get their anniversary campaign on 28 February in non-leap years, instead of only once every four years.
