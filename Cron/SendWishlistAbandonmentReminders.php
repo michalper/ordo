@@ -118,7 +118,11 @@ class SendWishlistAbandonmentReminders extends AbstractCappedTriggerDispatchCron
             ->where('wi.added_at <= ?', $cutoff)
             ->where($notExistsOrderSinceForSku)
             ->group(['w.customer_id', 'cpe.sku'])
-            ->having('reminders_sent < ?', $maxReminders);
+            ->having('reminders_sent < ?', $maxReminders)
+            // A follow-up reminder waits the same delay after the previous one - the cutoff above
+            // is measured from the cart/event itself, which a sent reminder never moves, so without
+            // this every extra reminder went out at the very next cron tick.
+            ->having('MAX(l.sent_at) IS NULL OR MAX(l.sent_at) <= ?', $cutoff);
 
         /** @var array<int, WishlistAbandonedRow> $rows */
         $rows = $connection->fetchAll($select);

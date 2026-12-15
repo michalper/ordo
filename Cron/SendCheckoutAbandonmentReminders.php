@@ -135,7 +135,11 @@ class SendCheckoutAbandonmentReminders
             ->where($hasCheckoutStartSinceCreated)
             ->where($notExistsOrderSince)
             ->group('q.entity_id')
-            ->having('reminders_sent < ?', $maxReminders);
+            ->having('reminders_sent < ?', $maxReminders)
+            // A follow-up reminder waits the same delay after the previous one - the cutoff above
+            // is measured from the cart/event itself, which a sent reminder never moves, so without
+            // this every extra reminder went out at the very next cron tick.
+            ->having('MAX(l.sent_at) IS NULL OR MAX(l.sent_at) <= ?', $cutoff);
 
         /** @var array<int, CheckoutAbandonedRow> $rows */
         $rows = $connection->fetchAll($select);
