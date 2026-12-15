@@ -120,7 +120,7 @@ class DispatchCustomerAnniversaryCampaigns extends AbstractTriggerRowClaimedDisp
             ->from($customerTable, ['entity_id'])
             ->where("{$dateColumn} IS NOT NULL")
             ->where("MONTH({$dateColumn}) = ?", (int) $today->format('n'))
-            ->where("DAY({$dateColumn}) IN (?)", self::anniversaryDaysFor($today))
+            ->where("DAY({$dateColumn}) IN (?)", $this->anniversaryDaysFor($today))
             // An anniversary is at least a year old - without this, a customer who registered
             // earlier today (before this 05:00 cron) got a "happy anniversary" on day zero.
             ->where("YEAR({$dateColumn}) < ?", (int) $today->format('Y'));
@@ -158,7 +158,7 @@ class DispatchCustomerAnniversaryCampaigns extends AbstractTriggerRowClaimedDisp
         $select = $connection->select()
             ->from(['fo' => new \Zend_Db_Expr('(' . $firstOrders->assemble() . ')')], ['customer_id'])
             ->where('MONTH(fo.first_order_at) = ?', (int) $today->format('n'))
-            ->where('DAY(fo.first_order_at) IN (?)', self::anniversaryDaysFor($today))
+            ->where('DAY(fo.first_order_at) IN (?)', $this->anniversaryDaysFor($today))
             ->where('YEAR(fo.first_order_at) < ?', (int) $today->format('Y'));
 
         /** @var array<int, int|string> $customerIds */
@@ -174,7 +174,7 @@ class DispatchCustomerAnniversaryCampaigns extends AbstractTriggerRowClaimedDisp
      *
      * @return int[]
      */
-    public static function anniversaryDaysFor(\DateTimeImmutable $today): array
+    public function anniversaryDaysFor(\DateTimeImmutable $today): array
     {
         $days = [(int) $today->format('j')];
         if ($today->format('m-d') === '02-28' && $today->format('L') === '0') {

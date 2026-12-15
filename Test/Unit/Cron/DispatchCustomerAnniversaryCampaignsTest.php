@@ -122,10 +122,13 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
     #[\PHPUnit\Framework\Attributes\DataProvider('anniversaryDaysCases')]
     public function testAnniversaryDaysFor(string $today, array $expected): void
     {
-        self::assertSame(
-            $expected,
-            DispatchCustomerAnniversaryCampaigns::anniversaryDaysFor(new \DateTimeImmutable($today))
+        $cron = $this->makeCron(
+            $this->createStub(Config::class),
+            $this->createStub(ResourceConnection::class),
+            $this->createStub(TriggerCollectionFactory::class)
         );
+
+        self::assertSame($expected, $cron->anniversaryDaysFor(new \DateTimeImmutable($today)));
     }
 
     public function testExecuteSkipsEntirelyWhenDisabled(): void
