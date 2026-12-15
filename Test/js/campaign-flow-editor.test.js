@@ -487,6 +487,81 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor palette search', function 
     });
 });
 
+QUnit.module('Ordo_Automation/js/campaign-flow-editor undo snapshot helpers', function () {
+    QUnit.test('postedGroupItemsToParams() is the inverse of groupItemsToPosted(), nested groups included', function (assert) {
+        const initCampaignFlowEditor = loadModule(MODULE_PATH);
+        const items = [
+            { type: 'tag', params: { tag: 'vip' } },
+            { type: 'group', params: { logic: 'any', conditions: [{ type: 'order_total_gte', params: { amount: '100' } }] } }
+        ];
+
+        assert.deepEqual(
+            initCampaignFlowEditor.postedGroupItemsToParams(initCampaignFlowEditor.groupItemsToPosted(items)),
+            items
+        );
+    });
+
+    QUnit.test('postedGroupItemsToParams() treats a non-array as no items and broken nested JSON as an empty group', function (assert) {
+        const initCampaignFlowEditor = loadModule(MODULE_PATH);
+
+        assert.deepEqual(initCampaignFlowEditor.postedGroupItemsToParams(null), []);
+        assert.deepEqual(
+            initCampaignFlowEditor.postedGroupItemsToParams([{ type: 'group', group_logic: 'bogus', group_conditions_json: '{nope' }]),
+            [{ type: 'group', params: { logic: 'all', conditions: [] } }]
+        );
+        assert.deepEqual(
+            initCampaignFlowEditor.postedGroupItemsToParams([{ type: 'group', group_logic: 'any' }]),
+            [{ type: 'group', params: { logic: 'any', conditions: [] } }],
+            'a group with no conditions field at all'
+        );
+    });
+
+    QUnit.test('nodeFieldValuesToParams() rebuilds a condition group from its hidden logic/conditions fields', function (assert) {
+        const initCampaignFlowEditor = loadModule(MODULE_PATH);
+
+        assert.deepEqual(
+            initCampaignFlowEditor.nodeFieldValuesToParams(true, [], {
+                group_logic: 'any',
+                group_conditions_json: JSON.stringify([{ type: 'tag', params: { tag: 'vip' } }])
+            }),
+            { logic: 'any', conditions: [{ type: 'tag', params: { tag: 'vip' } }] }
+        );
+    });
+
+    QUnit.test('nodeFieldValuesToParams() parses the JSON fallback textarea, and returns null when it is not a JSON object', function (assert) {
+        const initCampaignFlowEditor = loadModule(MODULE_PATH);
+
+        assert.deepEqual(initCampaignFlowEditor.nodeFieldValuesToParams(false, [], { params_json: '{"a":1}' }), { a: 1 });
+        assert.deepEqual(initCampaignFlowEditor.nodeFieldValuesToParams(false, [], { params_json: '' }), {});
+        assert.strictEqual(initCampaignFlowEditor.nodeFieldValuesToParams(false, [], { params_json: '{broken' }), null);
+        assert.strictEqual(initCampaignFlowEditor.nodeFieldValuesToParams(false, [], { params_json: '[1,2]' }), null);
+    });
+
+    QUnit.test('nodeFieldValuesToParams() keeps plain fields as strings and decodes tag/variant list fields', function (assert) {
+        const initCampaignFlowEditor = loadModule(MODULE_PATH);
+        const descriptors = [
+            { name: 'template', label: 'Template' },
+            { name: 'tags', label: 'Tags', type: 'tag_multiselect' },
+            { name: 'variants', label: 'Variants', type: 'variant_list' },
+            { name: 'missing', label: 'Missing' }
+        ];
+
+        assert.deepEqual(
+            initCampaignFlowEditor.nodeFieldValuesToParams(false, descriptors, {
+                template: 'welcome',
+                tags: '["vip"]',
+                variants: '{broken'
+            }),
+            { template: 'welcome', tags: ['vip'], variants: [], missing: '' }
+        );
+        assert.deepEqual(
+            initCampaignFlowEditor.nodeFieldValuesToParams(false, descriptors, {}),
+            { template: '', tags: [], variants: [], missing: '' },
+            'no values at all'
+        );
+    });
+});
+
 /**
  * Drives initCampaignFlowEditor() itself end to end against the REAL vendored Drawflow library
  * (Test/js/support/amd-shim.js's own 'drawflow' case - not a stub), instead of only ever
@@ -1637,6 +1712,117 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor initCampaignFlowEditor()',
 
             global.$('[data-flow-action="redo"]').trigger('click');
             assert.strictEqual(global.$('.drawflow-node').length, 2, 'back to two nodes after redo');
+        } finally {
+            restore();
+        }
+    });
+
+    QUnit.test('undo/redo keeps what was typed into node fields, delay and type included', function (assert) {
+        initEditor();
+        const restore = stubImmediateTimeout();
+
+        try {
+            global.window.ordoFlowTestHook.buildChain([{ kind: 'action', type: 'send_email', fields: { template: 'welcome' } }]);
+            global.$('.drawflow-node [data-field="template"]').val('typed later').trigger('change');
+            global.$('.drawflow-node [data-field="delay_minutes"]').val('45').trigger('change');
+
+            global.window.ordoFlowTestHook.buildChain([{ kind: 'condition', type: 'tag' }]);
+            global.$('.drawflow-node').last().find('.ordo-flow-type-select').val('order_total_gte').trigger('change');
+            global.$('.drawflow-node').last().find('[data-field="amount"]').val('250').trigger('change');
+
+            global.window.ordoFlowTestHook.buildChain([{ kind: 'action', type: 'add_tag' }]);
+            assert.strictEqual(global.$('.drawflow-node').length, 3);
+
+            global.$('[data-flow-action="undo"]').trigger('click');
+
+            assert.strictEqual(global.$('.drawflow-node').length, 2, 'the last node is undone');
+            assert.strictEqual(global.$('.drawflow-node [data-field="template"]').val(), 'typed later');
+            assert.strictEqual(global.$('.drawflow-node [data-field="delay_minutes"]').val(), '45');
+            assert.strictEqual(global.$('.drawflow-node').last().find('.ordo-flow-type-select').val(), 'order_total_gte');
+            assert.strictEqual(global.$('.drawflow-node').last().find('[data-field="amount"]').val(), '250');
+
+            global.$('[data-flow-action="redo"]').trigger('click');
+            assert.strictEqual(global.$('.drawflow-node').length, 3);
+            assert.strictEqual(global.$('.drawflow-node [data-field="template"]').val(), 'typed later', 'redo keeps it too');
+        } finally {
+            restore();
+        }
+    });
+
+    QUnit.test('undo keeps the last valid JSON of a fallback textarea when it was left broken', function (assert) {
+        initEditor(Object.assign({}, TYPES_CONFIG, { conditions: TYPES_CONFIG.conditions.concat(['custom']) }));
+        const restore = stubImmediateTimeout();
+
+        try {
+            global.window.ordoFlowTestHook.buildChain([{ kind: 'condition', type: 'custom' }]);
+            global.$('.drawflow-node [data-field="params_json"]').val('{"a":1}').trigger('change');
+            global.$('.drawflow-node [data-field="params_json"]').val('{broken').trigger('change');
+            global.window.ordoFlowTestHook.buildChain([{ kind: 'action', type: 'add_tag' }]);
+
+            global.$('[data-flow-action="undo"]').trigger('click');
+
+            assert.strictEqual(global.$('.drawflow-node [data-field="params_json"]').val(), '{"a":1}');
+        } finally {
+            restore();
+        }
+    });
+
+    QUnit.test('a fallback textarea left broken before its node was ever snapshotted falls back to its page-load params', function (assert) {
+        const done = assert.async();
+
+        initEditor(Object.assign({}, TYPES_CONFIG, { conditions: TYPES_CONFIG.conditions.concat(['custom']) }));
+        // Real (debounced) timers here: the node's first snapshot runs only after the broken
+        // JSON is already in its textarea.
+        global.window.ordoFlowTestHook.buildChain([{ kind: 'condition', type: 'custom', fields: { params_json: '{broken' } }]);
+
+        setTimeout(function () {
+            const restore = stubImmediateTimeout();
+
+            try {
+                global.window.ordoFlowTestHook.buildChain([{ kind: 'action', type: 'add_tag' }]);
+                global.$('[data-flow-action="undo"]').trigger('click');
+
+                assert.strictEqual(global.$('.drawflow-node').length, 1);
+                assert.strictEqual(global.$('.drawflow-node [data-field="params_json"]').val(), '');
+            } finally {
+                restore();
+                done();
+            }
+        }, 450);
+    });
+
+    QUnit.test('undo steps back through field edits, not only structural changes', function (assert) {
+        initEditor();
+        const restore = stubImmediateTimeout();
+
+        try {
+            global.window.ordoFlowTestHook.buildChain([{ kind: 'action', type: 'send_email', fields: { template: 'first' } }]);
+            global.$('.drawflow-node [data-field="template"]').val('second').trigger('change');
+
+            global.$('[data-flow-action="undo"]').trigger('click');
+
+            assert.strictEqual(global.$('.drawflow-node').length, 1);
+            assert.strictEqual(global.$('.drawflow-node [data-field="template"]').val(), 'first');
+        } finally {
+            restore();
+        }
+    });
+
+    QUnit.test('Ctrl+Z typed inside a node field is left to the browser, not a canvas undo', function (assert) {
+        initEditor();
+        const restore = stubImmediateTimeout();
+
+        try {
+            global.window.ordoFlowTestHook.buildChain([{ kind: 'action', type: 'add_tag' }]);
+            global.window.ordoFlowTestHook.buildChain([{ kind: 'action', type: 'send_email' }]);
+
+            const event = global.$.Event('keydown', {
+                ctrlKey: true, key: 'z', target: global.$('.drawflow-node [data-field="template"]')[0]
+            });
+            global.$(global.document).trigger(event);
+
+            assert.strictEqual(global.$('.drawflow-node').length, 2, 'nothing undone');
+            assert.false(event.isDefaultPrevented(), 'the browser keeps its own text undo');
         } finally {
             restore();
         }
