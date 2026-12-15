@@ -7,7 +7,7 @@
  * too - its "Add Condition to Group" button fired with no console error but never added a row.
  * Rather than keep guessing at Magento_Ui internals, a group's own conditions are rendered with a
  * small hand-rolled row list instead, written into a single hidden group_conditions_json field (a
- * plain JSON array of {type, params}) that Model\Segment\SegmentSaveProcessor::normalizeGroupRow()
+ * plain JSON array of {type, params}) that Model\Condition\GroupRowNormalizer::toParamsJson()
  * reads directly - no dynamicRows involved on the group's own list at all.
  *
  * This list renders INLINE, directly under the group's own "Group matches" selector, always
@@ -199,7 +199,7 @@ define([
      * a change at any depth ends up recomputing and writing the one real group_conditions_json
      * textarea. readRows()'s own 'group' branch is the read-side counterpart that walks this same
      * markup back into {group_logic, group_conditions_json} - the shapes must stay in sync, same
-     * as Model\Segment\SegmentSaveProcessor::buildGroupConditions() /
+     * as Model\Condition\GroupRowNormalizer::buildGroupConditions() /
      * Model\Segment\DataProvider::loadGroupRow() on the PHP side.
      *
      * @param {jQuery} $container the row's own .ordo-group-value wrapper
