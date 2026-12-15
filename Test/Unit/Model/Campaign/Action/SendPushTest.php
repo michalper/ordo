@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Model\Campaign\Action;
 
+use Magento\Customer\Api\CustomerRepositoryInterface;
+use Magento\Customer\Api\Data\CustomerInterface;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Campaign\Action\SendPush;
 use Ordo\Automation\Model\Campaign\FrequencyCapGate;
@@ -10,6 +13,7 @@ use Ordo\Automation\Model\Campaign\QuietHoursGate;
 use Ordo\Automation\Model\ConsentChannel;
 use Ordo\Automation\Model\ConsentManager;
 use Ordo\Automation\Model\ConsentTopic;
+use Ordo\Automation\Model\CustomerStoreResolver;
 use Ordo\Automation\Model\Push\PushSubscriptionManager;
 use Ordo\Automation\Model\Push\PushSubscriptionSender;
 use Ordo\Automation\Model\PushSubscription;
@@ -28,6 +32,7 @@ class SendPushTest extends TestCase
     private QuietHoursGate $quietHoursGate;
     private FrequencyCapGate $frequencyCapGate;
     private LoggerInterface $logger;
+    private CustomerRepositoryInterface $customerRepository;
 
     protected function setUp(): void
     {
@@ -43,6 +48,15 @@ class SendPushTest extends TestCase
         $this->frequencyCapGate = $this->createStub(FrequencyCapGate::class);
         $this->frequencyCapGate->method('allows')->willReturn(true);
         $this->logger = $this->createMock(LoggerInterface::class);
+        $this->customerRepository = $this->createStub(CustomerRepositoryInterface::class);
+        $this->customerRepository->method('getById')->willReturn($this->customerOnStore(1));
+    }
+
+    private function customerOnStore(?int $storeId): CustomerInterface
+    {
+        $customer = $this->createStub(CustomerInterface::class);
+        $customer->method('getStoreId')->willReturn($storeId);
+        return $customer;
     }
 
     private function makeAction(): SendPush
@@ -55,7 +69,9 @@ class SendPushTest extends TestCase
             $this->consentManager,
             $this->quietHoursGate,
             $this->frequencyCapGate,
-            $this->logger
+            $this->logger,
+            $this->customerRepository,
+            new CustomerStoreResolver()
         );
     }
 
@@ -120,6 +136,40 @@ class SendPushTest extends TestCase
 
         $this->pushSubscriptionManager->expects(self::never())->method('getForCustomer');
         $this->logger->expects(self::once())->method('debug');
+
+        $context = ['customer_id' => 42];
+        $this->makeAction()->execute($context, ['title' => 'Hi']);
+    }
+
+    /**
+     * The toggle is read for the customer's own store view, not default scope - the action runs
+     * in the queue consumer/cron, where the ambient scope is default.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteReadsThePushToggleForTheCustomersOwnStore(): void
+    {
+        $this->customerRepository = $this->createStub(CustomerRepositoryInterface::class);
+        $this->customerRepository->method('getById')->willReturn($this->customerOnStore(3));
+        $this->config = $this->createStub(Config::class);
+        $this->config->method('isPushEnabled')->willReturnMap([[null, true], [3, false]]);
+        $this->pushSubscriptionManager->expects(self::never())->method('getForCustomer');
+
+        $context = ['customer_id' => 42];
+        $this->makeAction()->execute($context, ['title' => 'Hi']);
+    }
+
+    /**
+     * A customer that can't be loaded falls back to default scope (same as before), rather than
+     * failing the action.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteReadsThePushToggleForDefaultScopeWhenTheCustomerCannotBeLoaded(): void
+    {
+        $this->customerRepository = $this->createStub(CustomerRepositoryInterface::class);
+        $this->customerRepository->method('getById')->willThrowException(new NoSuchEntityException());
+        $this->config = $this->createMock(Config::class);
+        $this->config->expects(self::once())->method('isPushEnabled')->with(null)->willReturn(false);
+        $this->pushSubscriptionManager->expects(self::never())->method('getForCustomer');
 
         $context = ['customer_id' => 42];
         $this->makeAction()->execute($context, ['title' => 'Hi']);

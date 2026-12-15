@@ -108,11 +108,6 @@ class SendEmail implements ActionInterface
             return;
         }
 
-        if (!$this->config->isEmailEnabled()) {
-            $this->logger->debug('Ordo_Automation: send_email action skipped, email sending is disabled in config.');
-            return;
-        }
-
         // Loaded here, before the consent check below, so a withdrawn-consent skip can still
         // record the real email address on its recordOptedOut() row (same reasoning
         // AbstractPhoneMessageAction::execute() already has for resolving $phone eagerly) -
@@ -121,6 +116,15 @@ class SendEmail implements ActionInterface
         try {
             $customer = $this->customerRepository->getById($customerId);
         } catch (\Throwable $e) {
+            return;
+        }
+
+        // The customer's own store view, not default scope - this runs in the queue consumer/cron,
+        // so a store view that switched email off would otherwise still be sent to (same as
+        // send_sms/send_whatsapp/send_rcs already do via AbstractPhoneMessageAction).
+        $storeId = $this->customerStoreResolver->resolveStoreId($customer);
+        if (!$this->config->isEmailEnabled($storeId)) {
+            $this->logger->debug('Ordo_Automation: send_email action skipped, email sending is disabled in config.');
             return;
         }
 
@@ -164,7 +168,7 @@ class SendEmail implements ActionInterface
         // dispatch context (which this always is, see ADR 0001) that ambient store is whatever
         // happens to be first/default, wrong for any customer not actually on that store.
         // getStore() falls back to the current store if the resolved id is null, same as before.
-        $store = $this->storeManager->getStore($this->customerStoreResolver->resolveStoreId($customer));
+        $store = $this->storeManager->getStore($storeId);
         $unsubscribeContext = $this->unsubscribeContext->getForCustomer($customerId, $store);
         $templateVars = array_merge(
             array_filter($context, is_scalar(...)),

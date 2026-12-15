@@ -1,0 +1,1 @@
+- Campaign email and push actions now respect the channel being switched off for the customer's own store view, not only the default setting.

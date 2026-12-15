@@ -370,9 +370,30 @@ class SendEmailTest extends TestCase
     {
         $this->config = $this->createStub(Config::class);
         $this->config->method('isEmailEnabled')->willReturn(false);
-        $this->customerRepository->expects(self::never())->method('getById');
+        $this->customerRepository->method('getById')->willReturn($this->createStub(CustomerInterface::class));
         $this->consentManager = $this->createMock(ConsentManager::class);
         $this->consentManager->expects(self::never())->method('hasTopicConsent');
+        $this->transportBuilder->expects(self::never())->method('getTransport');
+
+        $context = ['customer_id' => 42];
+        $this->makeAction()->execute($context, ['template' => 'ordo_campaign_generic']);
+    }
+
+    /**
+     * The toggle is read for the customer's own store view - a store view that switched email
+     * off must not be sent to just because the default scope still has it on (the action runs in
+     * the queue consumer/cron, where the ambient scope is default).
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteReadsTheEmailToggleForTheCustomersOwnStore(): void
+    {
+        $customer = $this->createStub(CustomerInterface::class);
+        $this->customerRepository->method('getById')->willReturn($customer);
+        $this->customerStoreResolver = $this->createStub(CustomerStoreResolver::class);
+        $this->customerStoreResolver->method('resolveStoreId')->willReturn(3);
+        $this->config = $this->createStub(Config::class);
+        $this->config->method('isEmailEnabled')->willReturnMap([[null, true], [3, false]]);
+        $this->transportBuilder->expects(self::never())->method('getTransport');
 
         $context = ['customer_id' => 42];
         $this->makeAction()->execute($context, ['template' => 'ordo_campaign_generic']);
