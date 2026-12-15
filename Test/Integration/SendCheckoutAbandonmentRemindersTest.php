@@ -249,6 +249,46 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         self::assertSame(1, $claimCountAfterSecondRun, 'A second run must not re-dispatch the same quote.');
     }
 
+    /**
+     * With more than one reminder allowed, the next one waits the configured delay (60 minutes
+     * here) after the previous one - it used to go out at the very next cron tick.
+     */
+    public function testAFollowUpReminderWaitsTheDelayAfterThePreviousOne(): void
+    {
+        $this->createCampaignWithCheckoutAbandonedTrigger();
+        $this->createCustomer();
+        $this->createCartForCustomer();
+        $this->insertCheckoutStartEvent();
+        $this->backdateQuoteUpdatedAt(90);
+
+        $this->runCron(maxReminders: 3);
+        self::assertSame(1, $this->reminderCount(), 'first reminder');
+
+        $this->runCron(maxReminders: 3);
+        self::assertSame(1, $this->reminderCount(), 'no follow-up right after the first one');
+
+        $resourceConnection = self::$objectManager->get(ResourceConnection::class);
+        $resourceConnection->getConnection()->update(
+            $resourceConnection->getTableName('ordo_checkout_abandoned_reminder_log'),
+            ['sent_at' => date('Y-m-d H:i:s', (int) strtotime('-61 minutes'))],
+            ['quote_id = ?' => $this->quoteId]
+        );
+
+        $this->runCron(maxReminders: 3);
+        self::assertSame(2, $this->reminderCount(), 'follow-up once the delay has passed since the first');
+    }
+
+    private function reminderCount(): int
+    {
+        $resourceConnection = self::$objectManager->get(ResourceConnection::class);
+
+        return (int) $resourceConnection->getConnection()->fetchOne(
+            $resourceConnection->getConnection()->select()
+                ->from($resourceConnection->getTableName('ordo_checkout_abandoned_reminder_log'), 'COUNT(*)')
+                ->where('quote_id = ?', $this->quoteId)
+        );
+    }
+
     // --- fixture builders ------------------------------------------------------------------
 
     private static function createSimpleProduct(): void
@@ -395,7 +435,7 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         );
     }
 
-    private function makeEnabledConfig(): Config
+    private function makeEnabledConfig(int $maxReminders = 1): Config
     {
         $scopeConfig = self::$objectManager->create(MutableScopeConfig::class);
         $scopeConfig->setValue('ordo_automation/checkout_abandonment/enabled', 1, ScopeInterface::SCOPE_STORE);
@@ -405,7 +445,11 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
             ScopeInterface::SCOPE_STORE
         );
         $scopeConfig->setValue('ordo_automation/checkout_abandonment/min_subtotal', 0, ScopeInterface::SCOPE_STORE);
-        $scopeConfig->setValue('ordo_automation/checkout_abandonment/max_reminders', 1, ScopeInterface::SCOPE_STORE);
+        $scopeConfig->setValue(
+            'ordo_automation/checkout_abandonment/max_reminders',
+            $maxReminders,
+            ScopeInterface::SCOPE_STORE
+        );
 
         return self::$objectManager->create(Config::class, ['scopeConfig' => $scopeConfig]);
     }
@@ -416,12 +460,12 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
             ->clean([CampaignDispatcher::CACHE_TAG]);
     }
 
-    private function runCron(): void
+    private function runCron(int $maxReminders = 1): void
     {
         $this->flushCampaignCache();
 
         $cron = self::$objectManager->create(SendCheckoutAbandonmentReminders::class, [
-            'config' => $this->makeEnabledConfig(),
+            'config' => $this->makeEnabledConfig($maxReminders),
         ]);
         $cron->execute();
     }
