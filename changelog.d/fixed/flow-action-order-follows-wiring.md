@@ -1,0 +1,1 @@
+- The Flow editor now saves actions in the order they are connected on the canvas, not the order they were added.

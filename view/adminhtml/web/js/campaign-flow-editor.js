@@ -417,6 +417,78 @@ function nodeFieldValuesToParams(isGroup, descriptors, values) {
 }
 
 /**
+ * Node ids in wiring order: a node comes after every node wired into it (a topological order of
+ * Drawflow's exported graph), ties broken by canvas DOM order. Actions are saved, and run, in
+ * this order - DOM order alone is creation order, so an action added later but wired earlier in
+ * the chain used to be saved (and run, and reloaded) after the ones wired after it. Nodes on a
+ * cycle, which validateFlow() doesn't stop, keep their DOM order after the rest.
+ *
+ * @param {Object} exportedData Drawflow's export().drawflow.<module>.data
+ * @param {Array<String>} domOrderIds
+ * @return {Array<String>}
+ */
+function orderNodeIdsByWiring(exportedData, domOrderIds) {
+    var indegree = {},
+        ordered = [],
+        ready;
+
+    domOrderIds.forEach(function (id) {
+        indegree[id] = 0;
+    });
+    domOrderIds.forEach(function (id) {
+        forEachOutgoingNodeId(exportedData[id], function (targetId) {
+            // A connection to a node that isn't on the canvas (see validateFlow()'s same guard)
+            // is ignored.
+            if (indegree[targetId] !== undefined) {
+                indegree[targetId] += 1;
+            }
+        });
+    });
+
+    ready = domOrderIds.filter(function (id) {
+        return indegree[id] === 0;
+    });
+    while (ready.length) {
+        var id = ready.shift();
+
+        ordered.push(id);
+        forEachOutgoingNodeId(exportedData[id], function (targetId) {
+            indegree[targetId] -= 1;
+            if (indegree[targetId] === 0) {
+                ready.push(targetId);
+                ready.sort(function (a, b) {
+                    return domOrderIds.indexOf(a) - domOrderIds.indexOf(b);
+                });
+            }
+        });
+    }
+
+    return ordered.concat(domOrderIds.filter(function (id) {
+        return ordered.indexOf(id) === -1;
+    }));
+}
+
+/**
+ * @param {Element} element An element inside a Drawflow node
+ * @return {String}
+ */
+function nodeIdOf(element) {
+    return element.closest('.drawflow-node').id.replace(/^node-/, '');
+}
+
+/**
+ * @param {Object} node One node of Drawflow's exported data
+ * @param {function(String)} callback
+ */
+function forEachOutgoingNodeId(node, callback) {
+    Object.keys(node.outputs).forEach(function (key) {
+        node.outputs[key].connections.forEach(function (connection) {
+            callback(String(connection.node));
+        });
+    });
+}
+
+/**
  * Whether a posted group_conditions_json value has an empty list anywhere in its tree. An empty
  * group never matches (GroupWalker's emptyGroupValue() is false for dispatch), so saving one
  * would silently stop the campaign from ever firing - validateFlow() blocks it instead.
@@ -2038,9 +2110,18 @@ define([
             }
 
             function collectRows(kind) {
-                var rows = [];
+                var rows = [],
+                    $nodes = $(container).find('[data-kind="' + kind + '"]'),
+                    domOrderIds = $(container).find('.drawflow-node').map(function () {
+                        return this.id.replace(/^node-/, '');
+                    }).get(),
+                    rank = orderNodeIdsByWiring(editor.export().drawflow.Home.data, domOrderIds);
 
-                $(container).find('[data-kind="' + kind + '"]').each(function () {
+                $nodes = $($nodes.get().sort(function (a, b) {
+                    return rank.indexOf(nodeIdOf(a)) - rank.indexOf(nodeIdOf(b));
+                }));
+
+                $nodes.each(function () {
                     var $node = $(this),
                         type = $node.find('.ordo-flow-type-select').val(),
                         row;
@@ -2401,6 +2482,7 @@ define([
     initCampaignFlowEditor.postedGroupItemsToParams = postedGroupItemsToParams;
     initCampaignFlowEditor.nodeFieldValuesToParams = nodeFieldValuesToParams;
     initCampaignFlowEditor.postedGroupHasEmptyList = postedGroupHasEmptyList;
+    initCampaignFlowEditor.orderNodeIdsByWiring = orderNodeIdsByWiring;
     initCampaignFlowEditor.buildFieldSelectOptionsHtml = buildFieldSelectOptionsHtml;
     initCampaignFlowEditor.paletteItemMatchesQuery = paletteItemMatchesQuery;
     initCampaignFlowEditor.applyPaletteItemSearch = applyPaletteItemSearch;
