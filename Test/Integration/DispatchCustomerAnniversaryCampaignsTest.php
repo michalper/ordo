@@ -411,4 +411,33 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
             'A pre-existing, unrelated claim row must not block this different customer\'s dispatch.'
         );
     }
+
+    /**
+     * The cron runs at 05:00 - a customer who registered earlier the same day matched month/day
+     * and got a "happy anniversary" on day zero.
+     */
+    public function testDoesNotDispatchARegistrationAnniversaryForACustomerWhoRegisteredToday(): void
+    {
+        $this->createCampaignWithAnniversaryTrigger('registration');
+        $this->flushCampaignCache();
+        $customerId = $this->createPlainCustomer();
+
+        $this->makeCron()->execute();
+
+        $tagManager = self::$objectManager->get(CustomerTagManager::class);
+        self::assertSame([], $tagManager->getCustomerIdsWithTagFromSet([$customerId], 'anniversary_greeted'));
+    }
+
+    public function testDoesNotDispatchAFirstOrderAnniversaryForAFirstOrderPlacedToday(): void
+    {
+        $this->createCampaignWithAnniversaryTrigger('first_order');
+        $this->flushCampaignCache();
+        $customerId = $this->createPlainCustomer();
+        $this->createOrderOnThisDayInAPastYear($customerId, 0);
+
+        $this->makeCron()->execute();
+
+        $tagManager = self::$objectManager->get(CustomerTagManager::class);
+        self::assertSame([], $tagManager->getCustomerIdsWithTagFromSet([$customerId], 'anniversary_greeted'));
+    }
 }
