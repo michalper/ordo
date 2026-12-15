@@ -109,6 +109,7 @@ class TypeLabels
         $orderAndPurchaseHistory = (string) __('Order & Purchase History');
         $scoreAndEngagement = (string) __('Score & Engagement');
         $segments = (string) __('Segments');
+        $customerProfile = (string) __('Customer Profile');
 
         return [
             'tag' => $tagsAndBehavior,
@@ -133,6 +134,9 @@ class TypeLabels
             'message_engaged' => $scoreAndEngagement,
             'in_segment' => $segments,
             'not_in_segment' => $segments,
+            'survey_response_equals' => $scoreAndEngagement,
+            'country_in' => $customerProfile,
+            'customer_group_is' => $customerProfile,
         ];
     }
 
@@ -156,6 +160,7 @@ class TypeLabels
             (string) __('Order & Purchase History'),
             (string) __('Score & Engagement'),
             (string) __('Segments'),
+            (string) __('Customer Profile'),
             $this->defaultConditionCategory(),
         ];
     }
