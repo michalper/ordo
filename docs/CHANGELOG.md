@@ -20,6 +20,9 @@ no manual step needed here anymore.
 - `customer_group_is` campaign/segment condition - matches customers in a selected Magento
   customer group (e.g. Wholesale vs. Retailer). See
   `docs/adr/0097-customer-group-condition.md`.
+- Segment form: `Customer Group Is` and `Country Is` conditions now have their own fields (a
+  customer-group dropdown and a country-codes input), both in top-level rows and inside nested
+  groups, instead of needing hand-written Params JSON.
 - `remove_tag` campaign action - the counterpart of `add_tag`: removes the listed tags from the
   customer (e.g. drop a "cart abandoner" tag once they order). Tags the customer doesn't have are
   skipped. Shares `add_tag`'s param handling via `AbstractTagListAction`.
