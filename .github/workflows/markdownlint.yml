@@ -11,6 +11,10 @@ name: Markdown lint
 # definitions, not docs for a human reader - they open with YAML frontmatter (name/description)
 # by that tool's own convention, never a markdown H1, so MD041 would always fire there for a
 # structural reason that has nothing to do with this repo's actual prose quality.
+#
+# changelog.d/<section>/*.md excluded for the same reason: a changelog fragment is a bare bullet
+# list with no heading by design (see changelog.d/README.md); its shape is checked by
+# Test/Unit/Changelog/ChangelogFragmentsTest.php instead.
 
 on:
   push:
@@ -41,3 +45,4 @@ jobs:
             !vendor/**
             !node_modules/**
             !.claude/skills/**
+            !changelog.d/*/*.md

@@ -95,6 +95,9 @@ directly once your PR is up.
   mechanism, not just against mocked collaborators.
 - Match the existing comment style: comments explain *why*, not *what* — a hidden constraint, a workaround for a
   specific bug, a non-obvious invariant. Don't add a comment a well-named identifier already makes obvious.
+- Describe a user-visible change in a new `changelog.d/<section>/<name>.md` fragment, not in
+  `docs/CHANGELOG.md` itself - see `changelog.d/README.md`. Separate files keep parallel PRs from
+  conflicting on the changelog.
 - After adding a translation to the `i18n/*.csv` files, run `php Test/Tools/i18n-sort.php`: the files
   are kept sorted (and checked by a unit test), so parallel PRs don't conflict on their last lines.
 - Update `Test/Mftf/SCENARIOS.md` if you add or close a scenario gap it tracks, and `ROADMAP.md` if you complete
@@ -119,9 +122,9 @@ Versioning is via git tags only (see `AGENTS.md`) - there's no `"version"` in `c
    normal PR flow runs it - a release is the one point this module's real admin-UI/storefront
    coverage gets exercised end to end before shipping. Don't cut a release on a red or stale MFTF
    run; re-run it first if it's been a while since the last green one.
-2. Open a PR that renames `docs/CHANGELOG.md`'s `## [Unreleased]` header to `## [X.Y.Z] - YYYY-MM-DD`
-   (today's date) right above it, leaving a fresh empty `## [Unreleased]` in place for future entries.
-   Minor if there's a real `### Added`, patch otherwise. Also add a short, plain-language entry to
+2. Open a PR with the output of `scripts/changelog-assemble.sh X.Y.Z`: it builds `docs/CHANGELOG.md`'s
+   `## [X.Y.Z] - YYYY-MM-DD` section (today's date) from the `changelog.d/` fragments and deletes them.
+   Minor if there's a fragment under `changelog.d/added/`, patch otherwise. Also add a short, plain-language entry to
    `ordo-site/changelog.html` (separate repo, deployed to ordo.marketing - it doesn't update itself from
    this file), and update `README.md`/`README.pl.md`'s feature lists for anything they're still missing.
 3. Once that PR is merged to `main`, run `scripts/release.sh X.Y.Z` from `main` - it tags the current
