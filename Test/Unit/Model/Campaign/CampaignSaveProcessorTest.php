@@ -470,6 +470,63 @@ class CampaignSaveProcessorTest extends TestCase
     }
 
     /**
+     * The Flow editor's condition group node posts the same group_logic/group_conditions_json row
+     * shape as the segment form - saved as GroupWalker's {logic, conditions} blob, nested groups
+     * included, never via ConditionPool (which has no 'group' class) or a params_json fallback.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testProcessSavesAConditionGroupRowAsANestedLogicBlob(): void
+    {
+        $processor = $this->makeProcessor();
+
+        $campaign = $this->createMock(Campaign::class);
+        $campaign->method('getEntityId')->willReturn(1);
+        $this->campaignFactory->method('create')->willReturn($campaign);
+
+        $this->triggerCollectionFactory->method('create')->willReturn($this->emptyTriggerCollection());
+        $this->conditionCollectionFactory->method('create')->willReturn($this->emptyConditionCollection());
+
+        $expected = [
+            'logic' => 'any',
+            'conditions' => [
+                ['type' => 'tag', 'params' => ['tags' => ['vip']]],
+                [
+                    'type' => 'group',
+                    'params' => [
+                        'logic' => 'all',
+                        'conditions' => [['type' => 'order_total_gte', 'params' => ['amount' => '100']]],
+                    ],
+                ],
+            ],
+        ];
+        $condition = $this->createMock(CampaignCondition::class);
+        $condition->expects(self::once())->method('setData')->with(self::callback(
+            fn (array $data) => $data['type'] === 'group' && json_decode($data['params'], true) === $expected
+        ));
+        $this->campaignConditionFactory->method('create')->willReturn($condition);
+
+        $this->actionCollectionFactory->method('create')->willReturn($this->emptyActionCollection());
+
+        $processor->process([
+            'conditions' => ['conditions' => [[
+                'type' => 'group',
+                'group_logic' => 'any',
+                'group_conditions_json' => json_encode([
+                    ['type' => 'tag', 'params' => ['tags' => ['vip']]],
+                    [
+                        'type' => 'group',
+                        'group_logic' => 'all',
+                        'group_conditions_json' => json_encode([
+                            ['type' => 'order_total_gte', 'params' => ['amount' => '100']],
+                        ]),
+                    ],
+                ]),
+            ]]],
+            'actions' => ['actions' => []],
+        ]);
+    }
+
+    /**
      * Regression test: the Flow canvas renders content_block_id/output_key as dedicated fields
      * (Block\Adminhtml\Campaign\Edit\Flow::getFieldsConfig()'s add_dynamic_content entry), not
      * via the params_json fallback, so they must be in DEDICATED_PARAM_FIELDS or they're posted

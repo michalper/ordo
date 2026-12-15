@@ -615,3 +615,65 @@
         width: 100%;
     }
 }
+
+/* Condition group node body (campaign-flow-editor.js's renderConditionGroupEditor()) - nested
+   rows reuse the node's own field look; each nested level is set off by a thin left rule so the
+   AND/OR scope stays readable at a glance. */
+/* A group holds whole condition rows, not one value - give its node more room than the
+   standard fixed node width so a nested row's type select and fields stay readable. */
+.ordo-flow-canvas .drawflow-node.ordo-flow-condition:has(.ordo-flow-group-panel) {
+    width: 300px;
+}
+
+.ordo-flow-group-panel .ordo-flow-group-panel {
+    margin-top: 6px;
+    padding-left: 8px;
+    border-left: 2px solid rgba(255, 255, 255, .6);
+}
+
+.ordo-flow-group-logic,
+.ordo-flow-group-type,
+.ordo-flow-group-input,
+.ordo-flow-group-params {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    font-size: var(--ordo-font-xs);
+    color: #2b2b2b;
+    border: none;
+    border-radius: 5px;
+    padding: 5px 7px;
+    margin-bottom: 6px;
+    background: rgba(255, 255, 255, .92);
+}
+
+.ordo-flow-group-row {
+    padding: 6px 0;
+    border-top: 1px dashed rgba(255, 255, 255, .45);
+}
+
+.ordo-flow-group-row-head {
+    display: flex;
+    gap: 6px;
+    align-items: flex-start;
+}
+
+.ordo-flow-group-row-head .ordo-flow-group-type {
+    flex: 1;
+}
+
+.ordo-flow-group-row-remove,
+.ordo-flow-group-add {
+    font-size: var(--ordo-font-xs);
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    background: rgba(255, 255, 255, .25);
+    color: #fff;
+    padding: 4px 8px;
+}
+
+.ordo-flow-group-add:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}

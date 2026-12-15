@@ -48,7 +48,7 @@ class Export extends AbstractSegmentAction implements HttpGetActionInterface
         foreach ($this->conditionCollectionFactory->create()->addSegmentFilter($entityId) as $condition) {
             /** @var \Ordo\Automation\Model\SegmentCondition $condition */
             // A type === 'group' row's params is already the {logic, conditions: [...]} shape
-            // SegmentSaveProcessor::normalizeGroupRow() builds - getParams() decodes it as-is,
+            // Model\Condition\GroupRowNormalizer::toParamsJson() builds - getParams() decodes it as-is,
             // no special-casing needed here.
             $conditions[] = [
                 'type' => $condition->getType(),

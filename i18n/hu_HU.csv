@@ -1332,3 +1332,7 @@
 "Remove Tag","Címke eltávolítása"
 "Customer Group Is","Vásárlói csoport"
 "Customer group","Vásárlói csoport"
+
+"Remove condition","Feltétel eltávolítása"
+"+ Add condition","+ Feltétel hozzáadása"
+"A condition group (highlighted) has no conditions in it. An empty group never matches, so the campaign would never run - add a condition or remove the group.","Egy feltételcsoport (kiemelve) nem tartalmaz feltételt. Az üres csoport soha nem teljesül, így a kampány soha nem futna - adjon hozzá feltételt, vagy távolítsa el a csoportot."

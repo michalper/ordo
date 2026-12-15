@@ -1064,12 +1064,10 @@ for, so they're deliberately not listed below - only genuinely confirmed-open it
   only a bookmarked/guessed URL** (`Block\Adminhtml\Setup\SetupWizardViewModel::isComplete()`
   permanently hides it, confirmed via the same UX audit above). A returning admin troubleshooting
   a channel/feature later has no in-product way back to it.
-- **No group-of-conditions concept exists anywhere in the campaign Flow (Drawflow) editor** -
-  only a flat AND/OR condition list plus the separate hand-JSON `exit_conditions` field (which
-  already has no depth limit, since it's raw JSON never passed through any UI restriction).
-  Segments got arbitrarily-deep groups this round (see above); campaigns would need a real new
-  Drawflow node type plus `CampaignSaveProcessor` wiring - a separate, materially larger piece of
-  work, not a UI tweak.
+- ~~**No group-of-conditions concept exists anywhere in the campaign Flow (Drawflow) editor**~~
+  Shipped, see `docs/adr/0098-flow-editor-condition-groups.md`. A "Group (nested AND/OR)" condition
+  node holds its own AND/OR rows (nesting allowed); saving shares `Model\Condition\GroupRowNormalizer`
+  with segments, and dispatch already evaluated `group` rows via `GroupWalker`.
 - **No GraphQL exposure of segment membership for a headless/PWA storefront** - confirmed absent
   from `etc/schema.graphqls` (no `ordoSegment*` type/resolver at all). Would let a decoupled
   storefront personalize content by segment the way `ordoOffers`/`ordoCreditLimit` already let it

@@ -48,6 +48,7 @@ assumption - not because a deeper tree was known to be unsafe.
   already had no depth limit (it's hand-typed JSON, never passed through the UI-level
   restriction). Adding group UI to the Drawflow canvas is a separate, materially larger feature
   and isn't implied by lifting this restriction.
+  (Later added in `docs/adr/0098-flow-editor-condition-groups.md`.)
 - **No schema change.** A nested group still reuses the existing row's own `params` text column -
   there was never a parent/child group table to redesign.
 

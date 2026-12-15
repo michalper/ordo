@@ -157,9 +157,11 @@ class FlowTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testGetConditionTypesReturnsPoolAvailableTypes(): void
+    public function testGetConditionTypesReturnsPoolAvailableTypesPlusGroup(): void
     {
-        self::assertSame(['order_total_gte', 'tag'], $this->makeBlock()->getConditionTypes());
+        // 'group' is a reserved pseudo-type (no ConditionPool class) the canvas still needs to
+        // offer, same as 'split' for actions.
+        self::assertSame(['order_total_gte', 'tag', 'group'], $this->makeBlock()->getConditionTypes());
     }
 
     #[AllowMockObjectsWithoutExpectations]
@@ -181,7 +183,7 @@ class FlowTest extends TestCase
     public function testGetConditionTypeLabelsMapsTypeToLabel(): void
     {
         self::assertSame(
-            ['order_total_gte' => 'Order Total ≥', 'tag' => 'Has Tag'],
+            ['order_total_gte' => 'Order Total ≥', 'tag' => 'Has Tag', 'group' => 'Group (nested AND/OR)'],
             $this->makeBlock()->getConditionTypeLabels()
         );
     }
@@ -262,6 +264,46 @@ class FlowTest extends TestCase
         self::assertSame('3', $data[2]['outputs']['output_1']['connections'][0]['node']);
         // action has no downstream
         self::assertSame([], $data[3]['outputs']['output_1']['connections']);
+    }
+
+    /**
+     * A saved condition group loads as a 'group' node carrying its {logic, conditions} params,
+     * and - since that node is drawn wider - the next node starts further right than after a
+     * standard condition node.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testGetFlowDataJsonLoadsAConditionGroupAndLeavesRoomAfterIt(): void
+    {
+        $campaign = $this->createStub(Campaign::class);
+        $campaign->method('getEntityId')->willReturn(3);
+        $this->registry->method('registry')->willReturnMap([['ordo_campaign', $campaign]]);
+
+        $this->triggerCollectionFactory->method('create')->willReturn($this->triggerCollectionWith(['order_placed']));
+
+        $groupParams = '{"logic":"any","conditions":[{"type":"tag","params":{"tags":["vip"]}}]}';
+        $group = $this->createStub(CampaignCondition::class);
+        $group->method('getType')->willReturn('group');
+        $group->method('getParamsJson')->willReturn($groupParams);
+        $plain = $this->createStub(CampaignCondition::class);
+        $plain->method('getType')->willReturn('order_total_gte');
+        $plain->method('getParamsJson')->willReturn('{}');
+        $conditionCollection = $this->createStub(ConditionCollection::class);
+        $conditionCollection->method('addCampaignFilter');
+        $conditionCollection->method('getIterator')->willReturn(new \ArrayIterator([$plain, $group, $plain]));
+        $this->conditionCollectionFactory->method('create')->willReturn($conditionCollection);
+
+        $actionCollection = $this->createStub(ActionCollection::class);
+        $actionCollection->method('addCampaignFilter');
+        $actionCollection->method('setOrder');
+        $actionCollection->method('getIterator')->willReturn(new \ArrayIterator([]));
+        $this->actionCollectionFactory->method('create')->willReturn($actionCollection);
+
+        $data = json_decode($this->makeBlock()->getFlowDataJson(), true)['drawflow']['Home']['data'];
+
+        self::assertStringContainsString('<option value="group" selected="selected">', $data[3]['html']);
+        self::assertStringContainsString($groupParams, $data[3]['html']);
+        self::assertSame(260, $data[3]['pos_x'] - $data[2]['pos_x'], 'standard node -> next');
+        self::assertSame(340, $data[4]['pos_x'] - $data[3]['pos_x'], 'group node -> next');
     }
 
     #[AllowMockObjectsWithoutExpectations]

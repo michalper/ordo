@@ -1424,6 +1424,58 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor initCampaignFlowEditor()',
         assert.true(global.$('#node-' + nodeIds[1]).hasClass('ordo-flow-node-error'));
     });
 
+    QUnit.test('a "group" condition node renders the group editor instead of per-type fields', function (assert) {
+        initEditor(Object.assign({}, TYPES_CONFIG, { conditions: ['tag', 'order_total_gte', 'group'] }));
+        const nodeIds = global.window.ordoFlowTestHook.buildChain([
+            { kind: 'trigger', type: 'order_placed' },
+            { kind: 'condition', type: 'group' }
+        ]);
+        const $node = global.$('#node-' + nodeIds[1]);
+
+        assert.strictEqual($node.find('.ordo-flow-group-panel').length, 1);
+        assert.strictEqual($node.find('[data-field="group_logic"]').val(), 'all');
+        assert.strictEqual($node.find('[data-field="group_conditions_json"]').val(), '[]');
+    });
+
+    QUnit.test('adding a row to a group node redraws that node\'s connection lines', function (assert) {
+        const Drawflow = require('../../view/adminhtml/web/lib/drawflow/drawflow.min.js');
+        const original = Drawflow.prototype.updateConnectionNodes;
+        const redrawn = [];
+
+        Drawflow.prototype.updateConnectionNodes = function (id) {
+            redrawn.push(id);
+            return original.apply(this, arguments);
+        };
+        try {
+            initEditor(Object.assign({}, TYPES_CONFIG, { conditions: ['tag', 'order_total_gte', 'group'] }));
+            const nodeIds = global.window.ordoFlowTestHook.buildChain([
+                { kind: 'trigger', type: 'order_placed' },
+                { kind: 'condition', type: 'group' }
+            ]);
+
+            redrawn.length = 0;
+            global.$('#node-' + nodeIds[1]).find('.ordo-flow-group-add').trigger('click');
+
+            assert.true(redrawn.includes('node-' + nodeIds[1]));
+        } finally {
+            Drawflow.prototype.updateConnectionNodes = original;
+        }
+    });
+
+    QUnit.test('Apply blocks a campaign whose condition group is empty and highlights that node', function (assert) {
+        initEditor(Object.assign({}, TYPES_CONFIG, { conditions: ['tag', 'order_total_gte', 'group'] }));
+        const nodeIds = global.window.ordoFlowTestHook.buildChain([
+            { kind: 'trigger', type: 'order_placed' },
+            { kind: 'condition', type: 'group' },
+            { kind: 'action', type: 'add_tag', fields: { tag: 'vip' } }
+        ]);
+
+        global.$('[data-flow-action="apply"]').trigger('click');
+
+        assert.true(global.$('.ordo-flow-error').text().includes('condition group'));
+        assert.true(global.$('#node-' + nodeIds[1]).hasClass('ordo-flow-node-error'));
+    });
+
     QUnit.test('Apply highlights two trigger chains that never connect to each other', function (assert) {
         initEditor();
         global.window.ordoFlowTestHook.buildChain([
@@ -1761,5 +1813,197 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor initCampaignFlowEditor()',
         } finally {
             delete global.__uiRegistryProviders;
         }
+    });
+    /**
+     * The condition group node's body (a 'group' condition) - same "drive the real widget in
+     * jsdom" approach as renderVariantEditor() above.
+     */
+    QUnit.module('renderConditionGroupEditor()', function () {
+        const TYPES_CONFIG = {
+            conditions: ['tag', 'order_total_gte', 'customer_group_is', 'custom_one', 'group'],
+            labels: { condition: { tag: 'Has Tag', order_total_gte: 'Order Total ≥', group: 'Group (nested AND/OR)' } },
+            fields: {
+                condition: {
+                    tag: [{ name: 'tags', label: 'Tags', type: 'tag_multiselect' }],
+                    order_total_gte: [{ name: 'amount', label: 'Minimum order total' }],
+                    customer_group_is: [{ name: 'group_id', label: 'Customer group', options: { 1: 'General', 2: 'Wholesale' }, notice: 'Pick one group' }]
+                }
+            }
+        };
+
+        function posted($container) {
+            return {
+                logic: $container.find('input[data-field="group_logic"]').val(),
+                conditions: JSON.parse($container.find('input[data-field="group_conditions_json"]').val())
+            };
+        }
+
+        QUnit.test('a new group starts as an empty AND list with exactly two [data-field] inputs', function (assert) {
+            const initCampaignFlowEditor = loadModule(MODULE_PATH);
+            const $container = global.$('<div></div>');
+
+            initCampaignFlowEditor.renderConditionGroupEditor($container, {}, TYPES_CONFIG);
+
+            assert.deepEqual(posted($container), { logic: 'all', conditions: [] });
+            assert.deepEqual($container.find('[data-field]').map(function () {
+                return global.$(this).attr('data-field');
+            }).get(), ['group_logic', 'group_conditions_json']);
+        });
+
+        QUnit.test('a saved nested group pre-fills dedicated fields and re-posts in the segment row shape', function (assert) {
+            const initCampaignFlowEditor = loadModule(MODULE_PATH);
+            const $container = global.$('<div></div>');
+
+            initCampaignFlowEditor.renderConditionGroupEditor($container, {
+                logic: 'any',
+                conditions: [
+                    { type: 'order_total_gte', params: { amount: '100' } },
+                    { type: 'group', params: { logic: 'all', conditions: [{ type: 'customer_group_is', params: { group_id: '2' } }] } }
+                ]
+            }, TYPES_CONFIG);
+
+            assert.strictEqual($container.find('.ordo-flow-group-logic').first().val(), 'any');
+            assert.strictEqual($container.find('[data-group-field="amount"]').val(), '100');
+            assert.strictEqual($container.find('[data-group-field="group_id"]').val(), '2');
+            assert.strictEqual($container.find('.ordo-flow-field-notice').text(), 'Pick one group');
+            assert.strictEqual($container.find('.ordo-flow-group-panel').length, 2, 'one nested panel inside the outer one');
+            assert.deepEqual(posted($container), {
+                logic: 'any',
+                conditions: [
+                    { type: 'order_total_gte', params: { amount: '100' } },
+                    {
+                        type: 'group',
+                        group_logic: 'all',
+                        group_conditions_json: JSON.stringify([{ type: 'customer_group_is', params: { group_id: '2' } }])
+                    }
+                ]
+            });
+        });
+
+        QUnit.test('adding a row, typing into its field and switching AND/OR all re-serialize', function (assert) {
+            const initCampaignFlowEditor = loadModule(MODULE_PATH);
+            const $container = global.$('<div></div>');
+
+            initCampaignFlowEditor.renderConditionGroupEditor($container, {}, TYPES_CONFIG);
+            $container.find('.ordo-flow-group-add').trigger('click');
+            $container.find('.ordo-flow-group-type').val('order_total_gte').trigger('change');
+            $container.find('[data-group-field="amount"]').val(' 250 ').trigger('input');
+            $container.find('.ordo-flow-group-logic').val('any').trigger('change');
+
+            assert.deepEqual(posted($container), {
+                logic: 'any',
+                conditions: [{ type: 'order_total_gte', params: { amount: '250' } }]
+            });
+
+            $container.find('[data-group-field="amount"]').val('').trigger('input');
+            assert.deepEqual(posted($container).conditions, [{ type: 'order_total_gte', params: {} }], 'blank field is dropped');
+        });
+
+        QUnit.test('the first added row defaults to the first non-group type; removing it empties the list', function (assert) {
+            const initCampaignFlowEditor = loadModule(MODULE_PATH);
+            const $container = global.$('<div></div>');
+
+            initCampaignFlowEditor.renderConditionGroupEditor($container, {}, TYPES_CONFIG);
+            $container.find('.ordo-flow-group-add').trigger('click');
+            assert.strictEqual(posted($container).conditions[0].type, 'tag');
+
+            $container.find('.ordo-flow-group-row-remove').trigger('click');
+            assert.deepEqual(posted($container).conditions, []);
+        });
+
+        QUnit.test('switching a row to "group" opens a nested panel; the add button stops at the cap', function (assert) {
+            const initCampaignFlowEditor = loadModule(MODULE_PATH);
+            const $container = global.$('<div></div>');
+            let i;
+
+            initCampaignFlowEditor.renderConditionGroupEditor($container, {}, TYPES_CONFIG);
+            $container.find('.ordo-flow-group-add').trigger('click');
+            $container.find('.ordo-flow-group-type').val('group').trigger('change');
+
+            assert.strictEqual($container.find('.ordo-flow-group-panel').length, 2);
+            assert.deepEqual(posted($container).conditions, [{ type: 'group', group_logic: 'all', group_conditions_json: '[]' }]);
+
+            for (i = 0; i < 9; i++) {
+                $container.find('.ordo-flow-group-add').last().trigger('click');
+            }
+            assert.strictEqual(posted($container).conditions.length, 10);
+            assert.true($container.find('.ordo-flow-group-add').last().prop('disabled'));
+        });
+
+        QUnit.test('a type with no dedicated fields gets a params JSON textarea that only keeps valid JSON', function (assert) {
+            const initCampaignFlowEditor = loadModule(MODULE_PATH);
+            const $container = global.$('<div></div>');
+
+            initCampaignFlowEditor.renderConditionGroupEditor($container, {
+                conditions: [{ type: 'custom_one', params: { x: 1 } }]
+            }, TYPES_CONFIG);
+
+            const $textarea = $container.find('.ordo-flow-group-params');
+            assert.strictEqual($textarea.val(), '{"x":1}');
+            $textarea.val('{"x":').trigger('input');
+            assert.deepEqual(posted($container).conditions[0].params, { x: 1 }, 'invalid JSON keeps the last value');
+            $textarea.val('{"x":2}').trigger('input');
+            assert.deepEqual(posted($container).conditions[0].params, { x: 2 });
+            $textarea.val('').trigger('input');
+            assert.deepEqual(posted($container).conditions[0].params, {});
+        });
+
+        QUnit.test('a tag_multiselect field writes the chip editor\'s tag list into the row params', function (assert) {
+            const initCampaignFlowEditor = loadModule(MODULE_PATH);
+            const $container = global.$('<div></div>');
+
+            initCampaignFlowEditor.renderConditionGroupEditor($container, {
+                conditions: [{ type: 'tag', params: { tags: ['vip'] } }]
+            }, TYPES_CONFIG);
+
+            const $hidden = $container.find('.ordo-flow-group-field input[type="hidden"]');
+            assert.strictEqual($hidden.val(), '["vip"]');
+            $hidden.val('["vip","b2b"]').trigger('change');
+            assert.deepEqual(posted($container).conditions[0].params, { tags: ['vip', 'b2b'] });
+            $hidden.val('not json').trigger('change');
+            assert.deepEqual(posted($container).conditions[0].params, { tags: [] });
+        });
+
+        QUnit.test('cloneGroupParams() drops malformed items and normalizes logic and params', function (assert) {
+            const initCampaignFlowEditor = loadModule(MODULE_PATH);
+
+            assert.deepEqual(initCampaignFlowEditor.cloneGroupParams(null), { logic: 'all', conditions: [] });
+            assert.deepEqual(initCampaignFlowEditor.cloneGroupParams({
+                logic: 'any',
+                conditions: [null, { type: '' }, { type: 'tag', params: ['list'] }, { type: 'group', params: { logic: 'nope' } }]
+            }), {
+                logic: 'any',
+                conditions: [
+                    { type: 'tag', params: {} },
+                    { type: 'group', params: { logic: 'all', conditions: [] } }
+                ]
+            });
+        });
+
+        QUnit.test('postedGroupHasEmptyList() flags an empty list at any depth, or unreadable JSON', function (assert) {
+            const initCampaignFlowEditor = loadModule(MODULE_PATH);
+            const check = initCampaignFlowEditor.postedGroupHasEmptyList;
+
+            assert.true(check(''));
+            assert.true(check('[]'));
+            assert.true(check('{oops'));
+            assert.false(check(JSON.stringify([{ type: 'tag', params: {} }])));
+            assert.true(check(JSON.stringify([
+                { type: 'tag', params: {} },
+                { type: 'group', group_logic: 'all', group_conditions_json: '[]' }
+            ])));
+        });
+
+        QUnit.test('buildFieldSelectOptionsHtml() escapes labels and marks the selected value', function (assert) {
+            const initCampaignFlowEditor = loadModule(MODULE_PATH);
+            const html = initCampaignFlowEditor.buildFieldSelectOptionsHtml(
+                { options: { 1: 'General', 2: '<b>Wholesale</b>' } },
+                2,
+                '-- Pick --'
+            );
+
+            assert.true(html.startsWith('<option value="">-- Pick --</option>'));
+            assert.true(html.includes('<option value="2" selected="selected">&lt;b&gt;Wholesale&lt;/b&gt;</option>'));
+        });
     });
 });

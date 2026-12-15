@@ -85,7 +85,7 @@ class DataProvider extends AbstractDataProvider
      * showing the raw JSON with every dedicated field blank. A 'group' row's params
      * ({"logic": ..., "conditions": [...]}) get mapped into group_logic/group_conditions
      * instead — see ordo_segment_form.xml's own group_logic/group_conditions fields and
-     * Model\Segment\SegmentSaveProcessor::normalizeGroupRow(), the save-side counterpart.
+     * Model\Condition\GroupRowNormalizer::toParamsJson(), the save-side counterpart.
      *
      * @return int[]
      */
@@ -129,7 +129,7 @@ class DataProvider extends AbstractDataProvider
      * group_conditions_json feeds Ordo_Automation/js/segment-group-modal.js's modal directly (a
      * plain JSON array of {type, params}, or {type: 'group', group_logic, group_conditions_json}
      * for a nested group row) - see that file and
-     * Model\Segment\SegmentSaveProcessor::normalizeGroupRow(), the save-side counterpart, for why
+     * Model\Condition\GroupRowNormalizer::toParamsJson(), the save-side counterpart, for why
      * this isn't a nested dynamicRows shape (that pattern is not supported by this Magento_Ui
      * version - confirmed against every core module). Recurses on a nested 'group' item so an
      * arbitrarily deep saved tree reloads correctly instead of only the first level.

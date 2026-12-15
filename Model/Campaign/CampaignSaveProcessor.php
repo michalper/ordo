@@ -13,6 +13,7 @@ use Ordo\Automation\Model\CampaignFactory;
 use Ordo\Automation\Model\CampaignTriggerFactory;
 use Ordo\Automation\Model\CampaignWebsite;
 use Ordo\Automation\Model\CampaignWebsiteFactory;
+use Ordo\Automation\Model\Condition\GroupRowNormalizer;
 use Ordo\Automation\Model\ResourceModel\Campaign\Action as CampaignActionResource;
 use Ordo\Automation\Model\ResourceModel\Campaign\Action\CollectionFactory as CampaignActionCollectionFactory;
 use Ordo\Automation\Model\ResourceModel\Campaign as CampaignResource;
@@ -198,10 +199,15 @@ class CampaignSaveProcessor
             $condition->setData([
                 'campaign_id' => $campaignId,
                 'type' => $type,
-                'params' => ParamFieldsNormalizer::normalizeRowParams(
-                    $row,
-                    $this->conditionPool->get($type)?->getParamFields() ?? []
-                ),
+                // 'group' is a reserved pseudo-type (no ConditionPool class - see
+                // Model\Condition\GroupWalker), posted by the Flow editor's condition group node
+                // in the same group_logic/group_conditions_json shape as the segment form.
+                'params' => $type === 'group'
+                    ? GroupRowNormalizer::toParamsJson($row)
+                    : ParamFieldsNormalizer::normalizeRowParams(
+                        $row,
+                        $this->conditionPool->get($type)?->getParamFields() ?? []
+                    ),
                 'sort_order' => $sortOrder++,
             ]);
             $this->campaignConditionResource->save($condition);

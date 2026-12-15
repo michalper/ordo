@@ -274,6 +274,118 @@ function escapeHtml(raw) {
 }
 
 /**
+ * Server-side cap per list in a condition group (Model\Condition\GroupRowNormalizer::
+ * MAX_CONDITIONS_PER_LIST) - the group editor disables "+ Add condition" at this count instead
+ * of letting the admin add rows the save would silently drop.
+ */
+var MAX_GROUP_CONDITIONS = 10;
+
+/**
+ * Normalizes a saved condition group's params ({logic, conditions}, a nested group item's own
+ * params being the same shape) into a fresh in-memory model the group editor can mutate freely -
+ * malformed items are dropped, same as GroupWalker does at evaluation time.
+ *
+ * @param {*} raw
+ * @return {{logic: String, conditions: Array<{type: String, params: Object}>}}
+ */
+function cloneGroupParams(raw) {
+    var conditions = Array.isArray(raw?.conditions) ? raw.conditions : [];
+
+    return {
+        logic: raw?.logic === 'any' ? 'any' : 'all',
+        conditions: conditions.filter(function (item) {
+            return Boolean(item) && typeof item.type === 'string' && item.type !== '';
+        }).map(cloneGroupItem)
+    };
+}
+
+/**
+ * @param {{type: String, params: *}} item
+ * @return {{type: String, params: Object}}
+ */
+function cloneGroupItem(item) {
+    var params = item.params;
+
+    if (item.type === 'group') {
+        return { type: 'group', params: cloneGroupParams(params) };
+    }
+
+    return {
+        type: item.type,
+        params: params && typeof params === 'object' && !Array.isArray(params) ? JSON.parse(JSON.stringify(params)) : {}
+    };
+}
+
+/**
+ * The in-memory group items as the row shape Model\Condition\GroupRowNormalizer reads - the same
+ * shape the segment form posts, so both save paths share one normalizer: a nested group becomes
+ * {type: 'group', group_logic, group_conditions_json}.
+ *
+ * @param {Array<{type: String, params: Object}>} items
+ * @return {Array<Object>}
+ */
+function groupItemsToPosted(items) {
+    return items.map(function (item) {
+        if (item.type === 'group') {
+            return {
+                type: 'group',
+                group_logic: item.params.logic,
+                group_conditions_json: JSON.stringify(groupItemsToPosted(item.params.conditions))
+            };
+        }
+
+        return { type: item.type, params: item.params };
+    });
+}
+
+/**
+ * Whether a posted group_conditions_json value has an empty list anywhere in its tree. An empty
+ * group never matches (GroupWalker's emptyGroupValue() is false for dispatch), so saving one
+ * would silently stop the campaign from ever firing - validateFlow() blocks it instead.
+ *
+ * @param {String} json
+ * @return {Boolean}
+ */
+function postedGroupHasEmptyList(json) {
+    var items;
+
+    try {
+        items = JSON.parse(json || '[]');
+    } catch (e) {
+        return true;
+    }
+    if (!Array.isArray(items) || !items.length) {
+        return true;
+    }
+
+    return items.some(function (item) {
+        return item?.type === 'group' && postedGroupHasEmptyList(item.group_conditions_json);
+    });
+}
+
+/**
+ * <option> markup for a field descriptor carrying an "options" map, with a leading empty
+ * placeholder option. Shared by renderFields() (top-level nodes) and the condition group editor.
+ *
+ * @param {Object} field
+ * @param {*} value
+ * @param {String} placeholder already translated
+ * @return {String}
+ */
+function buildFieldSelectOptionsHtml(field, value, placeholder) {
+    var html = '<option value="">' + escapeHtml(placeholder) + '</option>';
+
+    Object.keys(field.options).forEach(function (optionValue) {
+        var selectedAttr = String(value) === String(optionValue) ? ' selected="selected"' : '';
+
+        html += '<option value="' + escapeHtml(optionValue) + '"' + selectedAttr + '>' +
+            escapeHtml(field.options[optionValue]) + '</option>';
+    });
+
+    return html;
+}
+
+/**
  * Hoisted alongside escapeHtml() above, not declared inside the define() factory below - it
  * closes over nothing from that scope (just window.BASE_URL/fetch/encodeURIComponent), so
  * nesting it inside the factory bought nothing but depth.
@@ -432,6 +544,254 @@ define([
             $actionsList,
             $addActionButton
         );
+    }
+
+    /**
+     * One labeled dedicated field of a leaf condition inside a condition group - the same field
+     * descriptors renderFields() uses for a top-level node (typesConfig.fields.condition), but its
+     * inputs deliberately carry NO data-field attribute: collectNodeFields() reads every
+     * [data-field] inside the node, so nested values travel only through the group's own two
+     * hidden inputs (same reasoning as the split variant editor above).
+     *
+     * @param {Object} field descriptor {name, label, type?, options?, notice?}
+     * @param {{type: String, params: Object}} item mutated in place
+     * @param {function(): void} onChange
+     * @return {jQuery}
+     */
+    function renderGroupLeafField(field, item, onChange) {
+        var $field = $('<div class="ordo-flow-group-field"></div>'),
+            value = item.params[field.name],
+            $input,
+            $hidden;
+
+        $('<label class="ordo-flow-field-label"></label>').text(field.label).appendTo($field);
+
+        if (field.type === 'tag_multiselect') {
+            $hidden = $('<input type="hidden">').val(JSON.stringify(Array.isArray(value) ? value : []));
+            $hidden.on('change', function () {
+                try {
+                    item.params[field.name] = JSON.parse($hidden.val() || '[]');
+                } catch (e) {
+                    item.params[field.name] = [];
+                }
+                onChange();
+            });
+            $field.append($('<div class="ordo-flow-tag-editor"></div>'), $hidden);
+            tagChipEditor.mount($field.find('.ordo-flow-tag-editor'), Array.isArray(value) ? value : [], $hidden, searchTags);
+
+            return $field;
+        }
+
+        if (field.options && Object.keys(field.options).length) {
+            $input = $('<select class="ordo-flow-group-input"></select>')
+                .html(buildFieldSelectOptionsHtml(field, value ?? '', $t('-- Please Select --')));
+        } else {
+            $input = $('<input type="text" class="ordo-flow-group-input">').val(value ?? '');
+        }
+        $input.attr('data-group-field', field.name).on('change input', function () {
+            var newValue = String($(this).val()).trim();
+
+            // Same rule as ParamFieldsNormalizer::normalizeRowParams(): a blank field is
+            // simply absent from params, not stored as an empty string.
+            if (newValue === '') {
+                delete item.params[field.name];
+            } else {
+                item.params[field.name] = newValue;
+            }
+            onChange();
+        });
+        $field.append($input);
+
+        if (field.notice) {
+            $('<span class="ordo-flow-field-notice"></span>').text(field.notice).appendTo($field);
+        }
+
+        return $field;
+    }
+
+    /**
+     * A leaf condition's value area inside a group: its dedicated fields, or - for a type with
+     * none - a params JSON textarea, the same fallback a top-level node gets.
+     *
+     * @param {jQuery} $wrap
+     * @param {{type: String, params: Object}} item
+     * @param {Object} typesConfig
+     * @param {function(): void} onChange
+     */
+    function renderGroupLeafFields($wrap, item, typesConfig, onChange) {
+        var descriptors = typesConfig.fields?.condition?.[item.type] || [];
+
+        if (!descriptors.length) {
+            $('<textarea class="ordo-flow-group-params"></textarea>')
+                .attr('placeholder', $t('Params (JSON)'))
+                .val(Object.keys(item.params).length ? JSON.stringify(item.params) : '')
+                .on('input', function () {
+                    var raw = $(this).val().trim();
+
+                    try {
+                        // Only valid JSON replaces the params - mid-edit text keeps the last
+                        // valid value, same as the split variant editor's own params textarea.
+                        item.params = raw ? JSON.parse(raw) : {};
+                    } catch (e) {
+                        return;
+                    }
+                    onChange();
+                })
+                .appendTo($wrap);
+
+            return;
+        }
+
+        descriptors.forEach(function (field) {
+            $wrap.append(renderGroupLeafField(field, item, onChange));
+        });
+    }
+
+    /**
+     * @param {Object} typesConfig
+     * @param {String} selected
+     * @return {String}
+     */
+    function buildGroupTypeOptionsHtml(typesConfig, selected) {
+        var labels = typesConfig.labels?.condition || {};
+
+        return (typesConfig.conditions || []).map(function (type) {
+            var selectedAttr = type === selected ? ' selected="selected"' : '';
+
+            return '<option value="' + escapeHtml(type) + '"' + selectedAttr + '>' +
+                escapeHtml(labels[type] || type) + '</option>';
+        }).join('');
+    }
+
+    /**
+     * One condition row inside a group: type select, remove button, and its value area - for a
+     * nested 'group' row, a further group panel (nesting is arbitrarily deep, see
+     * docs/adr/0095-arbitrarily-deep-condition-groups.md).
+     *
+     * @param {{type: String, params: Object}} item
+     * @param {Object} typesConfig
+     * @param {function(): void} onChange
+     * @param {function(): void} onRemove
+     * @return {jQuery}
+     */
+    function renderGroupRow(item, typesConfig, onChange, onRemove) {
+        var $value = $('<div class="ordo-flow-group-value"></div>'),
+            $type = $('<select class="ordo-flow-group-type"></select>')
+                .html(buildGroupTypeOptionsHtml(typesConfig, item.type)),
+            $remove = $('<button type="button" class="ordo-flow-group-row-remove">&times;</button>')
+                .attr({ title: $t('Remove condition'), 'aria-label': $t('Remove condition') })
+                .on('click', onRemove);
+
+        function renderValue() {
+            $value.empty();
+            if (item.type === 'group') {
+                $value.append(renderGroupPanel(item.params, typesConfig, onChange));
+            } else {
+                renderGroupLeafFields($value, item, typesConfig, onChange);
+            }
+        }
+
+        $type.on('change', function () {
+            item.type = $(this).val();
+            item.params = item.type === 'group' ? { logic: 'all', conditions: [] } : {};
+            renderValue();
+            onChange();
+        });
+        renderValue();
+
+        return $('<div class="ordo-flow-group-row"></div>').append(
+            $('<div class="ordo-flow-group-row-head"></div>').append($type, $remove),
+            $value
+        );
+    }
+
+    /**
+     * One group's own "Group matches" AND/OR select, its rows, and "+ Add condition". The group
+     * object is mutated in place; onChange re-serializes the whole tree (see
+     * renderConditionGroupEditor()).
+     *
+     * @param {{logic: String, conditions: Array}} group
+     * @param {Object} typesConfig
+     * @param {function(): void} onChange
+     * @return {jQuery}
+     */
+    function renderGroupPanel(group, typesConfig, onChange) {
+        var $rows = $('<div class="ordo-flow-group-rows"></div>'),
+            $logic = $('<select class="ordo-flow-group-logic"></select>')
+                .append(
+                    $('<option value="all"></option>').text($t('All conditions (AND)')),
+                    $('<option value="any"></option>').text($t('Any condition (OR)'))
+                )
+                .val(group.logic)
+                .on('change', function () {
+                    group.logic = $(this).val() === 'any' ? 'any' : 'all';
+                    onChange();
+                }),
+            $add = $('<button type="button" class="ordo-flow-group-add"></button>').text($t('+ Add condition'));
+
+        function renderRows() {
+            $rows.empty();
+            group.conditions.forEach(function (item, index) {
+                $rows.append(renderGroupRow(item, typesConfig, onChange, function () {
+                    group.conditions.splice(index, 1);
+                    renderRows();
+                    onChange();
+                }));
+            });
+            $add.prop('disabled', group.conditions.length >= MAX_GROUP_CONDITIONS);
+        }
+
+        $add.on('click', function () {
+            var firstLeafType = (typesConfig.conditions || []).find(function (type) {
+                return type !== 'group';
+            }) || '';
+
+            group.conditions.push({ type: firstLeafType, params: {} });
+            renderRows();
+            onChange();
+        });
+        renderRows();
+
+        return $('<div class="ordo-flow-group-panel"></div>').append(
+            $('<label class="ordo-flow-field-label"></label>').text($t('Group matches')),
+            $logic,
+            $rows,
+            $add
+        );
+    }
+
+    /**
+     * The whole body of a 'group' condition node: an in-memory {logic, conditions} model as the
+     * single source of truth, serialized on every change into the node's only two [data-field]
+     * inputs - group_logic and group_conditions_json, the row shape
+     * Model\Campaign\CampaignSaveProcessor hands to Model\Condition\GroupRowNormalizer. Exposed on
+     * the exported function for Test/js/campaign-flow-editor.test.js, same as
+     * renderVariantEditor() below.
+     *
+     * Known limitation, same as the split variant editor: undo/redo and node duplication restore
+     * the group from what was last saved, not from unsaved edits inside it.
+     *
+     * @param {jQuery} $container
+     * @param {*} initialParams a saved group's params ({logic, conditions}) or {} for a new node
+     * @param {Object} typesConfig
+     * @return {{logic: String, conditions: Array}} the live model
+     */
+    function renderConditionGroupEditor($container, initialParams, typesConfig) {
+        var group = cloneGroupParams(initialParams),
+            $logicHidden = $('<input type="hidden" class="ordo-flow-field-input" data-field="group_logic">'),
+            $conditionsHidden = $('<input type="hidden" class="ordo-flow-field-input" data-field="group_conditions_json">');
+
+        function sync() {
+            $logicHidden.val(group.logic);
+            // The change event feeds the canvas's own debounced undo-history listener, which
+            // watches .ordo-flow-field-input - nested inputs above deliberately don't carry it.
+            $conditionsHidden.val(JSON.stringify(groupItemsToPosted(group.conditions))).trigger('change');
+        }
+
+        $container.empty().append(renderGroupPanel(group, typesConfig, sync), $logicHidden, $conditionsHidden);
+        sync();
+
+        return group;
     }
 
     /**
@@ -652,16 +1012,7 @@ define([
                 // a live query (e.g. CampaignOptions) legitimately returns none yet on a fresh
                 // install - with no placeholder, a 0-option <select> renders as an unlabeled,
                 // unusably tiny empty box, indistinguishable from broken.
-                var html = '<option value="">' + escapeHtml($t('-- Please Select --')) + '</option>';
-
-                Object.keys(field.options).forEach(function (optionValue) {
-                    var selectedAttr = String(value) === String(optionValue) ? ' selected="selected"' : '';
-
-                    html += '<option value="' + escapeHtml(optionValue) + '"' + selectedAttr + '>' +
-                        escapeHtml(field.options[optionValue]) + '</option>';
-                });
-
-                return html;
+                return buildFieldSelectOptionsHtml(field, value, $t('-- Please Select --'));
             }
 
             /**
@@ -682,6 +1033,13 @@ define([
                     html = '';
 
                 $fields.empty();
+
+                // 'group' is a reserved pseudo-type with no field descriptors of its own - its
+                // whole body is the nested condition group editor.
+                if (kind === 'condition' && type === 'group') {
+                    renderConditionGroupEditor($fields, params, typesConfig);
+                    return;
+                }
 
                 if (descriptors.length) {
                     descriptors.forEach(function (field) {
@@ -843,6 +1201,17 @@ define([
                 '.ordo-flow-field-input, .ordo-flow-type-select, .ordo-flow-params-textarea',
                 scheduleHistoryPush
             );
+
+            // A condition group node grows/shrinks as rows are added or removed, which moves its
+            // own input/output dots - Drawflow only redraws a node's connection lines when the
+            // node itself is dragged, so they'd otherwise keep pointing at the old dot position.
+            $(container).on('change', '[data-field="group_conditions_json"]', function () {
+                var nodeElId = $(this).closest('.drawflow-node').attr('id');
+
+                if (nodeElId) {
+                    editor.updateConnectionNodes(nodeElId);
+                }
+            });
 
             // Baseline entry so the very first undo has something to go back to, and so
             // updateHistoryButtons() starts both buttons correctly disabled (nothing to undo/redo
@@ -1653,6 +2022,27 @@ define([
                     errors.push($t('The flow needs at least one Action — right now it wouldn\'t do anything.'));
                 }
 
+                (function checkConditionGroupsAreNotEmpty() {
+                    var emptyGroupIds = [];
+
+                    $(container).find('[data-kind="condition"]').each(function () {
+                        var $node = $(this);
+
+                        if ($node.find('.ordo-flow-type-select').val() === 'group' &&
+                            postedGroupHasEmptyList($node.find('[data-field="group_conditions_json"]').val())) {
+                            emptyGroupIds.push($node.closest('.drawflow-node').attr('id').replace(/^node-/, ''));
+                        }
+                    });
+
+                    if (emptyGroupIds.length) {
+                        errors.push($t(
+                            'A condition group (highlighted) has no conditions in it. An empty group ' +
+                            'never matches, so the campaign would never run - add a condition or remove the group.'
+                        ));
+                        badNodeIds = badNodeIds.concat(emptyGroupIds);
+                    }
+                }());
+
                 if (!triggerIds.length) {
                     return { errors: errors, badNodeIds: badNodeIds };
                 }
@@ -1845,6 +2235,11 @@ define([
     initCampaignFlowEditor.cloneSplitVariant = cloneSplitVariant;
     initCampaignFlowEditor.buildSplitVariantActionTypeOptionsHtml = buildSplitVariantActionTypeOptionsHtml;
     initCampaignFlowEditor.renderVariantEditor = renderVariantEditor;
+    initCampaignFlowEditor.renderConditionGroupEditor = renderConditionGroupEditor;
+    initCampaignFlowEditor.cloneGroupParams = cloneGroupParams;
+    initCampaignFlowEditor.groupItemsToPosted = groupItemsToPosted;
+    initCampaignFlowEditor.postedGroupHasEmptyList = postedGroupHasEmptyList;
+    initCampaignFlowEditor.buildFieldSelectOptionsHtml = buildFieldSelectOptionsHtml;
     initCampaignFlowEditor.paletteItemMatchesQuery = paletteItemMatchesQuery;
     initCampaignFlowEditor.applyPaletteItemSearch = applyPaletteItemSearch;
     initCampaignFlowEditor.applyPaletteGroupSearch = applyPaletteGroupSearch;
