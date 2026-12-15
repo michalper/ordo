@@ -5,6 +5,8 @@ Magento 2 module `michalper/ordo` (marketing automation for Ordo/Sellina): a cam
 ## Directory structure (contract)
 
 - `docs/CHANGELOG.md` — history of decisions and changes (moved here from `CHANGELOG.md` at the root).
+  Released sections only: a PR adds its entry as a `changelog.d/<section>/<name>.md` fragment
+  (see `changelog.d/README.md`), assembled into a dated section at release time.
 - `docs/adr/` — Architecture Decision Records; decisions you can't reconstruct from the code alone.
 
 ### When to write an ADR
