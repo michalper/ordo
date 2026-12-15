@@ -86,18 +86,26 @@ class TrimExcessFreeGiftsTest extends TestCase
      * why, confirmed via a real integration-test run against Quote::collectTotals()'s actual
      * dispatch order), not $quote->getSubtotal() directly.
      */
-    private function addressWithSubtotal(float $subtotal): \Magento\Quote\Model\Quote\Address
+    private function addressWithSubtotal(float $baseSubtotal, ?float $displaySubtotal = null): \Magento\Quote\Model\Quote\Address
     {
         $address = new class extends \Magento\Quote\Model\Quote\Address {
+            private float $testBaseSubtotal = 0.0;
+
             private float $testSubtotal = 0.0;
 
             public function __construct()
             {
             }
 
-            public function setTestSubtotal(float $subtotal): void
+            public function setTestSubtotals(float $baseSubtotal, float $subtotal): void
             {
+                $this->testBaseSubtotal = $baseSubtotal;
                 $this->testSubtotal = $subtotal;
+            }
+
+            public function getBaseSubtotal(): float
+            {
+                return $this->testBaseSubtotal;
             }
 
             public function getSubtotal(): float
@@ -105,8 +113,75 @@ class TrimExcessFreeGiftsTest extends TestCase
                 return $this->testSubtotal;
             }
         };
-        $address->setTestSubtotal($subtotal);
+        $address->setTestSubtotals($baseSubtotal, $displaySubtotal ?? $baseSubtotal);
         return $address;
+    }
+
+    /**
+     * One enabled offer with a single tier (400 in base currency → 1 gift) and one gift already
+     * in the cart, for the currency tests below.
+     */
+    private function stubOneGiftAgainstA400Tier(): QuoteGiftItem
+    {
+        $offerCollection = $this->createStub(OfferCollection::class);
+        $offerCollection->method('addEnabledFilter')->willReturn($offerCollection);
+        $offerCollection->method('getAllIds')->willReturn([1]);
+        $this->offerCollectionFactory->method('create')->willReturn($offerCollection);
+
+        $resource = $this->createStub(AbstractDb::class);
+        $resource->method('getIdFieldName')->willReturn('entity_id');
+        $tier = new FreeGiftOfferTier($this->createStub(Context::class), $this->createStub(Registry::class), $resource);
+        $tier->setOfferId(1);
+        $tier->setMinSubtotal(400.0);
+        $tier->setGiftSlots(1);
+        $tierCollection = $this->createStub(TierCollection::class);
+        $tierCollection->method('addOffersFilter')->willReturn($tierCollection);
+        $tierCollection->method('getIterator')->willReturn(new \ArrayIterator([$tier]));
+        $this->tierCollectionFactory->method('create')->willReturn($tierCollection);
+
+        $row = $this->giftItemRow(10);
+        $giftCollection = $this->createStub(GiftItemCollection::class);
+        $giftCollection->method('addQuoteFilter')->willReturn($giftCollection);
+        $giftCollection->method('getItems')->willReturn([$row]);
+        $this->giftItemCollectionFactory->method('create')->willReturn($giftCollection);
+
+        return $row;
+    }
+
+    /**
+     * Base currency PLN, customer browsing in EUR: a 420 PLN cart shows as ~100 EUR. The tier is
+     * in base currency, so the gift is still earned and must stay.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testKeepsAGiftEarnedInBaseCurrencyWhenTheDisplayCurrencyAmountIsLower(): void
+    {
+        $this->stubOneGiftAgainstA400Tier();
+
+        $quote = $this->mockQuote();
+        $quote->method('getId')->willReturn(42);
+        $quote->method('getAllAddresses')->willReturn([$this->addressWithSubtotal(420.0, 100.0)]);
+        $quote->expects(self::never())->method('removeItem');
+        $this->giftItemResource->expects(self::never())->method('delete');
+
+        $this->observer->execute($this->eventObserver($quote));
+    }
+
+    /**
+     * The reverse: a display currency numerically larger than base must not keep a gift the
+     * base-currency subtotal no longer earns.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRemovesAGiftNoLongerEarnedInBaseCurrencyEvenWhenTheDisplayAmountIsHigher(): void
+    {
+        $row = $this->stubOneGiftAgainstA400Tier();
+
+        $quote = $this->mockQuote();
+        $quote->method('getId')->willReturn(42);
+        $quote->method('getAllAddresses')->willReturn([$this->addressWithSubtotal(300.0, 1300.0)]);
+        $quote->expects(self::once())->method('removeItem')->with(10);
+        $this->giftItemResource->expects(self::once())->method('delete')->with($row);
+
+        $this->observer->execute($this->eventObserver($quote));
     }
 
     #[AllowMockObjectsWithoutExpectations]

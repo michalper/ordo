@@ -180,6 +180,55 @@ class FreeGiftManagementScenarioTest extends TestCase
         self::assertSame(0, $giftItemRowsAfterTrim->getSize(), 'The stale marker row must be cleaned up too.');
     }
 
+    /**
+     * Base currency USD, cart shown in EUR (Magento's own seeded USD->EUR rate, 0.7067): a 60 USD
+     * cart displays as ~42 EUR. The tier threshold (50) is in base currency, so the gift is still
+     * earned - re-collecting totals must not trim it (it used to, comparing 50 to ~42).
+     */
+    public function testAGiftEarnedInBaseCurrencySurvivesTotalsInADisplayCurrency(): void
+    {
+        $storeManager = self::$objectManager->get(StoreManagerInterface::class);
+        $storeId = (int) $storeManager->getStore()->getId();
+        $configWriter = self::$objectManager->get(ConfigWriter::class);
+        $configWriter->save('currency/options/allow', 'USD,EUR', ScopeInterface::SCOPE_STORES, $storeId);
+        self::$objectManager->get(ReinitableConfigInterface::class)->reinit();
+        $storeManager->reinitStores();
+        $store = $storeManager->getStore($storeId);
+        $store->setCurrentCurrencyCode('EUR');
+
+        try {
+            $this->paidSku = 'ordo-freegift-paid-' . uniqid('', true);
+            $this->giftSku = 'ordo-freegift-gift-' . uniqid('', true);
+            $paidProduct = $this->createSimpleProduct($this->paidSku, 60.00);
+            $this->createSimpleProduct($this->giftSku, 25.00);
+            $this->offerId = $this->createOffer('Integration Test Currency Gift Offer', 50.00, 1, [$this->giftSku]);
+            $this->cartId = $this->createGuestCartWithProduct($paidProduct);
+
+            $selection = self::$objectManager->get(FreeGiftSelectionInterfaceFactory::class)->create();
+            $selection->setSkus([$this->giftSku]);
+            self::$objectManager->get(FreeGiftManagementInterface::class)->selectGifts($this->cartId, $selection);
+
+            $cartRepository = self::$objectManager->get(CartRepositoryInterface::class);
+            $quote = $cartRepository->get($this->cartId);
+            self::assertSame('EUR', $quote->getQuoteCurrencyCode(), 'precondition: the cart is in EUR');
+            $quote->setTotalsCollectedFlag(false);
+            $quote->collectTotals();
+            $cartRepository->save($quote);
+            self::assertLessThan(50.0, (float) $quote->getSubtotal(), 'precondition: display subtotal below the tier');
+            self::assertGreaterThanOrEqual(50.0, (float) $quote->getBaseSubtotal(), 'precondition: base subtotal earns it');
+
+            self::assertNotNull(
+                $this->findItemBySku($cartRepository->get($this->cartId), $this->giftSku),
+                'The gift earned in base currency must stay in the cart.'
+            );
+        } finally {
+            $store->setCurrentCurrencyCode('USD');
+            $configWriter->delete('currency/options/allow', ScopeInterface::SCOPE_STORES, $storeId);
+            self::$objectManager->get(ReinitableConfigInterface::class)->reinit();
+            $storeManager->reinitStores();
+        }
+    }
+
     private function createSimpleProduct(string $sku, float $price): \Magento\Catalog\Api\Data\ProductInterface
     {
         $storeManager = self::$objectManager->get(StoreManagerInterface::class);

@@ -87,7 +87,10 @@ class TrimExcessFreeGifts implements ObserverInterface
     {
         $subtotal = 0.0;
         foreach ($quote->getAllAddresses() as $address) {
-            $subtotal += (float) $address->getSubtotal();
+            // Base currency, like the tier thresholds themselves (FreeGiftManagement compares them
+            // against getBaseSubtotal() too) - the display-currency subtotal would trim a gift a
+            // customer browsing in another currency legitimately earned.
+            $subtotal += (float) $address->getBaseSubtotal();
         }
         return $subtotal;
     }
