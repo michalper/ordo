@@ -1332,7 +1332,6 @@
 "Remove Tag","Usuń tag"
 "Customer Group Is","Grupa klienta to"
 "Customer group","Grupa klienta"
-
 "Remove condition","Usuń warunek"
 "+ Add condition","+ Dodaj warunek"
 "A condition group (highlighted) has no conditions in it. An empty group never matches, so the campaign would never run - add a condition or remove the group.","Grupa warunków (podświetlona) nie zawiera żadnego warunku. Pusta grupa nigdy nie jest spełniona, więc kampania nigdy by się nie uruchomiła - dodaj warunek albo usuń grupę."

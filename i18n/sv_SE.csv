@@ -1332,7 +1332,6 @@
 "Remove Tag","Ta bort tagg"
 "Customer Group Is","Kundgruppen är"
 "Customer group","Kundgrupp"
-
 "Remove condition","Ta bort villkor"
 "+ Add condition","+ Lägg till villkor"
 "A condition group (highlighted) has no conditions in it. An empty group never matches, so the campaign would never run - add a condition or remove the group.","En villkorsgrupp (markerad) innehåller inga villkor. En tom grupp matchar aldrig, så kampanjen skulle aldrig köras - lägg till ett villkor eller ta bort gruppen."

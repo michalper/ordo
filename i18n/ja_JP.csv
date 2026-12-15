@@ -1332,7 +1332,6 @@
 "Remove Tag","タグを削除"
 "Customer Group Is","顧客グループが一致"
 "Customer group","顧客グループ"
-
 "Remove condition","条件を削除"
 "+ Add condition","+ 条件を追加"
 "A condition group (highlighted) has no conditions in it. An empty group never matches, so the campaign would never run - add a condition or remove the group.","条件グループ（強調表示）に条件がありません。空のグループは一致しないため、キャンペーンは実行されません。条件を追加するか、グループを削除してください。"

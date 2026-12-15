@@ -1332,7 +1332,6 @@
 "Remove Tag","태그 제거"
 "Customer Group Is","고객 그룹 일치"
 "Customer group","고객 그룹"
-
 "Remove condition","조건 제거"
 "+ Add condition","+ 조건 추가"
 "A condition group (highlighted) has no conditions in it. An empty group never matches, so the campaign would never run - add a condition or remove the group.","조건 그룹(강조 표시)에 조건이 없습니다. 빈 그룹은 일치하지 않으므로 캠페인이 실행되지 않습니다. 조건을 추가하거나 그룹을 제거하세요."
