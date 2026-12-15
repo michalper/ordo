@@ -95,6 +95,8 @@ directly once your PR is up.
   mechanism, not just against mocked collaborators.
 - Match the existing comment style: comments explain *why*, not *what* — a hidden constraint, a workaround for a
   specific bug, a non-obvious invariant. Don't add a comment a well-named identifier already makes obvious.
+- After adding a translation to the `i18n/*.csv` files, run `php Test/Tools/i18n-sort.php`: the files
+  are kept sorted (and checked by a unit test), so parallel PRs don't conflict on their last lines.
 - Update `Test/Mftf/SCENARIOS.md` if you add or close a scenario gap it tracks, and `ROADMAP.md` if you complete
   or add a roadmap item.
 
