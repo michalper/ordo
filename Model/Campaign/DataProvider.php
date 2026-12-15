@@ -194,6 +194,7 @@ class DataProvider extends AbstractDataProvider
         $collection->addCampaignFilter($campaignId);
 
         $rows = [];
+        /** @var \Ordo\Automation\Model\CampaignTrigger $row */
         foreach ($collection as $row) {
             // params_json too, not just the event: the plain "Save Campaign" button posts these
             // rows straight back, and without it a trigger's own settings (customer_inactive's

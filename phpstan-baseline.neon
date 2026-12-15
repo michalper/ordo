@@ -1915,11 +1915,6 @@ parameters:
 			count: 1
 			path: Model/Campaign/CustomerTimezoneResolver.php
 
-		-
-			message: '#^Cannot call method getTriggerEvent\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: Model/Campaign/DataProvider.php
 
 		-
 			message: '#^Cannot cast mixed to int\.$#'
