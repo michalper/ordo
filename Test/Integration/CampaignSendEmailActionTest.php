@@ -92,6 +92,59 @@ class CampaignSendEmailActionTest extends TestCase
         self::assertTrue($recordingBuilder->recordedTransport->sent ?? false, 'sendMessage() must have been called on the transport');
     }
 
+    /**
+     * Email switched off for the customer's own, non-default store view: no send. The action
+     * runs in the queue consumer/cron, where the ambient store is the default one, so it used to
+     * read the default store's toggle (still on) and send anyway. The store view is created here
+     * because a fresh install has only the default one.
+     */
+    public function testExecuteDoesNotSendWhenEmailIsSwitchedOffForTheCustomersStoreView(): void
+    {
+        $customerRepository = self::$objectManager->get(\Magento\Customer\Api\CustomerRepositoryInterface::class);
+        $customerFactory = self::$objectManager->get(\Magento\Customer\Api\Data\CustomerInterfaceFactory::class);
+        $storeManager = self::$objectManager->get(\Magento\Store\Model\StoreManagerInterface::class);
+        $configWriter = self::$objectManager->get(\Magento\Framework\App\Config\Storage\WriterInterface::class);
+        $reinitableConfig = self::$objectManager->get(\Magento\Framework\App\Config\ReinitableConfigInterface::class);
+        $defaultStore = $storeManager->getDefaultStoreView();
+        $store = self::$objectManager->create(\Magento\Store\Model\Store::class);
+        $store->setCode('ordo_email_toggle_' . substr(md5(uniqid('', true)), 0, 8));
+        $store->setName('Ordo email toggle test');
+        $store->setWebsiteId((int) $defaultStore->getWebsiteId());
+        $store->setGroupId((int) $defaultStore->getStoreGroupId());
+        $store->setIsActive(1);
+        $store->save();
+        $storeManager->reinitStores();
+        $storeId = (int) $store->getId();
+
+        $customer = $customerFactory->create();
+        $customer->setEmail('ordo-automation-send-email-store-off-' . uniqid('', true) . '@example.test');
+        $customer->setFirstname('Store');
+        $customer->setLastname('Toggle');
+        $customer->setWebsiteId((int) $defaultStore->getWebsiteId());
+        $customer->setStoreId($storeId);
+        $this->customerId = (int) $customerRepository->save($customer)->getId();
+        self::$objectManager->get(ConsentManager::class)
+            ->setTopicConsent($this->customerId, ConsentChannel::Email, ConsentTopic::Promotional, true, 'test-fixture');
+
+        $configWriter->save('ordo_channels/email/enabled', 0, \Magento\Store\Model\ScopeInterface::SCOPE_STORES, $storeId);
+        $reinitableConfig->reinit();
+        try {
+            $recordingBuilder = self::$objectManager->create(RecordingTransportBuilder::class);
+            /** @var SendEmail $action */
+            $action = self::$objectManager->create(SendEmail::class, ['transportBuilder' => $recordingBuilder]);
+
+            $context = ['customer_id' => $this->customerId];
+            $action->execute($context, ['template' => 'ordo_campaign_generic']);
+
+            self::assertArrayNotHasKey('templateIdentifier', $recordingBuilder->calls);
+        } finally {
+            $configWriter->delete('ordo_channels/email/enabled', \Magento\Store\Model\ScopeInterface::SCOPE_STORES, $storeId);
+            $reinitableConfig->reinit();
+            $store->delete();
+            $storeManager->reinitStores();
+        }
+    }
+
     public function testExecuteDoesNothingWhenCustomerIdMissingFromContext(): void
     {
         $recordingBuilder = self::$objectManager->create(RecordingTransportBuilder::class);

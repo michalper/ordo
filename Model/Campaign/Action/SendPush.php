@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Model\Campaign\Action;
 
+use Magento\Customer\Api\CustomerRepositoryInterface;
 use Ordo\Automation\Api\Campaign\ActionInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Campaign\ConsentTopicOptions;
@@ -11,6 +12,7 @@ use Ordo\Automation\Model\Campaign\QuietHoursGate;
 use Ordo\Automation\Model\ConsentChannel;
 use Ordo\Automation\Model\ConsentManager;
 use Ordo\Automation\Model\ConsentTopic;
+use Ordo\Automation\Model\CustomerStoreResolver;
 use Ordo\Automation\Model\Push\PushSubscriptionManager;
 use Ordo\Automation\Model\Push\PushSubscriptionSender;
 use Ordo\Automation\Model\Sms\MessageLogWriter;
@@ -54,7 +56,9 @@ class SendPush implements ActionInterface
         private readonly ConsentManager $consentManager,
         private readonly QuietHoursGate $quietHoursGate,
         private readonly FrequencyCapGate $frequencyCapGate,
-        private readonly LoggerInterface $logger
+        private readonly LoggerInterface $logger,
+        private readonly CustomerRepositoryInterface $customerRepository,
+        private readonly CustomerStoreResolver $customerStoreResolver
     ) {
     }
 
@@ -68,7 +72,7 @@ class SendPush implements ActionInterface
             return;
         }
 
-        if (!$this->config->isPushEnabled()) {
+        if (!$this->config->isPushEnabled($this->customerStoreId($customerId))) {
             $this->logger->debug('Ordo_Automation: send_push action skipped, push sending is disabled in config.');
             return;
         }
@@ -141,5 +145,19 @@ class SendPush implements ActionInterface
             ],
             ConsentTopicOptions::field(),
         ];
+    }
+
+    /**
+     * The customer's own store view, so a store view that switched push off isn't sent to - this
+     * runs in the queue consumer/cron, where the ambient scope is default. Null (default scope)
+     * when the customer can't be loaded, same as before.
+     */
+    private function customerStoreId(int $customerId): ?int
+    {
+        try {
+            return $this->customerStoreResolver->resolveStoreId($this->customerRepository->getById($customerId));
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }
