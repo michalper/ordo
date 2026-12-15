@@ -15,6 +15,9 @@ no manual step needed here anymore.
   on the abandoned cart's subtotal, which both triggers already passed but nothing read. Lets a
   store run value tiers (e.g. a bigger coupon only above a given subtotal). Shares its logic with
   `order_total_gte` via `AbstractContextAmountAtLeast`.
+- `remove_tag` campaign action - the counterpart of `add_tag`: removes the listed tags from the
+  customer (e.g. drop a "cart abandoner" tag once they order). Tags the customer doesn't have are
+  skipped. Shares `add_tag`'s param handling via `AbstractTagListAction`.
 
 ## [1.18.0] - 2026-11-29
 

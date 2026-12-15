@@ -411,6 +411,7 @@
         <arguments>
             <argument name="actions" xsi:type="array">
                 <item name="add_tag" xsi:type="object">Ordo\Automation\Model\Campaign\Action\AddTag</item>
+                <item name="remove_tag" xsi:type="object">Ordo\Automation\Model\Campaign\Action\RemoveTag</item>
                 <item name="send_email" xsi:type="object">Ordo\Automation\Model\Campaign\Action\SendEmail</item>
                 <item name="generate_coupon" xsi:type="object">Ordo\Automation\Model\Campaign\Action\GenerateCoupon</item>
                 <item name="popup" xsi:type="object">Ordo\Automation\Model\Campaign\Action\ShowPopup</item>

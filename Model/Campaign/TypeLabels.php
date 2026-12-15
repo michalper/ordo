@@ -65,6 +65,7 @@ class TypeLabels
     {
         return [
             'add_tag' => (string) __('Add Tag'),
+            'remove_tag' => (string) __('Remove Tag'),
             'send_email' => (string) __('Send Email'),
             'generate_coupon' => (string) __('Generate Coupon'),
             'popup' => (string) __('Show Popup'),
