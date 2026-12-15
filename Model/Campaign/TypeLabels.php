@@ -116,6 +116,7 @@ class TypeLabels
             'visitor_tag' => $tagsAndBehavior,
             'event_occurred' => $tagsAndBehavior,
             'order_total_gte' => $orderAndPurchaseHistory,
+            'cart_subtotal_gte' => $orderAndPurchaseHistory,
             'recency_days_at_most' => $orderAndPurchaseHistory,
             'order_frequency_at_least' => $orderAndPurchaseHistory,
             'monetary_total_at_least' => $orderAndPurchaseHistory,
