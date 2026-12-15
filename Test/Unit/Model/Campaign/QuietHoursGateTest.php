@@ -3,12 +3,16 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Model\Campaign;
 
+use Magento\Customer\Api\CustomerRepositoryInterface;
+use Magento\Customer\Api\Data\CustomerInterface;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Stdlib\DateTime\DateTime;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Campaign\CustomerTimezoneResolver;
 use Ordo\Automation\Model\Campaign\QuietHoursCalculator;
 use Ordo\Automation\Model\Campaign\QuietHoursGate;
 use Ordo\Automation\Model\CampaignDispatcher;
+use Ordo\Automation\Model\CustomerStoreResolver;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -22,6 +26,7 @@ class QuietHoursGateTest extends TestCase
     private DateTime&\PHPUnit\Framework\MockObject\MockObject $dateTime;
     private LoggerInterface&\PHPUnit\Framework\MockObject\MockObject $logger;
     private QuietHoursGate $gate;
+    private CustomerRepositoryInterface $customerRepository;
 
     protected function setUp(): void
     {
@@ -31,15 +36,59 @@ class QuietHoursGateTest extends TestCase
         $this->campaignDispatcher = $this->createMock(CampaignDispatcher::class);
         $this->dateTime = $this->createMock(DateTime::class);
         $this->logger = $this->createMock(LoggerInterface::class);
+        $this->customerRepository = $this->createStub(CustomerRepositoryInterface::class);
+        $this->customerRepository->method('getById')->willThrowException(new NoSuchEntityException());
 
-        $this->gate = new QuietHoursGate(
+        $this->gate = $this->makeGate();
+    }
+
+    private function makeGate(): QuietHoursGate
+    {
+        return new QuietHoursGate(
             $this->config,
             $this->customerTimezoneResolver,
             $this->quietHoursCalculator,
             $this->campaignDispatcher,
             $this->dateTime,
-            $this->logger
+            $this->logger,
+            $this->customerRepository,
+            new CustomerStoreResolver()
         );
+    }
+
+    /**
+     * No store passed (no caller does): the customer's own store view's quiet-hours settings
+     * apply, not the default store's - the gate runs in the queue consumer/cron.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAllowsReadsTheSettingsOfTheCustomersOwnStore(): void
+    {
+        $customer = $this->createStub(CustomerInterface::class);
+        $customer->method('getStoreId')->willReturn(3);
+        $this->customerRepository = $this->createStub(CustomerRepositoryInterface::class);
+        $this->customerRepository->method('getById')->willReturn($customer);
+        $this->config->expects(self::once())->method('isQuietHoursEnabled')->with(3)->willReturn(false);
+
+        $context = ['customer_id' => 42];
+        self::assertTrue($this->makeGate()->allows(42, 7, 20, $context));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAllowsKeepsAStoreTheCallerPassed(): void
+    {
+        $this->config->expects(self::once())->method('isQuietHoursEnabled')->with(5)->willReturn(false);
+
+        $context = ['customer_id' => 42];
+        self::assertTrue($this->gate->allows(42, 7, 20, $context, 5));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAllowsFallsBackToDefaultScopeWhenTheCustomerCannotBeLoaded(): void
+    {
+        $this->config->expects(self::once())->method('isQuietHoursEnabled')->with(null)->willReturn(false);
+
+        $context = ['customer_id' => 42];
+        self::assertTrue($this->gate->allows(42, 7, 20, $context));
     }
 
     #[AllowMockObjectsWithoutExpectations]
