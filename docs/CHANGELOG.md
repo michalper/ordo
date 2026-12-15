@@ -15,6 +15,9 @@ no manual step needed here anymore.
   on the abandoned cart's subtotal, which both triggers already passed but nothing read. Lets a
   store run value tiers (e.g. a bigger coupon only above a given subtotal). Shares its logic with
   `order_total_gte` via `AbstractContextAmountAtLeast`.
+- `customer_group_is` campaign/segment condition - matches customers in a selected Magento
+  customer group (e.g. Wholesale vs. Retailer). See
+  `docs/adr/0097-customer-group-condition.md`.
 - `remove_tag` campaign action - the counterpart of `add_tag`: removes the listed tags from the
   customer (e.g. drop a "cart abandoner" tag once they order). Tags the customer doesn't have are
   skipped. Shares `add_tag`'s param handling via `AbstractTagListAction`.
