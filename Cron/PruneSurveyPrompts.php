@@ -42,7 +42,10 @@ class PruneSurveyPrompts extends AbstractGracePeriodPruneCron
             [
                 'responded_at IS NULL',
                 'delivered_at IS NOT NULL',
-                'delivered_at < ?' => date('Y-m-d H:i:s', strtotime('-' . self::DELIVERED_UNANSWERED_GRACE_HOURS . ' hours')),
+                'delivered_at < ?' => date(
+                    'Y-m-d H:i:s',
+                    strtotime('-' . self::DELIVERED_UNANSWERED_GRACE_HOURS . ' hours')
+                ),
             ]
         );
 

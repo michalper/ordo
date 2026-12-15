@@ -157,6 +157,35 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         );
     }
 
+    /**
+     * The cron passes the real quote subtotal (one product at 75.00) as cart_subtotal; the
+     * campaign's own cart_subtotal_gte condition gates on it.
+     */
+    public function testCartSubtotalConditionPassesWhenTheCartMeetsTheThreshold(): void
+    {
+        $this->assertCheckoutAbandonedCampaignRuns('50', true);
+    }
+
+    public function testCartSubtotalConditionBlocksWhenTheCartIsBelowTheThreshold(): void
+    {
+        $this->assertCheckoutAbandonedCampaignRuns('100', false);
+    }
+
+    private function assertCheckoutAbandonedCampaignRuns(string $minCartSubtotal, bool $expected): void
+    {
+        $this->createCampaignWithCheckoutAbandonedTrigger($minCartSubtotal);
+        $this->createCustomer();
+        $this->createCartForCustomer();
+        $this->insertCheckoutStartEvent();
+        $this->backdateQuoteUpdatedAt(90);
+
+        $this->runCron();
+
+        $tagged = self::$objectManager->get(CustomerTagManager::class)
+            ->hasTag((int) $this->customerId, 'checkout_abandoned_received');
+        self::assertSame($expected, $tagged);
+    }
+
     public function testDoesNotDispatchWithoutACheckoutStartEvent(): void
     {
         $this->createCampaignWithCheckoutAbandonedTrigger();
@@ -240,7 +269,7 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         self::$objectManager->get(ProductRepositoryInterface::class)->save($product);
     }
 
-    private function createCampaignWithCheckoutAbandonedTrigger(): void
+    private function createCampaignWithCheckoutAbandonedTrigger(?string $minCartSubtotal = null): void
     {
         $campaignFactory = self::$objectManager->get(CampaignFactory::class);
         $campaignResource = self::$objectManager->get(CampaignResource::class);
@@ -258,6 +287,17 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         $trigger = $triggerFactory->create();
         $trigger->setData(['campaign_id' => $this->campaignId, 'trigger_event' => 'checkout_abandoned']);
         $triggerResource->save($trigger);
+
+        if ($minCartSubtotal !== null) {
+            $condition = self::$objectManager->get(\Ordo\Automation\Model\CampaignConditionFactory::class)->create();
+            $condition->setData([
+                'campaign_id' => $this->campaignId,
+                'type' => 'cart_subtotal_gte',
+                'params' => json_encode(['amount' => $minCartSubtotal]),
+                'sort_order' => 0,
+            ]);
+            self::$objectManager->get(\Ordo\Automation\Model\ResourceModel\Campaign\Condition::class)->save($condition);
+        }
 
         $actionFactory = self::$objectManager->get(CampaignActionFactory::class);
         $actionResource = self::$objectManager->get(CampaignActionResource::class);

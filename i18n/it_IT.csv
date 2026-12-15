@@ -1337,3 +1337,4 @@
 "Remove condition","Rimuovi condizione"
 "+ Add condition","+ Aggiungi condizione"
 "A condition group (highlighted) has no conditions in it. An empty group never matches, so the campaign would never run - add a condition or remove the group.","Un gruppo di condizioni (evidenziato) non contiene condizioni. Un gruppo vuoto non corrisponde mai, quindi la campagna non verrebbe mai eseguita: aggiungi una condizione o rimuovi il gruppo."
+"Cart Subtotal ≥","Subtotale carrello ≥"

@@ -180,10 +180,8 @@ class LoyaltyPointsManager
 
             if ($balance > 0) {
                 $toExpire = min((int) $row['points_delta'], $balance);
-                $this->insertRow($customerId, self::TYPE_EXPIRE, -$toExpire, null, null, sprintf(
-                    'Points earned on %s expired.',
-                    $row['created_at']
-                ));
+                $note = sprintf('Points earned on %s expired.', $row['created_at']);
+                $this->insertRow($customerId, self::TYPE_EXPIRE, -$toExpire, null, null, $note);
                 $balances[$customerId] -= $toExpire;
             }
 

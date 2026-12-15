@@ -279,7 +279,11 @@ class CampaignDispatcher
         if ($customerId !== null && $holdoutPercent > 0
             && $this->holdoutSelector->isHeldOut($campaignId, $customerId, $holdoutPercent)
         ) {
-            $this->campaignOutcomeLogger->logHeldOut($campaignId, $customerId, $this->triggerOrderIdFromContext($context));
+            $this->campaignOutcomeLogger->logHeldOut(
+                $campaignId,
+                $customerId,
+                $this->triggerOrderIdFromContext($context)
+            );
             return;
         }
 
@@ -528,7 +532,8 @@ class CampaignDispatcher
         // re-scheduled again for another delay_minutes just because that column is still > 0 on
         // the row. Only actions AFTER it go through the normal delay check.
         $context['campaign_id'] = $campaignId;
-        if (!$this->runOneActionOrSplitStoppingChainOnFailure($campaignId, $plan['actions'][$plan['start']], $context)) {
+        $firstAction = $plan['actions'][$plan['start']];
+        if (!$this->runOneActionOrSplitStoppingChainOnFailure($campaignId, $firstAction, $context)) {
             return;
         }
         $this->runActionsFrom($campaignId, $plan['actions'], $plan['start'] + 1, $context);

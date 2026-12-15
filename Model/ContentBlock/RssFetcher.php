@@ -104,7 +104,9 @@ class RssFetcher
             // unresolvable, resolves to a private/reserved address); one message here is enough,
             // the real detail belongs in why the request should never have been made at all, not
             // in distinguishing those cases from each other.
-            throw new \RuntimeException('Feed URL failed validation (must be http(s) and resolve only to a public address).');
+            throw new \RuntimeException(
+                'Feed URL failed validation (must be http(s) and resolve only to a public address).'
+            );
         }
 
         $this->curl->setTimeout(self::TIMEOUT_SECONDS);

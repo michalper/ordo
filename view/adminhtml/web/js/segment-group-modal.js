@@ -63,6 +63,34 @@ function isStaleEmptyPanel($panel, $jsonField) {
     return Array.isArray(saved) && saved.length > 0;
 }
 
+/**
+ * The main dropdown's category for one option, so the nested panel can group its own type
+ * dropdown the same way. Magento_Ui's optgroup binding does not nest options inside the
+ * <optgroup>: it renders an EMPTY <optgroup label="Segments"> as a header, followed by
+ * indented sibling <option>s whose data-title is "Segments/In Segment". A real nested
+ * <optgroup> parent is handled too.
+ *
+ * @param {jQuery} $option
+ * @return {String} the category label, or '' for an ungrouped option
+ */
+function optionCategory($option) {
+    var $parent = $option.parent('optgroup'),
+        $header = $option.prevAll('optgroup').first(),
+        title = $option.attr('data-title') || '',
+        headerLabel;
+
+    if ($parent.length) {
+        return $parent.attr('label');
+    }
+    headerLabel = $header.attr('label');
+    if (headerLabel && title.indexOf(headerLabel + '/') === 0) {
+        return headerLabel;
+    }
+
+    return '';
+}
+
+
 define([
     'jquery',
     'domReady!'
@@ -160,33 +188,6 @@ define([
         });
 
         return options;
-    }
-
-    /**
-     * The main dropdown's category for one option, so the nested panel can group its own type
-     * dropdown the same way. Magento_Ui's optgroup binding does not nest options inside the
-     * <optgroup>: it renders an EMPTY <optgroup label="Segments"> as a header, followed by
-     * indented sibling <option>s whose data-title is "Segments/In Segment". A real nested
-     * <optgroup> parent is handled too.
-     *
-     * @param {jQuery} $option
-     * @return {String} the category label, or '' for an ungrouped option
-     */
-    function optionCategory($option) {
-        var $parent = $option.parent('optgroup'),
-            $header = $option.prevAll('optgroup').first(),
-            title = $option.attr('data-title') || '',
-            headerLabel;
-
-        if ($parent.length) {
-            return $parent.attr('label');
-        }
-        headerLabel = $header.attr('label');
-        if (headerLabel && title.indexOf(headerLabel + '/') === 0) {
-            return headerLabel;
-        }
-
-        return '';
     }
 
     /**
@@ -443,61 +444,92 @@ define([
                 type = $row.children('.ordo-group-type-select').val(),
                 $valueWrap = $row.children('.ordo-group-value');
 
-            if (type === 'group') {
-                var $panel = $valueWrap.children('.ordo-group-nested-panel'),
-                    $logicSelect = $panel.children('.ordo-group-nested-logic-row').children('.ordo-group-nested-logic'),
-                    $nestedRows = $panel.children('.ordo-group-rows');
-
-                conditions.push({
-                    type: 'group',
-                    group_logic: $logicSelect.val() === 'any' ? 'any' : 'all',
-                    group_conditions_json: JSON.stringify(readRows($nestedRows))
-                });
-                return;
-            }
-
-            var valueKey = $valueWrap.data('valueKey'),
-                params = {};
-
-            if (valueKey) {
-                // String(...).trim() instead of jQuery's own $.trim() - removed in jQuery 4
-                // (deprecated since 3.5) in favor of the native method; String(...) keeps the
-                // same null/undefined-safe behavior $.trim() had for a possibly-empty .val().
-                var value = String($valueWrap.find('input, select').val() ?? '').trim();
-
-                if (value !== '' && LIST_VALUE_KEYS.has(valueKey)) {
-                    var tags = value.split(',').map(function (t) { return t.trim(); }).filter(Boolean);
-                    if (tags.length) {
-                        params[valueKey] = tags;
-                    }
-                } else if (value !== '') {
-                    params[valueKey] = value;
-                }
-            } else {
-                var $textarea = $valueWrap.find('textarea'),
-                    raw = String($textarea.val()).trim();
-
-                if (raw !== '') {
-                    try {
-                        params = JSON.parse(raw);
-                        markJsonValidity($textarea, true);
-                    } catch (e) {
-                        // Still falls back to {} (a malformed group condition matching nothing is
-                        // the safe failure direction, same as an empty group) - but now visibly,
-                        // surfacing e.message in the notice instead of the admin silently getting
-                        // a condition that quietly matches nothing with no indication why.
-                        params = {};
-                        markJsonValidity($textarea, false, e.message);
-                    }
-                } else {
-                    markJsonValidity($textarea, true);
-                }
-            }
-
-            conditions.push({type: type, params: params});
+            conditions.push(type === 'group'
+                ? readNestedGroup($valueWrap)
+                : {type: type, params: readRowParams($valueWrap)});
         });
 
         return conditions;
+    }
+
+    /**
+     * @param {jQuery} $valueWrap a 'group' row's own .ordo-group-value wrapper
+     * @return {Object} {type: 'group', group_logic, group_conditions_json}
+     */
+    function readNestedGroup($valueWrap) {
+        var $panel = $valueWrap.children('.ordo-group-nested-panel'),
+            $logicSelect = $panel.children('.ordo-group-nested-logic-row').children('.ordo-group-nested-logic');
+
+        return {
+            type: 'group',
+            group_logic: $logicSelect.val() === 'any' ? 'any' : 'all',
+            group_conditions_json: JSON.stringify(readRows($panel.children('.ordo-group-rows')))
+        };
+    }
+
+    /**
+     * @param {jQuery} $valueWrap a non-group row's own .ordo-group-value wrapper
+     * @return {Object} the row's params - from its one value field, or its JSON textarea fallback
+     */
+    function readRowParams($valueWrap) {
+        var valueKey = $valueWrap.data('valueKey');
+
+        return valueKey ? readValueFieldParams($valueWrap, valueKey) : readJsonTextareaParams($valueWrap);
+    }
+
+    /**
+     * @param {jQuery} $valueWrap
+     * @param {String} valueKey
+     * @return {Object}
+     */
+    function readValueFieldParams($valueWrap, valueKey) {
+        var params = {},
+            // String(...).trim() instead of jQuery's own $.trim() - removed in jQuery 4
+            // (deprecated since 3.5) in favor of the native method; String(...) keeps the
+            // same null/undefined-safe behavior $.trim() had for a possibly-empty .val().
+            value = String($valueWrap.find('input, select').val() ?? '').trim(),
+            tags;
+
+        if (value === '') {
+            return params;
+        }
+        if (!LIST_VALUE_KEYS.has(valueKey)) {
+            params[valueKey] = value;
+            return params;
+        }
+        tags = value.split(',').map(function (t) { return t.trim(); }).filter(Boolean);
+        if (tags.length) {
+            params[valueKey] = tags;
+        }
+
+        return params;
+    }
+
+    /**
+     * @param {jQuery} $valueWrap
+     * @return {Object}
+     */
+    function readJsonTextareaParams($valueWrap) {
+        var $textarea = $valueWrap.find('textarea'),
+            raw = String($textarea.val()).trim();
+
+        if (raw === '') {
+            markJsonValidity($textarea, true);
+            return {};
+        }
+        try {
+            var params = JSON.parse(raw);
+
+            markJsonValidity($textarea, true);
+            return params;
+        } catch (e) {
+            // Still falls back to {} (a malformed group condition matching nothing is
+            // the safe failure direction, same as an empty group) - but now visibly,
+            // surfacing e.message in the notice instead of the admin silently getting
+            // a condition that quietly matches nothing with no indication why.
+            markJsonValidity($textarea, false, e.message);
+            return {};
+        }
     }
 
     /**

@@ -409,7 +409,7 @@
      * @param {HTMLButtonElement} button
      */
     function copyRewardCode(couponCode, button) {
-        if (!navigator.clipboard || !navigator.clipboard.writeText) {
+        if (!navigator.clipboard?.writeText) {
             return;
         }
 
@@ -527,10 +527,11 @@
      * @param {HTMLElement} el
      */
     function submitSurveyResponse(surveyId, params, el) {
-        var body = new URLSearchParams(Object.assign({
+        var body = new URLSearchParams({
             visitor_id: getVisitorId(),
-            survey_id: surveyId
-        }, params));
+            survey_id: surveyId,
+            ...params
+        });
 
         // Same fail-open reasoning as dismissNotification: pull the widget immediately, don't
         // make the visitor wait on the round-trip to see their own click take effect.

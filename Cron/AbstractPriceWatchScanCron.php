@@ -136,7 +136,12 @@ abstract class AbstractPriceWatchScanCron
     }
 
     /**
-     * @param array<int, array{entity_id: int|string, customer_id: int|string|null, guest_email: string|null, product_id: int|string}> $rows
+     * @param array<int, array{
+     *     entity_id: int|string,
+     *     customer_id: int|string|null,
+     *     guest_email: string|null,
+     *     product_id: int|string
+     * }> $rows
      * @return array<int, Product> product_id => product, for every distinct product_id among $rows
      *   that still exists - watch rows are per customer+product, so a single batch can watch the
      *   same product many times over; loading each row's product individually would repeat the
@@ -144,7 +149,9 @@ abstract class AbstractPriceWatchScanCron
      */
     private function loadProductMap(array $rows): array
     {
-        $productIds = array_values(array_unique(array_map(static fn (array $row): int => (int) $row['product_id'], $rows)));
+        $productIds = array_values(array_unique(
+            array_map(static fn (array $row): int => (int) $row['product_id'], $rows)
+        ));
         if ($productIds === []) {
             return [];
         }
