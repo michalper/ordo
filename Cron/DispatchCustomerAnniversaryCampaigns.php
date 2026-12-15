@@ -119,7 +119,10 @@ class DispatchCustomerAnniversaryCampaigns extends AbstractTriggerRowClaimedDisp
             ->from($customerTable, ['entity_id'])
             ->where("{$dateColumn} IS NOT NULL")
             ->where("MONTH({$dateColumn}) = ?", (int) date('n'))
-            ->where("DAY({$dateColumn}) = ?", (int) date('j'));
+            ->where("DAY({$dateColumn}) = ?", (int) date('j'))
+            // An anniversary is at least a year old - without this, a customer who registered
+            // earlier today (before this 05:00 cron) got a "happy anniversary" on day zero.
+            ->where("YEAR({$dateColumn}) < ?", (int) date('Y'));
 
         /** @var array<int, int|string> $customerIds */
         $customerIds = $connection->fetchCol($select);
@@ -153,7 +156,8 @@ class DispatchCustomerAnniversaryCampaigns extends AbstractTriggerRowClaimedDisp
         $select = $connection->select()
             ->from(['fo' => new \Zend_Db_Expr('(' . $firstOrders->assemble() . ')')], ['customer_id'])
             ->where('MONTH(fo.first_order_at) = ?', (int) date('n'))
-            ->where('DAY(fo.first_order_at) = ?', (int) date('j'));
+            ->where('DAY(fo.first_order_at) = ?', (int) date('j'))
+            ->where('YEAR(fo.first_order_at) < ?', (int) date('Y'));
 
         /** @var array<int, int|string> $customerIds */
         $customerIds = $connection->fetchCol($select);
