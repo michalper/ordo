@@ -123,7 +123,7 @@ strukturalnie nie widzą.
   Magento. Cienkie wrappery nad tymi samymi klasami serwisowymi, które wywołują już istniejące endpointy REST —
   bez duplikacji logiki.
 - Panel administracyjny — dashboard, kreator kampanii (edytowalny diagram [Drawflow](https://github.com/jerosoler/Drawflow)
-  trigger(y) → warunki → akcje, wiele triggerów na kampanię), kalendarz kampanii (trigger/harmonogram akcji wszystkich
+  trigger(y) → warunki → akcje, wiele triggerów na kampanię, zagnieżdżone grupy warunków AND/OR), kalendarz kampanii (trigger/harmonogram akcji wszystkich
   kampanii w jednym miejscu), kreator ofert gratisów, diagnostyczny grid cykli reorder.
 - Raporty i analityka — RFM/punktacja leadów, widok Customer 360 dla jednego klienta (RFM, prognozowane CLV,
   ryzyko odejścia, lojalność i przynależność do segmentów w jednym miejscu), analityka przychodów i kanałów

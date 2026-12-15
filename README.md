@@ -123,7 +123,7 @@ access to that data.
   subscriptions, for a headless/PWA Studio storefront with no server-rendered Magento page. Thin wrappers over the
   same service classes the REST routes already call, so no logic is duplicated between the two.
 - Admin UI — dashboard, campaign builder (editable [Drawflow](https://github.com/jerosoler/Drawflow) trigger(s) →
-  conditions → actions canvas, multiple triggers per campaign), campaign calendar (trigger/action timing across all
+  conditions → actions canvas, multiple triggers per campaign, nested AND/OR condition groups), campaign calendar (trigger/action timing across all
   campaigns), free gift offer builder, reorder-cycles diagnostic grid.
 - Reporting & analytics — RFM/lead scoring, a per-customer Customer 360 view (RFM, projected CLV, churn risk,
   loyalty, segment membership in one snapshot), revenue & channel analytics (with coupon-to-campaign
