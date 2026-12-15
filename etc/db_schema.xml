@@ -1182,6 +1182,12 @@
         <index referenceId="ORDO_MESSAGE_LOG_TO_ADDRESS" indexType="btree">
             <column name="to_address"/>
         </index>
+        <!-- PruneMessageLog deletes by sent_at alone - the customer_id/sent_at index above can't
+             serve that, so the daily prune was a full scan of the module's fastest-growing
+             table. -->
+        <index referenceId="ORDO_MESSAGE_LOG_SENT_AT" indexType="btree">
+            <column name="sent_at"/>
+        </index>
     </table>
 
     <table name="ordo_message_log_event" resource="default" engine="innodb" comment="One row per open/click/read event a delivery-status webhook reported for a given ordo_message_log row — a separate event log rather than another ordo_message_log.status value, since a single message can be opened/clicked/read more than once and funnel counting needs each stage counted independently rather than collapsed into one terminal status">
