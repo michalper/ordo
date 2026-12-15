@@ -98,6 +98,8 @@ directly once your PR is up.
 - Describe a user-visible change in a new `changelog.d/<section>/<name>.md` fragment, not in
   `docs/CHANGELOG.md` itself - see `changelog.d/README.md`. Separate files keep parallel PRs from
   conflicting on the changelog.
+- After adding a translation to the `i18n/*.csv` files, run `php Test/Tools/i18n-sort.php`: the files
+  are kept sorted (and checked by a unit test), so parallel PRs don't conflict on their last lines.
 - Update `Test/Mftf/SCENARIOS.md` if you add or close a scenario gap it tracks, and `ROADMAP.md` if you complete
   or add a roadmap item.
 
