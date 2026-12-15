@@ -15,6 +15,7 @@ use Magento\SalesRule\Model\CouponFactory;
 use Magento\SalesRule\Model\ResourceModel\Coupon as CouponResource;
 use Magento\SalesRule\Model\ResourceModel\Rule as RuleResource;
 use Magento\SalesRule\Model\RuleFactory;
+use Ordo\Automation\Model\Campaign\CampaignSaveProcessor;
 use Ordo\Automation\Model\CampaignAction;
 use Ordo\Automation\Model\CampaignActionFactory;
 use Ordo\Automation\Model\CampaignCondition;
@@ -357,6 +358,51 @@ class CampaignDispatchScenarioTest extends TestCase
         self::assertFalse($this->tagManager->hasTag($customerId, $removedTag));
         self::assertTrue($this->tagManager->hasTag($customerId, $keptTag));
         $this->deleteCustomer($customerId);
+    }
+
+    /**
+     * A condition group built in the Flow editor goes through the REAL admin save path
+     * (CampaignSaveProcessor, the exact row shape campaign-flow-editor.js posts) and is then
+     * evaluated by the real dispatcher: "has tag OR order total >= 100" as one group.
+     */
+    public function testFlowConditionGroupSavedThroughTheAdminPathEvaluatesAsAnOrGroup(): void
+    {
+        $taggedId = $this->createCustomer();
+        $untaggedId = $this->createCustomer();
+        $vipTag = 'vip-' . uniqid('', true);
+        $this->tagManager->addTag($taggedId, $vipTag);
+        $this->tagsToClean[] = ['customerId' => $taggedId, 'tag' => $vipTag];
+
+        $triggerEvent = 'test_flow_group_' . uniqid('', true);
+        $resultTag = 'group-hit-' . uniqid('', true);
+        $campaign = self::$objectManager->get(CampaignSaveProcessor::class)->process([
+            'name' => 'Flow group ' . $triggerEvent,
+            'enabled' => '1',
+            'triggers' => ['triggers' => [['trigger_event' => $triggerEvent]]],
+            'conditions' => ['conditions' => [[
+                'type' => 'group',
+                'group_logic' => 'any',
+                'group_conditions_json' => json_encode([
+                    ['type' => 'tag', 'params' => ['tags' => [$vipTag]]],
+                    ['type' => 'order_total_gte', 'params' => ['amount' => '100']],
+                ]),
+            ]]],
+            'actions' => ['actions' => [['type' => 'add_tag', 'tags' => json_encode([$resultTag]), 'delay_minutes' => '0']]],
+        ]);
+        $this->campaignIds[] = (int) $campaign->getEntityId();
+
+        $this->dispatcher->dispatch($triggerEvent, ['customer_id' => $taggedId, 'order_total' => 10.0]);
+        $this->dispatcher->dispatch($triggerEvent, ['customer_id' => $untaggedId, 'order_total' => 10.0]);
+        self::assertTrue($this->tagManager->hasTag($taggedId, $resultTag), 'tag branch of the OR group matches');
+        self::assertFalse($this->tagManager->hasTag($untaggedId, $resultTag), 'neither branch matches');
+
+        $this->dispatcher->dispatch($triggerEvent, ['customer_id' => $untaggedId, 'order_total' => 150.0]);
+        self::assertTrue($this->tagManager->hasTag($untaggedId, $resultTag), 'order total branch matches');
+
+        $this->tagsToClean[] = ['customerId' => $taggedId, 'tag' => $resultTag];
+        $this->tagsToClean[] = ['customerId' => $untaggedId, 'tag' => $resultTag];
+        $this->deleteCustomer($taggedId);
+        $this->deleteCustomer($untaggedId);
     }
 
     public function testTagConditionNotSatisfiedSkipsAction(): void

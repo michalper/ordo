@@ -62,7 +62,7 @@ class SegmentSaveProcessorTest extends TestCase
     /**
      * Every condition type any test in this file posts a row for - see
      * Model\Campaign\CampaignSaveProcessorTest's identical stubConditionFields() for the full
-     * reasoning. 'group'/'tag' rows don't need real field metadata here: normalizeGroupRow()
+     * reasoning. 'group'/'tag' rows don't need real field metadata here: GroupRowNormalizer::toParamsJson()
      * never consults the pool at all, and the one 'tag' test only counts how many rows got
      * created, not their params content.
      *

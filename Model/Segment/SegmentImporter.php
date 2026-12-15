@@ -31,7 +31,7 @@ class SegmentImporter
     private const string EXPECTED_EXPORT_TYPE = 'ordo_segment';
 
     /**
-     * Same cap Model\Segment\SegmentSaveProcessor::MAX_CONDITIONS_PER_LIST enforces for a normal
+     * Same cap Model\Condition\GroupRowNormalizer::MAX_CONDITIONS_PER_LIST enforces for a normal
      * form save - an imported file gets no special exemption from it.
      */
     private const int MAX_CONDITIONS = 10;

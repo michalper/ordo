@@ -79,11 +79,17 @@ class Flow extends Template
     }
 
     /**
+     * 'group' is appended here for the same reason as 'split' in getActionTypes() below: it's a
+     * reserved pseudo-type with no ConditionPool class (Model\Condition\GroupWalker evaluates it
+     * before any pool lookup), but the canvas still needs it in its condition type list so an
+     * admin can add a nested AND/OR condition group. Its node body is the group editor in
+     * campaign-flow-editor.js, not per-type fields.
+     *
      * @return string[]
      */
     public function getConditionTypes(): array
     {
-        return $this->conditionPool->getAvailableTypes();
+        return [...$this->conditionPool->getAvailableTypes(), 'group'];
     }
 
     /**
@@ -124,7 +130,9 @@ class Flow extends Template
     {
         $labels = [];
         foreach ($this->getConditionTypes() as $type) {
-            $labels[$type] = $this->typeLabels->conditionLabel($type);
+            $labels[$type] = $type === 'group'
+                ? (string) __('Group (nested AND/OR)')
+                : $this->typeLabels->conditionLabel($type);
         }
 
         return $labels;
@@ -460,7 +468,9 @@ class Flow extends Template
                 $this->connect($nodes, $triggerId, $id);
             }
             $lastConditionIds[] = $id;
-            $x += 260;
+            // A condition group node is drawn wider than the standard 210px node (flow.css), so
+            // the next node starts further right instead of overlapping it.
+            $x += $type === 'group' ? 340 : 260;
         }
 
         $upstreamIds = $lastConditionIds ?: $triggerIds;
