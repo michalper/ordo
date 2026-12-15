@@ -446,6 +446,8 @@
 "Remove Tag","Remove Tag"
 "Customer Group Is","Customer Group Is"
 "Customer group","Customer group"
+
+"Customer Profile","Customer Profile"
 "Remove condition","Remove condition"
 "+ Add condition","+ Add condition"
 "A condition group (highlighted) has no conditions in it. An empty group never matches, so the campaign would never run - add a condition or remove the group.","A condition group (highlighted) has no conditions in it. An empty group never matches, so the campaign would never run - add a condition or remove the group."

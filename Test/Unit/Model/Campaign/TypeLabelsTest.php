@@ -68,6 +68,41 @@ class TypeLabelsTest extends TestCase
         self::assertSame('Order & Purchase History', (new TypeLabels())->conditionCategory('order_total_gte'));
     }
 
+    /**
+     * 'Other' is only a fallback for third-party condition types - every type this module itself
+     * registers in ConditionPool must sit in a real category, or it silently drifts into 'Other'
+     * in the grouped condition type dropdown (which had happened to five types).
+     */
+    public function testEveryConditionRegisteredInDiXmlHasARealCategory(): void
+    {
+        $xml = simplexml_load_file(__DIR__ . '/../../../../etc/di.xml');
+        self::assertNotFalse($xml);
+        $items = $xml->xpath(
+            "//type[@name='Ordo\\Automation\\Model\\Campaign\\ConditionPool']"
+            . "/arguments/argument[@name='conditions']/item"
+        );
+        self::assertNotEmpty($items);
+
+        $labels = new TypeLabels();
+        $uncategorized = [];
+        foreach ($items as $item) {
+            $type = (string) $item['name'];
+            if ($labels->conditionCategory($type) === 'Other') {
+                $uncategorized[] = $type;
+            }
+        }
+
+        self::assertSame([], $uncategorized);
+    }
+
+    public function testConditionCategoryOrderListsCustomerProfileBeforeOther(): void
+    {
+        $order = (new TypeLabels())->conditionCategoryOrder();
+
+        self::assertContains('Customer Profile', $order);
+        self::assertSame('Other', end($order));
+    }
+
     public function testConditionCategoryFallsBackToOtherForAnUnmappedType(): void
     {
         self::assertSame('Other', (new TypeLabels())->conditionCategory('custom_condition'));

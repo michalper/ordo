@@ -1332,6 +1332,8 @@
 "Remove Tag","Odebrat štítek"
 "Customer Group Is","Skupina zákazníků je"
 "Customer group","Skupina zákazníků"
+
+"Customer Profile","Profil zákazníka"
 "Remove condition","Odebrat podmínku"
 "+ Add condition","+ Přidat podmínku"
 "A condition group (highlighted) has no conditions in it. An empty group never matches, so the campaign would never run - add a condition or remove the group.","Skupina podmínek (zvýrazněná) neobsahuje žádné podmínky. Prázdná skupina nikdy neodpovídá, takže kampaň by se nikdy nespustila - přidejte podmínku nebo skupinu odeberte."

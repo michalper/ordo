@@ -1332,6 +1332,8 @@
 "Remove Tag","Eliminar etiqueta"
 "Customer Group Is","El grupo de clientes es"
 "Customer group","Grupo de clientes"
+
+"Customer Profile","Perfil del cliente"
 "Remove condition","Quitar condición"
 "+ Add condition","+ Añadir condición"
 "A condition group (highlighted) has no conditions in it. An empty group never matches, so the campaign would never run - add a condition or remove the group.","Un grupo de condiciones (resaltado) no tiene condiciones. Un grupo vacío nunca coincide, así que la campaña nunca se ejecutaría: añade una condición o elimina el grupo."

@@ -1332,6 +1332,8 @@
 "Remove Tag","Odstrani oznako"
 "Customer Group Is","Skupina strank je"
 "Customer group","Skupina strank"
+
+"Customer Profile","Profil stranke"
 "Remove condition","Odstrani pogoj"
 "+ Add condition","+ Dodaj pogoj"
 "A condition group (highlighted) has no conditions in it. An empty group never matches, so the campaign would never run - add a condition or remove the group.","Skupina pogojev (označena) ne vsebuje pogojev. Prazna skupina se nikoli ne ujema, zato se kampanja nikoli ne bi zagnala - dodajte pogoj ali odstranite skupino."
