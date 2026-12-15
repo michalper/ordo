@@ -1658,6 +1658,75 @@ class CampaignDispatcherTest extends TestCase
         $this->makeDispatcher()->dispatchScheduledTrigger(5, ['now' => '2026-11-28 09:00:00']);
     }
 
+    /**
+     * One campaign (#5) with a single tag_customer action, for the website-scope tests below.
+     */
+    private function stubScheduledCampaignWithOneAction(ActionInterface $action): void
+    {
+        $this->campaignCollectionFactory->method('create')->willReturn(
+            $this->makeSingleCampaignCollection($this->makeCampaign(5))
+        );
+
+        $conditionCollection = $this->createStub(ConditionCollection::class);
+        $conditionCollection->method('getIterator')->willReturn(new \ArrayIterator([]));
+        $this->conditionCollectionFactory->method('create')->willReturn($conditionCollection);
+
+        $actionRow = $this->createStub(CampaignAction::class);
+        $actionRow->method('getCampaignId')->willReturn(5);
+        $actionRow->method('getData')->willReturnMap([['type', 'tag_customer']]);
+        $actionRow->method('getParams')->willReturn(['tag' => 'win-back']);
+
+        $actionCollection = $this->createStub(ActionCollection::class);
+        $actionCollection->method('getIterator')->willReturn(new \ArrayIterator([$actionRow]));
+        $this->actionCollectionFactory->method('create')->willReturn($actionCollection);
+
+        $this->actionPool = new ActionPool(['tag_customer' => $action]);
+    }
+
+    /**
+     * customer_inactive/anniversary/segment-blast crons call dispatchScheduledTrigger() with a
+     * customer_id - a campaign scoped to another website must not reach that customer.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDispatchScheduledTriggerSkipsAWebsiteScopedCampaignForACustomerOnAnotherWebsite(): void
+    {
+        $action = $this->createMock(ActionInterface::class);
+        $action->expects(self::never())->method('execute');
+        $this->stubScheduledCampaignWithOneAction($action);
+        $this->stubCampaignWebsites([$this->makeCampaignWebsiteRow(5, 2)]);
+        $this->stubCustomerWebsite(9, 1);
+
+        $this->makeDispatcher()->dispatchScheduledTrigger(5, ['customer_id' => 9, 'trigger_event' => 'customer_inactive']);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDispatchScheduledTriggerRunsAWebsiteScopedCampaignForACustomerOnThatWebsite(): void
+    {
+        $action = $this->createMock(ActionInterface::class);
+        $action->expects(self::once())->method('execute');
+        $this->stubScheduledCampaignWithOneAction($action);
+        $this->stubCampaignWebsites([$this->makeCampaignWebsiteRow(5, 2)]);
+        $this->stubCustomerWebsite(9, 2);
+
+        $this->makeDispatcher()->dispatchScheduledTrigger(5, ['customer_id' => 9, 'trigger_event' => 'customer_inactive']);
+    }
+
+    /**
+     * scheduled_at/recurring_schedule have no customer to scope - a website-scoped campaign on one
+     * of those still fires (filtering would fail closed and silently never run it).
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDispatchScheduledTriggerWithNoCustomerIgnoresTheWebsiteScope(): void
+    {
+        $action = $this->createMock(ActionInterface::class);
+        $action->expects(self::once())->method('execute');
+        $this->stubScheduledCampaignWithOneAction($action);
+        $this->campaignWebsiteCollectionFactory = $this->createMock(WebsiteCollectionFactory::class);
+        $this->campaignWebsiteCollectionFactory->expects(self::never())->method('create');
+
+        $this->makeDispatcher()->dispatchScheduledTrigger(5, ['trigger_event' => 'recurring_schedule']);
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testDispatchScheduledTriggerDoesNothingWhenCampaignDisabledOrMissing(): void
     {
