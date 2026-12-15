@@ -562,6 +562,49 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor undo snapshot helpers', fu
     });
 });
 
+QUnit.module('Ordo_Automation/js/campaign-flow-editor orderNodeIdsByWiring()', function () {
+    function node(targets) {
+        return { outputs: { output_1: { connections: targets.map(function (id) { return { node: id, output: 'input_1' }; }) } } };
+    }
+
+    QUnit.test('orders nodes by their wiring, not by the order they were added', function (assert) {
+        const initCampaignFlowEditor = loadModule(MODULE_PATH);
+        // 1 = trigger, 2 = added first but wired last, 3 = added last but wired first.
+        const data = { 1: node(['3']), 2: node([]), 3: node(['2']) };
+
+        assert.deepEqual(initCampaignFlowEditor.orderNodeIdsByWiring(data, ['1', '2', '3']), ['1', '3', '2']);
+    });
+
+    QUnit.test('keeps canvas order between nodes the wiring does not order', function (assert) {
+        const initCampaignFlowEditor = loadModule(MODULE_PATH);
+        const data = { 1: node(['3', '2']), 2: node([]), 3: node([]) };
+
+        assert.deepEqual(initCampaignFlowEditor.orderNodeIdsByWiring(data, ['1', '2', '3']), ['1', '2', '3']);
+    });
+
+    QUnit.test('a node reached by two paths comes after both of them', function (assert) {
+        const initCampaignFlowEditor = loadModule(MODULE_PATH);
+        // 4 is wired from both 2 and 3, and 3 only becomes ready after 2.
+        const data = { 1: node(['2']), 2: node(['3', '4']), 3: node(['4']), 4: node([]) };
+
+        assert.deepEqual(initCampaignFlowEditor.orderNodeIdsByWiring(data, ['4', '3', '2', '1']), ['1', '2', '3', '4']);
+    });
+
+    QUnit.test('ignores a connection to a node that is not on the canvas', function (assert) {
+        const initCampaignFlowEditor = loadModule(MODULE_PATH);
+        const data = { 1: node(['999', '2']), 2: node([]) };
+
+        assert.deepEqual(initCampaignFlowEditor.orderNodeIdsByWiring(data, ['1', '2']), ['1', '2']);
+    });
+
+    QUnit.test('nodes on a cycle keep their canvas order after the rest', function (assert) {
+        const initCampaignFlowEditor = loadModule(MODULE_PATH);
+        const data = { 1: node([]), 2: node(['3']), 3: node(['2']) };
+
+        assert.deepEqual(initCampaignFlowEditor.orderNodeIdsByWiring(data, ['2', '3', '1']), ['1', '2', '3']);
+    });
+});
+
 /**
  * Drives initCampaignFlowEditor() itself end to end against the REAL vendored Drawflow library
  * (Test/js/support/amd-shim.js's own 'drawflow' case - not a stub), instead of only ever
@@ -1620,6 +1663,60 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor initCampaignFlowEditor()',
             }
         };
     }
+
+    function flowNodeHtml(kind, type, params) {
+        return '<div class="ordo-flow-node" data-kind="' + kind + '" data-params=\'' + JSON.stringify(params) + '\'>'
+            + '<div class="ordo-flow-node-head"><span>' + kind + '</span></div>'
+            + '<select class="ordo-flow-type-select"><option value="' + type + '" selected="selected">' + type + '</option></select>'
+            + '<div class="ordo-flow-fields"></div></div>';
+    }
+
+    function flowNode(id, kind, type, params, inputs, targets) {
+        return {
+            id: id,
+            name: 'ordo-flow-' + kind,
+            data: {},
+            class: 'ordo-flow-' + kind,
+            html: flowNodeHtml(kind, type, params),
+            typenode: false,
+            inputs: inputs,
+            outputs: { output_1: { connections: targets.map(function (target) { return { node: target, output: 'input_1' }; }) } },
+            pos_x: id * 200,
+            pos_y: 60
+        };
+    }
+
+    QUnit.test('Apply saves actions in wiring order, not in the order they were added', function (assert) {
+        const providerCalls = [];
+
+        global.__uiRegistryProviders = {
+            'ordo_campaign_form.campaign_form_data_source': {
+                set: function (path, value) { providerCalls.push([path, value]); },
+                save: function () {}
+            }
+        };
+
+        try {
+            // Node 2 (add_tag) was added before node 3 (send_email), but the wiring is
+            // trigger -> send_email -> add_tag.
+            const input = function (from) { return { input_1: { connections: [{ node: from, input: 'output_1' }] } }; };
+            initEditor(TYPES_CONFIG, { drawflow: { Home: { data: {
+                1: flowNode(1, 'trigger', 'order_placed', {}, {}, ['3']),
+                2: flowNode(2, 'action', 'add_tag', { tag: 'second' }, input('3'), []),
+                3: flowNode(3, 'action', 'send_email', { template: 't', message: 'first' }, input('1'), ['2'])
+            } } } });
+
+            global.$('[data-flow-action="apply"]').trigger('click');
+
+            const setActions = providerCalls.find(function (call) { return call[0] === 'data.actions'; });
+            assert.deepEqual(
+                setActions[1].actions.map(function (row) { return row.type; }),
+                ['send_email', 'add_tag']
+            );
+        } finally {
+            delete global.__uiRegistryProviders;
+        }
+    });
 
     QUnit.test('Apply tolerates a dangling connection to a node id that no longer exists', function (assert) {
         initEditor(TYPES_CONFIG, danglingConnectionFlowData());
