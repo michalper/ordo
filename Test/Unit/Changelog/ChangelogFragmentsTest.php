@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Changelog;
 
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -50,19 +49,30 @@ class ChangelogFragmentsTest extends TestCase
         self::assertSame([], $unexpected, 'changelog.d/ only holds README.md and <section>/<name>.md files.');
     }
 
-    #[DataProvider('fragments')]
-    public function testFragmentIsOnlyBullets(string $file): void
+    /**
+     * One test over every fragment rather than a data provider: right after a release
+     * changelog.d/ holds no fragments at all, and PHPUnit treats an empty data set as an error.
+     */
+    public function testEveryFragmentIsOnlyBullets(): void
     {
-        $lines = explode("\n", rtrim((string) file_get_contents($file)));
-
-        self::assertStringStartsWith('- ', $lines[0], 'A fragment starts with a "- " bullet.');
-        foreach ($lines as $number => $line) {
-            self::assertMatchesRegularExpression(
-                '/^(- |  \S)/',
-                $line,
-                sprintf('Line %d is neither a "- " bullet nor a two-space continuation.', $number + 1)
-            );
+        $problems = [];
+        foreach (self::fragments() as $name => [$file]) {
+            $lines = explode("\n", rtrim((string) file_get_contents($file)));
+            if (!str_starts_with($lines[0], '- ')) {
+                $problems[] = sprintf('%s: does not start with a "- " bullet', $name);
+            }
+            foreach ($lines as $number => $line) {
+                if (preg_match('/^(- |  \S)/', $line) !== 1) {
+                    $problems[] = sprintf(
+                        '%s line %d: neither a "- " bullet nor a two-space continuation',
+                        $name,
+                        $number + 1
+                    );
+                }
+            }
         }
+
+        self::assertSame([], $problems);
     }
 
     public function testUnreleasedSectionInChangelogStaysEmpty(): void
