@@ -202,7 +202,7 @@ class CampaignDispatchScenarioTest extends TestCase
         return (int) $action->getEntityId();
     }
 
-    private function createCustomer(): int
+    private function createCustomer(?int $groupId = null): int
     {
         $customerRepository = self::$objectManager->get(\Magento\Customer\Api\CustomerRepositoryInterface::class);
         $customerFactory = self::$objectManager->get(\Magento\Customer\Api\Data\CustomerInterfaceFactory::class);
@@ -213,6 +213,9 @@ class CampaignDispatchScenarioTest extends TestCase
         $customer->setFirstname('Integration');
         $customer->setLastname('Test');
         $customer->setWebsiteId((int) self::$objectManager->get(\Magento\Store\Model\StoreManagerInterface::class)->getWebsite()->getId());
+        if ($groupId !== null) {
+            $customer->setGroupId($groupId);
+        }
 
         $saved = $customerRepository->save($customer);
 
@@ -303,6 +306,36 @@ class CampaignDispatchScenarioTest extends TestCase
 
         self::assertTrue($this->tagManager->hasTag($customerId, $resultTag));
         $this->deleteCustomer($customerId);
+    }
+
+    public function testCustomerGroupConditionMatchesOnlyCustomersInTheSelectedGroup(): void
+    {
+        // Default Magento install: group 1 = General, group 2 = Wholesale.
+        $wholesaleId = $this->createCustomer(2);
+        $generalId = $this->createCustomer(1);
+
+        $triggerEvent = 'test_customer_group_' . uniqid('', true);
+        $campaignId = $this->createCampaign($triggerEvent);
+        $this->addCondition($campaignId, 'customer_group_is', ['group_id' => '2']);
+        $resultTag = 'wholesale-' . uniqid('', true);
+        $this->addAction($campaignId, 'add_tag', ['tags' => [$resultTag]]);
+        $this->tagsToClean[] = ['customerId' => $wholesaleId, 'tag' => $resultTag];
+        $this->flushCampaignCache();
+
+        $this->dispatcher->dispatch($triggerEvent, ['customer_id' => $wholesaleId]);
+        $this->dispatcher->dispatch($triggerEvent, ['customer_id' => $generalId]);
+
+        self::assertTrue($this->tagManager->hasTag($wholesaleId, $resultTag));
+        self::assertFalse($this->tagManager->hasTag($generalId, $resultTag));
+
+        // Segment side (bulk resolve) reads the same column.
+        $resolved = self::$objectManager->get(\Ordo\Automation\Model\Campaign\Condition\CustomerGroupIs::class)
+            ->resolveCustomerIds(['group_id' => '2']);
+        self::assertContains($wholesaleId, $resolved);
+        self::assertNotContains($generalId, $resolved);
+
+        $this->deleteCustomer($wholesaleId);
+        $this->deleteCustomer($generalId);
     }
 
     public function testTagConditionNotSatisfiedSkipsAction(): void

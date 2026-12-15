@@ -360,6 +360,7 @@
                 <item name="event_occurred" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\EventOccurred</item>
                 <item name="message_engaged" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\MessageEngaged</item>
                 <item name="country_in" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\CountryIn</item>
+                <item name="customer_group_is" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\CustomerGroupIs</item>
             </argument>
         </arguments>
     </type>
