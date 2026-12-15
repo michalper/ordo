@@ -312,7 +312,7 @@ function cloneGroupItem(item) {
 
     return {
         type: item.type,
-        params: params && typeof params === 'object' && !Array.isArray(params) ? JSON.parse(JSON.stringify(params)) : {}
+        params: params && typeof params === 'object' && !Array.isArray(params) ? structuredClone(params) : {}
     };
 }
 
@@ -408,6 +408,45 @@ function searchTags(term) {
         .catch(function () {
             return [];
         });
+}
+
+/**
+ * @param {Object} typesConfig
+ * @param {String} selected
+ * @return {String}
+ */
+function buildGroupTypeOptionsHtml(typesConfig, selected) {
+    var labels = typesConfig.labels?.condition || {};
+
+    return (typesConfig.conditions || []).map(function (type) {
+        var selectedAttr = type === selected ? ' selected="selected"' : '';
+
+        return '<option value="' + escapeHtml(type) + '"' + selectedAttr + '>' +
+            escapeHtml(labels[type] || type) + '</option>';
+    }).join('');
+}
+
+/**
+ * Ids of the canvas's condition-group nodes that hold no conditions - an empty group never
+ * matches at dispatch, so validateFlow() refuses to apply a flow containing one.
+ *
+ * @param {jQuery} $ jQuery (passed in: this helper sits outside the AMD factory)
+ * @param {HTMLElement} container the Drawflow canvas
+ * @return {String[]} Drawflow node ids, without the "node-" prefix
+ */
+function findEmptyConditionGroupNodeIds($, container) {
+    var ids = [];
+
+    $(container).find('[data-kind="condition"]').each(function () {
+        var $node = $(this);
+
+        if ($node.find('.ordo-flow-type-select').val() === 'group' &&
+            postedGroupHasEmptyList($node.find('[data-field="group_conditions_json"]').val())) {
+            ids.push($node.closest('.drawflow-node').attr('id').replace(/^node-/, ''));
+        }
+    });
+
+    return ids;
 }
 
 define([
@@ -645,22 +684,6 @@ define([
         descriptors.forEach(function (field) {
             $wrap.append(renderGroupLeafField(field, item, onChange));
         });
-    }
-
-    /**
-     * @param {Object} typesConfig
-     * @param {String} selected
-     * @return {String}
-     */
-    function buildGroupTypeOptionsHtml(typesConfig, selected) {
-        var labels = typesConfig.labels?.condition || {};
-
-        return (typesConfig.conditions || []).map(function (type) {
-            var selectedAttr = type === selected ? ' selected="selected"' : '';
-
-            return '<option value="' + escapeHtml(type) + '"' + selectedAttr + '>' +
-                escapeHtml(labels[type] || type) + '</option>';
-        }).join('');
     }
 
     /**
@@ -2022,26 +2045,15 @@ define([
                     errors.push($t('The flow needs at least one Action — right now it wouldn\'t do anything.'));
                 }
 
-                (function checkConditionGroupsAreNotEmpty() {
-                    var emptyGroupIds = [];
+                var emptyGroupIds = findEmptyConditionGroupNodeIds($, container);
 
-                    $(container).find('[data-kind="condition"]').each(function () {
-                        var $node = $(this);
-
-                        if ($node.find('.ordo-flow-type-select').val() === 'group' &&
-                            postedGroupHasEmptyList($node.find('[data-field="group_conditions_json"]').val())) {
-                            emptyGroupIds.push($node.closest('.drawflow-node').attr('id').replace(/^node-/, ''));
-                        }
-                    });
-
-                    if (emptyGroupIds.length) {
-                        errors.push($t(
-                            'A condition group (highlighted) has no conditions in it. An empty group ' +
-                            'never matches, so the campaign would never run - add a condition or remove the group.'
-                        ));
-                        badNodeIds = badNodeIds.concat(emptyGroupIds);
-                    }
-                }());
+                if (emptyGroupIds.length) {
+                    errors.push($t(
+                        'A condition group (highlighted) has no conditions in it. An empty group ' +
+                        'never matches, so the campaign would never run - add a condition or remove the group.'
+                    ));
+                    badNodeIds = badNodeIds.concat(emptyGroupIds);
+                }
 
                 if (!triggerIds.length) {
                     return { errors: errors, badNodeIds: badNodeIds };
