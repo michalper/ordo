@@ -23,6 +23,10 @@ no manual step needed here anymore.
 
 ### Added
 
+- `cart_subtotal_gte` campaign condition - gates a `cart_abandoned`/`checkout_abandoned` campaign
+  on the abandoned cart's subtotal, which both triggers already passed but nothing read. Lets a
+  store run value tiers (e.g. a bigger coupon only above a given subtotal). Shares its logic with
+  `order_total_gte` via `AbstractContextAmountAtLeast`.
 - `customer_group_is` campaign/segment condition - matches customers in a selected Magento
   customer group (e.g. Wholesale vs. Retailer). See
   `docs/adr/0097-customer-group-condition.md`.
