@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Model\Campaign;
 
+use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Framework\Stdlib\DateTime\DateTime;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
+use Ordo\Automation\Model\CustomerStoreResolver;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -27,7 +29,9 @@ class QuietHoursGate
         private readonly QuietHoursCalculator $quietHoursCalculator,
         private readonly CampaignDispatcher $campaignDispatcher,
         private readonly DateTime $dateTime,
-        private readonly LoggerInterface $logger
+        private readonly LoggerInterface $logger,
+        private readonly CustomerRepositoryInterface $customerRepository,
+        private readonly CustomerStoreResolver $customerStoreResolver
     ) {
     }
 
@@ -44,6 +48,11 @@ class QuietHoursGate
      */
     public function allows(int $customerId, int $campaignId, int $actionId, array &$context, ?int $storeId = null): bool
     {
+        // No caller passes a store - and they run in the queue consumer/cron, where the ambient
+        // scope is the default store - so quiet hours set (or switched off) for the customer's
+        // own store view were ignored. Fall back to the customer's own store.
+        $storeId ??= $this->customerStoreId($customerId);
+
         if (!$this->config->isQuietHoursEnabled($storeId)) {
             return true;
         }
@@ -79,5 +88,17 @@ class QuietHoursGate
         $this->campaignDispatcher->deferActionUntil($campaignId, $actionId, $runAtUtc->format('Y-m-d H:i:s'), $context);
 
         return false;
+    }
+
+    /**
+     * Null (default scope, as before) when the customer can't be loaded.
+     */
+    private function customerStoreId(int $customerId): ?int
+    {
+        try {
+            return $this->customerStoreResolver->resolveStoreId($this->customerRepository->getById($customerId));
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }
