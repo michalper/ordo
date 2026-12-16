@@ -1,1 +1,0 @@
-- The daily clean-up of the message log no longer scans the whole table: the message log now has an index on its send date.

@@ -13,6 +13,38 @@ release time. `## [Unreleased]` below stays empty.
 
 ## [Unreleased]
 
+## [1.19.1] - 2026-12-16
+
+### Fixed
+
+- With "Maximum reminders" above 1, follow-up abandoned cart, checkout, browse and wishlist
+  reminders went out at every cron tick (e.g. three cart emails within an hour) instead of being
+  spaced out. Each follow-up now waits the configured delay after the previous reminder.
+- Registration and first-order anniversary campaigns no longer fire on day zero: a customer who
+  registered (or placed a first order) earlier the same day matched today's month and day and got
+  a "happy anniversary" message hours later. Only dates from previous years count now.
+- Campaign email and push actions now respect the channel being switched off for the customer's own store view, not only the default setting.
+- Customers born (or registered, or with a first order) on 29 February now get their anniversary campaign on 28 February in non-leap years, instead of only once every four years.
+- The Flow editor now saves actions in the order they are connected on the canvas, not the order they were added.
+- Flow editor undo/redo no longer resets what was typed into node fields (type, params, delay) to
+  their page-load values: each snapshot now carries the nodes' current field state, and field
+  edits are undo steps of their own. Ctrl/Cmd+Z inside a node's text field is left to the
+  browser's own text undo instead of stepping the whole canvas back.
+- Free gifts are no longer removed from (or wrongly kept in) the cart of a customer browsing in a
+  currency other than the store's base currency: the check that trims gifts after a cart change
+  compared the base-currency tier thresholds with the display-currency subtotal.
+- The GA4, Meta and webhook campaign actions now use the settings of the order's (or customer's) own store view, not only the main setting.
+- The daily clean-up of the message log no longer scans the whole table: the message log now has an index on its send date.
+- Saving a campaign with the plain "Save Campaign" button no longer wipes its trigger settings (e.g. the number of inactive days, or a schedule).
+- Quiet hours set (or switched off) for a single store view now apply to that store view's customers, not only the main setting.
+- Recurring-schedule campaigns whose minute isn't a multiple of 5 (e.g. `7 9 * * *`) never fired,
+  and any run was skipped when Magento's cron started late: the 5-minute scan only fired on an
+  exact minute match. Each scan now fires the latest matching minute from the last 15 minutes
+  that hasn't fired yet; a schedule missed by longer than that is skipped, not replayed hours late.
+- Customer-inactive, anniversary/birthday and segment-blast campaigns ignored a campaign's website
+  scope, so a campaign limited to one website also reached customers of every other website.
+  They are now filtered by the customer's website, the same way event-triggered campaigns are.
+
 ## [1.19.0] - 2026-12-15
 
 ### Added

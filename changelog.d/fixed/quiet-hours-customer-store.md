@@ -1,1 +1,0 @@
-- Quiet hours set (or switched off) for a single store view now apply to that store view's customers, not only the main setting.
