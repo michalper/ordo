@@ -67,11 +67,17 @@ class FlowTest extends TestCase
         ]);
     }
 
-    private function makeBlock(?TypeLabels $typeLabels = null): Flow
+    private function makeBlock(?TypeLabels $typeLabels = null, bool $markEscapes = false): Flow
     {
         $escaper = $this->createStub(\Magento\Framework\Escaper::class);
-        $escaper->method('escapeHtml')->willReturnArgument(0);
-        $escaper->method('escapeHtmlAttr')->willReturnArgument(0);
+        if ($markEscapes) {
+            // Wraps escaped output in a visible marker, so a test can tell escaped text from raw.
+            $escaper->method('escapeHtml')->willReturnCallback(static fn ($value): string => '{h:' . $value . '}');
+            $escaper->method('escapeHtmlAttr')->willReturnCallback(static fn ($value): string => '{a:' . $value . '}');
+        } else {
+            $escaper->method('escapeHtml')->willReturnArgument(0);
+            $escaper->method('escapeHtmlAttr')->willReturnArgument(0);
+        }
 
         $context = $this->createStub(Context::class);
         $context->method('getEscaper')->willReturn($escaper);
@@ -625,5 +631,147 @@ class FlowTest extends TestCase
 
         self::assertSame('variants', $config[0]['name']);
         self::assertSame('variant_list', $config[0]['type']);
+    }
+
+    /**
+     * campaign-flow-editor.js reads these nodes back by their exact classes, data-* attributes
+     * and Drawflow keys, so the whole node is pinned here, not just fragments of it.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testGetFlowDataJsonBuildsTheExactNodesTheFlowEditorReads(): void
+    {
+        $campaign = $this->createStub(Campaign::class);
+        $campaign->method('getEntityId')->willReturn(3);
+        $this->registry->method('registry')->willReturnMap([['ordo_campaign', $campaign]]);
+
+        $triggers = [];
+        foreach ([['order_placed', '{"k":"v"}'], ['order_placed', 'not json']] as [$event, $paramsJson]) {
+            $trigger = $this->createStub(CampaignTrigger::class);
+            $trigger->method('getTriggerEvent')->willReturn($event);
+            $trigger->method('getParamsJson')->willReturn($paramsJson);
+            $triggers[] = $trigger;
+        }
+        $triggerCollection = $this->createMock(TriggerCollection::class);
+        $triggerCollection->expects(self::once())->method('addCampaignFilter')->with(3);
+        $triggerCollection->method('getIterator')->willReturn(new \ArrayIterator($triggers));
+        $this->triggerCollectionFactory->method('create')->willReturn($triggerCollection);
+
+        $condition = $this->createStub(CampaignCondition::class);
+        $condition->method('getType')->willReturn('tag');
+        $condition->method('getParamsJson')->willReturn('{"amount":"100"}');
+        $conditionCollection = $this->createMock(ConditionCollection::class);
+        $conditionCollection->expects(self::once())->method('addCampaignFilter')->with(3);
+        $conditionCollection->method('getIterator')->willReturn(new \ArrayIterator([$condition]));
+        $this->conditionCollectionFactory->method('create')->willReturn($conditionCollection);
+
+        $actions = [];
+        foreach ([['add_tag', '{"tag":"vip"}', 1440], ['send_email', '{}', 0]] as [$type, $paramsJson, $delay]) {
+            $action = $this->createStub(CampaignAction::class);
+            $action->method('getType')->willReturn($type);
+            $action->method('getParamsJson')->willReturn($paramsJson);
+            $action->method('getDelayMinutes')->willReturn($delay);
+            $actions[] = $action;
+        }
+        $actionCollection = $this->createMock(ActionCollection::class);
+        $actionCollection->expects(self::once())->method('addCampaignFilter')->with(3);
+        $actionCollection->expects(self::once())->method('setOrder')->with('sort_order', 'ASC');
+        $actionCollection->method('getIterator')->willReturn(new \ArrayIterator($actions));
+        $this->actionCollectionFactory->method('create')->willReturn($actionCollection);
+
+        $block = $this->makeBlock(null, true);
+        $data = json_decode($block->getFlowDataJson(), true)['drawflow']['Home']['data'];
+
+        $options = static function (array $labels, string $selected): string {
+            $html = '';
+            foreach ($labels as $type => $label) {
+                $html .= '<option value="{a:' . $type . '}"' . ($type === $selected ? ' selected="selected"' : '')
+                    . '>{h:' . $label . '}</option>';
+            }
+            return $html;
+        };
+        $head = static fn (string $label): string => '<div class="ordo-flow-node-head"><span>{h:' . $label . '}</span>'
+            . '<button type="button" class="ordo-flow-delete" title="{a:Remove}">&times;</button></div>';
+        $triggerHtml = static fn (string $params): string => '<div class="ordo-flow-node" data-kind="trigger" '
+            . 'data-params="{a:' . $params . '}">' . $head('Trigger')
+            . '<select class="ordo-flow-type-select">' . $options(['order_placed' => 'Order Placed'], 'order_placed')
+            . '</select><div class="ordo-flow-fields"></div></div>';
+        $actionHtml = static fn (string $params, string $type, int $delay): string => '<div class="ordo-flow-node" '
+            . 'data-kind="{a:action}" data-params="{a:' . $params . '}">' . $head('Action')
+            . '<select class="ordo-flow-type-select">' . $options($block->getActionTypeLabels(), $type) . '</select>'
+            . '<label class="ordo-flow-field-label">{h:Delay (minutes)}</label>'
+            . '<input type="text" class="ordo-flow-field-input" data-field="delay_minutes" value="{a:' . $delay . '}">'
+            . '<div class="ordo-flow-fields"></div></div>';
+        $node = static fn (int $id, string $name, string $html, int $x, int $y, array $inputs, array $outputs): array => [
+            'id' => $id,
+            'name' => $name,
+            'data' => [],
+            'class' => $name,
+            'html' => $html,
+            'typenode' => false,
+            'inputs' => $inputs,
+            'outputs' => ['output_1' => ['connections' => $outputs]],
+            'pos_x' => $x,
+            'pos_y' => $y,
+        ];
+        $in = static fn (string ...$from): array => ['input_1' => ['connections' => array_map(
+            static fn (string $id): array => ['node' => $id, 'input' => 'output_1'],
+            $from
+        )]];
+        $out = static fn (string $to): array => [['node' => $to, 'output' => 'input_1']];
+
+        self::assertSame([
+            1 => $node(1, 'ordo-flow-trigger', $triggerHtml('{"k":"v"}'), 60, 60, [], $out('3')),
+            2 => $node(2, 'ordo-flow-trigger', $triggerHtml('[]'), 60, 220, [], $out('3')),
+            3 => $node(
+                3,
+                'ordo-flow-condition',
+                '<div class="ordo-flow-node" data-kind="{a:condition}" data-params="{a:{"amount":"100"}}">'
+                    . $head('Condition') . '<select class="ordo-flow-type-select">'
+                    . $options($block->getConditionTypeLabels(), 'tag')
+                    . '</select><div class="ordo-flow-fields"></div></div>',
+                320,
+                150,
+                $in('1', '2'),
+                $out('4')
+            ),
+            4 => $node(4, 'ordo-flow-action', $actionHtml('{"tag":"vip"}', 'add_tag', 1440), 580, 150, $in('3'), $out('5')),
+            5 => $node(5, 'ordo-flow-action', $actionHtml('[]', 'send_email', 0), 840, 150, $in('4'), []),
+        ], $data);
+    }
+
+    /**
+     * Both JSON blobs are printed raw inside a <script> block, so every HTML-significant
+     * character must come out as a JSON unicode escape.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testBothJsonBlobsEscapeEveryHtmlSignificantCharacter(): void
+    {
+        $dangerous = '<a> & ' . "'b'" . ' "c"';
+        $this->segmentOptions = $this->createStub(SegmentOptions::class);
+        $this->segmentOptions->method('toOptionArray')->willReturn([['value' => 3, 'label' => $dangerous]]);
+
+        $campaign = $this->createStub(Campaign::class);
+        $campaign->method('getEntityId')->willReturn(3);
+        $this->registry->method('registry')->willReturnMap([['ordo_campaign', $campaign]]);
+        $this->triggerCollectionFactory->method('create')->willReturn($this->triggerCollectionWith([]));
+        $condition = $this->createStub(CampaignCondition::class);
+        $condition->method('getType')->willReturn('tag');
+        $condition->method('getParamsJson')->willReturn((string) json_encode(['tag' => $dangerous]));
+        $conditionCollection = $this->createStub(ConditionCollection::class);
+        $conditionCollection->method('getIterator')->willReturn(new \ArrayIterator([$condition]));
+        $this->conditionCollectionFactory->method('create')->willReturn($conditionCollection);
+        $actionCollection = $this->createStub(ActionCollection::class);
+        $actionCollection->method('getIterator')->willReturn(new \ArrayIterator([]));
+        $this->actionCollectionFactory->method('create')->willReturn($actionCollection);
+
+        $block = $this->makeBlock();
+        $blobs = ['fields config' => $block->getFieldsConfigJson(), 'flow data' => $block->getFlowDataJson()];
+        foreach ($blobs as $name => $json) {
+            foreach (['<', '>', '&', "'", '"'] as $char) {
+                $unicodeEscape = chr(92) . 'u' . sprintf('%04X', ord($char));
+                self::assertStringContainsString($unicodeEscape, $json, $name . ': ' . $char);
+            }
+            self::assertDoesNotMatchRegularExpression('/[<>&\']/', $json, $name);
+        }
     }
 }
