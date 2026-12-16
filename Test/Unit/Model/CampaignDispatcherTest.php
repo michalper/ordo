@@ -2196,4 +2196,440 @@ class CampaignDispatcherTest extends TestCase
 
         $this->makeDispatcher()->dispatchScheduledTrigger(5, ['customer_id' => 42]);
     }
+
+    private function makeTagActionRow(int $campaignId, string $tag, int $entityId = 0, int $sortOrder = 0): CampaignAction
+    {
+        $row = $this->createStub(CampaignAction::class);
+        $row->method('getCampaignId')->willReturn($campaignId);
+        $row->method('getEntityId')->willReturn($entityId);
+        $row->method('getSortOrder')->willReturn($sortOrder);
+        $row->method('getDelayMinutes')->willReturn(0);
+        $row->method('getData')->willReturnMap([['type', 'tag_customer']]);
+        $row->method('getParams')->willReturn(['tag' => $tag]);
+
+        return $row;
+    }
+
+    /**
+     * Collects every tag_customer action's 'tag' param in execution order.
+     *
+     * @param list<string> $executedTags
+     */
+    private function recordTagActions(array &$executedTags): void
+    {
+        $action = $this->createStub(ActionInterface::class);
+        $action->method('execute')->willReturnCallback(
+            function (array &$context, array $params) use (&$executedTags): void {
+                $executedTags[] = $params['tag'];
+            }
+        );
+        $this->actionPool = new ActionPool(['tag_customer' => $action]);
+    }
+
+    private function makeConditionRow(int $campaignId, string $type): CampaignCondition
+    {
+        $row = $this->createStub(CampaignCondition::class);
+        $row->method('getCampaignId')->willReturn($campaignId);
+        $row->method('getData')->willReturnMap([['type', $type]]);
+        $row->method('getParams')->willReturn([]);
+
+        return $row;
+    }
+
+    /**
+     * The uncached lookup must ask for this trigger event's campaigns, only enabled ones, and
+     * cache the result under this event's own key and tags - with holdout_percent clamped to
+     * 0-100 before it's stored.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDispatchLooksUpOnlyEnabledCampaignsForTheEventAndCachesThemUnderTheEventsKeyAndTags(): void
+    {
+        $triggerCollection = $this->createMock(TriggerCollection::class);
+        $triggerCollection->expects(self::once())->method('addTriggerEventFilter')->with('order_placed');
+        $triggerCollection->method('getIterator')->willReturn(new \ArrayIterator([
+            $this->makeTriggerCollection([1])->getIterator()->current(),
+            $this->makeTriggerCollection([2])->getIterator()->current(),
+        ]));
+        $this->triggerCollectionFactory->method('create')->willReturn($triggerCollection);
+
+        $campaignCollection = $this->createMock(CampaignCollection::class);
+        $campaignCollection->expects(self::once())->method('addIdsFilter')->with([1, 2]);
+        $campaignCollection->expects(self::once())->method('addEnabledFilter');
+        $campaignCollection->method('getIterator')->willReturn(new \ArrayIterator([
+            $this->makeCampaign(1, 'any', 150),
+            $this->makeCampaign(2, 'all', -5),
+        ]));
+        $this->campaignCollectionFactory->method('create')->willReturn($campaignCollection);
+
+        $this->cache = $this->createMock(CacheInterface::class);
+        $this->cache->method('load')->willReturn(false);
+        $this->cache->expects(self::once())->method('save')->with(
+            '{"1":{"logic":"any","holdout_percent":100},"2":{"logic":"all","holdout_percent":0}}',
+            'ordo_campaign_trigger_order_placed',
+            ['ordo_campaign', 'ordo_campaign_trigger_order_placed']
+        );
+
+        $this->conditionCollectionFactory->method('create')->willReturn($this->makeConditionCollection([]));
+        $this->actionCollectionFactory->method('create')->willReturn($this->makeActionCollection([]));
+
+        $this->makeDispatcher()->dispatch('order_placed', []);
+    }
+
+    /**
+     * A cache entry isn't trusted as-is: holdout is clamped, a missing logic/holdout falls back
+     * to all/0, and a pre-holdout entry (a bare 'any'/'all' string) still works. Every campaign
+     * in the entry runs, not just the first.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDispatchNormalizesEveryCampaignInACachedEntryBeforeUsingIt(): void
+    {
+        $this->cache = $this->createStub(CacheInterface::class);
+        $this->cache->method('load')->willReturn(
+            '{"1":{"logic":"any","holdout_percent":150},"2":{"logic":"bogus"},"3":"any",'
+            . '"4":{"logic":"any","holdout_percent":-5},"5":{"logic":"any"}}'
+        );
+
+        // Every campaign has one passing and one failing condition: only 'any' campaigns run.
+        $conditions = [];
+        foreach ([1, 2, 3, 4, 5] as $campaignId) {
+            $conditions[] = $this->makeConditionRow($campaignId, 'passes');
+            $conditions[] = $this->makeConditionRow($campaignId, 'fails');
+        }
+        $this->conditionCollectionFactory->method('create')->willReturn($this->makeConditionCollection($conditions));
+        $passes = $this->createStub(ConditionInterface::class);
+        $passes->method('isSatisfied')->willReturn(true);
+        $fails = $this->createStub(ConditionInterface::class);
+        $fails->method('isSatisfied')->willReturn(false);
+        $this->conditionPool = new ConditionPool(['passes' => $passes, 'fails' => $fails]);
+
+        $this->actionCollectionFactory->method('create')->willReturn($this->makeActionCollection([
+            $this->makeTagActionRow(1, 'c1'),
+            $this->makeTagActionRow(2, 'c2'),
+            $this->makeTagActionRow(3, 'c3'),
+            $this->makeTagActionRow(4, 'c4'),
+            $this->makeTagActionRow(5, 'c5'),
+        ]));
+        $executedTags = [];
+        $this->recordTagActions($executedTags);
+
+        // Only campaign 1 has a holdout, clamped to 100; a negative or missing one means none.
+        $this->holdoutSelector->expects(self::once())->method('isHeldOut')->with(1, 7, 100)->willReturn(false);
+
+        $this->makeDispatcher()->dispatch('order_placed', ['customer_id' => 7]);
+
+        self::assertSame(['c1', 'c3', 'c4', 'c5'], $executedTags);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDispatchRunsEveryWebsiteScopedCampaignOnTheCustomersWebsite(): void
+    {
+        $this->triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([1, 2]));
+        $this->campaignCollectionFactory->method('create')->willReturn(
+            $this->makeCampaignCollection([$this->makeCampaign(1), $this->makeCampaign(2)])
+        );
+        $this->conditionCollectionFactory->method('create')->willReturn($this->makeConditionCollection([]));
+
+        $websiteCollection = $this->createMock(WebsiteCollection::class);
+        $websiteCollection->expects(self::once())->method('addCampaignIdsFilter')->with([1, 2])->willReturnSelf();
+        $websiteCollection->method('getIterator')->willReturn(new \ArrayIterator([
+            $this->makeCampaignWebsiteRow(1, 5),
+            $this->makeCampaignWebsiteRow(2, 5),
+        ]));
+        $this->campaignWebsiteCollectionFactory = $this->createStub(WebsiteCollectionFactory::class);
+        $this->campaignWebsiteCollectionFactory->method('create')->willReturn($websiteCollection);
+        $this->stubCustomerWebsite(1, 5);
+
+        $this->actionCollectionFactory->method('create')->willReturn($this->makeActionCollection([
+            $this->makeTagActionRow(1, 'c1'),
+            $this->makeTagActionRow(2, 'c2'),
+        ]));
+        $executedTags = [];
+        $this->recordTagActions($executedTags);
+
+        $this->makeDispatcher()->dispatch('order_placed', ['customer_id' => 1]);
+
+        self::assertSame(['c1', 'c2'], $executedTags);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDispatchDoesNotCheckWebsiteScopeWhenNoCampaignListensForTheEvent(): void
+    {
+        $this->triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([]));
+        $this->campaignWebsiteCollectionFactory = $this->createMock(WebsiteCollectionFactory::class);
+        $this->campaignWebsiteCollectionFactory->expects(self::never())->method('create');
+
+        $this->makeDispatcher()->dispatch('order_placed', ['customer_id' => 1]);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDispatchLoadsNoConditionsWhenTheWebsiteScopeRulesOutEveryCampaign(): void
+    {
+        $this->triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([1]));
+        $this->campaignCollectionFactory->method('create')->willReturn($this->makeCampaignCollection([$this->makeCampaign(1)]));
+        $this->stubCampaignWebsites([$this->makeCampaignWebsiteRow(1, 5)]);
+        $this->stubCustomerWebsite(1, 7);
+
+        $this->conditionCollectionFactory->expects(self::never())->method('create');
+
+        $this->makeDispatcher()->dispatch('order_placed', ['customer_id' => 1]);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDispatchDoesNotTouchAnyCampaignWhenBatchLoadingConditionsThrows(): void
+    {
+        $this->triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([1]));
+        $this->campaignCollectionFactory->method('create')->willReturn($this->makeCampaignCollection([$this->makeCampaign(1)]));
+        $this->conditionCollectionFactory->method('create')->willThrowException(new \RuntimeException('db error'));
+
+        $this->campaignEntryGuard = $this->createMock(CampaignEntryGuard::class);
+        $this->campaignEntryGuard->expects(self::never())->method('hasPendingEntry');
+
+        $this->makeDispatcher()->dispatch('order_placed', ['customer_id' => 1]);
+    }
+
+    /**
+     * Ids and amounts arrive from the database/queue as numeric strings.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDispatchAcceptsCustomerAndOrderIdsAsNumericStrings(): void
+    {
+        $this->triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([1]));
+        $this->campaignCollectionFactory->method('create')->willReturn(
+            $this->makeCampaignCollection([$this->makeCampaign(1, 'all', 50)])
+        );
+        $this->conditionCollectionFactory->method('create')->willReturn($this->makeConditionCollection([]));
+        $this->actionCollectionFactory->method('create')->willReturn($this->makeActionCollection([]));
+
+        $this->holdoutSelector->method('isHeldOut')->willReturn(true);
+        $this->campaignOutcomeLogger->expects(self::once())->method('logHeldOut')->with(1, 7, 100);
+
+        $this->makeDispatcher()->dispatch('order_placed', ['customer_id' => '7', 'order_id' => '100']);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDispatchScheduledTriggerLoadsOnlyThatEnabledCampaignAndItsOwnConditionsAndActions(): void
+    {
+        $campaignCollection = $this->createMock(CampaignCollection::class);
+        $campaignCollection->expects(self::once())->method('addIdsFilter')->with([5]);
+        $campaignCollection->expects(self::once())->method('addEnabledFilter');
+        $campaignCollection->method('getFirstItem')->willReturn($this->makeCampaign(5, 'all', 150));
+        $this->campaignCollectionFactory->method('create')->willReturn($campaignCollection);
+
+        $conditionCollection = $this->createMock(ConditionCollection::class);
+        $conditionCollection->expects(self::once())->method('addCampaignFilter')->with(5);
+        $conditionCollection->method('getIterator')->willReturn(new \ArrayIterator([]));
+        $this->conditionCollectionFactory->method('create')->willReturn($conditionCollection);
+
+        $actionCollection = $this->createMock(ActionCollection::class);
+        $actionCollection->expects(self::once())->method('addCampaignFilter')->with(5);
+        $actionCollection->method('getIterator')->willReturn(new \ArrayIterator([$this->makeTagActionRow(5, 'c5')]));
+        $this->actionCollectionFactory->method('create')->willReturn($actionCollection);
+
+        $executedTags = [];
+        $this->recordTagActions($executedTags);
+        // holdout_percent 150 is clamped to 100.
+        $this->holdoutSelector->expects(self::once())->method('isHeldOut')->with(5, 42, 100)->willReturn(false);
+
+        $this->makeDispatcher()->dispatchScheduledTrigger(5, ['customer_id' => 42]);
+
+        self::assertSame(['c5'], $executedTags);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDispatchScheduledTriggerTreatsANegativeHoldoutAsNoHoldout(): void
+    {
+        $this->campaignCollectionFactory->method('create')->willReturn(
+            $this->makeSingleCampaignCollection($this->makeCampaign(5, 'all', -5))
+        );
+        $this->conditionCollectionFactory->method('create')->willReturn($this->makeConditionCollection([]));
+        $this->actionCollectionFactory->method('create')->willReturn($this->makeActionCollection([]));
+
+        $this->holdoutSelector->expects(self::never())->method('isHeldOut');
+
+        $this->makeDispatcher()->dispatchScheduledTrigger(5, ['customer_id' => 42]);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testResumeScheduledActionChecksTheCampaignIsStillEnabledAndLoadsOnlyItsActions(): void
+    {
+        $campaignCollection = $this->createMock(CampaignCollection::class);
+        $campaignCollection->expects(self::once())->method('addIdsFilter')->with([1]);
+        $campaignCollection->expects(self::once())->method('addEnabledFilter');
+        $campaignCollection->method('getFirstItem')->willReturn($this->makeCampaign(1));
+        $this->campaignCollectionFactory->method('create')->willReturn($campaignCollection);
+
+        $resumeRow = $this->makeTagActionRow(1, 'resumed', 11, 20);
+        $lookupCollection = $this->createStub(ActionCollection::class);
+        $lookupCollection->method('addFieldToFilter')->willReturnSelf();
+        $lookupCollection->method('getFirstItem')->willReturn($resumeRow);
+
+        $mainCollection = $this->createMock(ActionCollection::class);
+        $mainCollection->expects(self::once())->method('addCampaignFilter')->with(1)->willReturnSelf();
+        $mainCollection->method('addFieldToFilter')->willReturnSelf();
+        $mainCollection->method('getIterator')->willReturn(new \ArrayIterator([$resumeRow]));
+        $this->actionCollectionFactory->method('create')->willReturnOnConsecutiveCalls($lookupCollection, $mainCollection);
+
+        $executedTags = [];
+        $this->recordTagActions($executedTags);
+
+        $this->makeDispatcher()->resumeScheduledAction(1, 11, []);
+
+        self::assertSame(['resumed'], $executedTags);
+    }
+
+    /**
+     * After the resumed action, every later action in the chain runs, in order.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testResumeScheduledActionRunsEveryActionAfterTheResumedOne(): void
+    {
+        $this->makeResumeActionCollections(
+            $this->makeTagActionRow(1, 'first', 11, 20),
+            [
+                $this->makeTagActionRow(1, 'first', 11, 20),
+                $this->makeTagActionRow(1, 'second', 12, 30),
+                $this->makeTagActionRow(1, 'third', 13, 40),
+            ]
+        );
+        $executedTags = [];
+        $this->recordTagActions($executedTags);
+
+        $this->makeDispatcher()->resumeScheduledAction(1, 11, []);
+
+        self::assertSame(['first', 'second', 'third'], $executedTags);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testResumeScheduledActionDoesNotQueryTheActionListWhenTheResumeRowIsGone(): void
+    {
+        $this->campaignCollectionFactory->method('create')->willReturn($this->makeCampaignCollection([$this->makeCampaign(1)]));
+
+        $lookupCollection = $this->createStub(ActionCollection::class);
+        $lookupCollection->method('addFieldToFilter')->willReturnSelf();
+        $lookupCollection->method('getFirstItem')->willReturn($this->createStub(CampaignAction::class));
+        $this->actionCollectionFactory = $this->createMock(ActionCollectionFactory::class);
+        $this->actionCollectionFactory->expects(self::once())->method('create')->willReturn($lookupCollection);
+
+        $this->makeDispatcher()->resumeScheduledAction(1, 999, []);
+    }
+
+    /**
+     * The shared memo keys each plan by campaign AND action: (1, 23), (12, 3) and (1, 3) must
+     * each get their own plan.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testResumeScheduledActionKeepsSeparatePlansPerCampaignAndActionInASharedMemo(): void
+    {
+        $this->campaignCollectionFactory->method('create')->willReturnCallback(
+            fn () => $this->makeCampaignCollection([$this->makeCampaign(1)])
+        );
+
+        $collections = [];
+        foreach ([[1, 23, 'c1-a23'], [12, 3, 'c12-a3'], [1, 3, 'c1-a3']] as [$campaignId, $actionId, $tag]) {
+            $row = $this->makeTagActionRow($campaignId, $tag, $actionId, 10);
+            $lookup = $this->createStub(ActionCollection::class);
+            $lookup->method('addFieldToFilter')->willReturnSelf();
+            $lookup->method('getFirstItem')->willReturn($row);
+            $main = $this->createStub(ActionCollection::class);
+            $main->method('addCampaignFilter')->willReturnSelf();
+            $main->method('addFieldToFilter')->willReturnSelf();
+            $main->method('getIterator')->willReturn(new \ArrayIterator([$row]));
+            $collections[] = $lookup;
+            $collections[] = $main;
+        }
+        $this->actionCollectionFactory->method('create')->willReturnOnConsecutiveCalls(...$collections);
+
+        $executedTags = [];
+        $this->recordTagActions($executedTags);
+
+        $dispatcher = $this->makeDispatcher();
+        $lookupMemo = [];
+        $dispatcher->resumeScheduledAction(1, 23, [], $lookupMemo);
+        $dispatcher->resumeScheduledAction(12, 3, [], $lookupMemo);
+        $dispatcher->resumeScheduledAction(1, 3, [], $lookupMemo);
+
+        self::assertSame(['c1-a23', 'c12-a3', 'c1-a3'], $executedTags);
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $variants
+     * @return list<string> tags the chosen variant's actions ran with
+     */
+    private function runSplitWithAssignment(array $variants, string $assignedKey): array
+    {
+        $this->triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([1]));
+        $this->campaignCollectionFactory->method('create')->willReturn($this->makeCampaignCollection([$this->makeCampaign(1)]));
+        $this->conditionCollectionFactory->method('create')->willReturn($this->makeConditionCollection([]));
+
+        $splitAction = $this->createStub(CampaignAction::class);
+        $splitAction->method('getCampaignId')->willReturn(1);
+        $splitAction->method('getEntityId')->willReturn(20);
+        $splitAction->method('getDelayMinutes')->willReturn(0);
+        $splitAction->method('getData')->willReturnMap([['type', 'split']]);
+        $splitAction->method('getParams')->willReturn(['variants' => $variants]);
+        $this->actionCollectionFactory->method('create')->willReturn($this->makeActionCollection([$splitAction]));
+
+        $executedTags = [];
+        $this->recordTagActions($executedTags);
+
+        // An earlier step of this chain already assigned the customer to $assignedKey.
+        $this->makeDispatcher()->dispatch(
+            'order_placed',
+            ['customer_id' => 1, 'ordo_split_assignments' => [20 => $assignedKey]]
+        );
+
+        return $executedTags;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function variant(string $key, mixed $weight): array
+    {
+        return ['key' => $key, 'weight' => $weight, 'actions' => [['type' => 'tag_customer', 'params' => ['tag' => 'variant-' . $key]]]];
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDispatchSplitKeepsEveryValidVariantNotJustTheFirst(): void
+    {
+        self::assertSame(['variant-b'], $this->runSplitWithAssignment([$this->variant('a', 100), $this->variant('b', 0)], 'b'));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDispatchSplitDropsAVariantWithAnEmptyKey(): void
+    {
+        self::assertSame(['variant-b'], $this->runSplitWithAssignment([$this->variant('', 100), $this->variant('b', 100)], ''));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDispatchSplitDropsAVariantWhoseWeightIsNotANumber(): void
+    {
+        self::assertSame(['variant-b'], $this->runSplitWithAssignment([$this->variant('a', '100'), $this->variant('b', 100)], 'a'));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDispatchStoresTheCustomerIdOnTheScheduledResumeRow(): void
+    {
+        $this->triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([1]));
+        $this->campaignCollectionFactory->method('create')->willReturn($this->makeCampaignCollection([$this->makeCampaign(1)]));
+        $this->conditionCollectionFactory->method('create')->willReturn($this->makeConditionCollection([]));
+
+        $delayedAction = $this->createStub(CampaignAction::class);
+        $delayedAction->method('getCampaignId')->willReturn(1);
+        $delayedAction->method('getEntityId')->willReturn(42);
+        $delayedAction->method('getDelayMinutes')->willReturn(60);
+        $this->actionCollectionFactory->method('create')->willReturn($this->makeActionCollection([$delayedAction]));
+
+        $resource = $this->createStub(\Magento\Framework\Model\ResourceModel\Db\AbstractDb::class);
+        $scheduled = new CampaignScheduledAction(
+            $this->createStub(\Magento\Framework\Model\Context::class),
+            $this->createStub(\Magento\Framework\Registry::class),
+            $resource
+        );
+        $this->campaignScheduledActionFactory->method('create')->willReturn($scheduled);
+
+        $this->makeDispatcher()->dispatch('order_placed', ['customer_id' => '7']);
+
+        self::assertSame(7, $scheduled->getData('customer_id'));
+    }
 }
