@@ -38,10 +38,9 @@ pattern unchanged would be wrong: a cooldown window answers "has it been at leas
   column (not derived via `YEAR(fired_at)` at query time) so `ReminderLogStore::claim()`'s plain
   equality match conditions still work unchanged - that shared helper has no way to express a
   function-of-column match condition.
-- **February 29 is a deliberately accepted edge case.** A customer whose `dob`/`created_at` is
-  February 29 only ever matches on an actual leap year - the same behavior any system that stores
-  a plain calendar date without its own leap-year remapping has, and not worth a special case for
-  what is, in practice, a single-digit number of real customers.
+- **February 29 is celebrated on February 28 in non-leap years** (changed in 1.19.1). This was
+  originally accepted as an edge case that only matched on actual leap years; it was reversed
+  because those customers silently got their birthday/anniversary campaign once every four years.
 - **Its own enable toggle** (`Stores → Configuration → Ordo Automation → Customer Birthday /
   Anniversary Trigger`), gating only whether the scan runs at all - matching every other
   cron-driven trigger feature in this module, per `CLAUDE.md`'s "everything is config-gated per
