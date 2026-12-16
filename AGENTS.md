@@ -114,7 +114,7 @@ grep it for `'` and reword around it (drop the apostrophe, don't try to escape i
 
 ## PRs auto-merge once CI is green
 
-`main` has branch protection with required status checks: `unit-tests`, `static-analysis`, `rector`, `coding-standard`, `php-coverage`, `js-coverage`, `sonar`, `mutation-testing` (gated at `minMsi`/`minCoveredMsi` 69 in `infection.json5`, a point under the measured ~70.2% baseline), `codecov/patch`, `codecov/project`, `api-tests`, `integration-tests`. Repo settings have `allow_auto_merge` and `delete_branch_on_merge` both on.
+`main` has branch protection with required status checks: `unit-tests`, `static-analysis`, `rector`, `coding-standard`, `php-coverage`, `js-coverage`, `sonar`, `mutation-testing` (gated at `minMsi`/`minCoveredMsi` 69 in `infection.json5`, a point under the measured ~70.2% baseline, plus 80% on a PR's changed lines alone - ADR 0101), `codecov/patch`, `codecov/project`, `api-tests`, `integration-tests`. Repo settings have `allow_auto_merge` and `delete_branch_on_merge` both on.
 
 This list was already caught drifting from the live API once (see git history of this paragraph) — re-verify it against `gh api repos/{owner}/{repo}/branches/main/protection` occasionally rather than trusting this paragraph on faith.
 
@@ -154,6 +154,13 @@ page, etc.) ships with both of these, not just one:
    (`coverage.status.project`) stays informational-only on purpose. If a PR's patch coverage check
    is red, add the missing test case before merging — don't lower the target, don't mark the line
    `@codeCoverageIgnore` to make it go away.
+
+   Coverage only proves a line ran, not that a test would notice it breaking. So the
+   `mutation-testing` check also runs Infection on just the PR's changed lines and fails below
+   80% MSI there (ADR 0101). If it's red, the escaped mutants show up as annotations on the PR's
+   own lines: add the assertion that kills them. Only a mutant that truly can't be killed (an
+   `(int)` cast on a value that's already an int) gets a `// @infection-ignore-all` comment
+   above its line - never lower the 80.
 2. **A real, unmocked system-level test proving the feature actually works** — `Test/Integration/`
    or `Test/Mftf/`, whichever this codebase's own established criteria say is the right layer (see
    `CONTRIBUTING.md`'s "Making a change" section and `Test/Mftf/SCENARIOS.md`'s own legend): MFTF

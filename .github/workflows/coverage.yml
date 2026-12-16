@@ -246,6 +246,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history, so the changed-lines step below can diff against the PR's base branch.
+          fetch-depth: 0
 
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
@@ -279,6 +282,7 @@ jobs:
       - name: Run Infection
         run: vendor/bin/infection --threads="$(nproc)" --logger-github --no-interaction
 
+      # Uploaded before the changed-lines run below, which would overwrite infection-summary.log.
       - name: Upload mutation testing log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -287,6 +291,32 @@ jobs:
           path: |
             infection.log
             infection-summary.log
+          retention-days: 30
+
+      # Separate, stricter gate on just the lines this PR adds or changes (ADR 0101). The whole-repo
+      # minMsi above only stops the average from dropping, so a PR whose new code has weak tests
+      # still passes as long as the rest of the codebase carries it. 80 was picked from the 18 most
+      # recent merged PRs that touched PHP: median ~80%; three of the weakest (50-68%), checked by
+      # hand, each had at least one real untested branch. A mutant that genuinely can't be killed
+      # (e.g. an (int) cast on a value that is always an int already) is marked in the code with
+      # `@infection-ignore-all` above its line, visible in review, instead of lowering this.
+      - name: Run Infection on changed lines only
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: >-
+          vendor/bin/infection --threads="$(nproc)" --logger-github --no-interaction
+          --git-diff-lines --git-diff-base="origin/$BASE_REF"
+          --min-msi=80 --min-covered-msi=80 --ignore-msi-with-no-mutations
+          --logger-text=infection-diff.log
+
+      - name: Upload changed-lines mutation log
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: infection-diff-report
+          path: infection-diff.log
+          if-no-files-found: ignore
           retention-days: 30
 
   mutation-testing:
