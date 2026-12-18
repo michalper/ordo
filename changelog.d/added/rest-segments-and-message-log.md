@@ -1,1 +1,0 @@
-- REST API: read segments, who is in a segment, which segments a customer is in, and the message log (what was sent to whom, with status), for ERP, BI and CRM integrations. Read-only; see API.md.

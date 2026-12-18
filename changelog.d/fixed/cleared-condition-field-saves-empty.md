@@ -1,1 +1,0 @@
-- Clearing an optional field of a segment or campaign condition (for example the SKU of "Event Occurred") and saving now actually removes the old value.

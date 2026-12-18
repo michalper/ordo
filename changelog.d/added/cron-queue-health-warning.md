@@ -1,1 +1,0 @@
-- The admin now shows a warning at the top of every page when Ordo's scheduled jobs have stopped running or its queued campaign work is stuck, since without them no reminder or campaign is sent. On by default; Stores → Configuration → Ordo Automation → Engagement & Retention → System Health.

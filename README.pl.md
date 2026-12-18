@@ -55,7 +55,7 @@ strukturalnie nie widzą.
 - Alerty o spadku ceny / powrocie do sprzedaży — klient lub gość obserwuje produkt z poziomu strony produktu,
   dwa cykliczne zadania cron wysyłają triggery kampanii `price_drop`/`back_in_stock` przy pierwszej realnej zmianie.
 - Widgety "mało sztuk w magazynie" i "social proof" na stronie produktu, oraz popup zapisu do newslettera dla
-  anonimowych odwiedzających.
+  anonimowych odwiedzających (z podwójnym potwierdzeniem przez opcję Magento "Need to Confirm").
 - Odzyskiwanie zawieszonych płatności — jedno przypomnienie dla zarejestrowanego klienta o zamówieniu zablokowanym
   w statusie `pending_payment` dłużej niż konfigurowalny czas.
 - Wykrywanie ryzyka odejścia (churn) — sygnał własnego rytmu zamówień klienta (mediana interwału, nie sztywny próg
@@ -72,8 +72,12 @@ strukturalnie nie widzą.
 
 **Lojalność i polecenia**
 
+- Kupony z terminem ważności — kupon wygenerowany przez kampanię może być ważny przez określoną liczbę dni (pilnuje
+  tego Ordo, bo Magento nie sprawdza ważności pojedynczego kuponu), a trigger "Kupon wkrótce wygaśnie" przypomina
+  o nim klientowi przed końcem.
 - Program lojalnościowy punktowy — klient zdobywa punkty za każde zamówienie i wymienia je na kupon, odrębny od
-  istniejących progów lojalnościowych liczonych od liczby zamówień/wydatków.
+  istniejących progów lojalnościowych liczonych od liczby zamówień/wydatków. Strona "Moje punkty" w panelu klienta
+  pokazuje saldo i historię, wymienia punkty jednym kliknięciem i pokazuje link polecający klienta.
 - Cyfrowa karta lojalnościowa w portfelu — przycisk "Dodaj do Google Wallet" pokazujący aktualny stan punktów i
   próg lojalnościowy klienta jako skanowalną kartę.
 - Grywalizowane kamienie milowe — automatyczne tagowanie klienta po osiągnięciu stałego progu liczby zamówień
@@ -90,6 +94,8 @@ strukturalnie nie widzą.
   Google Analytics 4 albo Meta Conversions API po stronie serwera, z pominięciem adblocków.
 - Automatyczne alerty anomalii — dzienny cron wykrywa spadek przychodu kampanii albo odstający wskaźnik konwersji
   względem jej własnej, historycznej bazy.
+- Cotygodniowe podsumowanie dla właściciela — poniedziałkowy e-mail z wysyłkami z tygodnia, zamówieniami i
+  przychodem po wiadomościach, najlepszą i najsłabszą kampanią oraz otwartymi alertami (do włączenia).
 - Wybór zwycięzcy testu A/B — decyzja na podstawie CTR (domyślnie), wskaźnika konwersji albo przychodu.
 
 **Wspólny fundament**
@@ -109,6 +115,8 @@ strukturalnie nie widzą.
   do każdego klienta aktualnie pasującego do wybranego segmentu, opcjonalnie z opóźnieniem do
   wskazanej daty/godziny, wysyłany co najwyżej raz na zawsze dla każdego klienta niezależnie od
   liczby skanów potrzebnych do pokrycia dużego segmentu.
+- Rabaty dla segmentu — warunek "Klient jest w segmencie Ordo" (jest / nie jest) we własnych regułach koszyka
+  Magento, więc rabat może trafić do jednego segmentu bez generowania kuponów.
 - Dwustronne konwersacje — administrator może odpowiedzieć wprost na przychodzącą wiadomość SMS/WhatsApp z
   gridu Konwersacji, nie tylko odebrać i otagować.
 - Przewidywana najlepsza pora wysyłki — opcja do włączenia per akcja `send_email`, wysyła w
@@ -134,6 +142,10 @@ strukturalnie nie widzą.
   też headless) — w tym własny limit częstotliwości wiadomości, zawsze ściślejszy z dwóch: swojego i
   ogólnosklepowego — oraz wypisanie się jednym kliknięciem bez logowania (RFC 8058) przy każdej wysyłce
   `send_email`.
+- Ostrzeżenie o stanie systemu — komunikat na górze panelu admina, gdy zadania cron Ordo przestają działać albo
+  kolejka kampanii stoi, żeby zatrzymany cron nie przeszedł niezauważony.
+- Tryb testowej wysyłki — dla kopii stagingowej lub testowej sklepu: każdy e-mail trafia na jeden adres testowy,
+  a SMS, RCS, WhatsApp i push są tylko logowane, więc żaden prawdziwy klient nie dostaje wiadomości.
 
 Każda funkcja ma własny przełącznik w **Stores → Configuration → Ordo Automation** i własne zadanie cron.
 
@@ -166,7 +178,8 @@ bin/magento cache:flush
 - [docs/CHANGELOG.md](docs/CHANGELOG.md) — historia implementacji.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — mapa katalogów/klas.
 - [VERIFICATION.md](VERIFICATION.md) — checklista instalacji/testów na żywej instancji Magento.
-- [API.md](API.md) — referencja kontraktu usług REST.
+- [API.md](API.md) — referencja kontraktu usług REST, w tym odczyt segmentów, ich członków i logu wiadomości
+  dla integracji ERP/BI/CRM.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — wymagania jakości/testów dla zmian.
 - Lokalizacja: pliki CSV w `i18n/`, kluczowane względem `en_US.csv`. Dostępne: `en_US`, `pl_PL` (zweryfikowane przez
   native speakera), `de_DE`, `fr_FR`, `es_ES`, `it_IT`, `pt_BR`, `zh_Hans_CN`, `ja_JP`, `ru_RU`, `uk_UA`, `nl_NL`,

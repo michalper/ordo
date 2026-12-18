@@ -1,1 +1,0 @@
-- Wishlist abandonment skips items added to the wishlist more than 30 days ago (configurable, 0 = no limit), so turning the feature on doesn't contact customers about items they saved months ago.
