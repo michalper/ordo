@@ -436,6 +436,13 @@ class ConfigTest extends TestCase
         self::assertSame('', $this->config->getAiAgentContactEmail());
     }
 
+    public function testReviewRequestMaxAgeDaysTreatsANegativeValueAsNoLimit(): void
+    {
+        $this->scopeConfig->method('getValue')->willReturn('-5');
+
+        self::assertSame(0, $this->config->getReviewRequestMaxAgeDays());
+    }
+
     public function testIntGettersUseDefaultWhenUnset(): void
     {
         $this->scopeConfig->method('getValue')->willReturn(null);
@@ -453,6 +460,7 @@ class ConfigTest extends TestCase
         self::assertSame(7, $this->config->getOfferSelfExtensionDays());
         self::assertSame(80, $this->config->getCreditLimitWarningThreshold());
         self::assertSame(14, $this->config->getReviewRequestDelayDays());
+        self::assertSame(30, $this->config->getReviewRequestMaxAgeDays());
         self::assertSame(7, $this->config->getWishlistAbandonmentDelayDays());
         self::assertSame(1, $this->config->getWishlistAbandonmentMaxReminders());
         self::assertSame(7, $this->config->getCreditLimitAlertCooldownDays());

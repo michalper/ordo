@@ -1,0 +1,1 @@
+- Review request: new "Skip orders that became due more than N days ago" setting (default 30, 0 = no limit), so switching the feature on no longer sends review requests for the whole order history.
