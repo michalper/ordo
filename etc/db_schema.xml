@@ -881,7 +881,7 @@
         </index>
     </table>
 
-    <table name="ordo_coupon_expiry" resource="default" engine="innodb" comment="Expiry of a coupon a generate_coupon action minted with a valid-for-N-days limit - Magento itself never checks a single coupon's own expiration date, so Plugin\SalesRule\RejectExpiredOrdoCoupon enforces this one, and Cron\SendCouponExpiringReminders reminds the customer before it - see docs/adr/0107">
+    <table name="ordo_coupon_expiry" resource="default" engine="innodb" comment="Expiry of a coupon a generate_coupon action minted with a valid-for-N-days limit - Magento itself never checks the expiration date of a single coupon, so Plugin\SalesRule\RejectExpiredOrdoCoupon enforces this one, and Cron\SendCouponExpiringReminders reminds the customer before it - see docs/adr/0107">
         <column xsi:type="int" name="coupon_id" padding="10" unsigned="true" nullable="false" comment="salesrule_coupon.coupon_id"/>
         <column xsi:type="int" name="customer_id" padding="10" unsigned="true" nullable="true" comment="Customer the coupon was minted for - null when the campaign ran without one, which only skips the reminder"/>
         <column xsi:type="timestamp" name="expires_at" nullable="false" comment="When the coupon stops working (UTC)"/>
