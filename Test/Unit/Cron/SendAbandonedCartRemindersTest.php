@@ -155,7 +155,8 @@ class SendAbandonedCartRemindersTest extends TestCase
                 $this->makeTransportBuilderStub(),
                 $this->makeStoreManagerStub(),
                 $this->createStub(StateInterface::class),
-                new PendingMessageIdHolder()
+                new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
             ),
             $this->createStub(CampaignDispatcher::class),
             $this->makeConsentManager(),
