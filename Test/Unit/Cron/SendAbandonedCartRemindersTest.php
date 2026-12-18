@@ -118,12 +118,12 @@ class SendAbandonedCartRemindersTest extends TestCase
         $config->method('getAbandonedCartMaxReminders')->willReturn(1);
         $config->method('getAbandonedCartMaxAgeDays')->willReturnMap([[1, $maxAgeDays]]);
 
-        $wheres = [];
+        $conditions = [];
         $select = $this->createStub(Select::class);
         $select->method('from')->willReturnSelf();
         $select->method('joinLeft')->willReturnSelf();
-        $select->method('where')->willReturnCallback(function (string $cond, $value = null) use (&$wheres, $select) {
-            $wheres[$cond] = $value;
+        $select->method('where')->willReturnCallback(function (string $cond, $value = null) use (&$conditions, $select) {
+            $conditions[$cond] = $value;
 
             return $select;
         });
@@ -143,12 +143,12 @@ class SendAbandonedCartRemindersTest extends TestCase
         $after = (int) strtotime((string) $expectedOffset);
 
         if ($expectedOffset === null) {
-            self::assertArrayNotHasKey('q.updated_at >= ?', $wheres);
+            self::assertArrayNotHasKey('q.updated_at >= ?', $conditions);
 
             return;
         }
-        self::assertArrayHasKey('q.updated_at >= ?', $wheres);
-        $oldest = (int) strtotime((string) $wheres['q.updated_at >= ?']);
+        self::assertArrayHasKey('q.updated_at >= ?', $conditions);
+        $oldest = (int) strtotime((string) $conditions['q.updated_at >= ?']);
         self::assertGreaterThanOrEqual($before, $oldest);
         self::assertLessThanOrEqual($after, $oldest);
     }
