@@ -47,6 +47,7 @@ class OfferManagementTest extends TestCase
         $this->offerRepository->method('getById')->willReturnMap([[10, $offer]]);
 
         $this->userContext->method('getUserId')->willReturn(9);
+        $this->userContext->method('getUserType')->willReturn(UserContextInterface::USER_TYPE_CUSTOMER);
 
         $this->expectException(NoSuchEntityException::class);
         $this->management->selfExtend(10);
@@ -93,6 +94,7 @@ class OfferManagementTest extends TestCase
         $this->offerRepository->method('getById')->willReturn($offer);
 
         $this->userContext->method('getUserId')->willReturn(5);
+        $this->userContext->method('getUserType')->willReturn(UserContextInterface::USER_TYPE_CUSTOMER);
         $this->config->method('getOfferMaxSelfExtensions')->willReturn(1);
 
         $this->expectException(LocalizedException::class);
@@ -114,6 +116,7 @@ class OfferManagementTest extends TestCase
             ->willReturn(true);
 
         $this->userContext->method('getUserId')->willReturn(5);
+        $this->userContext->method('getUserType')->willReturn(UserContextInterface::USER_TYPE_CUSTOMER);
         $this->config->method('getOfferMaxSelfExtensions')->willReturn(2);
         $this->config->method('getOfferSelfExtensionDays')->willReturn(7);
 
@@ -137,6 +140,7 @@ class OfferManagementTest extends TestCase
         $this->offerResource->method('claimSelfExtension')->willReturn(false);
 
         $this->userContext->method('getUserId')->willReturn(5);
+        $this->userContext->method('getUserType')->willReturn(UserContextInterface::USER_TYPE_CUSTOMER);
         $this->config->method('getOfferMaxSelfExtensions')->willReturn(2);
         $this->config->method('getOfferSelfExtensionDays')->willReturn(7);
 
@@ -161,6 +165,7 @@ class OfferManagementTest extends TestCase
         $this->offerResource->method('claimSelfExtension')->willReturn(false);
 
         $this->userContext->method('getUserId')->willReturn(5);
+        $this->userContext->method('getUserType')->willReturn(UserContextInterface::USER_TYPE_CUSTOMER);
         $this->config->method('getOfferMaxSelfExtensions')->willReturn(2);
         $this->config->method('getOfferSelfExtensionDays')->willReturn(7);
 

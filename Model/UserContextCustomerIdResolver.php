@@ -24,7 +24,12 @@ class UserContextCustomerIdResolver
     public function requireCustomerId(UserContextInterface $userContext): int
     {
         $customerId = $userContext->getUserId();
-        if ($customerId === null || (int) $customerId === 0) {
+        // An admin or integration token carries its own user id, which is not a customer id - read
+        // as one, it acted as whichever customer happened to share that number.
+        if ($userContext->getUserType() !== UserContextInterface::USER_TYPE_CUSTOMER
+            || $customerId === null
+            || (int) $customerId === 0
+        ) {
             throw new NoSuchEntityException(__('No authenticated customer for this request.'));
         }
 
