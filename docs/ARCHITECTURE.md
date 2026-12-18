@@ -16,6 +16,7 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
 
 - `CalculateReorderCycle.php`, `SendReorderReminders.php`
 - `SendAbandonedCartReminders.php`
+- `SendCouponExpiringReminders.php` — `coupon_expiring` trigger for an unused, time-limited campaign coupon
 - `SendOfferExpiryReminders.php`, `ExpireOverdueOffers.php`
 - `SendCreditLimitAlerts.php`
 - `TagInactiveCustomers.php`, `SendWinBackEmails.php`
@@ -28,6 +29,7 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
 - `AutoPickCampaignSplitWinner.php`
 - `EscalateStalePendingApprovals.php`
 - `SendSalesRepDigest.php`
+- `SendWeeklyOwnerSummary.php` — Monday email to the store owner (`Model/OwnerSummary/WeeklyOwnerSummary.php`), see ADR 0109
 - `RecomputeRfmScores.php`, `SyncAdAudiences.php`
 - `RunScheduledCampaignActions.php` (delay_minutes chaining)
 - `DispatchScheduledCampaignTriggers.php` (scheduled_at / recurring_schedule campaign triggers)
@@ -95,6 +97,11 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
   rendered inline (not a modal despite older naming — see the file's own docblock)
 - `Controller/Adminhtml/Segment/`, `Block/Adminhtml/Segment/BulkActions.php` — admin grid/form,
   "Bulk actions on current members" (add tag / add points)
+- `Model/SegmentRepository.php`, `Model/Segment/SegmentMembership.php`, `Model/MessageLogRepository.php`
+  (`Api/SegmentRepositoryInterface`, `Api/SegmentMembershipInterface`, `Api/MessageLogRepositoryInterface`) —
+  read-only REST for segments, segment members and the message log, see ADR 0108
+- `Model/SalesRule/Condition/CustomerSegment.php`, `Observer/AddSegmentSalesRuleCondition.php` —
+  "Customer is in Ordo segment" condition in Magento's own cart price rules, see ADR 0106
 
 ## Lead scoring & RFM
 
@@ -137,7 +144,10 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
   `Api/LoyaltyPointsManagementInterface.php` — ongoing earn/redeem points balance, distinct from
   the order-count/spend-based `Model/LoyaltyTierCalculator.php`
 - `Observer/EarnLoyaltyPointsForOrder.php`, `Cron/ExpireLoyaltyPoints.php`
-- `Model/GraphQl/Resolver/LoyaltyPointsBalance.php`, `Model/GraphQl/Resolver/RedeemLoyaltyPoints.php`
+- `Model/GraphQl/Resolver/LoyaltyPointsBalance.php`, `Model/GraphQl/Resolver/RedeemLoyaltyPoints.php`,
+  `Model/GraphQl/Resolver/ReferralCode.php`, `Model/GraphQl/Resolver/GoogleWalletPass.php`
+- `Controller/Loyalty/Index.php`, `Controller/Loyalty/Redeem.php`, `Block/Frontend/LoyaltyPointsViewModel.php` —
+  storefront "My Points" page in the customer account: balance, history, one-click redeem, referral link
 - `Cron/TagLoyaltyMilestones.php` — tags a customer at a fixed order-count milestone or loyalty
   tier reached, feeding the existing tag-based trigger (no new trigger type)
 - `Model/ReferralManager.php` — `referral_converted` (referrer, on purchase) and
@@ -252,6 +262,12 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
 
 - `Model/CustomerTagManager.php` — add/remove/check/list-by-tag; fires `ordo_customer_tag_added`
 - `Model/CouponGenerator.php` — mints a single-use SalesRule coupon code
+- `Model/Coupon/OrdoCouponExpiry.php`, `Plugin/SalesRule/RejectExpiredOrdoCouponPlugin.php` — per-coupon
+  expiry for campaign coupons (Magento only checks the rule's dates), see ADR 0107
+- `Model/Health/CronQueueHealth.php`, `Model/Message/CronQueueHealthMessage.php` — admin warning when Ordo's
+  cron jobs or queue stop, see ADR 0104
+- `Model/TestMode/SendTestMode.php`, `Plugin/TestMode/SuppressOutboundSendPlugin.php` — send test mode for
+  staging copies: email to one test address, other channels only logged
 - `Model/SalesRepEmailContext.php` — shared email signature block
 - `Setup/Patch/Data/` — customer attributes (credit/spend limit, approval admin email, sales rep), Pending Approval
   order status
@@ -269,7 +285,10 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
 - `Controller/Track/LowStock.php`, `Controller/Track/SocialProof.php` — `window.ordoRenderLowStock()`/
   `window.ordoRenderSocialProof()` PDP theme integration points
 - `Controller/Track/EmailCapture.php` — newsletter signup popup for anonymous visitors, subscribes
-  through Magento's own `Subscriber` and tags the visitor (`newsletter_signup`)
+  through Magento's own `Subscriber` and tags the visitor (`newsletter_signup`); with Magento's
+  "Need to Confirm" on, answers `confirm: true` so the popup asks the visitor to check their inbox (ADR 0110)
+- `Controller/Cart/Restore.php`, `Model/AbandonedCart/CartRestoreToken.php` — the abandoned cart email's
+  signed "Return to cart" link, working on any device, see ADR 0105
 
 ## SMS & delivery tracking
 

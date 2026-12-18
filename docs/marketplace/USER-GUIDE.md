@@ -71,18 +71,24 @@ one).
 | WhatsApp (Meta Cloud API) | `send_whatsapp` campaign action with its own template approval lifecycle | [Campaigns](https://github.com/michalper/ordo/wiki/Campaigns) |
 | Web Push notifications | `send_push` campaign action, real browser/OS notifications to every subscribed device | [Tracking & Popups](https://github.com/michalper/ordo/wiki/Tracking-and-Popups) |
 | Price-drop / back-in-stock alerts | A customer or visitor watches a product; alerts fire on the first real change | [Tracking & Popups](https://github.com/michalper/ordo/wiki/Tracking-and-Popups) |
+| Loyalty points and "My Points" page | Customers earn points on orders; a page in their account shows the balance and history and exchanges points for a coupon in one click | [Referral Program](https://github.com/michalper/ordo/wiki/Referral-Program) |
+| Time-limited coupons | A campaign coupon can be valid for a set number of days, with a reminder before it runs out | [Campaigns](https://github.com/michalper/ordo/wiki/Campaigns) |
+| Newsletter signup popup | Invites visitors to subscribe; with Magento's "Need to Confirm" on, asks them to confirm by email (double opt-in) | [Tracking & Popups](https://github.com/michalper/ordo/wiki/Tracking-and-Popups) |
 
 ### Shared foundation
 
 | Feature | What it does | Full guide |
 |---|---|---|
 | Campaign engine | "When X happens and Y is true, do Z" rule engine, with a visual Flow builder | [Campaigns](https://github.com/michalper/ordo/wiki/Campaigns) |
-| Segments | Saved, reusable customer groups | [Segments](https://github.com/michalper/ordo/wiki/Segments) |
+| Segments | Saved, reusable customer groups, also usable as a condition in Magento's cart price rules | [Segments](https://github.com/michalper/ordo/wiki/Segments) |
 | RFM & lead scoring | Identifies your best customers and why | [RFM & Lead Scoring](https://github.com/michalper/ordo/wiki/RFM-and-Lead-Scoring) |
 | Customer 360 | Everything about one customer on one screen | [Customer 360](https://github.com/michalper/ordo/wiki/Customer-360) |
 | Referral program | Referral codes and reward triggers | [Referral Program](https://github.com/michalper/ordo/wiki/Referral-Program) |
 | Email template versioning | Undo a broken template edit | [Email Template Versioning](https://github.com/michalper/ordo/wiki/Email-Template-Versioning) |
 | On-site behavior tracking | A dependency-free JS snippet turning page/product/category views into campaign-engine tags | [Tracking & Popups](https://github.com/michalper/ordo/wiki/Tracking-and-Popups) |
+| Weekly summary email | A Monday email to the store owner: messages sent, orders and revenue that followed, best and weakest campaign, alerts | [Dashboard](https://github.com/michalper/ordo/wiki/Dashboard) |
+| Health warning | A message in the admin when Ordo's scheduled jobs or queue stop, since then nothing is sent | [Dashboard](https://github.com/michalper/ordo/wiki/Dashboard) |
+| Send test mode | For a staging copy of a store: all emails go to one test address, other channels are only logged | [Campaigns](https://github.com/michalper/ordo/wiki/Campaigns) |
 | AI-agent commerce readiness (GEO) | Feed, manifest, and pricing exposure for AI shopping agents | [AI-Agent Commerce Readiness](https://github.com/michalper/ordo/wiki/AI-Agent-Commerce-Readiness) |
 
 ## Developer / REST API documentation
