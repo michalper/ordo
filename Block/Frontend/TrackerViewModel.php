@@ -115,6 +115,14 @@ class TrackerViewModel implements ArgumentInterface
     }
 
     /**
+     * Shown in the popup instead of closing it when the store requires newsletter confirmation.
+     */
+    public function getEmailCaptureConfirmText(): string
+    {
+        return (string) __('Almost done! Check your inbox and click the link in our email to confirm your subscription.');
+    }
+
+    /**
      * Not a secret - safe to render straight into the page, same as any other applicationServerKey
      * example in the Web Push spec itself.
      */

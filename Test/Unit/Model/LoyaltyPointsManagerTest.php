@@ -67,6 +67,50 @@ class LoyaltyPointsManagerTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testGetHistoryReadsTheCustomersNewestRowsWithTheirOrderNumber(): void
+    {
+        $select = $this->createMock(Select::class);
+        $select->expects(self::once())->method('from')->with(
+            ['ledger' => 'ordo_loyalty_points_ledger'],
+            ['type', 'points_delta', 'created_at', 'coupon_code']
+        )->willReturnSelf();
+        $select->expects(self::once())->method('joinLeft')->with(
+            ['sales_order' => 'sales_order'],
+            'sales_order.entity_id = ledger.order_id',
+            ['order_increment_id' => 'increment_id']
+        )->willReturnSelf();
+        $select->expects(self::once())->method('where')->with('ledger.customer_id = ?', 240)->willReturnSelf();
+        $select->expects(self::once())->method('order')
+            ->with(['ledger.created_at DESC', 'ledger.entity_id DESC'])->willReturnSelf();
+        $select->expects(self::once())->method('limit')->with(50)->willReturnSelf();
+
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->expects(self::once())->method('fetchAll')->with($select)->willReturn([
+            ['type' => 'redeem', 'points_delta' => '-100', 'created_at' => '2026-12-18 13:00:00',
+                'coupon_code' => 'LOYALTY-ABC', 'order_increment_id' => null],
+            ['type' => 'earn', 'points_delta' => '120', 'created_at' => '2026-12-10 10:00:00',
+                'coupon_code' => null, 'order_increment_id' => '000000045'],
+            'not a row',
+        ]);
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnArgument(0);
+
+        $manager = new LoyaltyPointsManager($resourceConnection, $this->config, $this->couponGenerator, $this->logger);
+
+        self::assertSame(
+            [
+                ['type' => 'redeem', 'points_delta' => -100, 'created_at' => '2026-12-18 13:00:00',
+                    'order_increment_id' => null, 'coupon_code' => 'LOYALTY-ABC'],
+                ['type' => 'earn', 'points_delta' => 120, 'created_at' => '2026-12-10 10:00:00',
+                    'order_increment_id' => '000000045', 'coupon_code' => null],
+            ],
+            $manager->getHistory(240, 50)
+        );
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testEarnForOrderDoesNothingWhenDisabled(): void
     {
         $this->config->method('isLoyaltyPointsEnabled')->willReturn(false);

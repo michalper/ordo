@@ -58,7 +58,8 @@ access to that data.
   Twilio credentials.
 - Price-drop / back-in-stock alerts — a customer/visitor watches a product from its PDP, two scan crons dispatch
   `price_drop`/`back_in_stock` campaign triggers on the first real change.
-- Low-stock and social-proof PDP widgets, and a newsletter signup popup for anonymous visitors.
+- Low-stock and social-proof PDP widgets, and a newsletter signup popup for anonymous visitors (with double opt-in
+  through Magento's own "Need to Confirm" newsletter option).
 - Stalled payment recovery — reminds a registered customer once about an order stuck in `pending_payment` past a
   configurable lead time.
 - Churn-risk detection — a self-relative "drifting from their own order cadence" signal (median order interval,
@@ -75,8 +76,12 @@ access to that data.
 
 **Loyalty & Referral**
 
+- Time-limited coupons — a campaign's generated coupon can be valid for a set number of days (Ordo enforces it,
+  since Magento doesn't check a single coupon's own expiry), with a "Coupon Expiring Soon" trigger to remind
+  the customer before it runs out.
 - Points-based loyalty program — customers earn points on every order and redeem them for a coupon, distinct
-  from the existing order-count/spend-based loyalty tiers.
+  from the existing order-count/spend-based loyalty tiers. A "My Points" page in the customer account shows the
+  balance and history, redeems points with one click, and shows the customer's referral link.
 - Digital loyalty wallet pass — an "Add to Google Wallet" button showing a customer's live points balance and
   tier as a scannable membership card.
 - Gamified milestones — automatic customer tagging at a fixed order-count milestone (1st/5th/10th/25th/50th) or
@@ -172,7 +177,8 @@ bin/magento cache:flush
 - [docs/CHANGELOG.md](docs/CHANGELOG.md) — implementation history.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — directory/class map.
 - [VERIFICATION.md](VERIFICATION.md) — install/test checklist run against a real Magento instance.
-- [API.md](API.md) — REST service contract reference.
+- [API.md](API.md) — REST service contract reference, including read-only segments, segment
+  membership and the message log for ERP/BI/CRM integrations.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — quality/testing requirements for changes.
 - [GOVERNANCE.md](GOVERNANCE.md) — who decides what, and the bus-factor risk that implies.
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community standards for this project's spaces.

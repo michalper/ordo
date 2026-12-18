@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model;
 
 use Magento\Framework\Model\AbstractModel;
+use Ordo\Automation\Api\Data\MessageLogInterface;
 use Ordo\Automation\Model\ResourceModel\MessageLog as MessageLogResource;
 
 /**
@@ -11,7 +12,7 @@ use Ordo\Automation\Model\ResourceModel\MessageLog as MessageLogResource;
  * etc/db_schema.xml's ordo_message_log comment for why this is channel-generic rather than
  * sms-specific.
  */
-class MessageLog extends AbstractModel
+class MessageLog extends AbstractModel implements MessageLogInterface
 {
     public const STATUS_SENT = 'sent';
     public const STATUS_DELIVERED = 'delivered';
@@ -23,6 +24,24 @@ class MessageLog extends AbstractModel
     protected function _construct(): void
     {
         $this->_init(MessageLogResource::class);
+    }
+
+    public function getEntityId(): ?int
+    {
+        $id = $this->getData('entity_id');
+        return is_numeric($id) ? (int) $id : null;
+    }
+
+    public function getSentAt(): ?string
+    {
+        $value = $this->getData('sent_at');
+        return is_string($value) ? $value : null;
+    }
+
+    public function getUpdatedAt(): ?string
+    {
+        $value = $this->getData('updated_at');
+        return is_string($value) ? $value : null;
     }
 
     public function getChannel(): string

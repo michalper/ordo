@@ -252,6 +252,15 @@ interface CampaignTriggerInterface
     public const TRIGGER_CHECKOUT_ABANDONED = 'checkout_abandoned';
 
     /**
+     * Fires from Cron\SendCouponExpiringReminders for an unused coupon a generate_coupon action
+     * minted with a "valid for N days" limit, once it's within
+     * `Helper\Config::getCouponExpiryReminderDaysBefore()` days of expiring. Context carries
+     * "customer_id", "coupon_code" and "coupon_expires_at" (the expiry date in the store's
+     * timezone). At most once per coupon, claimed by `ordo_coupon_expiry.reminded_at`.
+     */
+    public const TRIGGER_COUPON_EXPIRING = 'coupon_expiring';
+
+    /**
      * @return int|null
      */
     public function getEntityId(): ?int;

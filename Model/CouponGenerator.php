@@ -34,8 +34,19 @@ class CouponGenerator
      * attribution row must never cost the merchant the coupon code itself, which by this point
      * has already been minted and saved.
      */
-    public function generate(int $ruleId, string $prefix = 'ORDO', int $usageLimit = 1, ?int $campaignId = null): string
-    {
+    /**
+     * $validDays, when given, makes the coupon stop working that many days from now (see
+     * recordExpiry()); $customerId is who it was minted for, so the expiry reminder knows whom
+     * to remind.
+     */
+    public function generate(
+        int $ruleId,
+        string $prefix = 'ORDO',
+        int $usageLimit = 1,
+        ?int $campaignId = null,
+        ?int $validDays = null,
+        ?int $customerId = null
+    ): string {
         $code = $prefix . '-' . strtoupper($this->random->getRandomString(10));
 
         $coupon = $this->couponFactory->create();
@@ -64,13 +75,41 @@ class CouponGenerator
         // coupons) before any diagnostic dump could run — this filter mismatch is the actual
         // root cause, not a display/timing race.
 
+        $expiresAt = $validDays !== null && $validDays > 0 ? gmdate('Y-m-d H:i:s', time() + $validDays * 86400) : null;
+        if ($expiresAt !== null) {
+            // Shown in the rule's "Manage Coupon Codes" grid. Magento itself never checks it -
+            // Plugin\SalesRule\RejectExpiredOrdoCoupon does, from ordo_coupon_expiry below.
+            $coupon->setExpirationDate($expiresAt);
+        }
+
         $this->couponResource->save($coupon);
+        $couponId = (int) $coupon->getId();
+
+        if ($expiresAt !== null) {
+            $this->recordExpiry($couponId, $expiresAt, $customerId);
+        }
 
         if ($campaignId !== null) {
-            $this->logCampaignAttribution((int) $coupon->getId(), $campaignId);
+            $this->logCampaignAttribution($couponId, $campaignId);
         }
 
         return $code;
+    }
+
+    /**
+     * Not swallowed like the attribution row: a coupon promised as "valid for 7 days" that then
+     * never expires would be a wrong promise, so a failure here fails the action (ADR 0068).
+     */
+    private function recordExpiry(int $couponId, string $expiresAt, ?int $customerId): void
+    {
+        $this->resourceConnection->getConnection()->insert(
+            $this->resourceConnection->getTableName('ordo_coupon_expiry'),
+            [
+                'coupon_id' => $couponId,
+                'customer_id' => $customerId !== null && $customerId > 0 ? $customerId : null,
+                'expires_at' => $expiresAt,
+            ]
+        );
     }
 
     private function logCampaignAttribution(int $couponId, int $campaignId): void

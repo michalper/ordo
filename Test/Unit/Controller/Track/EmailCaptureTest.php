@@ -139,10 +139,35 @@ class EmailCaptureTest extends AbstractFrontendActionTestCase
         ]);
 
         $this->subscriber->expects(self::once())->method('subscribe')->with('jane@example.com');
+        $this->subscriber->method('getStatus')->willReturn(Subscriber::STATUS_SUBSCRIBED);
         $this->visitorTagManager->expects(self::once())->method('addTag')
             ->with('visitor-1', 'newsletter_signup');
 
         $this->jsonResult->expects(self::once())->method('setData')->with(['ok' => true]);
+
+        $controller->execute();
+    }
+
+    /**
+     * Magento's "Need to Confirm" newsletter setting leaves the address unconfirmed until its
+     * owner clicks the emailed link - the popup is told so it can ask the visitor to check.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteSaysConfirmationIsNeededWhenTheStoreRequiresIt(): void
+    {
+        $controller = $this->makeController();
+        $this->config->method('isEmailCaptureEnabled')->willReturn(true);
+        $this->request->method('getParam')->willReturnMap([
+            ['visitor_id', null, 'visitor-1'],
+            ['email', null, 'jane@example.com'],
+        ]);
+
+        $this->subscriber->expects(self::once())->method('subscribe')->with('jane@example.com');
+        $this->subscriber->method('getStatus')->willReturn((string) Subscriber::STATUS_NOT_ACTIVE);
+        $this->visitorTagManager->expects(self::once())->method('addTag')
+            ->with('visitor-1', 'newsletter_signup');
+
+        $this->jsonResult->expects(self::once())->method('setData')->with(['ok' => true, 'confirm' => true]);
 
         $controller->execute();
     }

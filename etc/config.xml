@@ -26,5 +26,10 @@
                 <enabled>1</enabled>
             </email>
         </ordo_channels>
+        <ordo_automation>
+            <coupon_expiry>
+                <reminder_days_before>3</reminder_days_before>
+            </coupon_expiry>
+        </ordo_automation>
     </default>
 </config>

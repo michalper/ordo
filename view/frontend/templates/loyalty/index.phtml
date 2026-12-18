@@ -1,0 +1,107 @@
+<?php
+/** @var \Magento\Framework\View\Element\Template $block */
+/** @var \Magento\Framework\Escaper $escaper */
+/** @var \Ordo\Automation\Block\Frontend\LoyaltyPointsViewModel $viewModel */
+$viewModel = $block->getData('view_model');
+$balance = $viewModel->getBalance();
+$cost = $viewModel->getRedemptionCost();
+$history = $viewModel->getHistory();
+$referral = $viewModel->getReferral();
+?>
+<!-- Same Luma + inert-on-Luma Tailwind utility classes as offer/index.phtml - see that
+     template's own comment for why both class sets are present together. -->
+<div class="block block-ordo-loyalty lg:mb-4" id="ordo-loyalty-points">
+    <div class="block-title lg:mb-4 lg:text-lg lg:font-semibold">
+        <strong><?= $escaper->escapeHtml(__('Points Balance')) ?></strong>
+    </div>
+    <div class="block-content">
+        <p class="ordo-loyalty-balance lg:mb-2 lg:text-2xl lg:font-semibold">
+            <?= $escaper->escapeHtml(__('%1 points', $balance)) ?>
+        </p>
+        <?php if ($cost > 0): ?>
+            <p class="lg:mb-2">
+                <?= $escaper->escapeHtml(__('Exchange %1 points for a discount coupon.', $cost)) ?>
+            </p>
+            <?php if ($viewModel->canRedeem()): ?>
+                <form method="post" action="<?= $escaper->escapeUrl($block->getUrl('ordo/loyalty/redeem')) ?>">
+                    <?= $block->getBlockHtml('formkey') ?>
+                    <button
+                        type="submit"
+                        class="action redeem primary lg:rounded lg:bg-gray-800 lg:px-3 lg:py-1 lg:text-white"
+                    >
+                        <span><?= $escaper->escapeHtml(__('Get a coupon for %1 points', $cost)) ?></span>
+                    </button>
+                </form>
+            <?php else: ?>
+                <p class="ordo-loyalty-not-enough">
+                    <?= $escaper->escapeHtml(__('You need %1 more points for a coupon.', $cost - $balance)) ?>
+                </p>
+            <?php endif; ?>
+        <?php endif; ?>
+    </div>
+</div>
+
+<div class="block block-ordo-loyalty-history lg:mb-4">
+    <div class="block-title lg:mb-4 lg:text-lg lg:font-semibold">
+        <strong><?= $escaper->escapeHtml(__('Points History')) ?></strong>
+    </div>
+    <div class="block-content">
+        <?php if (empty($history)): ?>
+            <p><?= $escaper->escapeHtml(__('No points yet. You earn points with every order.')) ?></p>
+        <?php else: ?>
+            <table class="data table lg:w-full lg:border-collapse" id="ordo-loyalty-history-table">
+                <caption class="table-caption lg:sr-only"><?= $escaper->escapeHtml(__('Points History')) ?></caption>
+                <thead>
+                    <tr>
+                        <th scope="col" class="col date lg:border-b lg:p-2 lg:text-left">
+                            <?= $escaper->escapeHtml(__('Date')) ?>
+                        </th>
+                        <th scope="col" class="col description lg:border-b lg:p-2 lg:text-left">
+                            <?= $escaper->escapeHtml(__('Description')) ?>
+                        </th>
+                        <th scope="col" class="col points lg:border-b lg:p-2 lg:text-right">
+                            <?= $escaper->escapeHtml(__('Points')) ?>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($history as $row): ?>
+                    <tr>
+                        <td data-th="<?= $escaper->escapeHtmlAttr(__('Date')) ?>" class="lg:border-b lg:p-2">
+                            <?= $escaper->escapeHtml($block->formatDate($row['date'], \IntlDateFormatter::MEDIUM)) ?>
+                        </td>
+                        <td data-th="<?= $escaper->escapeHtmlAttr(__('Description')) ?>" class="lg:border-b lg:p-2">
+                            <?= $escaper->escapeHtml($row['description']) ?>
+                        </td>
+                        <td data-th="<?= $escaper->escapeHtmlAttr(__('Points')) ?>" class="lg:border-b lg:p-2 lg:text-right">
+                            <?= $escaper->escapeHtml(($row['points'] > 0 ? '+' : '') . $row['points']) ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        <?php endif; ?>
+    </div>
+</div>
+
+<?php if ($referral !== null): ?>
+<div class="block block-ordo-referral lg:mb-4">
+    <div class="block-title lg:mb-4 lg:text-lg lg:font-semibold">
+        <strong><?= $escaper->escapeHtml(__('Refer a Friend')) ?></strong>
+    </div>
+    <div class="block-content">
+        <p class="lg:mb-2"><?= $escaper->escapeHtml(__('Share your link with friends. When they sign up through it, they are counted as referred by you.')) ?></p>
+        <p class="lg:mb-2">
+            <?= $escaper->escapeHtml(__('Your code:')) ?>
+            <strong class="ordo-referral-code"><?= $escaper->escapeHtml($referral['code']) ?></strong>
+        </p>
+        <input
+            type="text"
+            readonly
+            class="ordo-referral-link input-text lg:w-full"
+            aria-label="<?= $escaper->escapeHtmlAttr(__('Your referral link')) ?>"
+            value="<?= $escaper->escapeHtmlAttr($referral['url']) ?>"
+        />
+    </div>
+</div>
+<?php endif; ?>

@@ -11,6 +11,7 @@ use Magento\Framework\App\Request\InvalidRequestException;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\Result\JsonFactory;
 use Magento\Framework\HTTP\PhpEnvironment\RemoteAddress;
+use Magento\Newsletter\Model\Subscriber;
 use Magento\Newsletter\Model\SubscriberFactory;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Track\EmailCaptureRateLimiter;
@@ -33,6 +34,11 @@ use Throwable;
  * Subscribes through Magento's own real Magento\Newsletter\Model\Subscriber - not a new
  * subscription mechanism, so this respects a store's existing newsletter config (confirmation
  * email requirement, etc.) exactly like the storefront's own newsletter signup form would.
+ *
+ * Double opt-in is Magento's own: with Customers → Newsletter → "Need to Confirm" on, subscribe()
+ * leaves the address unconfirmed (STATUS_NOT_ACTIVE) and Magento emails the confirmation link.
+ * The response then says `confirm: true`, so the popup tells the visitor to check their inbox
+ * instead of just closing - otherwise most of those confirmations are never clicked.
  *
  * Also tags the visitor via the existing VisitorTagManager (`newsletter_signup`) - this fires
  * "ordo_visitor_tag_added" (see that class's own doc comment), which
@@ -80,13 +86,18 @@ class EmailCapture extends Action implements HttpPostActionInterface, CsrfAwareA
         }
 
         try {
-            $this->subscriberFactory->create()->subscribe($email);
+            $subscriber = $this->subscriberFactory->create();
+            $subscriber->subscribe($email);
         } catch (Throwable $e) {
             $this->logger->error(sprintf('Ordo_Automation: email capture subscribe failed: %s', $e->getMessage()));
             return $result->setData(['ok' => false, 'reason' => 'subscribe_failed']);
         }
 
         $this->visitorTagManager->addTag($visitorId, self::NEWSLETTER_SIGNUP_TAG);
+
+        if ((int) $subscriber->getStatus() === Subscriber::STATUS_NOT_ACTIVE) {
+            return $result->setData(['ok' => true, 'confirm' => true]);
+        }
 
         return $result->setData(['ok' => true]);
     }

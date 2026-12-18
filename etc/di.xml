@@ -131,6 +131,13 @@
     <preference for="Ordo\Automation\Api\Data\CampaignSearchResultsInterface" type="Ordo\Automation\Model\Campaign\SearchResults"/>
     <preference for="Ordo\Automation\Api\Data\OfferSearchResultsInterface" type="Ordo\Automation\Model\Offer\SearchResults"/>
     <preference for="Ordo\Automation\Api\Data\ReorderCycleSearchResultsInterface" type="Ordo\Automation\Model\ReorderCycle\SearchResults"/>
+    <preference for="Ordo\Automation\Api\Data\SegmentInterface" type="Ordo\Automation\Model\Segment"/>
+    <preference for="Ordo\Automation\Api\Data\SegmentSearchResultsInterface" type="Ordo\Automation\Model\Segment\SearchResults"/>
+    <preference for="Ordo\Automation\Api\SegmentRepositoryInterface" type="Ordo\Automation\Model\SegmentRepository"/>
+    <preference for="Ordo\Automation\Api\SegmentMembershipInterface" type="Ordo\Automation\Model\Segment\SegmentMembership"/>
+    <preference for="Ordo\Automation\Api\Data\MessageLogInterface" type="Ordo\Automation\Model\MessageLog"/>
+    <preference for="Ordo\Automation\Api\Data\MessageLogSearchResultsInterface" type="Ordo\Automation\Model\MessageLog\SearchResults"/>
+    <preference for="Ordo\Automation\Api\MessageLogRepositoryInterface" type="Ordo\Automation\Model\MessageLogRepository"/>
     <preference for="Ordo\Automation\Api\Data\OrderApprovalSearchResultsInterface" type="Ordo\Automation\Model\OrderApproval\SearchResults"/>
     <preference for="Ordo\Automation\Api\Data\CampaignConditionSearchResultsInterface" type="Ordo\Automation\Model\Campaign\Condition\SearchResults"/>
     <preference for="Ordo\Automation\Api\Data\CampaignActionSearchResultsInterface" type="Ordo\Automation\Model\Campaign\Action\SearchResults"/>
@@ -487,6 +494,10 @@
         <plugin name="ordo_automation_block_over_limit_checkout" type="Ordo\Automation\Plugin\Quote\BlockOverLimitCheckout" sortOrder="10"/>
     </type>
 
+    <!-- Enforces "valid for N days" on coupons Ordo minted - see docs/adr/0107. -->
+    <type name="Magento\SalesRule\Model\Utility">
+        <plugin name="ordo_automation_reject_expired_ordo_coupon" type="Ordo\Automation\Plugin\SalesRule\RejectExpiredOrdoCouponPlugin"/>
+    </type>
     <type name="Magento\SalesRule\Model\Rule\Action\Discount\CalculatorFactory">
         <arguments>
             <argument name="discountRules" xsi:type="array">
