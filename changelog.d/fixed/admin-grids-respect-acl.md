@@ -1,0 +1,1 @@
+- Admin users whose role does not give access to an Ordo page can no longer read that page's grid or form data through Magento's background data requests.

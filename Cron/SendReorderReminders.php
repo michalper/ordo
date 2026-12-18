@@ -20,7 +20,8 @@ use Ordo\Automation\Model\TriggerOutcomeLogger;
 /**
  * Reads reorder cycles calculated by CalculateReorderCycle and, for the ones whose
  * predicted next-order date has arrived, sends a reminder email to the customer.
- * Each cycle is only reminded once per predicted date — see the reminder log table.
+ * Each cycle is reminded once per predicted date: once reminded, it waits for the customer's next
+ * order (which moves the predicted date) - see ReorderCycle\Collection::addNotRemindedSinceLastOrderFilter().
  */
 class SendReorderReminders extends AbstractBatchClaimedReminderCron
 {
@@ -106,6 +107,7 @@ class SendReorderReminders extends AbstractBatchClaimedReminderCron
 
         $collection = $this->reorderCycleCollectionFactory->create();
         $collection->addDueTodayFilter($targetDate);
+        $collection->addNotRemindedSinceLastOrderFilter();
 
         $rows = [];
         foreach ($collection as $cycle) {

@@ -174,7 +174,8 @@ abstract class AbstractPhoneMessageAction implements ActionInterface
             $phone,
             $this->actionType(),
             $campaignId,
-            $variant
+            $variant,
+            $storeId
         )) {
             return;
         }

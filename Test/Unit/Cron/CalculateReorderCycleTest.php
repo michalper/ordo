@@ -23,6 +23,7 @@ class CalculateReorderCycleTest extends TestCase
         $select->method('from')->willReturnSelf();
         $select->method('joinInner')->willReturnSelf();
         $select->method('where')->willReturnSelf();
+        $select->method('group')->willReturnSelf();
         $select->method('order')->willReturnSelf();
 
         return $select;
@@ -265,6 +266,7 @@ class CalculateReorderCycleTest extends TestCase
         $select = $this->createMock(Select::class);
         $select->method('from')->willReturnSelf();
         $select->method('joinInner')->willReturnSelf();
+        $select->method('group')->willReturnSelf();
         $select->method('order')->willReturnSelf();
 
         $capturedCutoff = null;
@@ -290,5 +292,26 @@ class CalculateReorderCycleTest extends TestCase
         // exact match, since the cutoff is computed from the current time at call time.
         $expected = strtotime('-730 days');
         self::assertEqualsWithDelta($expected, strtotime((string) $capturedCutoff), 60);
+    }
+
+    /**
+     * A configurable product's line is a parent and a child order item with the same SKU - one
+     * row per order and SKU, or every interval median came out 0 and no cycle was ever saved.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteReadsOneRowPerOrderAndSku(): void
+    {
+        $select = $this->createMock(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('joinInner')->willReturnSelf();
+        $select->method('where')->willReturnSelf();
+        $select->method('order')->willReturnSelf();
+        $select->expects(self::once())->method('group')->with(['o.entity_id', 'oi.sku'])->willReturnSelf();
+
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchAll')->willReturn([]);
+
+        $this->makeCron($connection, $this->createStub(LoggerInterface::class))->execute();
     }
 }

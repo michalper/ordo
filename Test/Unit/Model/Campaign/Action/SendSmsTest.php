@@ -204,6 +204,24 @@ class SendSmsTest extends TestCase
         $this->makeAction()->execute($context, ['message' => 'hello']);
     }
 
+    /**
+     * The frequency cap is read for the customer's own store view too, not default scope.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteChecksTheFrequencyCapForTheCustomersOwnStore(): void
+    {
+        $this->customerRepository->method('getById')->willReturn($this->customerWithPhone('+15551234567'));
+        $this->customerStoreResolver = $this->createStub(CustomerStoreResolver::class);
+        $this->customerStoreResolver->method('resolveStoreId')->willReturn(5);
+        $this->frequencyCapGate = $this->createMock(FrequencyCapGate::class);
+        $this->frequencyCapGate->expects(self::once())->method('allows')
+            ->with(42, 'sms', '+15551234567', 'send_sms', null, null, 5)->willReturn(false);
+        $this->smsSender->expects(self::never())->method('send');
+
+        $context = ['customer_id' => 42];
+        $this->makeAction()->execute($context, ['message' => 'hello']);
+    }
+
     private function customerWithPhone(?string $phone): CustomerInterface
     {
         $customer = $this->createStub(CustomerInterface::class);

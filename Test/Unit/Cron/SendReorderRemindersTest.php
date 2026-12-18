@@ -144,6 +144,32 @@ class SendReorderRemindersTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteSkipsCyclesAlreadyRemindedSinceLastOrder(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isReorderReminderEnabled')->willReturn(true);
+        $config->method('getReorderLeadDays')->willReturn(2);
+
+        $collection = $this->createMock(Collection::class);
+        $collection->expects(self::once())->method('addDueTodayFilter');
+        $collection->expects(self::once())->method('addNotRemindedSinceLastOrderFilter');
+        $collection->method('getIterator')->willReturn(new \ArrayIterator([]));
+
+        $collectionFactory = $this->createStub(CollectionFactory::class);
+        $collectionFactory->method('create')->willReturn($collection);
+
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
+        $this->stubFetchOne($connection, 0);
+
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
+
+        $this->makeCron($config, $collectionFactory, $resourceConnection)->execute();
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testExecuteSendsReminderAndLogsIt(): void
     {
         $config = $this->createStub(Config::class);

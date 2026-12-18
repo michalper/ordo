@@ -160,7 +160,15 @@ class SendEmail implements ActionInterface
             return;
         }
 
-        if (!$this->frequencyCapGate->allows($customerId, self::CHANNEL, '', 'send_email', $campaignId, $variant)) {
+        if (!$this->frequencyCapGate->allows(
+            $customerId,
+            self::CHANNEL,
+            '',
+            'send_email',
+            $campaignId,
+            $variant,
+            $storeId
+        )) {
             return;
         }
 
