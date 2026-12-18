@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tests xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="urn:magento:mftf:Test/etc/testSchema.xsd">
+    <test name="StorefrontMyPointsRedeemTest">
+        <annotations>
+            <features value="Ordo Automation"/>
+            <stories value="Loyalty points"/>
+            <title value="The storefront 'My Points' page shows the balance and history, and redeeming points really gives a coupon"/>
+            <description value="Controller/Loyalty/Index.php and Controller/Loyalty/Redeem.php driven for real: a customer with 150 earned points (seeded in the ledger by LoyaltyPointsTestHelper) sees 'My Points' in the account menu, the balance, the history row and the redeem button (cost 100, a real cart price rule). Clicking it must show a real coupon code, take the balance to 50, add the redemption to the history, and replace the button with the 'need 50 more' text, since 50 is below the cost."/>
+            <severity value="CRITICAL"/>
+            <group value="ordo_automation"/>
+            <group value="segment"/>
+        </annotations>
+        <before>
+            <createData entity="Simple_US_Customer" stepKey="createCustomer"/>
+            <createData entity="ApiSalesRule" stepKey="createRule"/>
+            <magentoCLI command="config:set ordo_automation/loyalty_points/enabled 1" stepKey="enableLoyaltyPoints"/>
+            <magentoCLI command="config:set ordo_automation/loyalty_points/redemption_cost 100" stepKey="setRedemptionCost"/>
+            <magentoCLI command="config:set ordo_automation/loyalty_points/redemption_rule_id $createRule.rule_id$" stepKey="setRedemptionRule"/>
+            <magentoCLI command="cache:clean" arguments="config layout block_html full_page" stepKey="cleanCache"/>
+            <helper class="\Ordo\Automation\Test\Mftf\Helper\LoyaltyPointsTestHelper" method="insertEarnedPoints" stepKey="insertPoints">
+                <argument name="customerId">$createCustomer.id$</argument>
+                <argument name="points">150</argument>
+                <argument name="createdAt">2026-12-10 10:00:00</argument>
+            </helper>
+        </before>
+        <after>
+            <magentoCLI command="config:set ordo_automation/loyalty_points/enabled 0" stepKey="disableLoyaltyPoints"/>
+            <magentoCLI command="config:set ordo_automation/loyalty_points/redemption_rule_id 0" stepKey="clearRedemptionRule"/>
+            <magentoCLI command="cache:clean" arguments="config layout block_html full_page" stepKey="cleanCacheAfter"/>
+            <deleteData createDataKey="createRule" stepKey="deleteRule"/>
+            <deleteData createDataKey="createCustomer" stepKey="deleteCustomer"/>
+        </after>
+
+        <!-- Step 1: the account menu links to the page, and the page shows the real balance,
+             history and redeem button. -->
+        <actionGroup ref="LoginToStorefrontActionGroup" stepKey="loginAsCustomer">
+            <argument name="Customer" value="$$createCustomer$$"/>
+        </actionGroup>
+        <amOnPage url="customer/account/" stepKey="goToAccount"/>
+        <waitForPageLoad stepKey="waitForAccount"/>
+        <seeElement selector=".sidebar-main a[href*='ordo/loyalty/index']" stepKey="seeMyPointsLink"/>
+        <amOnPage url="ordo/loyalty/index" stepKey="goToMyPoints"/>
+        <waitForPageLoad stepKey="waitForMyPoints"/>
+        <see selector=".ordo-loyalty-balance" userInput="150 points" stepKey="seeBalance"/>
+        <see selector="#ordo-loyalty-history-table" userInput="+150" stepKey="seeEarnRow"/>
+        <seeElement selector="#ordo-loyalty-points button.action.redeem" stepKey="seeRedeemButton"/>
+
+        <!-- Step 2: redeeming gives a real coupon and really takes the points. -->
+        <click selector="#ordo-loyalty-points button.action.redeem" stepKey="clickRedeem"/>
+        <waitForPageLoad stepKey="waitForRedeem"/>
+        <see selector=".message-success" userInput="Your coupon code is" stepKey="seeCouponMessage"/>
+        <see selector=".ordo-loyalty-balance" userInput="50 points" stepKey="seeBalanceAfterRedeem"/>
+        <see selector="#ordo-loyalty-history-table" userInput="Redeemed for coupon" stepKey="seeRedeemRow"/>
+        <see selector="#ordo-loyalty-history-table" userInput="-100" stepKey="seeRedeemPoints"/>
+        <dontSeeElement selector="#ordo-loyalty-points button.action.redeem" stepKey="dontSeeRedeemButton"/>
+        <see selector=".ordo-loyalty-not-enough" userInput="You need 50 more points for a coupon." stepKey="seeNotEnough"/>
+    </test>
+</tests>
