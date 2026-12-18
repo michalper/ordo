@@ -1,0 +1,1 @@
+- The newsletter signup popup supports double opt-in: when Magento's "Need to Confirm" newsletter option is on, the popup asks the visitor to check their inbox and click the link, instead of closing without a word.

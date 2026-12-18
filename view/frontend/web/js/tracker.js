@@ -1027,7 +1027,16 @@
                     return response.json();
                 })
                 .then(function (data) {
-                    if (data?.ok) {
+                    if (data?.ok && data.confirm) {
+                        // The store requires confirmation: say so instead of vanishing, or the
+                        // visitor never looks for the confirmation email.
+                        writeCookie(EMAIL_CAPTURE_DISMISSED_COOKIE, '1', 365);
+                        var done = document.createElement('div');
+                        done.setAttribute('role', 'status');
+                        done.textContent = currentScript.dataset.emailCaptureConfirmText ||
+                            'Check your inbox to confirm your subscription.';
+                        banner.replaceChild(done, form);
+                    } else if (data?.ok) {
                         dismissEmailCapture(banner);
                     } else {
                         message.textContent = 'Please enter a valid email address.';

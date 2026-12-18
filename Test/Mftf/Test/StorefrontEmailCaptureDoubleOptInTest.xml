@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tests xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="urn:magento:mftf:Test/etc/testSchema.xsd">
+    <test name="StorefrontEmailCaptureDoubleOptInTest">
+        <annotations>
+            <features value="Ordo Automation"/>
+            <stories value="Newsletter signup popup"/>
+            <title value="With Magento's 'Need to Confirm' newsletter option on, the signup popup asks the visitor to check their inbox, and the confirmation email goes out"/>
+            <description value="Controller/Track/EmailCapture.php and tracker.js driven for real: the popup shows on the storefront, a visitor types an address and clicks the button; because the store requires newsletter confirmation, the popup must stay and show the 'check your inbox' text instead of closing, and Magento's own confirmation email with its confirm link must reach that address. See ADR 0110."/>
+            <severity value="CRITICAL"/>
+            <group value="ordo_automation"/>
+            <group value="tracking"/>
+        </annotations>
+        <before>
+            <magentoCLI command="config:set ordo_tracking/tracking/enabled 1" stepKey="enableTracking"/>
+            <magentoCLI command="config:set ordo_tracking/tracking/email_capture_enabled 1" stepKey="enableEmailCapture"/>
+            <magentoCLI command="config:set ordo_tracking/tracking/email_capture_delay_seconds 1" stepKey="shortDelay"/>
+            <magentoCLI command="config:set newsletter/subscription/confirm 1" stepKey="requireConfirmation"/>
+            <magentoCLI command="cache:clean" arguments="config layout block_html full_page" stepKey="cleanCache"/>
+        </before>
+        <after>
+            <magentoCLI command="config:set ordo_tracking/tracking/email_capture_enabled 0" stepKey="disableEmailCapture"/>
+            <magentoCLI command="config:set ordo_tracking/tracking/enabled 0" stepKey="disableTracking"/>
+            <magentoCLI command="config:set newsletter/subscription/confirm 0" stepKey="dontRequireConfirmation"/>
+            <magentoCLI command="cache:clean" arguments="config layout block_html full_page" stepKey="cleanCacheAfter"/>
+        </after>
+
+        <amOnPage url="/" stepKey="goToHomePage"/>
+        <waitForPageLoad stepKey="waitForHomePage"/>
+        <waitForElementVisible selector="#ordo-email-capture-banner input[type='email']" time="15" stepKey="waitForPopup"/>
+        <fillField selector="#ordo-email-capture-banner input[type='email']" userInput="ordo-double-opt-in@example.com" stepKey="typeEmail"/>
+        <click selector="#ordo-email-capture-banner button[type='submit']" stepKey="clickSubscribe"/>
+
+        <!-- The popup stays and asks to confirm, instead of closing. -->
+        <waitForElementVisible selector="#ordo-email-capture-banner [role='status']" time="15" stepKey="waitForConfirmText"/>
+        <see selector="#ordo-email-capture-banner [role='status']" userInput="Check your inbox and click the link in our email to confirm your subscription." stepKey="seeConfirmText"/>
+        <dontSeeElement selector="#ordo-email-capture-banner form" stepKey="dontSeeForm"/>
+
+        <!-- Magento's own confirmation email, with its confirm link, went to that address. -->
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\MailHogHelper" method="seeTextInLatestEmail" stepKey="seeConfirmationEmail">
+            <argument name="expectedText">newsletter/subscriber/confirm</argument>
+            <argument name="toAddress">ordo-double-opt-in@example.com</argument>
+        </helper>
+    </test>
+</tests>
