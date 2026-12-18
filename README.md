@@ -111,6 +111,8 @@ access to that data.
   per customer currently matching a chosen segment, optionally delayed to a future date/time,
   dispatched at most once ever per customer regardless of how many scans it takes to cover a large
   segment.
+- Segment discounts — a "Customer is in Ordo segment" condition (is / is not) in Magento's own cart price
+  rules, so a discount can go to one segment without generating coupons.
 - Two-way conversations — an admin can reply directly to an inbound SMS/WhatsApp message from the
   Conversations grid, not just receive and tag it.
 - Predictive send-time optimization — opt-in per `send_email` action, defers to each customer's own
