@@ -1132,6 +1132,7 @@
 "Signs every ""Send Webhook"" outbound POST body with HMAC-SHA256, sent as the ""X-Ordo-Signature"" header in the form ""sha256=<hex digest>"" - the receiver verifies it the same way this module verifies inbound signatures.","すべての「Send Webhook」送信POSTボディをHMAC-SHA256で署名し、「sha256=<16進ダイジェスト>」の形式で「X-Ordo-Signature」ヘッダーとして送信します - 受信側は、本モジュールが受信署名を検証するのと同じ方法でこれを検証します。"
 "Signs every outbound push notification's authentication token - never sent to the browser.","すべての送信プッシュ通知の認証トークンに署名します。ブラウザーには送信されません。"
 "Skip carts abandoned more than N days ago","N日以上前に放棄されたカートをスキップ"
+"Skip items added to the wishlist more than N days ago","N日以上前にウィッシュリストに追加された商品をスキップ"
 "Skip orders that became due more than N days ago","対象になってからN日を超えた注文はスキップ"
 "Snapshot Taken","スナップショット取得日時"
 "Snapshots a Magento email template's content every time it's saved (Marketing > Email Templates), so a ""send_email"" campaign action's referenced template can be restored if an edit breaks it. Magento's own template editor has no version history of its own.","Magentoのメールテンプレートが保存されるたびにその内容をスナップショットします（Marketing > Email Templates）。これにより、「send_email」キャンペーンアクションが参照するテンプレートを、編集で壊れてしまった場合に復元できます。Magento自体のテンプレートエディタにはバージョン履歴の機能がありません。"

@@ -386,6 +386,7 @@
 "Shows a small product recommendation grid on the thank-you page after an order is placed, using the same ""customers who bought this also bought"" logic as a campaign email's recommended-products block. Needs a small one-time change in your theme to display it (ask your developer to call window.ordoRenderCrossSell - see the module's documentation). Requires tracking to be enabled above.","Shows a small product recommendation grid on the thank-you page after an order is placed, using the same ""customers who bought this also bought"" logic as a campaign email's recommended-products block. Needs a small one-time change in your theme to display it (ask your developer to call window.ordoRenderCrossSell - see the module's documentation). Requires tracking to be enabled above."
 "Signs every outbound push notification's authentication token - never sent to the browser.","Signs every outbound push notification's authentication token - never sent to the browser."
 "Skip carts abandoned more than N days ago","Skip carts abandoned more than N days ago"
+"Skip items added to the wishlist more than N days ago","Skip items added to the wishlist more than N days ago"
 "Skip orders that became due more than N days ago","Skip orders that became due more than N days ago"
 "Sort Order","Sort Order"
 "Source","Source"
