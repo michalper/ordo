@@ -40,7 +40,7 @@ class ReorderReminderTemplateVars
      */
     public function build(ReorderCycle $cycle, CustomerInterface $customer): array
     {
-        $sku = (string) $cycle->getSku();
+        $sku = $cycle->getSku();
         $store = $this->storeManager->getStore($this->customerStoreResolver->resolveStoreId($customer));
         $product = $this->findShowableProduct($sku, (int) $store->getId(), (int) $store->getWebsiteId());
 
@@ -48,8 +48,8 @@ class ReorderReminderTemplateVars
             'customer_name' => $customer->getFirstname(),
             // Kept for store-customized templates written against the old variables.
             'sku' => $sku,
-            'product_name' => $product !== null ? (string) $product->getName() : $sku,
-            'product_url' => $product !== null
+            'product_name' => $product instanceof Product ? (string) $product->getName() : $sku,
+            'product_url' => $product instanceof Product
                 ? (string) $product->getProductUrl()
                 : $this->searchUrl($store, $sku),
             'avg_interval_days' => $cycle->getAvgIntervalDays(),
