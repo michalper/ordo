@@ -175,6 +175,39 @@
         </resources>
     </route>
 
+    <!-- Segments and the message log, read-only (docs/adr/0108): segments are built in the admin,
+         message log rows are written by the senders. For an ERP/BI/CRM integration. -->
+    <route url="/V1/ordo/segments" method="GET">
+        <service class="Ordo\Automation\Api\SegmentRepositoryInterface" method="getList"/>
+        <resources>
+            <resource ref="Ordo_Automation::segments"/>
+        </resources>
+    </route>
+    <route url="/V1/ordo/segments/:segmentId" method="GET">
+        <service class="Ordo\Automation\Api\SegmentRepositoryInterface" method="getById"/>
+        <resources>
+            <resource ref="Ordo_Automation::segments"/>
+        </resources>
+    </route>
+    <route url="/V1/ordo/segments/:segmentId/customers" method="GET">
+        <service class="Ordo\Automation\Api\SegmentMembershipInterface" method="getCustomerIds"/>
+        <resources>
+            <resource ref="Ordo_Automation::segments"/>
+        </resources>
+    </route>
+    <route url="/V1/ordo/customers/:customerId/segments" method="GET">
+        <service class="Ordo\Automation\Api\SegmentMembershipInterface" method="getSegmentIds"/>
+        <resources>
+            <resource ref="Ordo_Automation::segments"/>
+        </resources>
+    </route>
+    <route url="/V1/ordo/message-log" method="GET">
+        <service class="Ordo\Automation\Api\MessageLogRepositoryInterface" method="getList"/>
+        <resources>
+            <resource ref="Ordo_Automation::message_log"/>
+        </resources>
+    </route>
+
     <!-- Customer tags — the segmentation primitive campaigns target ("send to everyone tagged
          'vip'"). Exposed so a headless storefront/CRM can manage tags without an admin session. -->
     <route url="/V1/ordo/customers/:customerId/tags" method="GET">

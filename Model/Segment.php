@@ -3,16 +3,15 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Model;
 
+use Ordo\Automation\Api\Data\SegmentInterface;
 use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
 
 /**
  * A saved, reusable set of AND-ed conditions — see etc/db_schema.xml's ordo_segment comment.
- * Admin-only (no WebAPI service contract): unlike Campaign/Offer/etc, nothing here needs to be
- * read or written by a storefront/customer, so there's no Api\Data\SegmentInterface to keep in
- * sync — just a named, toggleable top-level entity like Campaign/FreeGiftOffer, the admin-only
- * entities that came before REST CRUD was added to this module.
+ * Built and edited in the admin only. The REST API reads it through Api\SegmentRepositoryInterface
+ * but can't change it - see docs/adr/0108.
  */
-class Segment extends AbstractNamedToggleableEntityModel
+class Segment extends AbstractNamedToggleableEntityModel implements SegmentInterface
 {
     protected function _construct(): void
     {

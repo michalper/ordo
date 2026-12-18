@@ -175,6 +175,53 @@ GET /rest/V1/ordo/reorder-cycles/1
 A headless storefront can use this to show "you're due to reorder SKU X" without needing the
 admin diagnostic grid at all.
 
+## Segments
+
+Read-only (docs/adr/0108) — segments and their conditions are built in the admin. Membership is
+computed live from the segment's conditions, the same way a campaign's `in_segment` condition
+sees it, and a disabled segment has no members. ACL resource: `Ordo_Automation::segments`.
+
+| Method | Path                                        | Service method                                |
+|--------|---------------------------------------------|-----------------------------------------------|
+| GET    | `/V1/ordo/segments?searchCriteria[...]`     | `SegmentRepositoryInterface::getList`         |
+| GET    | `/V1/ordo/segments/:segmentId`              | `SegmentRepositoryInterface::getById`         |
+| GET    | `/V1/ordo/segments/:segmentId/customers`    | `SegmentMembershipInterface::getCustomerIds`  |
+| GET    | `/V1/ordo/customers/:customerId/segments`   | `SegmentMembershipInterface::getSegmentIds`   |
+
+```http
+GET /rest/V1/ordo/segments/41
+→ 200 {"entity_id":41,"name":"General group","enabled":true,
+       "created_at":"2026-12-18 13:23:08","updated_at":"2026-12-18 13:23:08"}
+
+GET /rest/V1/ordo/segments/41/customers
+→ 200 [4,13,20,21,45]
+
+GET /rest/V1/ordo/customers/171/segments
+→ 200 [41]
+```
+
+`/customers` on a large segment returns every member in one response, the same as
+`/tags/:tag/customers`.
+
+## Message log
+
+Read-only (docs/adr/0108) — one row per outbound message (email, SMS, WhatsApp, push), written
+by the senders. Filter by `customer_id`, `campaign_id`, `channel`, `status` or `sent_at`.
+ACL resource: `Ordo_Automation::message_log`.
+
+| Method | Path                                       | Service method                          |
+|--------|--------------------------------------------|-----------------------------------------|
+| GET    | `/V1/ordo/message-log?searchCriteria[...]` | `MessageLogRepositoryInterface::getList` |
+
+```http
+GET /rest/V1/ordo/message-log?searchCriteria[filterGroups][0][filters][0][field]=customer_id
+    &searchCriteria[filterGroups][0][filters][0][value]=171&searchCriteria[pageSize]=1
+→ 200 {"items":[{"entity_id":14,"channel":"email","customer_id":171,
+       "to_address":"customer@example.com","status":"failed",
+       "sent_at":"2026-12-15 20:16:07","updated_at":"2026-12-15 20:16:07"}],
+       "search_criteria":{...},"total_count":9}
+```
+
 ## Customer tags
 
 The segmentation primitive campaigns target ("send to everyone tagged `vip`"). ACL resource:
