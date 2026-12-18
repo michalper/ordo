@@ -20,7 +20,9 @@
         </before>
         <after>
             <magentoCLI command="config:set ordo_tracking/tracking/email_capture_enabled 0" stepKey="disableEmailCapture"/>
-            <magentoCLI command="config:set ordo_tracking/tracking/enabled 0" stepKey="disableTracking"/>
+            <!-- Back to 1, not 0: every other test in the tracking group expects the tracker on the
+                 page (same as StorefrontTrackingDisabledConfigTest's own after hook). -->
+            <magentoCLI command="config:set ordo_tracking/tracking/enabled 1" stepKey="keepTrackingOn"/>
             <magentoCLI command="config:set newsletter/subscription/confirm 0" stepKey="dontRequireConfirmation"/>
             <magentoCLI command="cache:clean" arguments="config layout block_html full_page" stepKey="cleanCacheAfter"/>
         </after>
