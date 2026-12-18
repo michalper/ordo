@@ -148,6 +148,52 @@ class CampaignImporterTest extends TestCase
         self::assertSame(9, $campaign->getEntityId());
     }
 
+    public function testImportKeepsTheHoldoutAndExitConditions(): void
+    {
+        $campaign = $this->importer->import([
+            'export_type' => 'ordo_campaign',
+            'name' => 'Welcome Series',
+            'holdout_percent' => 20,
+            'exit_conditions' => [
+                ['type' => 'has_tag', 'params' => ['tag' => 'vip']],
+                ['params' => ['missing' => 'type']],
+            ],
+        ]);
+
+        self::assertSame(20, $campaign->getHoldoutPercent());
+        self::assertSame('[{"type":"has_tag","params":{"tag":"vip"}}]', $campaign->getExitConditions());
+    }
+
+    /**
+     * A file exported before these two fields existed still imports, with neither set.
+     */
+    public function testImportOfAnOlderExportHasNoHoldoutOrExitConditions(): void
+    {
+        $campaign = $this->importer->import([
+            'export_type' => 'ordo_campaign',
+            'name' => 'Welcome Series',
+        ]);
+
+        self::assertSame(0, $campaign->getHoldoutPercent());
+        self::assertNull($campaign->getExitConditions());
+    }
+
+    /**
+     * A tampered file can't set a nonsense holdout or smuggle in a non-list exit condition value.
+     */
+    public function testImportIgnoresMalformedHoldoutAndExitConditionValues(): void
+    {
+        $campaign = $this->importer->import([
+            'export_type' => 'ordo_campaign',
+            'name' => 'Welcome Series',
+            'holdout_percent' => 'lots',
+            'exit_conditions' => '[{"type":"has_tag","params":{}}]',
+        ]);
+
+        self::assertSame(0, $campaign->getHoldoutPercent());
+        self::assertNull($campaign->getExitConditions());
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testImportSavesAValidTrigger(): void
     {
