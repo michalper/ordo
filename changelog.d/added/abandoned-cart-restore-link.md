@@ -1,0 +1,1 @@
+- The abandoned cart email's "Return to cart" button now brings the cart back even when the email is opened in another browser or on another device. Guests get their cart restored directly; customers with an account are asked to sign in first.
