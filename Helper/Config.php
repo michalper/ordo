@@ -48,6 +48,7 @@ class Config
 
     private const string XML_PATH_REVIEW_REQUEST_ENABLED = 'ordo_automation/review_request/enabled';
     private const string XML_PATH_REVIEW_REQUEST_DELAY_DAYS = 'ordo_automation/review_request/delay_days';
+    private const string XML_PATH_REVIEW_REQUEST_MAX_AGE_DAYS = 'ordo_automation/review_request/max_age_days';
     private const string XML_PATH_REFERRAL_ENABLED = 'ordo_automation/referral/enabled';
     private const string XML_PATH_LOYALTY_POINTS_ENABLED = 'ordo_automation/loyalty_points/enabled';
     private const string XML_PATH_LOYALTY_POINTS_PER_DOLLAR = 'ordo_automation/loyalty_points/points_per_dollar';
@@ -513,6 +514,16 @@ class Config
     public function getReviewRequestDelayDays(?int $storeId = null): int
     {
         return $this->intConfig(self::XML_PATH_REVIEW_REQUEST_DELAY_DAYS, 14, $storeId);
+    }
+
+    /**
+     * How long after an order became due it still gets a review request - so enabling the feature
+     * on a store with years of order history doesn't contact every customer who ever ordered.
+     * 0 = no limit.
+     */
+    public function getReviewRequestMaxAgeDays(?int $storeId = null): int
+    {
+        return max(0, $this->intConfig(self::XML_PATH_REVIEW_REQUEST_MAX_AGE_DAYS, 30, $storeId));
     }
 
     public function isReferralEnabled(?int $storeId = null): bool
