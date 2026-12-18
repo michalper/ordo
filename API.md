@@ -449,6 +449,8 @@ always an explicit argument (tracker.js's own `ordo_visitor_id` cookie value), s
 | `unregisterOrdoPriceWatch(productId, watchType, visitorId)` | Mutation | no REST equivalent — first customer-facing transport for `PriceWatchSubscriptionManager::unregister()` |
 | `registerOrdoPushSubscription(endpoint, p256dh, auth, visitorId)` | Mutation | `POST /ordo/track/register-push-subscription` |
 | `unregisterOrdoPushSubscription(endpoint, visitorId)` | Mutation | `POST /ordo/track/unregister-push-subscription` |
+| `ordoReferralCode` | Query | `GET /ordo/referral/myCode` — the customer's referral code and share link; `ok: false, reason: "referral_disabled"` when the program is off. Requires a logged-in customer |
+| `ordoGoogleWalletPass` | Query | `GET /V1/ordo/loyalty-wallet-pass/google` — the "Save to Google Wallet" link; `ok: false` with the reason when off or not configured. Requires a logged-in customer |
 
 ```bash
 curl -s -X POST "$BASE/graphql" -H 'Content-Type: application/json' -d '{
@@ -468,6 +470,13 @@ curl -s -X POST "$BASE/graphql" -H 'Content-Type: application/json' -H "Authoriz
 curl -s -X POST "$BASE/graphql" -H 'Content-Type: application/json' -H "Authorization: Bearer $CUSTOMER_TOKEN" -d '{
   "query": "mutation { extendOrdoOffer(offerId: 123) { ok reason offer { expires_at } } }"
 }'
+
+curl -s -X POST "$BASE/graphql" -H 'Content-Type: application/json' -H "Authorization: Bearer $CUSTOMER_TOKEN" -d '{
+  "query": "{ ordoReferralCode { ok reason code shareUrl } ordoGoogleWalletPass { ok reason saveUrl } }"
+}'
+# → {"data":{"ordoReferralCode":{"ok":true,"reason":null,"code":"MIZ28FDP",
+#    "shareUrl":"https://shop.example/ordo/referral/track/?ref=MIZ28FDP"},
+#    "ordoGoogleWalletPass":{"ok":false,"reason":"Loyalty wallet pass is not enabled.","saveUrl":null}}}
 
 curl -s -X POST "$BASE/graphql" -H 'Content-Type: application/json' -d '{
   "query": "mutation($v: String!) { registerOrdoPriceWatch(productId: 123, watchType: \"price_drop\", visitorId: $v) { ok reason } }",

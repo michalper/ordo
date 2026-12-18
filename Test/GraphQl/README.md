@@ -26,6 +26,10 @@ browser-observable for Selenium to assert on.
   a specific `ok` value — passes whether or not the target instance has the toggle on. The
   unregister mutations have no such gate and assert the real `ok: true` outcome directly.
 
+- `ReferralAndWalletPassApiTest.php` — `ordoReferralCode` and `ordoGoogleWalletPass`: either a
+  working result or a well-formed "switched off" reason, a stable referral code across requests,
+  and a guest refused.
+
 ## Running these tests
 
 Plain PHPUnit classes, configured via the same environment variables `Test/Api/` already uses

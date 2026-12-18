@@ -1,0 +1,1 @@
+- GraphQL: a headless storefront can now get the customer's referral code and share link (`ordoReferralCode`) and their "Save to Google Wallet" loyalty card link (`ordoGoogleWalletPass`), the last two loyalty features that were only reachable through REST or the classic storefront.
