@@ -93,6 +93,8 @@ access to that data.
   Measurement Protocol or Meta's Conversions API from the server, bypassing ad blockers.
 - Automated anomaly alerts — a daily cron flags a campaign's revenue drop or conversion-rate outlier against its
   own trailing baseline.
+- Weekly owner summary — a Monday email with the week's sends, orders and revenue after a message, the best and
+  the weakest campaign, and open alerts (opt-in).
 - Split-test winner selection — decided by click-through rate (default), conversion rate, or revenue.
 
 **Shared foundation**

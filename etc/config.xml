@@ -7,6 +7,10 @@
                      stopped is exactly the one whose owner doesn't know yet. -->
                 <admin_warning>1</admin_warning>
             </health>
+            <owner_summary>
+                <!-- Off by default: it emails someone, so the owner opts in. -->
+                <enabled>0</enabled>
+            </owner_summary>
         </ordo_automation>
         <ordo_channels>
             <email>

@@ -477,6 +477,42 @@ class ConfigTest extends TestCase
         self::assertTrue($this->config->isHealthAdminWarningEnabled());
     }
 
+    public function testOwnerSummaryReadsTheDefaultScopeSwitch(): void
+    {
+        $this->scopeConfig->method('isSetFlag')->willReturnMap([
+            ['ordo_automation/owner_summary/enabled', 'default', null, true],
+        ]);
+
+        self::assertTrue($this->config->isOwnerSummaryEnabled());
+    }
+
+    public function testOwnerSummaryRecipientIsTheConfiguredAddressTrimmed(): void
+    {
+        $this->scopeConfig->method('getValue')->willReturnMap([
+            ['ordo_automation/owner_summary/recipient', 'default', null, ' owner@example.test '],
+            ['trans_email/ident_general/email', 'default', null, 'general@example.test'],
+        ]);
+
+        self::assertSame('owner@example.test', $this->config->getOwnerSummaryRecipient());
+    }
+
+    public function testOwnerSummaryRecipientFallsBackToTheGeneralContact(): void
+    {
+        $this->scopeConfig->method('getValue')->willReturnMap([
+            ['ordo_automation/owner_summary/recipient', 'default', null, '  '],
+            ['trans_email/ident_general/email', 'default', null, 'general@example.test'],
+        ]);
+
+        self::assertSame('general@example.test', $this->config->getOwnerSummaryRecipient());
+    }
+
+    public function testOwnerSummaryRecipientIsEmptyWhenNeitherIsSet(): void
+    {
+        $this->scopeConfig->method('getValue')->willReturn(null);
+
+        self::assertSame('', $this->config->getOwnerSummaryRecipient());
+    }
+
     public function testAbandonedCartMaxAgeDaysReadsTheStoreValueAndTreatsANegativeOneAsNoLimit(): void
     {
         $this->scopeConfig->method('getValue')->willReturnMap([

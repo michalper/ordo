@@ -1,0 +1,52 @@
+<!--@subject {{trans "Your week with Ordo: %period" period=$period}} @-->
+<!--@vars {
+"var period":"Period",
+"var sent":"Messages sent",
+"var converted":"Orders after a message",
+"var conversion_rate":"Conversion rate",
+"var revenue":"Revenue after a message",
+"var best_name":"Best campaign",
+"var weakest_name":"Weakest campaign"
+} @-->
+{{template config_path="design/email/header_template"}}
+
+<table role="presentation">
+    <tr class="email-intro">
+        <td>
+            <p class="greeting">{{trans "Hi,"}}</p>
+            <p>{{trans "Here is what Ordo did for your store in the last 7 days (%period)." period=$period}}</p>
+
+            {{if has_sent}}
+            <ul>
+                <li>{{trans "Messages sent: %sent" sent=$sent}}</li>
+                <li>{{trans "Orders placed after a message: %converted (%rate%)" converted=$converted rate=$conversion_rate}}</li>
+                <li>{{trans "Revenue from those orders: %revenue" revenue=$revenue}}</li>
+            </ul>
+            {{else}}
+            <p><strong>{{trans "No campaign messages were sent this week."}}</strong>
+                {{trans "If that is unexpected, check that your campaigns are active and that Magento's cron is running."}}</p>
+            {{/if}}
+
+            {{if has_best}}
+            <p><strong>{{trans "Best campaign:"}}</strong> {{var best_name}} —
+                {{trans "%sent sent, %converted orders, %revenue" sent=$best_sent converted=$best_converted revenue=$best_revenue}}</p>
+            {{/if}}
+
+            {{if has_weakest}}
+            <p><strong>{{trans "Weakest campaign:"}}</strong> {{var weakest_name}} —
+                {{trans "%sent sent, %rate% led to an order. Worth a look at its message or timing." sent=$weakest_sent rate=$weakest_rate}}</p>
+            {{/if}}
+
+            {{if has_alerts}}
+            <p><strong>{{trans "Needs your attention:"}}</strong></p>
+            <ul>
+                {{for alert in alerts}}
+                <li>{{var alert.text}}</li>
+                {{/for}}
+            </ul>
+            {{/if}}
+        </td>
+    </tr>
+</table>
+
+{{template config_path="design/email/footer_template"}}
