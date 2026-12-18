@@ -72,12 +72,16 @@ class CampaignImporter
         $campaign->setEnabled(!empty($payload['enabled']));
         $conditionLogic = ($payload['condition_logic'] ?? 'all') === 'any' ? 'any' : 'all';
         $campaign->setConditionLogic($conditionLogic);
-        $holdoutPercent = $payload['holdout_percent'] ?? 0;
-        $campaign->setHoldoutPercent(is_numeric($holdoutPercent) ? (int) $holdoutPercent : 0);
-        $exitConditions = $payload['exit_conditions'] ?? [];
-        $campaign->setExitConditions(
-            ExitConditionSpecs::sanitizeForSave(is_array($exitConditions) ? (string) json_encode($exitConditions) : '')
-        );
+        $holdoutPercent = $payload['holdout_percent'] ?? null;
+        if (is_numeric($holdoutPercent)) {
+            $campaign->setHoldoutPercent((int) $holdoutPercent);
+        }
+        $exitConditions = $payload['exit_conditions'] ?? null;
+        if (is_array($exitConditions)) {
+            $campaign->setExitConditions(
+                ExitConditionSpecs::sanitizeForSave(json_encode($exitConditions, JSON_THROW_ON_ERROR))
+            );
+        }
 
         $this->campaignResource->save($campaign);
 

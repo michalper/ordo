@@ -165,6 +165,20 @@ class CampaignImporterTest extends TestCase
     }
 
     /**
+     * A hand-edited file may hold the number as text.
+     */
+    public function testImportAcceptsAHoldoutWrittenAsText(): void
+    {
+        $campaign = $this->importer->import([
+            'export_type' => 'ordo_campaign',
+            'name' => 'Welcome Series',
+            'holdout_percent' => '20',
+        ]);
+
+        self::assertSame(20, $campaign->getHoldoutPercent());
+    }
+
+    /**
      * A file exported before these two fields existed still imports, with neither set.
      */
     public function testImportOfAnOlderExportHasNoHoldoutOrExitConditions(): void
