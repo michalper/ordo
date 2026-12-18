@@ -32,10 +32,14 @@ class SendBrowseAbandonmentRemindersTest extends TestCase
         return $select;
     }
 
-    private function makeConnection(array $rows, int $concurrentClaimCount = 0): AdapterInterface
+    private function makeConnection(
+        array $rows,
+        int $concurrentClaimCount = 0,
+        ?Select $select = null
+    ): AdapterInterface
     {
         $connection = $this->createMock(AdapterInterface::class);
-        $connection->method('select')->willReturn($this->makeSelect());
+        $connection->method('select')->willReturn($select ?? $this->makeSelect());
         $connection->method('quoteIdentifier')->willReturnCallback(fn (string $s) => "`{$s}`");
         $connection->method('quoteInto')->willReturnCallback(
             fn (string $text, $value) => str_replace('?', "'{$value}'", $text)
@@ -172,6 +176,59 @@ class SendBrowseAbandonmentRemindersTest extends TestCase
         $logger->expects(self::once())->method('info')->with(self::stringContains('0 browse abandonment triggers'));
 
         $this->makeCron($config, $resourceConnection, $dispatcher, $logger)->execute();
+    }
+
+    /**
+     * A customer with several due items in one run gets one trigger, for the newest item (rows
+     * come newest first); the other items are logged as handled without a trigger of their own.
+     * A failed dispatch doesn't count - the customer's next item is still tried.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteDispatchesOneTriggerPerCustomerAndLogsTheRestAsHandled(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isBrowseAbandonmentEnabled')->willReturn(true);
+        $config->method('getBrowseAbandonmentDelayMinutes')->willReturn(60);
+        $config->method('getBrowseAbandonmentMaxReminders')->willReturn(1);
+
+        $select = $this->createMock(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('joinInner')->willReturnSelf();
+        $select->method('joinLeft')->willReturnSelf();
+        $select->method('where')->willReturnSelf();
+        $select->method('group')->willReturnSelf();
+        $select->method('having')->willReturnSelf();
+        $select->expects(self::once())->method('order')->with('last_event_at DESC')->willReturnSelf();
+
+        $connection = $this->makeConnection([
+            ['customer_id' => 5, 'event_key' => 'SKU-NEWEST', 'reminders_sent' => 0, 'last_event_at' => '2026-12-18 10:00:00'],
+            ['customer_id' => 7, 'event_key' => 'SKU-FAILS', 'reminders_sent' => 0, 'last_event_at' => '2026-12-18 09:30:00'],
+            ['customer_id' => 5, 'event_key' => 'SKU-OLDER', 'reminders_sent' => 0, 'last_event_at' => '2026-12-18 09:00:00'],
+            ['customer_id' => 7, 'event_key' => 'SKU-NEXT', 'reminders_sent' => 0, 'last_event_at' => '2026-12-18 08:00:00'],
+        ], select: $select);
+        $connection->expects(self::exactly(4))->method('insert');
+
+        $resourceConnection = $this->makeResourceConnection($connection);
+
+        $dispatched = [];
+        $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('dispatch')->willReturnCallback(
+            function (string $trigger, array $context) use (&$dispatched): void {
+                self::assertSame('browse_abandoned', $trigger);
+                if ($context['product_sku'] === 'SKU-FAILS') {
+                    throw new \RuntimeException('dispatch failed');
+                }
+                $dispatched[] = $context['customer_id'] . ':' . $context['product_sku'];
+            }
+        );
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')
+            ->with(self::stringContains('dispatched 2 browse abandonment triggers (1 more items covered'));
+
+        $this->makeCron($config, $resourceConnection, $dispatcher, $logger)->execute();
+
+        self::assertSame(['5:SKU-NEWEST', '7:SKU-NEXT'], $dispatched);
     }
 
     private function makeCron(

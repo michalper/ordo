@@ -41,7 +41,8 @@ use Ordo\Automation\Model\Cron\ReminderLogStore;
  * @phpstan-type WishlistAbandonedRow array{
  *     customer_id: int|string,
  *     event_key: string,
- *     reminders_sent: int|string
+ *     reminders_sent: int|string,
+ *     last_event_at: string
  * }
  */
 class SendWishlistAbandonmentReminders extends AbstractCappedTriggerDispatchCron
@@ -107,7 +108,7 @@ class SendWishlistAbandonmentReminders extends AbstractCappedTriggerDispatchCron
         );
 
         $select = $connection->select()
-            ->from(['wi' => $wishlistItemTable], [])
+            ->from(['wi' => $wishlistItemTable], ['last_event_at' => new \Zend_Db_Expr('MAX(wi.added_at)')])
             ->joinInner(['w' => $wishlistTable], 'w.wishlist_id = wi.wishlist_id', ['customer_id' => 'w.customer_id'])
             ->joinInner(['cpe' => $productTable], 'cpe.entity_id = wi.product_id', ['event_key' => 'cpe.sku'])
             ->joinLeft(
@@ -122,7 +123,8 @@ class SendWishlistAbandonmentReminders extends AbstractCappedTriggerDispatchCron
             // A follow-up reminder waits the same delay after the previous one - the cutoff above
             // is measured from the cart/event itself, which a sent reminder never moves, so without
             // this every extra reminder went out at the very next cron tick.
-            ->having('MAX(l.sent_at) IS NULL OR MAX(l.sent_at) <= ?', $cutoff);
+            ->having('MAX(l.sent_at) IS NULL OR MAX(l.sent_at) <= ?', $cutoff)
+            ->order('last_event_at DESC');
 
         /** @var array<int, WishlistAbandonedRow> $rows */
         $rows = $connection->fetchAll($select);
