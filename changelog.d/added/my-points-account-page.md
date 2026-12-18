@@ -1,1 +1,0 @@
-- A new "My Points" page in the customer account shows the loyalty points balance and history, lets the customer exchange points for a coupon with one click, and shows their referral link. It appears in the account menu only while loyalty points are switched on.

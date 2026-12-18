@@ -1,1 +1,0 @@
-- An admin or integration access key no longer works as a customer login for Ordo's customer features over REST and GraphQL (loyalty points, communication preferences, offers and similar). Before, such a key was treated as the customer with the same number.

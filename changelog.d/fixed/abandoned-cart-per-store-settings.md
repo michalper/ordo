@@ -1,1 +1,0 @@
-- Abandoned cart reminders now follow each store view's own settings. Before, the default store view's settings applied to every store, so turning reminders off there turned them off everywhere.

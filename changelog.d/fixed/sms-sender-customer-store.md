@@ -1,1 +1,0 @@
-- SMS, RCS and WhatsApp campaign messages now go out with the sender number and account set for the customer's own store view. Before, the default store view's settings were always used.

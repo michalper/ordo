@@ -1,1 +1,0 @@
-- A cart price rule with "Customer is not in Ordo segment" no longer gives the discount to everyone when that segment is disabled; a disabled segment now matches nobody in cart rules too, the same as in campaigns.

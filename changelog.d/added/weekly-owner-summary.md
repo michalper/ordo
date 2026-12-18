@@ -1,1 +1,0 @@
-- A weekly summary email for the store owner: every Monday, the messages Ordo sent in the last 7 days, the orders and revenue that followed, the best and the weakest campaign, and anything that needs attention. Off by default; switch it on under Engagement & Retention → Weekly Summary Email.

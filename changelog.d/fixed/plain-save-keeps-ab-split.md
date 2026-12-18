@@ -1,1 +1,0 @@
-- Clicking Save Campaign on a campaign with an A/B split no longer replaces the split with a single action.

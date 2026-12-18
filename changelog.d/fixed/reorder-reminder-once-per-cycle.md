@@ -1,1 +1,0 @@
-- A reorder reminder is now sent once per expected reorder date. A customer who stopped buying no longer gets the same reminder every day.

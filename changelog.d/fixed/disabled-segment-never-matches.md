@@ -1,1 +1,0 @@
-- A disabled segment no longer matches anyone when a campaign or another segment uses it as a condition. Both "in segment" and "not in segment" now leave it out, so switching a segment off never makes a campaign suddenly reach every customer.

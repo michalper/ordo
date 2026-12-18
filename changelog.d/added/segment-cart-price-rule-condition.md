@@ -1,1 +1,0 @@
-- Cart price rules can now target an Ordo segment: a new "Customer is in Ordo segment" condition (is / is not) in the rule's conditions, so a discount can go to VIPs, lapsed customers or any other segment without generating coupons.
