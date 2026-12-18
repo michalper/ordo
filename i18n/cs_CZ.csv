@@ -1133,6 +1133,7 @@
 "Signs every ""Send Webhook"" outbound POST body with HMAC-SHA256, sent as the ""X-Ordo-Signature"" header in the form ""sha256=<hex digest>"" - the receiver verifies it the same way this module verifies inbound signatures.","Podepisuje tělo každého odchozího POST požadavku „Odeslat webhook“ pomocí HMAC-SHA256, odesílaného v hlavičce „X-Ordo-Signature“ ve tvaru „sha256=<hex digest>“ - příjemce jej ověřuje stejným způsobem, jakým tento modul ověřuje příchozí podpisy."
 "Signs every outbound push notification's authentication token - never sent to the browser.","Podepisuje ověřovací token každého odchozího oznámení push – nikdy se neodesílá do prohlížeče."
 "Skip carts abandoned more than N days ago","Přeskočit košíky opuštěné před více než N dny"
+"Skip items added to the wishlist more than N days ago","Přeskočit položky přidané do seznamu přání před více než N dny"
 "Skip orders that became due more than N days ago","Přeskočit objednávky, jejichž termín uplynul před více než N dny"
 "Snapshot Taken","Snímek pořízen"
 "Snapshots a Magento email template's content every time it's saved (Marketing > Email Templates), so a ""send_email"" campaign action's referenced template can be restored if an edit breaks it. Magento's own template editor has no version history of its own.","Při každém uložení vytvoří snímek obsahu šablony e-mailu Magenta (Marketing > Šablony e-mailů), aby bylo možné šablonu použitou akcí kampaně „send_email“ obnovit, pokud ji úprava poškodí. Vlastní editor šablon Magenta nemá žádnou historii verzí."

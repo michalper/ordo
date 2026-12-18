@@ -1133,6 +1133,7 @@
 "Signs every ""Send Webhook"" outbound POST body with HMAC-SHA256, sent as the ""X-Ordo-Signature"" header in the form ""sha256=<hex digest>"" - the receiver verifies it the same way this module verifies inbound signatures.","""sha256=<hex 다이제스트>"" 형식의 ""X-Ordo-Signature"" 헤더로 전송된 HMAC-SHA256을 사용하여 모든 ""Webhook 보내기"" 아웃바운드 POST 본문에 서명합니다. 수신자는 이 모듈이 인바운드 서명을 확인하는 것과 동일한 방식으로 이를 확인합니다."
 "Signs every outbound push notification's authentication token - never sent to the browser.","모든 아웃바운드 푸시 알림의 인증 토큰에 서명하며 브라우저로 전송되지 않습니다."
 "Skip carts abandoned more than N days ago","N일 이상 전에 이탈한 장바구니 건너뛰기"
+"Skip items added to the wishlist more than N days ago","N일 이상 전에 위시리스트에 추가된 상품 건너뛰기"
 "Skip orders that became due more than N days ago","대상이 된 지 N일이 넘은 주문은 건너뛰기"
 "Snapshot Taken","찍은 스냅샷"
 "Snapshots a Magento email template's content every time it's saved (Marketing > Email Templates), so a ""send_email"" campaign action's referenced template can be restored if an edit breaks it. Magento's own template editor has no version history of its own.","Magento 이메일 템플릿이 저장될 때마다(마케팅 > 이메일 템플릿) 콘텐츠의 스냅샷을 찍으므로 편집으로 인해 ""send_email"" 캠페인 작업의 참조 템플릿이 손상되면 복원할 수 있습니다. Magento의 자체 템플릿 편집기에는 자체 버전 기록이 없습니다."

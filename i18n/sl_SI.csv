@@ -1133,6 +1133,7 @@
 "Signs every ""Send Webhook"" outbound POST body with HMAC-SHA256, sent as the ""X-Ordo-Signature"" header in the form ""sha256=<hex digest>"" - the receiver verifies it the same way this module verifies inbound signatures.","Podpiše vsako izhodno telo POST »Send Webhook« s HMAC-SHA256, poslano kot glavo »X-Ordo-Signature« v obliki »sha256=<hex digest>« – prejemnik to preveri na enak način, kot ta modul preverja vhodne podpise."
 "Signs every outbound push notification's authentication token - never sent to the browser.","Podpiše žeton za preverjanje pristnosti vsakega odhodnega potisnega obvestila – nikoli ni poslano v brskalnik."
 "Skip carts abandoned more than N days ago","Preskoči košarice, opuščene pred več kot N dnevi"
+"Skip items added to the wishlist more than N days ago","Preskoči izdelke, dodane na seznam želja pred več kot N dnevi"
 "Skip orders that became due more than N days ago","Preskoči naročila, ki so zapadla pred več kot N dnevi"
 "Snapshot Taken","Posnetek narejen"
 "Snapshots a Magento email template's content every time it's saved (Marketing > Email Templates), so a ""send_email"" campaign action's referenced template can be restored if an edit breaks it. Magento's own template editor has no version history of its own.","Vsebino e-poštne predloge Magento posname vsakič, ko je shranjena (Trženje > E-poštne predloge), tako da je mogoče obnoviti referenčno predlogo dejanja akcije »send_email«, če jo urejanje pokvari. Magentov lastni urejevalnik predlog nima lastne zgodovine različic."

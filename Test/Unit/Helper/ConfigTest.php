@@ -479,6 +479,13 @@ class ConfigTest extends TestCase
         self::assertSame(0, $this->config->getAbandonedCartMaxAgeDays(3));
     }
 
+    public function testWishlistAbandonmentMaxAgeDaysTreatsANegativeValueAsNoLimit(): void
+    {
+        $this->scopeConfig->method('getValue')->willReturn('-5');
+
+        self::assertSame(0, $this->config->getWishlistAbandonmentMaxAgeDays());
+    }
+
     public function testIntGettersUseDefaultWhenUnset(): void
     {
         $this->scopeConfig->method('getValue')->willReturn(null);
@@ -500,6 +507,7 @@ class ConfigTest extends TestCase
         self::assertSame(30, $this->config->getReviewRequestMaxAgeDays());
         self::assertSame(7, $this->config->getWishlistAbandonmentDelayDays());
         self::assertSame(1, $this->config->getWishlistAbandonmentMaxReminders());
+        self::assertSame(30, $this->config->getWishlistAbandonmentMaxAgeDays());
         self::assertSame(7, $this->config->getCreditLimitAlertCooldownDays());
         self::assertSame(90, $this->config->getWinBackInactiveDays());
         self::assertSame(3, $this->config->getClvProjectionYears());

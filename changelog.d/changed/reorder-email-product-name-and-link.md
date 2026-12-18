@@ -1,0 +1,1 @@
+- The reorder reminder email now names the product and links straight to its page in the customer's store view, instead of showing the SKU and linking to a store search. The "send now" button in the admin also no longer sends a broken link.

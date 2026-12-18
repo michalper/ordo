@@ -1133,6 +1133,7 @@
 "Signs every ""Send Webhook"" outbound POST body with HMAC-SHA256, sent as the ""X-Ordo-Signature"" header in the form ""sha256=<hex digest>"" - the receiver verifies it the same way this module verifies inbound signatures.","Her ""Web Kancası Gönder"" giden POST gövdesini, ""sha256=<hex özeti>"" biçiminde ""X-Ordo-Signature"" başlığı olarak gönderilen HMAC-SHA256 ile imzalar - alıcı bunu, bu modülün gelen imzaları doğruladığı şekilde doğrular."
 "Signs every outbound push notification's authentication token - never sent to the browser.","Her giden anında bildirimin kimlik doğrulama belirtecini imzalar; asla tarayıcıya gönderilmez."
 "Skip carts abandoned more than N days ago","N günden daha önce terk edilen sepetleri atla"
+"Skip items added to the wishlist more than N days ago","N günden daha önce istek listesine eklenen ürünleri atla"
 "Skip orders that became due more than N days ago","Vadesi N günden daha önce gelen siparişleri atla"
 "Snapshot Taken","Anlık Görüntü Alındı"
 "Snapshots a Magento email template's content every time it's saved (Marketing > Email Templates), so a ""send_email"" campaign action's referenced template can be restored if an edit breaks it. Magento's own template editor has no version history of its own.","Her kaydedildiğinde Magento e-posta şablonunun içeriğinin anlık görüntüsünü alır (Pazarlama > E-posta Şablonları), böylece bir ""e-posta gönder"" kampanya eyleminin referans alınan şablonu, bir düzenleme onu bozarsa geri yüklenebilir. Magento'nun kendi şablon düzenleyicisinin kendine ait bir sürüm geçmişi yoktur."

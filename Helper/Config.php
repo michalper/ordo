@@ -46,6 +46,8 @@ class Config
         = 'ordo_automation/wishlist_abandonment/delay_days';
     private const string XML_PATH_WISHLIST_ABANDONMENT_MAX_REMINDERS
         = 'ordo_automation/wishlist_abandonment/max_reminders';
+    private const string XML_PATH_WISHLIST_ABANDONMENT_MAX_AGE_DAYS
+        = 'ordo_automation/wishlist_abandonment/max_age_days';
 
     private const string XML_PATH_REVIEW_REQUEST_ENABLED = 'ordo_automation/review_request/enabled';
     private const string XML_PATH_REVIEW_REQUEST_DELAY_DAYS = 'ordo_automation/review_request/delay_days';
@@ -512,6 +514,16 @@ class Config
     public function getWishlistAbandonmentMaxReminders(?int $storeId = null): int
     {
         return $this->intConfig(self::XML_PATH_WISHLIST_ABANDONMENT_MAX_REMINDERS, 1, $storeId);
+    }
+
+    /**
+     * Wishlist items added longer ago than this (on top of the delay) dispatch no trigger, so
+     * turning the feature on doesn't contact customers about items they saved months ago.
+     * 0 = no limit.
+     */
+    public function getWishlistAbandonmentMaxAgeDays(?int $storeId = null): int
+    {
+        return max(0, $this->intConfig(self::XML_PATH_WISHLIST_ABANDONMENT_MAX_AGE_DAYS, 30, $storeId));
     }
 
     public function isReviewRequestEnabled(?int $storeId = null): bool

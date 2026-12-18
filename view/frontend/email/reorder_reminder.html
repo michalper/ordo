@@ -1,4 +1,4 @@
-<!--@subject Time to reorder {{var sku}}? @-->
+<!--@subject Time to reorder {{var product_name}}? @-->
 {{template config_path="design/email/header_template"}}
 
 <table role="presentation">
@@ -6,13 +6,13 @@
         <td>
             <p class="greeting">Hi {{var customer_name}},</p>
             <p>
-                You usually order <strong>{{var sku}}</strong> about every
+                You usually order <strong>{{var product_name}}</strong> about every
                 <strong>{{var avg_interval_days}}</strong> days — it looks like it might be time again.
             </p>
             <table class="button-container" role="presentation" style="margin: 20px 0; border-collapse: collapse;">
                 <tr>
                     <td style="padding: 0;">
-                        <a href="{{var store.getBaseUrl()}}catalogsearch/result/?q={{var sku}}" class="action primary">
+                        <a href="{{var product_url}}" class="action primary">
                             <span>Reorder now</span>
                         </a>
                     </td>
