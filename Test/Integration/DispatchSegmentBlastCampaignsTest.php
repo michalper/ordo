@@ -10,6 +10,7 @@ use Magento\Framework\App\CacheInterface;
 use Magento\Framework\App\MutableScopeConfig;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\ObjectManagerInterface;
+use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Cron\DispatchSegmentBlastCampaigns;
@@ -254,7 +255,10 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
         self::$objectManager->get(CustomerTagManager::class)->addTag($customerId, $tag);
 
         $segmentId = $this->createTagSegment($tag);
-        $future = date('Y-m-d H:i:s', time() + 3600);
+        // The start time is typed in the store's timezone - an hour from now there, whatever
+        // the store's offset from UTC.
+        $storeTimezone = self::$objectManager->get(TimezoneInterface::class)->getConfigTimezone();
+        $future = (new \DateTimeImmutable('+1 hour', new \DateTimeZone($storeTimezone)))->format('Y-m-d H:i:s');
         $this->createCampaignWithSegmentBlastTrigger($segmentId, scheduledAt: $future);
         $this->flushCampaignCache();
 

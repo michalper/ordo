@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\Campaign;
 
 use Magento\Cron\Model\ScheduleFactory as CronScheduleFactory;
+use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\CampaignTrigger;
@@ -64,7 +65,8 @@ class ScheduledTriggerScanner
         private readonly ScheduledTriggerState $scheduledTriggerState,
         private readonly CampaignDispatcher $campaignDispatcher,
         private readonly CronScheduleFactory $cronScheduleFactory,
-        private readonly LoggerInterface $logger
+        private readonly LoggerInterface $logger,
+        private readonly TimezoneInterface $timezone
     ) {
     }
 
@@ -130,7 +132,11 @@ class ScheduledTriggerScanner
                 return false;
             }
 
-            $scheduledAt = $this->parseDateTime((string) ($trigger->getParams()['scheduled_at'] ?? ''));
+            // The admin types this in the store's timezone (the field's own label says so).
+            $scheduledAt = $this->parseDateTime(
+                (string) ($trigger->getParams()['scheduled_at'] ?? ''),
+                new \DateTimeZone($this->timezone->getConfigTimezone())
+            );
             return $scheduledAt instanceof \DateTimeImmutable && $scheduledAt <= $now;
         }
 
@@ -292,13 +298,13 @@ class ScheduledTriggerScanner
         return is_array($parts) && count($parts) === 5 ? $parts : null;
     }
 
-    private function parseDateTime(string $value): ?\DateTimeImmutable
+    private function parseDateTime(string $value, ?\DateTimeZone $timezone = null): ?\DateTimeImmutable
     {
         if ($value === '') {
             return null;
         }
 
-        $parsed = \DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $value, new \DateTimeZone('UTC'));
+        $parsed = \DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $value, $timezone ?? new \DateTimeZone('UTC'));
         return $parsed !== false ? $parsed : null;
     }
 }

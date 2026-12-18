@@ -6,7 +6,7 @@
             <features value="Ordo Automation"/>
             <stories value="Campaign engine"/>
             <title value="A due scheduled_at campaign trigger genuinely dispatches its campaign once Cron\DispatchScheduledCampaignTriggers runs, and it fires at most once ever"/>
-            <description value="Closes SCENARIOS.md #11's last cron gap: AdminScheduledCampaignCalendarTest only covers the read-only calendar preview (Block\Adminhtml\Campaign\ScheduleCalendar\CampaignScheduleCalendarViewModel) - nothing confirms Model\Campaign\ScheduledTriggerScanner::scan() actually finds a due scheduled_at trigger and calls CampaignDispatcher::dispatchScheduledTrigger() for real. A scheduled_at trigger's own context carries no customer_id/visitor_id (CampaignDispatcher::dispatchScheduledTrigger()'s own $context is just {trigger_event, now}), so generate_coupon is the one action type with a real, externally-visible, non-customer-scoped side effect - the same idiom AdminCampaignScenarioEndToEndTest's own 'only assertion in this whole suite that checks a real, merchant-visible side effect' already established (a real salesrule_coupon row, visible in the rule's own 'Manage Coupon Codes' grid). The trigger's own scheduled_at is set 5 minutes in the past (already due the instant it saves), so forcing the cron once is enough to prove real-fire. A SECOND forced cron run with no config change then proves ScheduledTriggerScanner's own 'scheduled_at fires at most once ever' claim (its own class docblock) - the coupon grid must show exactly the same one coupon both times, not two."/>
+            <description value="Closes SCENARIOS.md #11's last cron gap: AdminScheduledCampaignCalendarTest only covers the read-only calendar preview (Block\Adminhtml\Campaign\ScheduleCalendar\CampaignScheduleCalendarViewModel) - nothing confirms Model\Campaign\ScheduledTriggerScanner::scan() actually finds a due scheduled_at trigger and calls CampaignDispatcher::dispatchScheduledTrigger() for real. A scheduled_at trigger's own context carries no customer_id/visitor_id (CampaignDispatcher::dispatchScheduledTrigger()'s own $context is just {trigger_event, now}), so generate_coupon is the one action type with a real, externally-visible, non-customer-scoped side effect - the same idiom AdminCampaignScenarioEndToEndTest's own 'only assertion in this whole suite that checks a real, merchant-visible side effect' already established (a real salesrule_coupon row, visible in the rule's own 'Manage Coupon Codes' grid). The trigger's own scheduled_at is set a day in the past (already due the instant it saves, whatever the store timezone), so forcing the cron once is enough to prove real-fire. A SECOND forced cron run with no config change then proves ScheduledTriggerScanner's own 'scheduled_at fires at most once ever' claim (its own class docblock) - the coupon grid must show exactly the same one coupon both times, not two."/>
             <severity value="MAJOR"/>
             <group value="ordo_automation"/>
             <group value="campaign3"/>
@@ -23,7 +23,9 @@
         <!-- 5 minutes in the past - already due the instant the campaign saves, so a single
              forced cron:run is enough; no need to wait out ScheduledTriggerScanner's own real
              5-minute schedule. -->
-        <generateDate date="-5 minutes" format="Y-m-d H:i:s" timezone="UTC" stepKey="generatePastScheduledAt"/>
+        <!-- A day back, not minutes: scheduled_at is read in the store's own timezone, which can be
+             up to 14 hours away from UTC - a day ago is in the past whatever the store's offset. -->
+        <generateDate date="-1 day" format="Y-m-d H:i:s" timezone="UTC" stepKey="generatePastScheduledAt"/>
 
         <!-- Step 1: the campaign - trigger=scheduled_at (already due), no condition (vacuously
              satisfied), action=generate_coupon against the real rule created above. -->

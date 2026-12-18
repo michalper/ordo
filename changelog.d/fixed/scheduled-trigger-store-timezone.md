@@ -1,0 +1,1 @@
+- A one-off scheduled campaign and a segment send's start time now go out at the entered time in the store's own timezone, as the field label says. Before, the time was read as UTC, so a store in Poland sent 1-2 hours late. If you entered UTC times to work around this, adjust them after upgrading.

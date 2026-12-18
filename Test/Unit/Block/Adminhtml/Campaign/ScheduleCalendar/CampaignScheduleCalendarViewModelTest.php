@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Block\Adminhtml\Campaign\ScheduleCalendar;
 
+use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Cron\Model\Schedule as CronSchedule;
 use Magento\Cron\Model\ScheduleFactory as CronScheduleFactory;
 use Magento\Framework\App\RequestInterface;
@@ -43,7 +44,8 @@ class CampaignScheduleCalendarViewModelTest extends TestCase
             $this->createStub(ScheduledTriggerState::class),
             $this->createStub(CampaignDispatcher::class),
             $this->cronScheduleFactory,
-            $this->createStub(LoggerInterface::class)
+            $this->createStub(LoggerInterface::class),
+            $this->createStub(TimezoneInterface::class)
         );
 
         return new CampaignScheduleCalendarViewModel(
