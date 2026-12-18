@@ -66,6 +66,7 @@ class ConsentPreferencesManagementTest extends TestCase
     public function testGetMyPreferencesBuildsOneChannelPreferencePerDeliveryChannelPlusAds(): void
     {
         $this->userContext->method('getUserId')->willReturn(42);
+        $this->userContext->method('getUserType')->willReturn(UserContextInterface::USER_TYPE_CUSTOMER);
         $this->consentManager->method('getConsentStates')->with(42)->willReturn([
             'email' => false,
             'ads' => false,
@@ -94,6 +95,7 @@ class ConsentPreferencesManagementTest extends TestCase
     public function testSetMyChannelConsentDelegatesToConsentManagerAndReturnsFreshPreferences(): void
     {
         $this->userContext->method('getUserId')->willReturn(42);
+        $this->userContext->method('getUserType')->willReturn(UserContextInterface::USER_TYPE_CUSTOMER);
         $this->consentManager->expects(self::once())->method('setConsent')
             ->with(42, ConsentChannel::Sms, false, 'storefront');
         $this->consentManager->method('getConsentStates')->willReturn([]);
@@ -107,6 +109,7 @@ class ConsentPreferencesManagementTest extends TestCase
     public function testSetMyChannelConsentThrowsLocalizedExceptionForAnInvalidChannel(): void
     {
         $this->userContext->method('getUserId')->willReturn(42);
+        $this->userContext->method('getUserType')->willReturn(UserContextInterface::USER_TYPE_CUSTOMER);
         $this->consentManager->expects(self::never())->method('setConsent');
 
         $this->expectException(LocalizedException::class);
@@ -117,6 +120,7 @@ class ConsentPreferencesManagementTest extends TestCase
     public function testSetMyTopicConsentDelegatesToConsentManagerAndReturnsFreshPreferences(): void
     {
         $this->userContext->method('getUserId')->willReturn(42);
+        $this->userContext->method('getUserType')->willReturn(UserContextInterface::USER_TYPE_CUSTOMER);
         $this->consentManager->expects(self::once())->method('setTopicConsent')
             ->with(42, ConsentChannel::WhatsApp, ConsentTopic::Promotional, true, 'storefront');
         $this->consentManager->method('getConsentStates')->willReturn([]);
@@ -128,6 +132,7 @@ class ConsentPreferencesManagementTest extends TestCase
     public function testSetMyTopicConsentThrowsLocalizedExceptionForAnInvalidChannelOrTopic(): void
     {
         $this->userContext->method('getUserId')->willReturn(42);
+        $this->userContext->method('getUserType')->willReturn(UserContextInterface::USER_TYPE_CUSTOMER);
         $this->consentManager->expects(self::never())->method('setTopicConsent');
 
         $this->expectException(LocalizedException::class);
@@ -167,6 +172,7 @@ class ConsentPreferencesManagementTest extends TestCase
     public function testGetMyPreferencesReadsTheCustomersOwnMaxMessagesPerWindowAttribute(): void
     {
         $this->userContext->method('getUserId')->willReturn(42);
+        $this->userContext->method('getUserType')->willReturn(UserContextInterface::USER_TYPE_CUSTOMER);
         $this->consentManager->method('getConsentStates')->willReturn([]);
         $this->consentManager->method('getTopicConsentStates')->willReturn([]);
 
@@ -184,6 +190,7 @@ class ConsentPreferencesManagementTest extends TestCase
     public function testSetMyMaxMessagesPerWindowSavesTheAttributeAndReturnsFreshPreferences(): void
     {
         $this->userContext->method('getUserId')->willReturn(42);
+        $this->userContext->method('getUserType')->willReturn(UserContextInterface::USER_TYPE_CUSTOMER);
         $this->consentManager->method('getConsentStates')->willReturn([]);
         $this->consentManager->method('getTopicConsentStates')->willReturn([]);
 
@@ -201,6 +208,7 @@ class ConsentPreferencesManagementTest extends TestCase
     public function testSetMyMaxMessagesPerWindowClearsTheAttributeWhenGivenNull(): void
     {
         $this->userContext->method('getUserId')->willReturn(42);
+        $this->userContext->method('getUserType')->willReturn(UserContextInterface::USER_TYPE_CUSTOMER);
         $this->consentManager->method('getConsentStates')->willReturn([]);
         $this->consentManager->method('getTopicConsentStates')->willReturn([]);
 
@@ -217,6 +225,7 @@ class ConsentPreferencesManagementTest extends TestCase
     public function testSetMyMaxMessagesPerWindowTreatsAZeroOrNegativeValueAsClearing(): void
     {
         $this->userContext->method('getUserId')->willReturn(42);
+        $this->userContext->method('getUserType')->willReturn(UserContextInterface::USER_TYPE_CUSTOMER);
         $this->consentManager->method('getConsentStates')->willReturn([]);
         $this->consentManager->method('getTopicConsentStates')->willReturn([]);
 

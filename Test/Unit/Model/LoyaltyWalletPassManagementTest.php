@@ -34,6 +34,7 @@ class LoyaltyWalletPassManagementTest extends TestCase
     public function testGetMyGoogleWalletSaveUrlResolvesTheCurrentCustomerFromUserContext(): void
     {
         $this->userContext->method('getUserId')->willReturn(42);
+        $this->userContext->method('getUserType')->willReturn(UserContextInterface::USER_TYPE_CUSTOMER);
         $this->googleWalletPassLinkBuilder->expects(self::once())->method('buildSaveUrl')->with(42)
             ->willReturn('https://pay.google.com/gp/v/save/jwt123');
 

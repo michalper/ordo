@@ -34,6 +34,7 @@ class LoyaltyPointsManagementTest extends TestCase
     public function testGetMyBalanceResolvesTheCurrentCustomerFromUserContext(): void
     {
         $this->userContext->method('getUserId')->willReturn(42);
+        $this->userContext->method('getUserType')->willReturn(UserContextInterface::USER_TYPE_CUSTOMER);
         $this->loyaltyPointsManager->expects(self::once())->method('getBalance')->with(42)->willReturn(500);
 
         self::assertSame(500, $this->makeManagement()->getMyBalance());
@@ -66,6 +67,7 @@ class LoyaltyPointsManagementTest extends TestCase
     public function testSelfRedeemResolvesTheCurrentCustomerFromUserContext(): void
     {
         $this->userContext->method('getUserId')->willReturn(42);
+        $this->userContext->method('getUserType')->willReturn(UserContextInterface::USER_TYPE_CUSTOMER);
         $this->loyaltyPointsManager->expects(self::once())->method('redeem')->with(42)->willReturn('LOYALTY-ABC');
 
         self::assertSame('LOYALTY-ABC', $this->makeManagement()->selfRedeem());
