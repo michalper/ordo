@@ -156,6 +156,47 @@ class SendBrowseAbandonmentRemindersTest extends TestCase
         $this->makeCron($config, $resourceConnection, $dispatcher, $logger)->execute();
     }
 
+    /**
+     * A row another overlapping run already claimed is skipped, and the rows after it are still
+     * handled.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteKeepsGoingAfterARowAnotherRunAlreadyClaimed(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isBrowseAbandonmentEnabled')->willReturn(true);
+        $config->method('getBrowseAbandonmentDelayMinutes')->willReturn(60);
+        $config->method('getBrowseAbandonmentMaxReminders')->willReturn(1);
+
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
+        $connection->method('quoteIdentifier')->willReturnCallback(fn (string $s) => "`{$s}`");
+        $connection->method('quoteInto')->willReturnCallback(
+            fn (string $text, $value) => str_replace('?', "'{$value}'", $text)
+        );
+        $connection->method('fetchAll')->willReturn([
+            ['customer_id' => 5, 'event_key' => 'SKU-TAKEN', 'reminders_sent' => 0, 'last_event_at' => '2026-12-18 10:00:00'],
+            ['customer_id' => 7, 'event_key' => 'SKU-FREE', 'reminders_sent' => 0, 'last_event_at' => '2026-12-18 09:00:00'],
+        ]);
+        // The first row's claim re-check finds a log row another run wrote; the second's doesn't.
+        $claimChecks = 0;
+        $connection->method('fetchOne')->willReturnCallback(
+            function ($query) use (&$claimChecks) {
+                if (is_string($query) && str_contains($query, 'GET_LOCK')) {
+                    return 1;
+                }
+
+                return $claimChecks++ === 0 ? 1 : 0;
+            }
+        );
+
+        $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->expects(self::once())->method('dispatch')
+            ->with('browse_abandoned', ['customer_id' => 7, 'product_sku' => 'SKU-FREE']);
+
+        $this->makeCron($config, $this->makeResourceConnection($connection), $dispatcher)->execute();
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testExecuteDispatchesNothingWhenNoRowsFound(): void
     {
@@ -192,7 +233,14 @@ class SendBrowseAbandonmentRemindersTest extends TestCase
         $config->method('getBrowseAbandonmentMaxReminders')->willReturn(1);
 
         $select = $this->createMock(Select::class);
-        $select->method('from')->willReturnSelf();
+        // The query's own columns, including the newest-item timestamp the per-customer pick
+        // relies on. (The claim's re-check reuses this stub, so only the first call is the query.)
+        $fromCalls = [];
+        $select->method('from')->willReturnCallback(function ($name, $columns) use (&$fromCalls, $select) {
+            $fromCalls[] = [$name, $columns];
+
+            return $select;
+        });
         $select->method('joinInner')->willReturnSelf();
         $select->method('joinLeft')->willReturnSelf();
         $select->method('where')->willReturnSelf();
@@ -229,6 +277,10 @@ class SendBrowseAbandonmentRemindersTest extends TestCase
         $this->makeCron($config, $resourceConnection, $dispatcher, $logger)->execute();
 
         self::assertSame(['5:SKU-NEWEST', '7:SKU-NEXT'], $dispatched);
+        self::assertSame(['e' => 'ordo_visitor_event'], $fromCalls[0][0]);
+        $columns = $fromCalls[0][1];
+        self::assertSame(['customer_id', 'event_key'], [$columns[0], $columns[1]]);
+        self::assertSame('MAX(e.created_at)', (string) $columns['last_event_at']);
     }
 
     private function makeCron(

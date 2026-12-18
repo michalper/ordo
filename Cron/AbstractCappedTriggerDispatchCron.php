@@ -80,12 +80,12 @@ abstract class AbstractCappedTriggerDispatchCron
 
         $dispatched = 0;
         $coveredByThisRun = 0;
-        /** @var array<int, true> $dispatchedCustomers */
+        /** @var list<int> $dispatchedCustomers */
         $dispatchedCustomers = [];
         foreach ($rows as $row) {
             $customerId = (int) $row['customer_id'];
             $eventKey = (string) $row['event_key'];
-            $alreadyDispatchedThisRun = isset($dispatchedCustomers[$customerId]);
+            $alreadyDispatchedThisRun = in_array($customerId, $dispatchedCustomers, true);
 
             try {
                 // Claim (log) BEFORE dispatching, not after - a crash between a successful
@@ -141,7 +141,7 @@ abstract class AbstractCappedTriggerDispatchCron
                 continue;
             }
 
-            $dispatchedCustomers[$customerId] = true;
+            $dispatchedCustomers[] = $customerId;
             $dispatched++;
         }
 

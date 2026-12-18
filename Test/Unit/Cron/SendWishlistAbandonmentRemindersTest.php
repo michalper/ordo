@@ -199,7 +199,14 @@ class SendWishlistAbandonmentRemindersTest extends TestCase
         $config->method('getWishlistAbandonmentMaxReminders')->willReturn(1);
 
         $select = $this->createMock(Select::class);
-        $select->method('from')->willReturnSelf();
+        // The query's own columns, including the newest-item timestamp the per-customer pick
+        // relies on. (The claim's re-check reuses this stub, so only the first call is the query.)
+        $fromCalls = [];
+        $select->method('from')->willReturnCallback(function ($name, $columns) use (&$fromCalls, $select) {
+            $fromCalls[] = [$name, $columns];
+
+            return $select;
+        });
         $select->method('joinInner')->willReturnSelf();
         $select->method('joinLeft')->willReturnSelf();
         $select->method('where')->willReturnSelf();
@@ -236,6 +243,9 @@ class SendWishlistAbandonmentRemindersTest extends TestCase
         $this->makeCron($config, $resourceConnection, $dispatcher, $logger)->execute();
 
         self::assertSame(['5:SKU-NEWEST', '7:SKU-NEXT'], $dispatched);
+        self::assertSame(['wi' => 'wishlist_item'], $fromCalls[0][0]);
+        self::assertSame(['last_event_at'], array_keys($fromCalls[0][1]));
+        self::assertSame('MAX(wi.added_at)', (string) $fromCalls[0][1]['last_event_at']);
     }
 
     private function makeCron(
