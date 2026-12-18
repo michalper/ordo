@@ -7,6 +7,7 @@ use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Framework\Api\AttributeInterface;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Store\Model\App\Emulation;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Campaign\Action\SendRcs;
 use Ordo\Automation\Model\Campaign\FrequencyCapGate;
@@ -34,8 +35,11 @@ class SendRcsTest extends TestCase
     private LoggerInterface $logger;
     private CustomerStoreResolver $customerStoreResolver;
 
+    private Emulation $emulation;
+
     protected function setUp(): void
     {
+        $this->emulation = $this->createStub(Emulation::class);
         $this->customerRepository = $this->createMock(CustomerRepositoryInterface::class);
         $this->rcsSender = $this->createMock(RcsSenderInterface::class);
         $this->config = $this->createMock(Config::class);
@@ -65,7 +69,8 @@ class SendRcsTest extends TestCase
             $this->frequencyCapGate,
             $this->logger,
             $this->customerStoreResolver,
-            new PhoneNumberResolver()
+            new PhoneNumberResolver(),
+            $this->emulation
         );
     }
 

@@ -8,6 +8,7 @@ use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Framework\Api\AttributeInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Model\ResourceModel\Db\AbstractDb;
+use Magento\Store\Model\App\Emulation;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Campaign\Action\SendRetrier;
 use Ordo\Automation\Model\Campaign\Action\SendWhatsApp;
@@ -45,8 +46,11 @@ class SendWhatsAppTest extends TestCase
     private WhatsAppTemplateOptions $whatsAppTemplateOptions;
     private CustomerStoreResolver $customerStoreResolver;
 
+    private Emulation $emulation;
+
     protected function setUp(): void
     {
+        $this->emulation = $this->createStub(Emulation::class);
         $this->whatsAppTemplateOptions = $this->createStub(WhatsAppTemplateOptions::class);
         $this->whatsAppTemplateOptions->method('toOptionArray')->willReturn([]);
         $this->customerRepository = $this->createMock(CustomerRepositoryInterface::class);
@@ -96,7 +100,8 @@ class SendWhatsAppTest extends TestCase
             $this->logger,
             new PhoneNumberResolver(),
             $this->whatsAppTemplateOptions,
-            $this->customerStoreResolver
+            $this->customerStoreResolver,
+            $this->emulation
         );
     }
 

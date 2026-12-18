@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\Campaign\Action;
 
 use Magento\Customer\Api\CustomerRepositoryInterface;
+use Magento\Store\Model\App\Emulation;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Campaign\FrequencyCapGate;
 use Ordo\Automation\Model\Campaign\QuietHoursGate;
@@ -44,7 +45,8 @@ class SendRcs extends AbstractPhoneMessageAction
         FrequencyCapGate $frequencyCapGate,
         LoggerInterface $logger,
         CustomerStoreResolver $customerStoreResolver,
-        PhoneNumberResolver $phoneNumberResolver
+        PhoneNumberResolver $phoneNumberResolver,
+        Emulation $emulation
     ) {
         parent::__construct(
             $customerRepository,
@@ -55,7 +57,8 @@ class SendRcs extends AbstractPhoneMessageAction
             $frequencyCapGate,
             $logger,
             $customerStoreResolver,
-            $phoneNumberResolver
+            $phoneNumberResolver,
+            $emulation
         );
     }
 
