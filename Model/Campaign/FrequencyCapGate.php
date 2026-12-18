@@ -33,9 +33,12 @@ class FrequencyCapGate
         string $toAddress,
         string $actionName,
         ?int $campaignId = null,
-        ?string $variant = null
+        ?string $variant = null,
+        ?int $storeId = null
     ): bool {
-        if ($this->frequencyCapManager->hasCapacity($customerId)) {
+        // The customer's own store view: these sends run in the queue consumer/cron, where the
+        // "current" store is the default one, so a cap set only for another store view was ignored.
+        if ($this->frequencyCapManager->hasCapacity($customerId, $storeId)) {
             return true;
         }
 

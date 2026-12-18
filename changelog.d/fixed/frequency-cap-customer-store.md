@@ -1,0 +1,1 @@
+- The campaign message frequency cap now uses the setting of the customer's own store view. Before, a cap set only for one store view was ignored.

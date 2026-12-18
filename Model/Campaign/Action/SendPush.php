@@ -72,7 +72,8 @@ class SendPush implements ActionInterface
             return;
         }
 
-        if (!$this->config->isPushEnabled($this->customerStoreId($customerId))) {
+        $storeId = $this->customerStoreId($customerId);
+        if (!$this->config->isPushEnabled($storeId)) {
             $this->logger->debug('Ordo_Automation: send_push action skipped, push sending is disabled in config.');
             return;
         }
@@ -98,7 +99,15 @@ class SendPush implements ActionInterface
             return;
         }
 
-        if (!$this->frequencyCapGate->allows($customerId, self::CHANNEL, '', 'send_push', $campaignId, $variant)) {
+        if (!$this->frequencyCapGate->allows(
+            $customerId,
+            self::CHANNEL,
+            '',
+            'send_push',
+            $campaignId,
+            $variant,
+            $storeId
+        )) {
             return;
         }
 

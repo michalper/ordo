@@ -37,6 +37,18 @@ class FrequencyCapGateTest extends TestCase
         self::assertTrue($this->gate->allows(42, 'sms', '+15551234567', 'send_sms'));
     }
 
+    /**
+     * The send actions run in the queue consumer/cron, where the ambient store is the default
+     * one - the cap has to be read for the customer's own store view.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAllowsChecksTheCapForTheGivenStore(): void
+    {
+        $this->frequencyCapManager->expects(self::once())->method('hasCapacity')->with(42, 2)->willReturn(true);
+
+        self::assertTrue($this->gate->allows(42, 'email', '', 'send_email', null, null, 2));
+    }
+
     public function testAllowsReturnsFalseLogsAndRecordsSuppressedWhenOverTheCap(): void
     {
         $this->frequencyCapManager->expects(self::once())->method('hasCapacity')->with(42)->willReturn(false);
