@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\Campaign\Action;
 
 use Magento\Customer\Api\CustomerRepositoryInterface;
+use Magento\Framework\App\Area;
+use Magento\Store\Model\App\Emulation;
 use Ordo\Automation\Api\Campaign\ActionInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Campaign\ConsentTopicOptions;
@@ -45,7 +47,8 @@ abstract class AbstractPhoneMessageAction implements ActionInterface
         private readonly FrequencyCapGate $frequencyCapGate,
         protected readonly LoggerInterface $logger,
         private readonly CustomerStoreResolver $customerStoreResolver,
-        private readonly PhoneNumberResolver $phoneNumberResolver
+        private readonly PhoneNumberResolver $phoneNumberResolver,
+        private readonly Emulation $emulation
     ) {
     }
 
@@ -193,7 +196,30 @@ abstract class AbstractPhoneMessageAction implements ActionInterface
             return;
         }
 
-        $this->sendMessage($phone, $context, $params);
+        $this->sendInCustomerStore($storeId, $phone, $context, $params);
+    }
+
+    /**
+     * The provider settings (sender number, API keys) can differ per store view, and the sender
+     * reads them for the current store - which in the queue consumer/cron is the default one.
+     * Running the send in the customer's own store makes it use that store's settings.
+     *
+     * @param array<string, mixed> $context
+     * @param array<string, mixed> $params
+     */
+    private function sendInCustomerStore(?int $storeId, string $phone, array &$context, array $params): void
+    {
+        if ($storeId === null) {
+            $this->sendMessage($phone, $context, $params);
+            return;
+        }
+
+        $this->emulation->startEnvironmentEmulation($storeId, Area::AREA_FRONTEND, true);
+        try {
+            $this->sendMessage($phone, $context, $params);
+        } finally {
+            $this->emulation->stopEnvironmentEmulation();
+        }
     }
 
     /**

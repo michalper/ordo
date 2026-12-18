@@ -7,6 +7,7 @@ use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Framework\Api\AttributeInterface;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Store\Model\App\Emulation;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Campaign\Action\SendRetrier;
 use Ordo\Automation\Model\Campaign\Action\SendSms;
@@ -38,8 +39,11 @@ class SendSmsTest extends TestCase
     private LoggerInterface $logger;
     private CustomerStoreResolver $customerStoreResolver;
 
+    private Emulation $emulation;
+
     protected function setUp(): void
     {
+        $this->emulation = $this->createStub(Emulation::class);
         $this->customerRepository = $this->createMock(CustomerRepositoryInterface::class);
         $this->smsSender = $this->createMock(SmsSenderInterface::class);
         $this->config = $this->createMock(Config::class);
@@ -83,7 +87,8 @@ class SendSmsTest extends TestCase
             $this->messageSendRetryQueue,
             $this->logger,
             $this->customerStoreResolver,
-            new PhoneNumberResolver()
+            new PhoneNumberResolver(),
+            $this->emulation
         );
     }
 
@@ -127,6 +132,73 @@ class SendSmsTest extends TestCase
         $this->smsSender->expects(self::never())->method('send');
         $this->logger->expects(self::never())->method('info');
         $this->messageLogWriter->expects(self::never())->method('recordSuppressed');
+
+        $context = ['customer_id' => 42];
+        $this->makeAction()->execute($context, ['message' => 'hello']);
+    }
+
+    /**
+     * The sender reads its settings (sender number, API keys) for the current store, which in the
+     * queue consumer/cron is the default one - the send has to run in the customer's own store.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteSendsInsideTheCustomersOwnStore(): void
+    {
+        $this->customerRepository->method('getById')->willReturn($this->customerWithPhone('+15551234567'));
+        $this->customerStoreResolver = $this->createStub(CustomerStoreResolver::class);
+        $this->customerStoreResolver->method('resolveStoreId')->willReturn(2);
+        $calls = [];
+        $this->emulation = $this->createMock(Emulation::class);
+        $this->emulation->expects(self::once())->method('startEnvironmentEmulation')
+            ->with(2, 'frontend', true)
+            ->willReturnCallback(function () use (&$calls): void {
+                $calls[] = 'start';
+            });
+        $this->emulation->expects(self::once())->method('stopEnvironmentEmulation')
+            ->willReturnCallback(function () use (&$calls) {
+                $calls[] = 'stop';
+                return $this->emulation;
+            });
+        $this->smsSender->expects(self::once())->method('send')
+            ->willReturnCallback(function () use (&$calls): string {
+                $calls[] = 'send';
+                return 'SM123';
+            });
+
+        $context = ['customer_id' => 42];
+        $this->makeAction()->execute($context, ['message' => 'hello']);
+
+        self::assertSame(['start', 'send', 'stop'], $calls);
+    }
+
+    /**
+     * The store emulation is closed even when the send itself throws.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteStopsTheStoreEmulationWhenTheSendThrows(): void
+    {
+        $this->customerRepository->method('getById')->willReturn($this->customerWithPhone('+15551234567'));
+        $this->customerStoreResolver = $this->createStub(CustomerStoreResolver::class);
+        $this->customerStoreResolver->method('resolveStoreId')->willReturn(2);
+        $this->emulation = $this->createMock(Emulation::class);
+        $this->emulation->expects(self::once())->method('startEnvironmentEmulation');
+        $this->emulation->expects(self::once())->method('stopEnvironmentEmulation');
+        $this->smsSender->method('send')->willThrowException(new \RuntimeException('Twilio down'));
+
+        $context = ['customer_id' => 42];
+        $this->makeAction()->execute($context, ['message' => 'hello']);
+    }
+
+    /**
+     * A customer whose store can't be resolved is sent as before, without any store emulation.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteSendsWithoutStoreEmulationWhenTheCustomersStoreIsUnknown(): void
+    {
+        $this->customerRepository->method('getById')->willReturn($this->customerWithPhone('+15551234567'));
+        $this->emulation = $this->createMock(Emulation::class);
+        $this->emulation->expects(self::never())->method('startEnvironmentEmulation');
+        $this->smsSender->expects(self::once())->method('send')->willReturn('SM123');
 
         $context = ['customer_id' => 42];
         $this->makeAction()->execute($context, ['message' => 'hello']);
