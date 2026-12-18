@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Model\Campaign;
 
+use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Cron\Model\Schedule as CronSchedule;
 use Magento\Cron\Model\ScheduleFactory as CronScheduleFactory;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
@@ -13,6 +14,7 @@ use Ordo\Automation\Model\ResourceModel\Campaign\ScheduledTriggerState;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\Collection as TriggerCollection;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as TriggerCollectionFactory;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -52,15 +54,55 @@ class ScheduledTriggerScannerTest extends TestCase
         );
     }
 
-    private function makeScanner(): ScheduledTriggerScanner
+    private function makeScanner(string $storeTimezone = 'UTC'): ScheduledTriggerScanner
     {
+        $timezone = $this->createStub(TimezoneInterface::class);
+        $timezone->method('getConfigTimezone')->willReturn($storeTimezone);
+
         return new ScheduledTriggerScanner(
             $this->triggerCollectionFactory,
             $this->scheduledTriggerState,
             $this->campaignDispatcher,
             $this->cronScheduleFactory,
-            $this->logger
+            $this->logger,
+            $timezone
         );
+    }
+
+    /**
+     * The scheduled_at field is labeled "store timezone": 10:30 in Warsaw is 09:30 UTC, so at
+     * 10:00 UTC it is already due - it used to be read as UTC and fired an hour late.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    #[DataProvider('storeTimezoneProvider')]
+    public function testScheduledAtIsReadInTheStoreTimezone(string $storeTimezone, bool $expectedToFire): void
+    {
+        $trigger = $this->makeTrigger(
+            1,
+            5,
+            CampaignTriggerInterface::TRIGGER_SCHEDULED_AT,
+            '{"scheduled_at": "2026-01-01 10:30:00"}'
+        );
+        $this->triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
+        $this->configureStates([]);
+
+        $this->campaignDispatcher->expects($expectedToFire ? self::once() : self::never())
+            ->method('dispatchScheduledTrigger');
+
+        $now = new \DateTimeImmutable('2026-01-01 10:00:00', new \DateTimeZone('UTC'));
+        self::assertSame($expectedToFire ? 1 : 0, $this->makeScanner($storeTimezone)->scan($now));
+    }
+
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function storeTimezoneProvider(): array
+    {
+        return [
+            'Warsaw: 10:30 local is 09:30 UTC, already due' => ['Europe/Warsaw', true],
+            'UTC: 10:30 is still in the future' => ['UTC', false],
+            'New York: 10:30 local is 15:30 UTC, not due' => ['America/New_York', false],
+        ];
     }
 
     /**

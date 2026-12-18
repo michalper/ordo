@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Cron;
 
+use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
@@ -16,6 +17,7 @@ use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as Tr
 use Ordo\Automation\Model\Segment\SegmentMemberResolver;
 use Psr\Log\LoggerInterface;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class DispatchSegmentBlastCampaignsTest extends TestCase
@@ -82,15 +84,20 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
         TriggerCollectionFactory $triggerCollectionFactory,
         ?SegmentMemberResolver $segmentMemberResolver = null,
         ?CampaignDispatcher $dispatcher = null,
-        ?LoggerInterface $logger = null
+        ?LoggerInterface $logger = null,
+        string $storeTimezone = 'UTC'
     ): DispatchSegmentBlastCampaigns {
+        $timezone = $this->createStub(TimezoneInterface::class);
+        $timezone->method('getConfigTimezone')->willReturn($storeTimezone);
+
         return new DispatchSegmentBlastCampaigns(
             $config,
             $triggerCollectionFactory,
             $segmentMemberResolver ?? $this->createStub(SegmentMemberResolver::class),
             $dispatcher ?? $this->createStub(CampaignDispatcher::class),
             new ReminderLogStore($resourceConnection),
-            $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class))
+            $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
+            $timezone
         );
     }
 
@@ -183,7 +190,8 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
         $config = $this->createStub(Config::class);
         $config->method('isSegmentBlastTriggerEnabled')->willReturn(true);
 
-        $future = date('Y-m-d H:i:s', time() + 3600);
+        // makeCron()'s store timezone defaults to UTC.
+        $future = gmdate('Y-m-d H:i:s', time() + 3600);
         $trigger = $this->makeTrigger(1, 5, json_encode(['segment_id' => '3', 'scheduled_at' => $future]));
         $triggerCollectionFactory = $this->createMock(TriggerCollectionFactory::class);
         $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
@@ -197,6 +205,51 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
             $triggerCollectionFactory,
             $resolver
         )->execute();
+    }
+
+    /**
+     * The start time is labeled "store timezone". Ten minutes ago in a store far east of UTC
+     * (UTC+14) is many hours in the future when read as UTC - it used to be held back that long.
+     * Text that isn't a date doesn't hold the blast back, same as before.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    #[DataProvider('storeLocalStartProvider')]
+    public function testScheduledAtIsReadInTheStoreTimezone(string $scheduledAt, bool $expectedDue): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isSegmentBlastTriggerEnabled')->willReturn(true);
+
+        $trigger = $this->makeTrigger(1, 5, json_encode(['segment_id' => '3', 'scheduled_at' => $scheduledAt]));
+        $triggerCollectionFactory = $this->createMock(TriggerCollectionFactory::class);
+        $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
+
+        $resolver = $this->createMock(SegmentMemberResolver::class);
+        $resolver->expects($expectedDue ? self::once() : self::never())
+            ->method('getMatchingCustomerIds')->willReturn([]);
+
+        $this->makeCron(
+            $config,
+            $this->createStub(ResourceConnection::class),
+            $triggerCollectionFactory,
+            $resolver,
+            null,
+            null,
+            'Pacific/Kiritimati'
+        )->execute();
+    }
+
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function storeLocalStartProvider(): array
+    {
+        $storeNow = new \DateTimeImmutable('now', new \DateTimeZone('Pacific/Kiritimati'));
+
+        return [
+            'ten minutes ago, store time' => [$storeNow->modify('-10 minutes')->format('Y-m-d H:i:s'), true],
+            'in ten minutes, store time' => [$storeNow->modify('+10 minutes')->format('Y-m-d H:i:s'), false],
+            'not a date' => ['soon-ish', true],
+        ];
     }
 
     /**

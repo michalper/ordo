@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Cron;
 
+use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
@@ -41,7 +42,8 @@ class DispatchSegmentBlastCampaigns extends AbstractTriggerRowClaimedDispatchCro
         private readonly SegmentMemberResolver $segmentMemberResolver,
         CampaignDispatcher $campaignDispatcher,
         ReminderLogStore $reminderLogStore,
-        CronRunLogger $cronRunLogger
+        CronRunLogger $cronRunLogger,
+        private readonly TimezoneInterface $timezone
     ) {
         parent::__construct($campaignTriggerCollectionFactory, $campaignDispatcher, $reminderLogStore, $cronRunLogger);
     }
@@ -71,7 +73,7 @@ class DispatchSegmentBlastCampaigns extends AbstractTriggerRowClaimedDispatchCro
 
         $rawScheduledAt = $params['scheduled_at'] ?? '';
         $scheduledAt = trim(is_string($rawScheduledAt) ? $rawScheduledAt : '');
-        if ($scheduledAt !== '' && strtotime($scheduledAt) > time()) {
+        if ($scheduledAt !== '' && $this->isInTheFuture($scheduledAt)) {
             // Not due yet - the admin scheduled a future start, same gate TRIGGER_SCHEDULED_AT's
             // own ScheduledTriggerScanner applies.
             return null;
@@ -98,5 +100,20 @@ class DispatchSegmentBlastCampaigns extends AbstractTriggerRowClaimedDispatchCro
             'match' => ['customer_id = ?' => $customerId, 'campaign_id = ?' => $campaignId],
             'claim' => ['customer_id' => $customerId, 'campaign_id' => $campaignId],
         ];
+    }
+
+    /**
+     * The admin types the start time in the store's timezone (the field's own label says so).
+     * Unparsable text counts as "not in the future", same as strtotime() returning false did.
+     */
+    private function isInTheFuture(string $scheduledAt): bool
+    {
+        try {
+            $startAt = new \DateTimeImmutable($scheduledAt, new \DateTimeZone($this->timezone->getConfigTimezone()));
+        } catch (\Exception) {
+            return false;
+        }
+
+        return $startAt->getTimestamp() > time();
     }
 }
