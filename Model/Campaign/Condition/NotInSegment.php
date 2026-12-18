@@ -19,6 +19,8 @@ use Ordo\Automation\Model\Segment\SegmentMatcher;
  * flip to "satisfied" for every customer, the opposite of this module's fail-closed convention
  * elsewhere (an unresolvable condition should never cause a segment/campaign to over-include).
  * So the cycle check is duplicated here and checked first, failing this condition closed too.
+ * Same for a disabled segment: it matches nobody, but "not in a switched-off segment" must not
+ * suddenly include every customer.
  */
 class NotInSegment implements ConditionInterface
 {
@@ -42,7 +44,7 @@ class NotInSegment implements ConditionInterface
         $rawVisitedSegmentIds = $context['_in_segment_visited'] ?? [];
         $visitedSegmentIds = is_array($rawVisitedSegmentIds) ? array_map('intval', $rawVisitedSegmentIds) : [];
 
-        if (in_array($segmentId, $visitedSegmentIds, true)) {
+        if (in_array($segmentId, $visitedSegmentIds, true) || !$this->segmentMatcher->isSegmentEnabled($segmentId)) {
             return false;
         }
 

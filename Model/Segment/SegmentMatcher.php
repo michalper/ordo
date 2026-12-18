@@ -6,6 +6,7 @@ namespace Ordo\Automation\Model\Segment;
 use Ordo\Automation\Model\Condition\ConditionGroupEvaluator;
 use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
 use Ordo\Automation\Model\ResourceModel\Segment\Condition\CollectionFactory as SegmentConditionCollectionFactory;
+use Ordo\Automation\Model\Segment;
 use Ordo\Automation\Model\SegmentCondition;
 use Ordo\Automation\Model\SegmentFactory;
 
@@ -25,6 +26,9 @@ use Ordo\Automation\Model\SegmentFactory;
  * can't be selected via the admin Type dropdown yet — this is a data-model capability ahead of
  * its own UI (see ROADMAP.md), reachable today only by writing the row directly (API/DB), not a
  * half-finished escape hatch back to hand-written JSON.
+ *
+ * A disabled segment never matches anyone either: "Enabled" off means the segment is switched off,
+ * not that its conditions are ignored. See isSegmentEnabled() for the exclusion side.
  *
  * A segment with zero conditions never matches anyone regardless of condition_logic — an empty
  * AND is vacuously true and an empty OR is vacuously false in boolean logic, but "matches every
@@ -78,8 +82,10 @@ class SegmentMatcher
 
         $context = ['customer_id' => $customerId, '_in_segment_visited' => $visitedSegmentIds];
 
-        $segment = $this->segmentFactory->create();
-        $this->segmentResource->load($segment, $segmentId);
+        $segment = $this->loadSegment($segmentId);
+        if (!$segment->isEnabled()) {
+            return false;
+        }
 
         return $this->conditionGroupEvaluator->evaluate(
             $specs,
@@ -87,5 +93,23 @@ class SegmentMatcher
             $context,
             'segment condition'
         );
+    }
+
+    /**
+     * For the "not in segment" side: a disabled (or deleted) segment can't be used to exclude
+     * anyone either, so the caller fails closed instead of negating "matches nobody" into
+     * "everyone" - the same as NotInSegment already does for a segment cycle.
+     */
+    public function isSegmentEnabled(int $segmentId): bool
+    {
+        return $this->loadSegment($segmentId)->isEnabled();
+    }
+
+    private function loadSegment(int $segmentId): Segment
+    {
+        $segment = $this->segmentFactory->create();
+        $this->segmentResource->load($segment, $segmentId);
+
+        return $segment;
     }
 }

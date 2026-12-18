@@ -44,6 +44,11 @@ class SegmentMemberResolverTest extends TestCase
     private RfmCalculator&\PHPUnit\Framework\MockObject\MockObject $rfmCalculator;
     private SegmentFactory&\PHPUnit\Framework\MockObject\MockObject $segmentFactory;
     private SegmentResource&\PHPUnit\Framework\MockObject\MockObject $segmentResource;
+
+    private int $lastLoadedSegmentId = 0;
+
+    /** @var int[] */
+    private array $disabledSegmentIds = [];
     private LoggerInterface&\PHPUnit\Framework\MockObject\MockObject $logger;
     private ReorderCycleDriftCalculator&\PHPUnit\Framework\MockObject\MockObject $reorderCycleDriftCalculator;
     private ConditionPool&\PHPUnit\Framework\MockObject\MockObject $conditionPool;
@@ -64,6 +69,11 @@ class SegmentMemberResolverTest extends TestCase
         $this->rfmCalculator = $this->createMock(RfmCalculator::class);
         $this->segmentFactory = $this->createMock(SegmentFactory::class);
         $this->segmentResource = $this->createMock(SegmentResource::class);
+        $this->segmentResource->method('load')->willReturnCallback(function ($segment, $segmentId) {
+            $this->lastLoadedSegmentId = (int) $segmentId;
+
+            return $this->segmentResource;
+        });
         $this->logger = $this->createMock(LoggerInterface::class);
         $this->reorderCycleDriftCalculator = $this->createMock(ReorderCycleDriftCalculator::class);
         $this->conditionPool = $this->createMock(ConditionPool::class);
@@ -126,6 +136,9 @@ class SegmentMemberResolverTest extends TestCase
     {
         $segment = $this->createStub(Segment::class);
         $segment->method('getConditionLogic')->willReturn($logic);
+        $segment->method('isEnabled')->willReturnCallback(
+            fn () => !in_array($this->lastLoadedSegmentId, $this->disabledSegmentIds, true)
+        );
         $this->segmentStub = $segment;
     }
 
@@ -316,6 +329,37 @@ class SegmentMemberResolverTest extends TestCase
         $this->rfmCalculator->method('getAllCustomerIds')->willReturn([5, 9, 20]);
 
         self::assertSame([5, 20], $this->resolver->getMatchingCustomerIds(1));
+    }
+
+    /**
+     * A switched-off segment matches nobody when another segment points at it.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testInADisabledSegmentMatchesNobody(): void
+    {
+        $this->stubSegment(1, [['type' => 'in_segment', 'params' => ['segment_id' => '2']]]);
+        $this->stubSegment(2, [['type' => 'tag', 'params' => ['tag' => 'vip']]]);
+        $this->primeFactory();
+        $this->disabledSegmentIds = [2];
+        $this->stubTagCondition([9]);
+
+        self::assertSame([], $this->resolver->getMatchingCustomerIds(1));
+    }
+
+    /**
+     * ...and can't be used to exclude anyone either, or "not in" it would match every customer.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testNotInADisabledSegmentFailsClosed(): void
+    {
+        $this->stubSegment(1, [['type' => 'not_in_segment', 'params' => ['segment_id' => '2']]]);
+        $this->stubSegment(2, [['type' => 'tag', 'params' => ['tag' => 'vip']]]);
+        $this->primeFactory();
+        $this->disabledSegmentIds = [2];
+        $this->stubTagCondition([9]);
+        $this->rfmCalculator->expects(self::never())->method('getAllCustomerIds');
+
+        self::assertSame([], $this->resolver->getMatchingCustomerIds(1));
     }
 
     #[AllowMockObjectsWithoutExpectations]
