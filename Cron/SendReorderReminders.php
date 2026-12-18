@@ -13,6 +13,7 @@ use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\CustomerMapBuilder;
 use Ordo\Automation\Model\CustomerStoreResolver;
 use Ordo\Automation\Model\ReorderCycle;
+use Ordo\Automation\Model\ReorderCycle\ReorderReminderTemplateVars;
 use Ordo\Automation\Model\ResourceModel\ReorderCycle\CollectionFactory as ReorderCycleCollectionFactory;
 use Ordo\Automation\Model\SalesRepEmailContext;
 use Ordo\Automation\Model\TriggerOutcomeLogger;
@@ -38,7 +39,8 @@ class SendReorderReminders extends AbstractBatchClaimedReminderCron
         ConsentManager $consentManager,
         TriggerOutcomeLogger $triggerOutcomeLogger,
         CronRunLogger $cronRunLogger,
-        CustomerStoreResolver $customerStoreResolver
+        CustomerStoreResolver $customerStoreResolver,
+        private readonly ReorderReminderTemplateVars $templateVars
     ) {
         parent::__construct(
             $config,
@@ -141,10 +143,6 @@ class SendReorderReminders extends AbstractBatchClaimedReminderCron
     protected function buildTemplateVars(object $row, CustomerInterface $customer): array
     {
         /** @var ReorderCycle $row */
-        return array_merge([
-            'customer_name' => $customer->getFirstname(),
-            'sku' => $row->getSku(),
-            'avg_interval_days' => $row->getAvgIntervalDays(),
-        ], $this->salesRepEmailContext->getForLoadedCustomer($customer));
+        return $this->templateVars->build($row, $customer);
     }
 }

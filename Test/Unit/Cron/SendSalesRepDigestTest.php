@@ -27,6 +27,7 @@ use Ordo\Automation\Setup\Patch\Data\AddSalesRepAttributes;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\TestMode\SendTestMode;
 use Psr\Log\LoggerInterface;
 use Ordo\Automation\Test\Unit\Cron\MakesCronRunLoggerTrait;
 
@@ -55,7 +56,13 @@ class SendSalesRepDigestTest extends TestCase
 
     private function makeEmailSender(TransportBuilder $transportBuilder, StoreManagerInterface $storeManager): ReminderEmailSender
     {
-        return new ReminderEmailSender($transportBuilder, $storeManager, $this->createStub(StateInterface::class), new PendingMessageIdHolder());
+        return new ReminderEmailSender(
+            $transportBuilder,
+            $storeManager,
+            $this->createStub(StateInterface::class),
+            new PendingMessageIdHolder(),
+            new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
+        );
     }
 
     public function testExecuteSkipsWhenDigestDisabled(): void

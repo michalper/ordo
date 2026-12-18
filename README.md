@@ -135,6 +135,8 @@ access to that data.
   cap — and a no-login one-click unsubscribe (RFC 8058) on every `send_email` send.
 - Health warning — a message at the top of the admin when Ordo's scheduled jobs stop running or its queued
   campaign work gets stuck, so a stopped cron doesn't go unnoticed.
+- Send test mode — for a staging or test copy of a live store: every email goes to one test address and SMS,
+  RCS, WhatsApp and push messages are only logged, so no real customer is contacted.
 
 Every feature has its own config toggle under **Stores → Configuration → Ordo Automation** and its own cron job.
 

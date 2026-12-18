@@ -436,6 +436,31 @@ class ConfigTest extends TestCase
         self::assertSame('', $this->config->getAiAgentContactEmail());
     }
 
+    /**
+     * Test mode is one installation-wide switch, read at default scope only.
+     */
+    public function testSendTestModeReadsTheDefaultScopeSwitchAndTrimmedRecipient(): void
+    {
+        $this->scopeConfig->method('isSetFlag')->willReturnMap([
+            ['ordo_channels/test_mode/enabled', 'default', null, true],
+        ]);
+        $this->scopeConfig->method('getValue')->willReturnMap([
+            ['ordo_channels/test_mode/email_recipient', 'default', null, '  qa@example.test '],
+        ]);
+
+        self::assertTrue($this->config->isSendTestModeEnabled());
+        self::assertSame('qa@example.test', $this->config->getSendTestModeEmailRecipient());
+    }
+
+    public function testSendTestModeIsOffWithNoRecipientWhenUnset(): void
+    {
+        $this->scopeConfig->method('isSetFlag')->willReturn(false);
+        $this->scopeConfig->method('getValue')->willReturn(null);
+
+        self::assertFalse($this->config->isSendTestModeEnabled());
+        self::assertSame('', $this->config->getSendTestModeEmailRecipient());
+    }
+
     public function testReviewRequestMaxAgeDaysTreatsANegativeValueAsNoLimit(): void
     {
         $this->scopeConfig->method('getValue')->willReturn('-5');
@@ -452,6 +477,24 @@ class ConfigTest extends TestCase
         self::assertTrue($this->config->isHealthAdminWarningEnabled());
     }
 
+    public function testAbandonedCartMaxAgeDaysReadsTheStoreValueAndTreatsANegativeOneAsNoLimit(): void
+    {
+        $this->scopeConfig->method('getValue')->willReturnMap([
+            ['ordo_automation/abandoned_cart/max_age_days', 'store', 2, '7'],
+            ['ordo_automation/abandoned_cart/max_age_days', 'store', 3, '-5'],
+        ]);
+
+        self::assertSame(7, $this->config->getAbandonedCartMaxAgeDays(2));
+        self::assertSame(0, $this->config->getAbandonedCartMaxAgeDays(3));
+    }
+
+    public function testWishlistAbandonmentMaxAgeDaysTreatsANegativeValueAsNoLimit(): void
+    {
+        $this->scopeConfig->method('getValue')->willReturn('-5');
+
+        self::assertSame(0, $this->config->getWishlistAbandonmentMaxAgeDays());
+    }
+
     public function testIntGettersUseDefaultWhenUnset(): void
     {
         $this->scopeConfig->method('getValue')->willReturn(null);
@@ -460,6 +503,7 @@ class ConfigTest extends TestCase
         self::assertSame(2, $this->config->getReorderLeadDays());
         self::assertSame(120, $this->config->getAbandonedCartDelayMinutes());
         self::assertSame(1, $this->config->getAbandonedCartMaxReminders());
+        self::assertSame(30, $this->config->getAbandonedCartMaxAgeDays());
         self::assertSame(60, $this->config->getBrowseAbandonmentDelayMinutes());
         self::assertSame(1, $this->config->getBrowseAbandonmentMaxReminders());
         self::assertSame(60, $this->config->getCheckoutAbandonmentDelayMinutes());
@@ -472,6 +516,7 @@ class ConfigTest extends TestCase
         self::assertSame(30, $this->config->getReviewRequestMaxAgeDays());
         self::assertSame(7, $this->config->getWishlistAbandonmentDelayDays());
         self::assertSame(1, $this->config->getWishlistAbandonmentMaxReminders());
+        self::assertSame(30, $this->config->getWishlistAbandonmentMaxAgeDays());
         self::assertSame(7, $this->config->getCreditLimitAlertCooldownDays());
         self::assertSame(90, $this->config->getWinBackInactiveDays());
         self::assertSame(3, $this->config->getClvProjectionYears());

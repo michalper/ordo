@@ -28,7 +28,9 @@ use Ordo\Automation\Model\Email\PendingMessageIdHolder;
 use Ordo\Automation\Model\Email\PendingUnsubscribeHeaderHolder;
 use Ordo\Automation\Model\Email\UnsubscribeContext;
 use Ordo\Automation\Model\Sms\MessageLogWriter;
+use Ordo\Automation\Model\TestMode\SendTestMode;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -102,6 +104,8 @@ class SendEmailTest extends TestCase
         $this->pendingUnsubscribeHeaderHolder = $this->createMock(PendingUnsubscribeHeaderHolder::class);
     }
 
+    private ?SendTestMode $sendTestMode = null;
+
     private function makeAction(): SendEmail
     {
         return new SendEmail(
@@ -123,7 +127,8 @@ class SendEmailTest extends TestCase
             $this->emailTemplateOptions,
             $this->unsubscribeContext,
             $this->pendingUnsubscribeHeaderHolder,
-            $this->config
+            $this->config,
+            $this->sendTestMode ?? new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
         );
     }
 
@@ -297,6 +302,48 @@ class SendEmailTest extends TestCase
             'https://example.com/ordo/email/unsubscribe/token/42.email.sig',
             $capturedVars['unsubscribe_url']
         );
+    }
+
+    /**
+     * Test mode: the campaign email goes to the test address instead of the customer; with no
+     * test address set it isn't sent at all.
+     *
+     * @return array<string, array{string|null}>
+     */
+    public static function recipientInTestModeProvider(): array
+    {
+        return [
+            'test address set' => ['qa@example.test'],
+            'no test address' => [null],
+        ];
+    }
+
+    #[DataProvider('recipientInTestModeProvider')]
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteSendsToTheTestModeRecipient(?string $testRecipient): void
+    {
+        $customer = $this->createStub(CustomerInterface::class);
+        $customer->method('getFirstname')->willReturn('Jan');
+        $customer->method('getEmail')->willReturn('jan@example.com');
+        $this->customerRepository->method('getById')->willReturnMap([[42, $customer]]);
+
+        $this->sendTestMode = $this->createStub(SendTestMode::class);
+        $this->sendTestMode->method('emailRecipient')->willReturnMap([['jan@example.com', $testRecipient]]);
+
+        $this->transportBuilder->method('setTemplateIdentifier')->willReturnSelf();
+        $this->transportBuilder->method('setTemplateOptions')->willReturnSelf();
+        $this->transportBuilder->method('setTemplateVars')->willReturnSelf();
+        $this->transportBuilder->method('setFromByScope')->willReturnSelf();
+        if ($testRecipient === null) {
+            $this->transportBuilder->expects(self::never())->method('getTransport');
+        } else {
+            $this->transportBuilder->expects(self::once())->method('addTo')
+                ->with($testRecipient, 'Jan')->willReturnSelf();
+            $this->transportBuilder->method('getTransport')->willReturn($this->createStub(TransportInterface::class));
+        }
+
+        $context = ['customer_id' => 42];
+        $this->makeAction()->execute($context, ['template' => 'ordo_campaign_generic']);
     }
 
     #[AllowMockObjectsWithoutExpectations]

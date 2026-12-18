@@ -6,6 +6,7 @@ namespace Ordo\Automation\Controller\Adminhtml\Campaign;
 use Magento\Backend\App\Action\Context;
 use Magento\Framework\App\Action\HttpGetActionInterface;
 use Magento\Framework\Controller\Result\RawFactory;
+use Ordo\Automation\Model\Campaign\ExitConditionSpecs;
 use Ordo\Automation\Model\CampaignFactory;
 use Ordo\Automation\Model\ResourceModel\Campaign\Action\CollectionFactory as CampaignActionCollectionFactory;
 use Ordo\Automation\Model\ResourceModel\Campaign as CampaignResource;
@@ -85,6 +86,8 @@ class Export extends AbstractCampaignAction implements HttpGetActionInterface
             'name' => $campaign->getName(),
             'enabled' => $campaign->isEnabled(),
             'condition_logic' => $campaign->getConditionLogic(),
+            'holdout_percent' => $campaign->getHoldoutPercent(),
+            'exit_conditions' => ExitConditionSpecs::decode($campaign->getExitConditions()),
             'triggers' => $triggers,
             'conditions' => $conditions,
             'actions' => $actions,

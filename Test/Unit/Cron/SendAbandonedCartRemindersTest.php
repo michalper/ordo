@@ -22,7 +22,9 @@ use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\Email\MessageIdGenerator;
 use Ordo\Automation\Model\Email\PendingMessageIdHolder;
 use Ordo\Automation\Model\Sms\MessageLogWriter;
+use Ordo\Automation\Model\TestMode\SendTestMode;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -92,6 +94,66 @@ class SendAbandonedCartRemindersTest extends TestCase
         $this->makeCron($config, $resourceConnection, null, $logger)->execute();
     }
 
+    /**
+     * Carts abandoned longer ago than the max age (counted on top of the reminder delay) are left
+     * out of the query; 0 means no limit, so no age condition at all.
+     *
+     * @return array<string, array{int, string|null}>
+     */
+    public static function maxAgeProvider(): array
+    {
+        return [
+            'default 30 days' => [30, '-120 minutes -30 days'],
+            'custom 7 days' => [7, '-120 minutes -7 days'],
+            'no limit' => [0, null],
+        ];
+    }
+
+    #[DataProvider('maxAgeProvider')]
+    public function testExecuteSkipsCartsOlderThanTheMaxAge(int $maxAgeDays, ?string $expectedOffset): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isAbandonedCartEnabled')->willReturn(true);
+        $config->method('getAbandonedCartDelayMinutes')->willReturn(120);
+        $config->method('getAbandonedCartMinSubtotal')->willReturn(0.0);
+        $config->method('getAbandonedCartMaxReminders')->willReturn(1);
+        $config->method('getAbandonedCartMaxAgeDays')->willReturnMap([[1, $maxAgeDays]]);
+
+        $conditions = [];
+        $select = $this->createStub(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('joinLeft')->willReturnSelf();
+        $select->method('where')->willReturnCallback(function (string $cond, $value = null) use (&$conditions, $select) {
+            $conditions[$cond] = $value;
+
+            return $select;
+        });
+        $select->method('group')->willReturnSelf();
+        $select->method('having')->willReturnSelf();
+
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchAll')->willReturn([]);
+
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
+
+        $before = (int) strtotime((string) $expectedOffset);
+        $this->makeCron($config, $resourceConnection)->execute();
+        $after = (int) strtotime((string) $expectedOffset);
+
+        if ($expectedOffset === null) {
+            self::assertArrayNotHasKey('q.updated_at >= ?', $conditions);
+
+            return;
+        }
+        self::assertArrayHasKey('q.updated_at >= ?', $conditions);
+        $oldest = (int) strtotime((string) $conditions['q.updated_at >= ?']);
+        self::assertGreaterThanOrEqual($before, $oldest);
+        self::assertLessThanOrEqual($after, $oldest);
+    }
+
     public function testExecuteSkipsWhenDisabled(): void
     {
         $config = $this->createStub(Config::class);
@@ -154,7 +216,8 @@ class SendAbandonedCartRemindersTest extends TestCase
                 $this->makeTransportBuilderStub(),
                 $this->makeStoreManagerStub(),
                 $this->createStub(StateInterface::class),
-                new PendingMessageIdHolder()
+                new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
             ),
             $this->createStub(CampaignDispatcher::class),
             $this->makeConsentManager(),
@@ -277,7 +340,8 @@ class SendAbandonedCartRemindersTest extends TestCase
                 $transportBuilder,
                 $this->makeStoreManagerStub(),
                 $this->createStub(StateInterface::class),
-                new PendingMessageIdHolder()
+                new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
             ),
             $this->createStub(CampaignDispatcher::class),
             $this->makeConsentManager(),
@@ -352,7 +416,8 @@ class SendAbandonedCartRemindersTest extends TestCase
                 $this->makeTransportBuilderStub(),
                 $this->makeStoreManagerStub(),
                 $this->createStub(StateInterface::class),
-                new PendingMessageIdHolder()
+                new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
             ),
             $this->createStub(CampaignDispatcher::class),
             $this->makeConsentManager(),
@@ -430,7 +495,8 @@ class SendAbandonedCartRemindersTest extends TestCase
                 $this->createStub(TransportBuilder::class),
                 $this->makeStoreManagerStub(),
                 $this->createStub(StateInterface::class),
-                new PendingMessageIdHolder()
+                new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
             ),
             $dispatcher,
             $consentManager,
@@ -534,7 +600,8 @@ class SendAbandonedCartRemindersTest extends TestCase
                 $this->createStub(TransportBuilder::class),
                 $storeManager,
                 $this->createStub(StateInterface::class),
-                new PendingMessageIdHolder()
+                new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
             ),
             $dispatcher,
             $this->makeConsentManager(),
@@ -627,7 +694,8 @@ class SendAbandonedCartRemindersTest extends TestCase
                 $this->makeTransportBuilderStub(),
                 $this->makeStoreManagerStub(),
                 $this->createStub(StateInterface::class),
-                new PendingMessageIdHolder()
+                new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
             ),
             $dispatcher ?? $this->createStub(CampaignDispatcher::class),
             $this->makeConsentManager(),

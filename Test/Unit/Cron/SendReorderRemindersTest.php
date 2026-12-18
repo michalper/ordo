@@ -29,9 +29,11 @@ use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\ReorderCycle;
 use Ordo\Automation\Model\ResourceModel\ReorderCycle\Collection;
 use Ordo\Automation\Model\ResourceModel\ReorderCycle\CollectionFactory;
+use Ordo\Automation\Model\ReorderCycle\ReorderReminderTemplateVars;
 use Ordo\Automation\Model\SalesRepEmailContext;
 use Ordo\Automation\Model\TriggerOutcomeLogger;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\TestMode\SendTestMode;
 use Psr\Log\LoggerInterface;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -288,13 +290,15 @@ class SendReorderRemindersTest extends TestCase
                 $this->createStub(TransportBuilder::class),
                 $this->createStub(StoreManagerInterface::class),
                 $this->createStub(StateInterface::class)
-            , new PendingMessageIdHolder()),
+            , new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))),
             new ReminderLogStore($resourceConnection),
             $this->createStub(SalesRepEmailContext::class),
             $consentManager,
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->createStub(ReorderReminderTemplateVars::class)
         ))->execute();
     }
 
@@ -397,13 +401,15 @@ class SendReorderRemindersTest extends TestCase
                 $transportBuilder,
                 $this->createStub(StoreManagerInterface::class),
                 $this->createStub(StateInterface::class)
-            , new PendingMessageIdHolder()),
+            , new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))),
             new ReminderLogStore($resourceConnection),
             $this->createStub(SalesRepEmailContext::class),
             $this->makeConsentManager(),
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->createStub(ReorderReminderTemplateVars::class)
         ))->execute();
     }
 
@@ -448,13 +454,15 @@ class SendReorderRemindersTest extends TestCase
                 $this->createStub(TransportBuilder::class),
                 $this->createStub(StoreManagerInterface::class),
                 $this->createStub(StateInterface::class)
-            , new PendingMessageIdHolder()),
+            , new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))),
             new ReminderLogStore($resourceConnection),
             $this->createStub(SalesRepEmailContext::class),
             $this->makeConsentManager(),
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->createStub(ReorderReminderTemplateVars::class)
         ))->execute();
     }
 
@@ -491,13 +499,20 @@ class SendReorderRemindersTest extends TestCase
             $config,
             $collectionFactory,
             $customerMapBuilder,
-            new ReminderEmailSender($transportBuilder, $storeManager, $this->createStub(StateInterface::class), new PendingMessageIdHolder()),
+            new ReminderEmailSender(
+                $transportBuilder,
+                $storeManager,
+                $this->createStub(StateInterface::class),
+                new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
+            ),
             new ReminderLogStore($resourceConnection),
             $salesRepEmailContext,
             $this->makeConsentManager(),
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->createStub(ReorderReminderTemplateVars::class)
         );
     }
 }

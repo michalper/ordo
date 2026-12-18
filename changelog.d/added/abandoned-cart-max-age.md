@@ -1,0 +1,1 @@
+- Abandoned cart reminders skip carts abandoned more than 30 days ago (configurable per store view, 0 = no limit), so turning the feature on doesn't email customers about carts they left months ago.

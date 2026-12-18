@@ -21,6 +21,7 @@ class Config
     private const string XML_PATH_CART_DELAY_MINUTES = 'ordo_automation/abandoned_cart/delay_minutes';
     private const string XML_PATH_CART_MIN_SUBTOTAL = 'ordo_automation/abandoned_cart/min_subtotal';
     private const string XML_PATH_CART_MAX_REMINDERS = 'ordo_automation/abandoned_cart/max_reminders';
+    private const string XML_PATH_CART_MAX_AGE_DAYS = 'ordo_automation/abandoned_cart/max_age_days';
     private const string XML_PATH_CART_FALLBACK_ENABLED = 'ordo_automation/abandoned_cart/fallback_enabled';
     private const string XML_PATH_CART_FALLBACK_DELAY_HOURS = 'ordo_automation/abandoned_cart/fallback_delay_hours';
     private const string XML_PATH_CART_FALLBACK_CHANNEL = 'ordo_automation/abandoned_cart/fallback_channel';
@@ -46,6 +47,8 @@ class Config
         = 'ordo_automation/wishlist_abandonment/delay_days';
     private const string XML_PATH_WISHLIST_ABANDONMENT_MAX_REMINDERS
         = 'ordo_automation/wishlist_abandonment/max_reminders';
+    private const string XML_PATH_WISHLIST_ABANDONMENT_MAX_AGE_DAYS
+        = 'ordo_automation/wishlist_abandonment/max_age_days';
 
     private const string XML_PATH_REVIEW_REQUEST_ENABLED = 'ordo_automation/review_request/enabled';
     private const string XML_PATH_REVIEW_REQUEST_DELAY_DAYS = 'ordo_automation/review_request/delay_days';
@@ -222,6 +225,8 @@ class Config
         = 'ordo_integrations/ai_agent/estimated_delivery_days';
 
     private const string XML_PATH_EMAIL_ENABLED = 'ordo_channels/email/enabled';
+    private const string XML_PATH_SEND_TEST_MODE_ENABLED = 'ordo_channels/test_mode/enabled';
+    private const string XML_PATH_SEND_TEST_MODE_EMAIL_RECIPIENT = 'ordo_channels/test_mode/email_recipient';
 
     private const string XML_PATH_EMAIL_TEMPLATE_VERSIONING_ENABLED
         = 'ordo_channels/email_template_versioning/enabled';
@@ -388,6 +393,15 @@ class Config
     }
 
     /**
+     * Carts abandoned longer ago than this get no reminder, so turning the feature on doesn't
+     * email customers about carts they left months ago. 0 = no limit.
+     */
+    public function getAbandonedCartMaxAgeDays(?int $storeId = null): int
+    {
+        return max(0, $this->intConfig(self::XML_PATH_CART_MAX_AGE_DAYS, 30, $storeId));
+    }
+
+    /**
      * Off by default, same "don't silently add a new message channel to a live store" posture as
      * every other opt-in feature in this class.
      */
@@ -510,6 +524,16 @@ class Config
     public function getWishlistAbandonmentMaxReminders(?int $storeId = null): int
     {
         return $this->intConfig(self::XML_PATH_WISHLIST_ABANDONMENT_MAX_REMINDERS, 1, $storeId);
+    }
+
+    /**
+     * Wishlist items added longer ago than this (on top of the delay) dispatch no trigger, so
+     * turning the feature on doesn't contact customers about items they saved months ago.
+     * 0 = no limit.
+     */
+    public function getWishlistAbandonmentMaxAgeDays(?int $storeId = null): int
+    {
+        return max(0, $this->intConfig(self::XML_PATH_WISHLIST_ABANDONMENT_MAX_AGE_DAYS, 30, $storeId));
     }
 
     public function isReviewRequestEnabled(?int $storeId = null): bool
@@ -1479,6 +1503,22 @@ class Config
     public function getAiAgentEstimatedDeliveryDays(?int $storeId = null): int
     {
         return $this->intConfig(self::XML_PATH_AI_AGENT_ESTIMATED_DELIVERY_DAYS, 5, $storeId);
+    }
+
+    /**
+     * Installation-wide on purpose: a staging copy of a live store is one whole installation, and
+     * a per-store switch left off for one store view would still contact real customers there.
+     */
+    public function isSendTestModeEnabled(): bool
+    {
+        return $this->scopeConfig->isSetFlag(self::XML_PATH_SEND_TEST_MODE_ENABLED);
+    }
+
+    public function getSendTestModeEmailRecipient(): string
+    {
+        $value = $this->scopeConfig->getValue(self::XML_PATH_SEND_TEST_MODE_EMAIL_RECIPIENT);
+
+        return is_string($value) ? trim($value) : '';
     }
 
     public function isEmailEnabled(?int $storeId = null): bool

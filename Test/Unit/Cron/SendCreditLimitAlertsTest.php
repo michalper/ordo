@@ -28,6 +28,7 @@ use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\CustomerMapBuilder;
 use Ordo\Automation\Model\CustomerStoreResolver;
 use Ordo\Automation\Model\SalesRepEmailContext;
+use Ordo\Automation\Model\TestMode\SendTestMode;
 use Ordo\Automation\Model\TriggerOutcomeLogger;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
@@ -256,7 +257,8 @@ class SendCreditLimitAlertsTest extends TestCase
                 $this->createStub(TransportBuilder::class),
                 $this->createStub(StoreManagerInterface::class),
                 $this->createStub(StateInterface::class)
-            , new PendingMessageIdHolder()),
+            , new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))),
             $this->makeReminderLogStore($resourceConnection),
             $this->createStub(SalesRepEmailContext::class),
             $consentManager,
@@ -367,7 +369,13 @@ class SendCreditLimitAlertsTest extends TestCase
             $config,
             $calculator,
             $customerMapBuilder,
-            new ReminderEmailSender($transportBuilder, $storeManager, $this->createStub(StateInterface::class), new PendingMessageIdHolder()),
+            new ReminderEmailSender(
+                $transportBuilder,
+                $storeManager,
+                $this->createStub(StateInterface::class),
+                new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
+            ),
             $this->makeReminderLogStore($resourceConnection),
             $salesRepEmailContext,
             $this->makeConsentManager(),
@@ -413,7 +421,8 @@ class SendCreditLimitAlertsTest extends TestCase
                 $this->createStub(TransportBuilder::class),
                 $this->createStub(StoreManagerInterface::class),
                 $this->createStub(StateInterface::class)
-            , new PendingMessageIdHolder()),
+            , new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))),
             $this->makeReminderLogStore($resourceConnection),
             $this->createStub(SalesRepEmailContext::class),
             $this->makeConsentManager(),
@@ -456,7 +465,13 @@ class SendCreditLimitAlertsTest extends TestCase
             $config,
             $calculator,
             $customerMapBuilder,
-            new ReminderEmailSender($transportBuilder, $storeManager, $this->createStub(StateInterface::class), new PendingMessageIdHolder()),
+            new ReminderEmailSender(
+                $transportBuilder,
+                $storeManager,
+                $this->createStub(StateInterface::class),
+                new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
+            ),
             $this->makeReminderLogStore($resourceConnection),
             $salesRepEmailContext,
             $this->makeConsentManager(),

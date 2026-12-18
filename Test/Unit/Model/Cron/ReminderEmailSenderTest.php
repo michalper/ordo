@@ -8,9 +8,12 @@ use Magento\Framework\Mail\TransportInterface;
 use Magento\Framework\Translate\Inline\StateInterface;
 use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManagerInterface;
+use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
 use Ordo\Automation\Model\Email\PendingMessageIdHolder;
+use Ordo\Automation\Model\TestMode\SendTestMode;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 class ReminderEmailSenderTest extends TestCase
 {
@@ -42,7 +45,13 @@ class ReminderEmailSenderTest extends TestCase
             ->with('jan@example.com', 'Jan')->willReturnSelf();
         $transportBuilder->method('getTransport')->willReturn($transport);
 
-        $sender = new ReminderEmailSender($transportBuilder, $storeManager, $inlineTranslation, new PendingMessageIdHolder());
+        $sender = new ReminderEmailSender(
+            $transportBuilder,
+            $storeManager,
+            $inlineTranslation,
+            new PendingMessageIdHolder(),
+            new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
+        );
 
         $sender->send('ordo_some_template', ['customer_name' => 'Jan'], 'jan@example.com', 'Jan');
     }
@@ -65,7 +74,13 @@ class ReminderEmailSenderTest extends TestCase
         $transportBuilder->expects(self::once())->method('addTo')->with('rep@example.com', '')->willReturnSelf();
         $transportBuilder->method('getTransport')->willReturn($transport);
 
-        $sender = new ReminderEmailSender($transportBuilder, $storeManager, $this->createStub(StateInterface::class), new PendingMessageIdHolder());
+        $sender = new ReminderEmailSender(
+            $transportBuilder,
+            $storeManager,
+            $this->createStub(StateInterface::class),
+            new PendingMessageIdHolder(),
+            new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
+        );
 
         $sender->send('ordo_digest', [], 'rep@example.com');
     }
@@ -95,7 +110,13 @@ class ReminderEmailSenderTest extends TestCase
             ->with('admin@example.com', '')->willReturnSelf();
         $transportBuilder->method('getTransport')->willReturn($transport);
 
-        $sender = new ReminderEmailSender($transportBuilder, $storeManager, $this->createStub(StateInterface::class), new PendingMessageIdHolder());
+        $sender = new ReminderEmailSender(
+            $transportBuilder,
+            $storeManager,
+            $this->createStub(StateInterface::class),
+            new PendingMessageIdHolder(),
+            new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
+        );
 
         $sender->send(
             'ordo_order_approval_request',
@@ -103,6 +124,59 @@ class ReminderEmailSenderTest extends TestCase
             'admin@example.com',
             store: $orderStore
         );
+    }
+
+    /**
+     * Test mode: the email goes to the test address instead of the real recipient.
+     */
+    public function testSendDeliversToTheTestAddressInTestMode(): void
+    {
+        $store = $this->createStub(Store::class);
+        $store->method('getId')->willReturn(1);
+        $storeManager = $this->createStub(StoreManagerInterface::class);
+        $storeManager->method('getStore')->willReturn($store);
+
+        $transportBuilder = $this->createMock(TransportBuilder::class);
+        $transportBuilder->method('setTemplateIdentifier')->willReturnSelf();
+        $transportBuilder->method('setTemplateOptions')->willReturnSelf();
+        $transportBuilder->method('setTemplateVars')->willReturnSelf();
+        $transportBuilder->method('setFromByScope')->willReturnSelf();
+        $transportBuilder->expects(self::once())->method('addTo')->with('qa@example.test', 'Jan')->willReturnSelf();
+        $transportBuilder->method('getTransport')->willReturn($this->createStub(TransportInterface::class));
+
+        $testMode = $this->createStub(SendTestMode::class);
+        $testMode->method('emailRecipient')->willReturnMap([['jan@example.com', 'qa@example.test']]);
+
+        (new ReminderEmailSender(
+            $transportBuilder,
+            $storeManager,
+            $this->createStub(StateInterface::class),
+            new PendingMessageIdHolder(),
+            $testMode
+        ))->send('ordo_some_template', [], 'jan@example.com', 'Jan');
+    }
+
+    /**
+     * Test mode with no test address: nothing is built or sent, and translation is never
+     * suspended (so it can't be left suspended either).
+     */
+    public function testSendSendsNothingInTestModeWithoutATestAddress(): void
+    {
+        $transportBuilder = $this->createMock(TransportBuilder::class);
+        $transportBuilder->expects(self::never())->method('getTransport');
+        $inlineTranslation = $this->createMock(StateInterface::class);
+        $inlineTranslation->expects(self::never())->method('suspend');
+
+        $testMode = $this->createStub(SendTestMode::class);
+        $testMode->method('emailRecipient')->willReturn(null);
+
+        (new ReminderEmailSender(
+            $transportBuilder,
+            $this->createStub(StoreManagerInterface::class),
+            $inlineTranslation,
+            new PendingMessageIdHolder(),
+            $testMode
+        ))->send('ordo_some_template', [], 'jan@example.com', 'Jan');
     }
 
     public function testGetStoreReturnsCurrentStore(): void
@@ -116,7 +190,8 @@ class ReminderEmailSenderTest extends TestCase
             $this->createStub(TransportBuilder::class),
             $storeManager,
             $this->createStub(StateInterface::class),
-            new PendingMessageIdHolder()
+            new PendingMessageIdHolder(),
+            new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
         );
 
         self::assertSame($store, $sender->getStore());
@@ -133,7 +208,8 @@ class ReminderEmailSenderTest extends TestCase
             $this->createStub(TransportBuilder::class),
             $storeManager,
             $this->createStub(StateInterface::class),
-            new PendingMessageIdHolder()
+            new PendingMessageIdHolder(),
+            new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
         );
 
         self::assertSame($store, $sender->getStore(7));
@@ -173,7 +249,13 @@ class ReminderEmailSenderTest extends TestCase
         $inlineTranslation = $this->createMock(StateInterface::class);
         $inlineTranslation->expects(self::once())->method('resume');
 
-        $sender = new ReminderEmailSender($transportBuilder, $storeManager, $inlineTranslation, $holder);
+        $sender = new ReminderEmailSender(
+            $transportBuilder,
+            $storeManager,
+            $inlineTranslation,
+            $holder,
+            new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
+        );
         $sender->send('ordo_abandoned_cart_reminder', [], 'jan@example.com', messageId: 'ordo.abc@shop.test');
 
         self::assertSame('ordo.abc@shop.test', $heldDuringSend);
@@ -194,7 +276,8 @@ class ReminderEmailSenderTest extends TestCase
             $failingBuilder,
             $storeManager,
             $this->createStub(StateInterface::class),
-            $holder
+            $holder,
+            new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
         );
 
         try {

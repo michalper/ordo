@@ -102,7 +102,13 @@ class SendAbandonedCartReminders
             ->where('q.items_count > 0')
             ->where('q.updated_at <= ?', $cutoff)
             ->where('q.customer_email IS NOT NULL')
-            ->where('q.subtotal >= ?', $minSubtotal)
+            ->where('q.subtotal >= ?', $minSubtotal);
+        $maxAgeDays = $this->config->getAbandonedCartMaxAgeDays($storeId);
+        if ($maxAgeDays > 0) {
+            $oldest = date('Y-m-d H:i:s', (int) strtotime("-{$delayMinutes} minutes -{$maxAgeDays} days"));
+            $select->where('q.updated_at >= ?', $oldest);
+        }
+        $select
             ->group('q.entity_id')
             ->having('reminders_sent < ?', $maxReminders)
             // A follow-up reminder waits the same delay after the previous one - the cutoff above
