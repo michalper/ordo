@@ -31,6 +31,11 @@ class Segment extends AbstractNamedToggleableEntityModel
         return $this;
     }
 
+    public function isEnabled(): bool
+    {
+        return (bool) $this->getData('enabled');
+    }
+
     public function isCustomerFacing(): bool
     {
         return (bool) $this->getData('customer_facing');

@@ -18,6 +18,7 @@ class NotInSegmentTest extends TestCase
     protected function setUp(): void
     {
         $this->segmentMatcher = $this->createMock(SegmentMatcher::class);
+        $this->segmentMatcher->method('isSegmentEnabled')->willReturnCallback(fn (int $id) => $id !== 99);
         $this->segmentOptions = $this->createStub(SegmentOptions::class);
         $this->segmentOptions->method('toOptionArray')->willReturn([]);
         $this->condition = new NotInSegment($this->segmentMatcher, $this->segmentOptions);
@@ -29,6 +30,16 @@ class NotInSegmentTest extends TestCase
         $this->segmentMatcher->method('isCustomerInSegment')->willReturnMap([[3, 42, [], false]]);
 
         self::assertTrue($this->condition->isSatisfied(['customer_id' => 42], ['segment_id' => '3']));
+    }
+
+    /**
+     * A switched-off segment has no members, but "not in" it must not include every customer.
+     */
+    public function testNotSatisfiedWhenTheSegmentIsDisabled(): void
+    {
+        $this->segmentMatcher->expects(self::never())->method('isCustomerInSegment');
+
+        self::assertFalse($this->condition->isSatisfied(['customer_id' => 42], ['segment_id' => '99']));
     }
 
     #[AllowMockObjectsWithoutExpectations]

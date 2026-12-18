@@ -61,10 +61,11 @@ class SegmentMatcherTest extends TestCase
         );
     }
 
-    private function stubSegmentConditionLogic(string $logic): void
+    private function stubSegmentConditionLogic(string $logic, bool $enabled = true): void
     {
         $segment = $this->createStub(Segment::class);
         $segment->method('getConditionLogic')->willReturn($logic);
+        $segment->method('isEnabled')->willReturn($enabled);
         $this->segmentStub = $segment;
     }
 
@@ -103,6 +104,29 @@ class SegmentMatcherTest extends TestCase
         $this->conditionPool->method('get')->willReturnMap([['tag', $condition]]);
 
         self::assertTrue($this->matcher->isCustomerInSegment(3, 42));
+    }
+
+    /**
+     * "Enabled" off switches the segment off: nobody is in it, whatever its conditions say.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testADisabledSegmentMatchesNobody(): void
+    {
+        $row = $this->makeConditionRow('tag', ['tag' => 'vip']);
+        $this->collection->method('getIterator')->willReturn(new \ArrayIterator([$row]));
+        $this->stubSegmentConditionLogic('all', false);
+        $this->conditionPool->expects(self::never())->method('get');
+
+        self::assertFalse($this->matcher->isCustomerInSegment(3, 42));
+        self::assertFalse($this->matcher->isSegmentEnabled(3));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAnEnabledSegmentIsReportedAsSuch(): void
+    {
+        $this->segmentResource->expects(self::once())->method('load')->with(self::anything(), 3);
+
+        self::assertTrue($this->matcher->isSegmentEnabled(3));
     }
 
     #[AllowMockObjectsWithoutExpectations]

@@ -240,7 +240,7 @@ class SegmentMemberResolver
 
         $targetSegmentId = (int) $targetSegmentId;
 
-        if (in_array($targetSegmentId, $visitedSegmentIds, true)) {
+        if (in_array($targetSegmentId, $visitedSegmentIds, true) || !$this->isSegmentEnabled($targetSegmentId)) {
             return [];
         }
 
@@ -278,11 +278,25 @@ class SegmentMemberResolver
             return [];
         }
 
+        if (!$this->isSegmentEnabled($targetSegmentId)) {
+            // A switched-off segment excludes nobody - but "everyone" isn't what an admin who
+            // disabled it meant either, so this fails closed too (same as SegmentMatcher).
+            return [];
+        }
+
         $excluded = array_flip($this->getMatchingCustomerIds($targetSegmentId, $visitedSegmentIds));
 
         return array_values(array_filter(
             $this->rfmCalculator->getAllCustomerIds(),
             static fn (int $customerId): bool => !isset($excluded[$customerId])
         ));
+    }
+
+    private function isSegmentEnabled(int $segmentId): bool
+    {
+        $segment = $this->segmentFactory->create();
+        $this->segmentResource->load($segment, $segmentId);
+
+        return $segment->isEnabled();
     }
 }

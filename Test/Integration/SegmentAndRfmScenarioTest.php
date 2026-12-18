@@ -16,6 +16,7 @@ use Ordo\Automation\Model\CampaignTriggerFactory;
 use Ordo\Automation\Model\Campaign\Condition\MonetaryTotalAtLeast;
 use Ordo\Automation\Model\Campaign\Condition\OrderFrequencyAtLeast;
 use Ordo\Automation\Model\Campaign\Condition\RecencyDaysAtMost;
+use Ordo\Automation\Model\Campaign\ConditionPool;
 use Ordo\Automation\Model\CustomerTagManager;
 use Ordo\Automation\Model\ResourceModel\Campaign as CampaignResource;
 use Ordo\Automation\Model\ResourceModel\Campaign\Action as CampaignActionResource;
@@ -24,6 +25,7 @@ use Ordo\Automation\Model\ResourceModel\Campaign\Trigger as CampaignTriggerResou
 use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
 use Ordo\Automation\Model\ResourceModel\Segment\Condition as SegmentConditionResource;
 use Ordo\Automation\Model\Segment\SegmentMatcher;
+use Ordo\Automation\Model\Segment\SegmentMemberResolver;
 use Ordo\Automation\Model\SegmentConditionFactory;
 use Ordo\Automation\Model\SegmentFactory;
 use PHPUnit\Framework\TestCase;
@@ -338,6 +340,34 @@ class SegmentAndRfmScenarioTest extends TestCase
         $segmentId = $this->createSegment();
 
         self::assertFalse($this->segmentMatcher->isCustomerInSegment($segmentId, $customerId));
+
+        $this->deleteCustomer($customerId);
+    }
+
+    /**
+     * A switched-off segment matches nobody, and "not in" it doesn't suddenly match everyone:
+     * both conditions fail closed, campaign conditions and segment-of-segment resolves alike.
+     */
+    public function testADisabledSegmentNeitherIncludesNorExcludesAnyone(): void
+    {
+        $customerId = $this->createCustomer();
+        $this->createOrder($customerId, 200.0, 1);
+
+        $disabledSegmentId = $this->createSegment(false);
+        $this->addSegmentCondition($disabledSegmentId, 'order_frequency_at_least', ['count' => '1']);
+
+        $pool = self::$objectManager->get(ConditionPool::class);
+        $params = ['segment_id' => (string) $disabledSegmentId];
+        self::assertFalse($this->segmentMatcher->isCustomerInSegment($disabledSegmentId, $customerId));
+        self::assertFalse($pool->get('in_segment')->isSatisfied(['customer_id' => $customerId], $params));
+        self::assertFalse($pool->get('not_in_segment')->isSatisfied(['customer_id' => $customerId], $params));
+
+        $resolver = self::$objectManager->get(SegmentMemberResolver::class);
+        foreach (['in_segment', 'not_in_segment'] as $type) {
+            $outerSegmentId = $this->createSegment();
+            $this->addSegmentCondition($outerSegmentId, $type, $params);
+            self::assertSame([], $resolver->getMatchingCustomerIds($outerSegmentId), $type);
+        }
 
         $this->deleteCustomer($customerId);
     }
