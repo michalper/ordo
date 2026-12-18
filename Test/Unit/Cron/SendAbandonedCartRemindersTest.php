@@ -104,6 +104,72 @@ class SendAbandonedCartRemindersTest extends TestCase
         $this->makeCron($config, $resourceConnection)->execute();
     }
 
+    /**
+     * Every setting can differ per store view: each store view's carts are read with that store
+     * view's own settings, and a store view that turned the feature off is skipped without
+     * stopping the others.
+     */
+    public function testExecuteAppliesEachStoreViewsOwnSettingsToItsOwnCarts(): void
+    {
+        $config = $this->createMock(Config::class);
+        $config->method('isAbandonedCartEnabled')->willReturnMap([[1, false], [2, true]]);
+        $config->expects(self::once())->method('getAbandonedCartDelayMinutes')->with(2)->willReturn(120);
+        $config->expects(self::once())->method('getAbandonedCartMinSubtotal')->with(2)->willReturn(50.0);
+        $config->expects(self::once())->method('getAbandonedCartMaxReminders')->with(2)->willReturn(1);
+
+        $whereCalls = [];
+        $select = $this->createStub(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('joinLeft')->willReturnSelf();
+        $select->method('group')->willReturnSelf();
+        $select->method('having')->willReturnSelf();
+        $select->method('where')->willReturnCallback(
+            function (string $condition, mixed $value = null) use ($select, &$whereCalls) {
+                $whereCalls[] = [$condition, $value];
+                return $select;
+            }
+        );
+
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->expects(self::once())->method('fetchAll')->willReturn([]);
+
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
+
+        $defaultView = $this->createStub(Store::class);
+        $defaultView->method('getId')->willReturn(1);
+        $secondView = $this->createStub(Store::class);
+        $secondView->method('getId')->willReturn(2);
+        $storeManager = $this->createStub(StoreManagerInterface::class);
+        $storeManager->method('getStores')->willReturn([$defaultView, $secondView]);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')->with(self::stringContains('0 abandoned cart reminders'));
+
+        (new SendAbandonedCartReminders(
+            $config,
+            $resourceConnection,
+            new ReminderEmailSender(
+                $this->makeTransportBuilderStub(),
+                $this->makeStoreManagerStub(),
+                $this->createStub(StateInterface::class),
+                new PendingMessageIdHolder()
+            ),
+            $this->createStub(CampaignDispatcher::class),
+            $this->makeConsentManager(),
+            $this->makeCronRunLogger($logger),
+            $this->createStub(MessageIdGenerator::class),
+            $this->createStub(MessageLogWriter::class),
+            new ReminderLogStore($resourceConnection),
+            $storeManager
+        ))->execute();
+
+        self::assertContains(['q.store_id = ?', 2], $whereCalls);
+        self::assertContains(['q.subtotal >= ?', 50.0], $whereCalls);
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testExecuteSendsReminderAndDispatchesCampaignForKnownCustomer(): void
     {
@@ -220,7 +286,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
             $this->createStub(MessageIdGenerator::class),
             $this->createStub(MessageLogWriter::class),
-            new ReminderLogStore($resourceConnection)
+            new ReminderLogStore($resourceConnection),
+            $this->makeStoreManagerStub()
         ))->execute();
     }
 
@@ -295,7 +362,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
             $messageIdGenerator,
             $messageLogWriter,
-            new ReminderLogStore($resourceConnection)
+            new ReminderLogStore($resourceConnection),
+            $this->makeStoreManagerStub()
         ))->execute();
     }
 
@@ -373,7 +441,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
             $messageIdGenerator,
             $this->createStub(MessageLogWriter::class),
-            new ReminderLogStore($resourceConnection)
+            new ReminderLogStore($resourceConnection),
+            $this->makeStoreManagerStub()
         ))->execute();
     }
 
@@ -477,7 +546,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             $this->makeCronRunLogger($logger),
             $this->createStub(MessageIdGenerator::class),
             $this->createStub(MessageLogWriter::class),
-            new ReminderLogStore($resourceConnection)
+            new ReminderLogStore($resourceConnection),
+            $this->makeStoreManagerStub()
         ))->execute();
     }
 
@@ -531,6 +601,7 @@ class SendAbandonedCartRemindersTest extends TestCase
         $store->method('getId')->willReturn(1);
         $storeManager = $this->createStub(StoreManagerInterface::class);
         $storeManager->method('getStore')->willReturn($store);
+        $storeManager->method('getStores')->willReturn([$store]);
 
         return $storeManager;
     }
@@ -569,7 +640,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
             $this->createStub(MessageIdGenerator::class),
             $this->createStub(MessageLogWriter::class),
-            new ReminderLogStore($resourceConnection)
+            new ReminderLogStore($resourceConnection),
+            $this->makeStoreManagerStub()
         );
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Cron;
 
 use Magento\Framework\App\ResourceConnection;
+use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\ConsentChannel;
@@ -51,19 +52,35 @@ class SendAbandonedCartReminders
         private readonly CronRunLogger $cronRunLogger,
         private readonly MessageIdGenerator $messageIdGenerator,
         private readonly MessageLogWriter $messageLogWriter,
-        private readonly ReminderLogStore $reminderLogStore
+        private readonly ReminderLogStore $reminderLogStore,
+        private readonly StoreManagerInterface $storeManager
     ) {
     }
 
+    /**
+     * Store view by store view: every setting here can be set per store view, and a cron run has
+     * no store of its own - reading them once applied the default store view's values to every
+     * store's carts (turning the feature off there turned it off everywhere).
+     */
     public function execute(): void
     {
-        if (!$this->config->isAbandonedCartEnabled()) {
-            return;
+        $sent = 0;
+        foreach ($this->storeManager->getStores() as $store) {
+            $sent += $this->sendForStore((int) $store->getId());
         }
 
-        $delayMinutes = $this->config->getAbandonedCartDelayMinutes();
-        $minSubtotal = $this->config->getAbandonedCartMinSubtotal();
-        $maxReminders = $this->config->getAbandonedCartMaxReminders();
+        $this->cronRunLogger->logSummary(sprintf('sent %d abandoned cart reminders', $sent));
+    }
+
+    private function sendForStore(int $storeId): int
+    {
+        if (!$this->config->isAbandonedCartEnabled($storeId)) {
+            return 0;
+        }
+
+        $delayMinutes = $this->config->getAbandonedCartDelayMinutes($storeId);
+        $minSubtotal = $this->config->getAbandonedCartMinSubtotal($storeId);
+        $maxReminders = $this->config->getAbandonedCartMaxReminders($storeId);
         $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$delayMinutes} minutes"));
 
         $connection = $this->resourceConnection->getConnection();
@@ -80,6 +97,7 @@ class SendAbandonedCartReminders
                 'l.quote_id = q.entity_id',
                 ['reminders_sent' => new \Zend_Db_Expr('COUNT(l.entity_id)')]
             )
+            ->where('q.store_id = ?', $storeId)
             ->where('q.is_active = 1')
             ->where('q.items_count > 0')
             ->where('q.updated_at <= ?', $cutoff)
@@ -180,7 +198,7 @@ class SendAbandonedCartReminders
             }
         }
 
-        $this->cronRunLogger->logSummary(sprintf('sent %d abandoned cart reminders', $sent));
+        return $sent;
     }
 
     /**

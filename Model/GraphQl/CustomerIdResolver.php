@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Model\GraphQl;
 
+use Magento\Authorization\Model\UserContextInterface;
 use Magento\Framework\GraphQl\Exception\GraphQlAuthorizationException;
 use Magento\Framework\GraphQl\Query\Resolver\ContextInterface as BaseContextInterface;
 use Magento\GraphQl\Model\Query\ContextInterface;
@@ -28,6 +29,12 @@ class CustomerIdResolver
     public function resolveCustomerId(BaseContextInterface $context): ?int
     {
         if (!$context instanceof ContextInterface) {
+            return null;
+        }
+
+        // An admin or integration token carries its own user id, which is not a customer id - read
+        // as one, it acted as whichever customer happened to share that number.
+        if ($context->getUserType() !== UserContextInterface::USER_TYPE_CUSTOMER) {
             return null;
         }
 

@@ -38,6 +38,7 @@ class CreditLimitManagementTest extends TestCase
     public function testGetMyStatusUsesAuthenticatedCustomerId(): void
     {
         $this->userContext->method('getUserId')->willReturn(7);
+        $this->userContext->method('getUserType')->willReturn(UserContextInterface::USER_TYPE_CUSTOMER);
         $this->calculator->method('getCreditLimit')->willReturnMap([[7, 1000.0]]);
         $this->calculator->method('getUsedCredit')->willReturnMap([[7, 300.0]]);
         $this->calculator->method('getUtilizationPercent')->willReturnMap([[7, 30.0]]);
