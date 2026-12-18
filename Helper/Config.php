@@ -20,6 +20,7 @@ class Config
     private const string XML_PATH_CART_DELAY_MINUTES = 'ordo_automation/abandoned_cart/delay_minutes';
     private const string XML_PATH_CART_MIN_SUBTOTAL = 'ordo_automation/abandoned_cart/min_subtotal';
     private const string XML_PATH_CART_MAX_REMINDERS = 'ordo_automation/abandoned_cart/max_reminders';
+    private const string XML_PATH_CART_MAX_AGE_DAYS = 'ordo_automation/abandoned_cart/max_age_days';
     private const string XML_PATH_CART_FALLBACK_ENABLED = 'ordo_automation/abandoned_cart/fallback_enabled';
     private const string XML_PATH_CART_FALLBACK_DELAY_HOURS = 'ordo_automation/abandoned_cart/fallback_delay_hours';
     private const string XML_PATH_CART_FALLBACK_CHANNEL = 'ordo_automation/abandoned_cart/fallback_channel';
@@ -375,6 +376,15 @@ class Config
     public function getAbandonedCartMaxReminders(?int $storeId = null): int
     {
         return $this->intConfig(self::XML_PATH_CART_MAX_REMINDERS, 1, $storeId);
+    }
+
+    /**
+     * Carts abandoned longer ago than this get no reminder, so turning the feature on doesn't
+     * email customers about carts they left months ago. 0 = no limit.
+     */
+    public function getAbandonedCartMaxAgeDays(?int $storeId = null): int
+    {
+        return max(0, $this->intConfig(self::XML_PATH_CART_MAX_AGE_DAYS, 30, $storeId));
     }
 
     /**
