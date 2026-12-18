@@ -60,4 +60,39 @@ class GroupRowNormalizerTest extends TestCase
             $json
         );
     }
+
+    public function testSavedParamsRoundTripBackToTheSameSavedBlob(): void
+    {
+        $saved = [
+            'logic' => 'any',
+            'conditions' => [
+                ['type' => 'tag', 'params' => ['tags' => ['vip']]],
+                ['type' => 'group', 'params' => [
+                    'logic' => 'all',
+                    'conditions' => [['type' => 'order_total_gte', 'params' => ['amount' => '100']]],
+                ]],
+            ],
+        ];
+
+        $row = GroupRowNormalizer::savedParamsToRow($saved);
+
+        self::assertSame('group', $row['type']);
+        self::assertSame('any', $row['group_logic']);
+        self::assertSame($saved, json_decode(GroupRowNormalizer::toParamsJson($row), true));
+    }
+
+    public function testSavedParamsToRowDropsMalformedItemsAndDefaultsMissingParts(): void
+    {
+        $row = GroupRowNormalizer::savedParamsToRow([
+            'logic' => 'xor',
+            'conditions' => ['not-an-array', ['type' => 42], ['type' => 'tag'], ['type' => 'group']],
+        ]);
+
+        self::assertSame('all', $row['group_logic']);
+        self::assertSame(
+            '[{"type":"tag","params":{}},{"type":"group","group_logic":"all","group_conditions_json":"[]"}]',
+            $row['group_conditions_json']
+        );
+        self::assertSame('[]', GroupRowNormalizer::savedParamsToRow(['conditions' => 'nope'])['group_conditions_json']);
+    }
 }

@@ -72,4 +72,47 @@ class GroupRowNormalizer
 
         return ['logic' => $logic, 'conditions' => $conditions];
     }
+
+    /**
+     * The inverse of buildGroupConditions(): turns a saved group's params ({logic, conditions})
+     * back into the posted row shape (group_logic plus group_conditions_json, a plain JSON array
+     * of {type, params}, or {type: 'group', group_logic, group_conditions_json} for a nested
+     * group). The segment form loads its group rows through this, and a campaign's plain
+     * "Save Campaign" - which posts back only the row's saved params_json - is turned back into
+     * a postable row through it too. Recurses so an arbitrarily deep saved tree survives.
+     *
+     * @param array<mixed> $groupParams
+     * @return array{type: string, group_logic: string, group_conditions_json: string}
+     */
+    // phpcs:ignore Magento2.Functions.StaticFunction -- pure value normalizer, nothing to intercept
+    public static function savedParamsToRow(array $groupParams): array
+    {
+        $logic = ($groupParams['logic'] ?? 'all') === 'any' ? 'any' : 'all';
+        $nested = $groupParams['conditions'] ?? [];
+
+        $nestedConditions = [];
+        if (is_array($nested)) {
+            foreach ($nested as $item) {
+                if (!is_array($item) || !isset($item['type']) || !is_string($item['type'])) {
+                    continue;
+                }
+
+                if ($item['type'] === 'group') {
+                    $nestedConditions[] = self::savedParamsToRow(
+                        is_array($item['params'] ?? null) ? $item['params'] : []
+                    );
+                    continue;
+                }
+
+                $params = is_array($item['params'] ?? null) ? $item['params'] : new \stdClass();
+                $nestedConditions[] = ['type' => $item['type'], 'params' => $params];
+            }
+        }
+
+        return [
+            'type' => 'group',
+            'group_logic' => $logic,
+            'group_conditions_json' => json_encode($nestedConditions) ?: '[]',
+        ];
+    }
 }

@@ -203,7 +203,7 @@ class CampaignSaveProcessor
                 // Model\Condition\GroupWalker), posted by the Flow editor's condition group node
                 // in the same group_logic/group_conditions_json shape as the segment form.
                 'params' => $type === 'group'
-                    ? GroupRowNormalizer::toParamsJson($row)
+                    ? GroupRowNormalizer::toParamsJson($this->postedGroupRow($row))
                     : ParamFieldsNormalizer::normalizeRowParams(
                         $row,
                         $this->conditionPool->get($type)?->getParamFields() ?? []
@@ -258,5 +258,24 @@ class CampaignSaveProcessor
             $campaignId,
             $websiteIds
         );
+    }
+
+    /**
+     * The Flow canvas posts a group as group_logic/group_conditions_json; the plain "Save
+     * Campaign" button posts the row as it was loaded, with only its saved params_json. Without
+     * this the group was saved empty and the campaign stopped matching anyone.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function postedGroupRow(array $row): array
+    {
+        if (isset($row['group_conditions_json']) || !is_string($row['params_json'] ?? null)) {
+            return $row;
+        }
+
+        $saved = json_decode($row['params_json'], true);
+
+        return is_array($saved) ? GroupRowNormalizer::savedParamsToRow($saved) : $row;
     }
 }

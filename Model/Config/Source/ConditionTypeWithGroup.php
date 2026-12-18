@@ -6,7 +6,9 @@ namespace Ordo\Automation\Model\Config\Source;
 use Magento\Framework\Data\OptionSourceInterface;
 
 /**
- * The OUTER (top-level) condition Type dropdown on ordo_segment_form.xml only - adds a synthetic
+ * The OUTER (top-level) condition Type dropdown on ordo_segment_form.xml and ordo_campaign_form.xml
+ * (without it there, the campaign form's select silently swapped a saved group row for the first
+ * option on a plain "Save Campaign") - adds a synthetic
  * "Group" option on top of everything ConditionType already lists, so an admin can nest a
  * sub-list of conditions with its own independent AND/OR (see ordo_segment_form.xml's
  * group_logic/group_conditions fields and Model\Condition\GroupWalker, the shared tree-walk

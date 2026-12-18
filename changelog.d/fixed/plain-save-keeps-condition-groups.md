@@ -1,0 +1,1 @@
+- Clicking Save Campaign on a campaign with a condition group (AND/OR) no longer turns the group into a "Has Tag" condition or empties it.

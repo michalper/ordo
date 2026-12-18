@@ -2336,7 +2336,7 @@
                     <formElements>
                         <select>
                             <settings>
-                                <options class="Ordo\Automation\Model\Config\Source\ConditionType"/>
+                                <options class="Ordo\Automation\Model\Config\Source\ConditionTypeWithGroup"/>
                             </settings>
                         </select>
                     </formElements>
