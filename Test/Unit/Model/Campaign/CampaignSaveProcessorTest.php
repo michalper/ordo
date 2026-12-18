@@ -37,6 +37,7 @@ use Ordo\Automation\Model\ResourceModel\Campaign\Website\Collection as WebsiteCo
 use Ordo\Automation\Model\ResourceModel\Campaign\Website\CollectionFactory as WebsiteCollectionFactory;
 use Ordo\Automation\Model\Shared\WebsiteScopeSaver;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class CampaignSaveProcessorTest extends TestCase
@@ -524,6 +525,60 @@ class CampaignSaveProcessorTest extends TestCase
             ]]],
             'actions' => ['actions' => []],
         ]);
+    }
+
+    /**
+     * The plain "Save Campaign" button posts a group row as it was loaded - type plus its saved
+     * params_json only, no group_logic/group_conditions_json. It used to be saved as an empty
+     * group, so the campaign silently stopped matching anyone.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    #[DataProvider('plainSaveGroupRowProvider')]
+    public function testProcessKeepsAGroupRowPostedWithOnlyItsSavedParamsJson(string $paramsJson, array $expected): void
+    {
+        $processor = $this->makeProcessor();
+
+        $campaign = $this->createMock(Campaign::class);
+        $campaign->method('getEntityId')->willReturn(1);
+        $this->campaignFactory->method('create')->willReturn($campaign);
+
+        $this->triggerCollectionFactory->method('create')->willReturn($this->emptyTriggerCollection());
+        $this->conditionCollectionFactory->method('create')->willReturn($this->emptyConditionCollection());
+
+        $condition = $this->createMock(CampaignCondition::class);
+        $condition->expects(self::once())->method('setData')->with(self::callback(
+            fn (array $data) => $data['type'] === 'group' && json_decode($data['params'], true) === $expected
+        ));
+        $this->campaignConditionFactory->method('create')->willReturn($condition);
+
+        $this->actionCollectionFactory->method('create')->willReturn($this->emptyActionCollection());
+
+        $processor->process([
+            'conditions' => ['conditions' => [['type' => 'group', 'params_json' => $paramsJson]]],
+            'actions' => ['actions' => []],
+        ]);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: array<string, mixed>}>
+     */
+    public static function plainSaveGroupRowProvider(): array
+    {
+        $saved = [
+            'logic' => 'any',
+            'conditions' => [
+                ['type' => 'tag', 'params' => ['tags' => ['vip']]],
+                ['type' => 'group', 'params' => [
+                    'logic' => 'all',
+                    'conditions' => [['type' => 'order_total_gte', 'params' => ['amount' => '100']]],
+                ]],
+            ],
+        ];
+
+        return [
+            'saved group survives' => [(string) json_encode($saved), $saved],
+            'unreadable params_json saves an empty group' => ['{oops', ['logic' => 'all', 'conditions' => []]],
+        ];
     }
 
     /**

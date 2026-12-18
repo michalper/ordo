@@ -5,6 +5,7 @@ namespace Ordo\Automation\Model\Segment;
 
 use Magento\Framework\App\Request\DataPersistorInterface;
 use Magento\Ui\DataProvider\AbstractDataProvider;
+use Ordo\Automation\Model\Condition\GroupRowNormalizer;
 use Ordo\Automation\Model\ResourceModel\Segment\CollectionFactory as SegmentCollectionFactory;
 use Ordo\Automation\Model\ResourceModel\Segment\Condition\CollectionFactory as SegmentConditionCollectionFactory;
 use Ordo\Automation\Model\ResourceModel\Segment\Website\CollectionFactory as SegmentWebsiteCollectionFactory;
@@ -115,7 +116,7 @@ class DataProvider extends AbstractDataProvider
             $type = (string) $row->getType();
 
             if ($type === 'group') {
-                $rows[] = $this->loadGroupRow((array) $row->getParams());
+                $rows[] = GroupRowNormalizer::savedParamsToRow((array) $row->getParams());
                 continue;
             }
 
@@ -123,49 +124,6 @@ class DataProvider extends AbstractDataProvider
         }
 
         return $rows;
-    }
-
-    /**
-     * group_conditions_json feeds Ordo_Automation/js/segment-group-modal.js's modal directly (a
-     * plain JSON array of {type, params}, or {type: 'group', group_logic, group_conditions_json}
-     * for a nested group row) - see that file and
-     * Model\Condition\GroupRowNormalizer::toParamsJson(), the save-side counterpart, for why
-     * this isn't a nested dynamicRows shape (that pattern is not supported by this Magento_Ui
-     * version - confirmed against every core module). Recurses on a nested 'group' item so an
-     * arbitrarily deep saved tree reloads correctly instead of only the first level.
-     *
-     * @param array<mixed> $groupParams
-     * @return array<string, mixed>
-     */
-    private function loadGroupRow(array $groupParams): array
-    {
-        $logic = ($groupParams['logic'] ?? 'all') === 'any' ? 'any' : 'all';
-        $nested = $groupParams['conditions'] ?? [];
-
-        $nestedConditions = [];
-        if (is_array($nested)) {
-            foreach ($nested as $item) {
-                if (!is_array($item) || !isset($item['type']) || !is_string($item['type'])) {
-                    continue;
-                }
-
-                if ($item['type'] === 'group') {
-                    $nestedConditions[] = $this->loadGroupRow(
-                        is_array($item['params'] ?? null) ? $item['params'] : []
-                    );
-                    continue;
-                }
-
-                $params = is_array($item['params'] ?? null) ? $item['params'] : new \stdClass();
-                $nestedConditions[] = ['type' => $item['type'], 'params' => $params];
-            }
-        }
-
-        return [
-            'type' => 'group',
-            'group_logic' => $logic,
-            'group_conditions_json' => json_encode($nestedConditions) ?: '[]',
-        ];
     }
 
     /**
