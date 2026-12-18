@@ -88,6 +88,8 @@ class ExportTest extends AbstractAdminActionTestCase
         $campaign->method('getName')->willReturn('Welcome series');
         $campaign->method('isEnabled')->willReturn(true);
         $campaign->method('getConditionLogic')->willReturn('all');
+        $campaign->method('getHoldoutPercent')->willReturn(20);
+        $campaign->method('getExitConditions')->willReturn('[{"type":"has_tag","params":{"tag":"vip"}}]');
         $campaignFactory = $this->createStub(CampaignFactory::class);
         $campaignFactory->method('create')->willReturn($campaign);
 
@@ -131,6 +133,8 @@ class ExportTest extends AbstractAdminActionTestCase
                     && $decoded['triggers'][0]['trigger_event'] === 'order_placed'
                     && $decoded['conditions'][0]['type'] === 'order_total_gte'
                     && $decoded['actions'][0]['type'] === 'send_email'
+                    && $decoded['holdout_percent'] === 20
+                    && $decoded['exit_conditions'] === [['type' => 'has_tag', 'params' => ['tag' => 'vip']]]
                     && !isset($decoded['entity_id']);
             }))
             ->willReturnSelf();

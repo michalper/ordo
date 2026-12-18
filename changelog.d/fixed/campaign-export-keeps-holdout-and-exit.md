@@ -1,0 +1,1 @@
+- Exporting and re-importing a campaign now keeps its control group (holdout) and its exit conditions. Before, the imported copy had neither.
