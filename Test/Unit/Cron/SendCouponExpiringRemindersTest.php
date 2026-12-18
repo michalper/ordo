@@ -31,11 +31,22 @@ class SendCouponExpiringRemindersTest extends TestCase
     /** @var array<int, array{mixed, mixed, mixed}> */
     private array $updates = [];
 
+    /** @var array<int, array<int, mixed>> */
+    private array $selectParts = [];
+
     protected function setUp(): void
     {
         $select = $this->createMock(Select::class);
-        $select->method('from')->willReturnSelf();
-        $select->method('joinInner')->willReturnSelf();
+        $select->method('from')->willReturnCallback(function (...$args) use ($select) {
+            $this->selectParts[] = array_slice($args, 0, 2);
+
+            return $select;
+        });
+        $select->method('joinInner')->willReturnCallback(function (...$args) use ($select) {
+            $this->selectParts[] = array_slice($args, 0, 3);
+
+            return $select;
+        });
         $select->method('where')->willReturnCallback(function ($condition, $value = null) use ($select) {
             $this->whereCalls[] = [$condition, $value];
 
@@ -54,10 +65,17 @@ class SendCouponExpiringRemindersTest extends TestCase
         $this->claims(1);
         $this->dispatcher->expects(self::once())->method('dispatch')->with(
             CampaignTriggerInterface::TRIGGER_COUPON_EXPIRING,
-            ['customer_id' => 274, 'coupon_code' => 'QAEXP-1', 'coupon_expires_at' => '2026-12-20']
+            self::identicalTo(['customer_id' => 274, 'coupon_code' => 'QAEXP-1', 'coupon_expires_at' => '2026-12-20'])
         );
+        $this->logger->expects(self::once())->method('info')
+            ->with('Ordo_Automation: dispatched 1 coupon expiring triggers.');
 
         $this->cron(3)->execute();
+
+        self::assertSame([
+            [['e' => 'ordo_coupon_expiry'], ['e.coupon_id', 'e.customer_id', 'e.expires_at']],
+            [['c' => 'salesrule_coupon'], 'c.coupon_id = e.coupon_id', ['c.code']],
+        ], $this->selectParts);
 
         self::assertSame('ordo_coupon_expiry', $this->updates[0][0]);
         self::assertSame(['coupon_id = ?' => 4, 'reminded_at IS NULL'], $this->updates[0][2]);
@@ -72,9 +90,19 @@ class SendCouponExpiringRemindersTest extends TestCase
      */
     public function testACouponAnotherRunAlreadyClaimedIsSkipped(): void
     {
-        $this->rows([['coupon_id' => '4', 'customer_id' => '274', 'expires_at' => '2026-12-20 13:00:00', 'code' => 'QAEXP-1']]);
-        $this->claims(0);
-        $this->dispatcher->expects(self::never())->method('dispatch');
+        $this->rows([
+            ['coupon_id' => '4', 'customer_id' => '274', 'expires_at' => '2026-12-20 13:00:00', 'code' => 'TAKEN'],
+            ['coupon_id' => '5', 'customer_id' => '275', 'expires_at' => '2026-12-20 13:00:00', 'code' => 'FREE'],
+        ]);
+        $this->connection->method('update')->willReturnCallback(
+            static fn ($table, $bind, $where): int => $where['coupon_id = ?'] === 4 ? 0 : 1
+        );
+        $this->dispatcher->expects(self::once())->method('dispatch')->with(
+            CampaignTriggerInterface::TRIGGER_COUPON_EXPIRING,
+            self::callback(static fn (array $context): bool => $context['coupon_code'] === 'FREE')
+        );
+        $this->logger->expects(self::once())->method('info')
+            ->with('Ordo_Automation: dispatched 1 coupon expiring triggers.');
 
         $this->cron(3)->execute();
     }
@@ -94,6 +122,8 @@ class SendCouponExpiringRemindersTest extends TestCase
             }
         );
         $this->logger->expects(self::once())->method('error');
+        $this->logger->expects(self::once())->method('info')
+            ->with('Ordo_Automation: dispatched 1 coupon expiring triggers.');
 
         $this->cron(3)->execute();
 
