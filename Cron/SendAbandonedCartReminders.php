@@ -6,6 +6,7 @@ namespace Ordo\Automation\Cron;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\AbandonedCart\CartRestoreToken;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\ConsentChannel;
 use Ordo\Automation\Model\ConsentManager;
@@ -53,7 +54,8 @@ class SendAbandonedCartReminders
         private readonly MessageIdGenerator $messageIdGenerator,
         private readonly MessageLogWriter $messageLogWriter,
         private readonly ReminderLogStore $reminderLogStore,
-        private readonly StoreManagerInterface $storeManager
+        private readonly StoreManagerInterface $storeManager,
+        private readonly CartRestoreToken $cartRestoreToken
     ) {
     }
 
@@ -222,6 +224,7 @@ class SendAbandonedCartReminders
         // exact send, which Cron\SendAbandonedCartFallbackReminders reads to decide whether to
         // fall back to SMS/WhatsApp.
         $messageId = $this->messageIdGenerator->generate();
+        $store = $this->reminderEmailSender->getStore((int) $row['store_id']);
 
         $this->reminderEmailSender->send(
             self::XML_PATH_EMAIL_TEMPLATE,
@@ -229,10 +232,11 @@ class SendAbandonedCartReminders
                 'customer_name' => $row['customer_firstname'] ?: 'there',
                 'cart_items' => $items,
                 'cart_subtotal' => $row['subtotal'],
+                'restore_url' => $this->cartRestoreToken->restoreUrl((int) $row['entity_id'], $store),
             ],
             $row['customer_email'],
             $row['customer_firstname'] ?: $row['customer_email'],
-            store: $this->reminderEmailSender->getStore((int) $row['store_id']),
+            store: $store,
             messageId: $messageId
         );
 

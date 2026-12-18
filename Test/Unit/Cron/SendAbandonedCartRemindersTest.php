@@ -17,6 +17,7 @@ use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\ConsentChannel;
 use Ordo\Automation\Model\ConsentManager;
 use Ordo\Automation\Model\ConsentTopic;
+use Ordo\Automation\Model\AbandonedCart\CartRestoreToken;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\Email\MessageIdGenerator;
@@ -225,7 +226,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             $this->createStub(MessageIdGenerator::class),
             $this->createStub(MessageLogWriter::class),
             new ReminderLogStore($resourceConnection),
-            $storeManager
+            $storeManager,
+            $this->makeCartRestoreToken()
         ))->execute();
 
         self::assertContains(['q.store_id = ?', 2], $whereCalls);
@@ -325,6 +327,8 @@ class SendAbandonedCartRemindersTest extends TestCase
                     ],
                     $vars['cart_items']
                 );
+                // The button links back to this exact cart.
+                self::assertSame('restore-10', $vars['restore_url']);
 
                 return true;
             }))
@@ -349,7 +353,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             $this->createStub(MessageIdGenerator::class),
             $this->createStub(MessageLogWriter::class),
             new ReminderLogStore($resourceConnection),
-            $this->makeStoreManagerStub()
+            $this->makeStoreManagerStub(),
+            $this->makeCartRestoreToken()
         ))->execute();
     }
 
@@ -425,7 +430,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             $messageIdGenerator,
             $messageLogWriter,
             new ReminderLogStore($resourceConnection),
-            $this->makeStoreManagerStub()
+            $this->makeStoreManagerStub(),
+            $this->makeCartRestoreToken()
         ))->execute();
     }
 
@@ -504,7 +510,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             $messageIdGenerator,
             $this->createStub(MessageLogWriter::class),
             new ReminderLogStore($resourceConnection),
-            $this->makeStoreManagerStub()
+            $this->makeStoreManagerStub(),
+            $this->makeCartRestoreToken()
         ))->execute();
     }
 
@@ -609,7 +616,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             $this->createStub(MessageIdGenerator::class),
             $this->createStub(MessageLogWriter::class),
             new ReminderLogStore($resourceConnection),
-            $this->makeStoreManagerStub()
+            $this->makeStoreManagerStub(),
+            $this->makeCartRestoreToken()
         ))->execute();
     }
 
@@ -703,7 +711,19 @@ class SendAbandonedCartRemindersTest extends TestCase
             $this->createStub(MessageIdGenerator::class),
             $this->createStub(MessageLogWriter::class),
             new ReminderLogStore($resourceConnection),
-            $this->makeStoreManagerStub()
+            $this->makeStoreManagerStub(),
+            $this->makeCartRestoreToken()
         );
+    }
+
+    /**
+     * Stands in for the signed link: "restore-<quote id>", so a test can see which cart it is for.
+     */
+    private function makeCartRestoreToken(): CartRestoreToken
+    {
+        $token = $this->createStub(CartRestoreToken::class);
+        $token->method('restoreUrl')->willReturnCallback(fn (int $quoteId) => 'restore-' . $quoteId);
+
+        return $token;
     }
 }
