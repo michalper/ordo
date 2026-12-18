@@ -76,8 +76,16 @@ class PriceWatchSubscriptionManager
         $this->priceWatchSubscriptionResource->save($subscription);
     }
 
+    /**
+     * Without a customer or visitor id, findExisting() has no identity to filter by and would
+     * match whoever watches this product first - so an anonymous call removes nothing.
+     */
     public function unregister(int $productId, string $watchType, ?int $customerId, ?string $visitorId): void
     {
+        if ($customerId === null && $visitorId === null) {
+            return;
+        }
+
         $subscription = $this->findExisting($productId, $watchType, $customerId, $visitorId);
         if ($subscription->getId()) {
             $this->priceWatchSubscriptionResource->delete($subscription);

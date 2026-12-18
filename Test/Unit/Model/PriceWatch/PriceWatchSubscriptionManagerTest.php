@@ -218,6 +218,15 @@ class PriceWatchSubscriptionManagerTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testUnregisterWithoutCustomerOrVisitorDeletesNothing(): void
+    {
+        $this->collectionFactory->expects(self::never())->method('create');
+        $this->resource->expects(self::never())->method('delete');
+
+        $this->manager->unregister(5, PriceWatchSubscription::WATCH_TYPE_PRICE_DROP, null, null);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testAttributeVisitorToCustomerUpdatesEachMatchingRow(): void
     {
         $row = $this->createMock(PriceWatchSubscription::class);

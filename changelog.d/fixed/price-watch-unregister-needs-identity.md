@@ -1,0 +1,1 @@
+- Removing a price-drop or back-in-stock alert through the headless (GraphQL) API now needs a signed-in customer or the visitor's own id. An anonymous request can no longer remove other shoppers' alerts.
