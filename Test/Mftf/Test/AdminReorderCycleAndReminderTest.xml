@@ -94,8 +94,8 @@
             <argument name="expectedText">You usually order</argument>
             <argument name="toAddress">$createCustomer.email$</argument>
         </helper>
-        <helper class="\Ordo\Automation\Test\Mftf\Helper\MailHogHelper" method="seeTextInLatestEmail" stepKey="seeSkuInEmail">
-            <argument name="expectedText">$createProduct.sku$</argument>
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\MailHogHelper" method="seeTextInLatestEmail" stepKey="seeProductNameInEmail">
+            <argument name="expectedText">$createProduct.name$</argument>
             <argument name="toAddress">$createCustomer.email$</argument>
         </helper>
     </test>
