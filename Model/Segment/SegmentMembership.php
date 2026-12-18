@@ -24,7 +24,10 @@ class SegmentMembership implements SegmentMembershipInterface
             return [];
         }
 
-        return array_values(array_map(intval(...), $this->segmentMemberResolver->getMatchingCustomerIds($segmentId)));
+        return array_values(array_map(
+            static fn ($customerId): int => (int) $customerId,
+            $this->segmentMemberResolver->getMatchingCustomerIds($segmentId)
+        ));
     }
 
     public function getSegmentIds(int $customerId): array
