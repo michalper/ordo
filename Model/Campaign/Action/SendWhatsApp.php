@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\Campaign\Action;
 
 use Magento\Customer\Api\CustomerRepositoryInterface;
+use Magento\Store\Model\App\Emulation;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Campaign\FrequencyCapGate;
 use Ordo\Automation\Model\Campaign\MessageSendRetryQueue;
@@ -63,7 +64,8 @@ class SendWhatsApp extends AbstractPhoneMessageAction
         LoggerInterface $logger,
         PhoneNumberResolver $phoneNumberResolver,
         private readonly WhatsAppTemplateOptions $whatsAppTemplateOptions,
-        CustomerStoreResolver $customerStoreResolver
+        CustomerStoreResolver $customerStoreResolver,
+        Emulation $emulation
     ) {
         parent::__construct(
             $customerRepository,
@@ -74,7 +76,8 @@ class SendWhatsApp extends AbstractPhoneMessageAction
             $frequencyCapGate,
             $logger,
             $customerStoreResolver,
-            $phoneNumberResolver
+            $phoneNumberResolver,
+            $emulation
         );
     }
 

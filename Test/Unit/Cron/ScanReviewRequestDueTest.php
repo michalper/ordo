@@ -14,6 +14,7 @@ use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Psr\Log\LoggerInterface;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class ScanReviewRequestDueTest extends TestCase
 {
@@ -29,10 +30,13 @@ class ScanReviewRequestDueTest extends TestCase
         return $select;
     }
 
-    private function makeConnection(array $rows, int $alreadyLoggedCount = 0): AdapterInterface
-    {
+    private function makeConnection(
+        array $rows,
+        int $alreadyLoggedCount = 0,
+        ?Select $select = null
+    ): AdapterInterface {
         $connection = $this->createMock(AdapterInterface::class);
-        $connection->method('select')->willReturn($this->makeSelect());
+        $connection->method('select')->willReturn($select ?? $this->makeSelect());
         $connection->method('quoteIdentifier')->willReturnCallback(fn (string $s) => "`{$s}`");
         $connection->method('quoteInto')->willReturnCallback(
             fn (string $text, $value) => str_replace('?', "'{$value}'", $text)
@@ -166,6 +170,53 @@ class ScanReviewRequestDueTest extends TestCase
         $logger->expects(self::once())->method('info')->with(self::stringContains('0 review request triggers'));
 
         $this->makeCron($config, $resourceConnection, $dispatcher, $logger)->execute();
+    }
+
+    /**
+     * Orders that became due more than max_age_days ago are left out - so enabling the feature on
+     * a store with years of history doesn't contact every customer who ever ordered. 0 = no limit.
+     *
+     * @return array<string, array{int, int|null}> max age days, expected days back (null = no limit)
+     */
+    public static function maxAgeProvider(): array
+    {
+        return [
+            'default 30 days on top of a 14-day delay' => [30, 44],
+            'no limit' => [0, null],
+        ];
+    }
+
+    #[DataProvider('maxAgeProvider')]
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteLeavesOutOrdersThatBecameDueLongerAgoThanTheMaxAge(int $maxAgeDays, ?int $daysBack): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isReviewRequestEnabled')->willReturn(true);
+        $config->method('getReviewRequestDelayDays')->willReturn(14);
+        $config->method('getReviewRequestMaxAgeDays')->willReturn($maxAgeDays);
+
+        $whereCalls = [];
+        $select = $this->createStub(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('joinLeft')->willReturnSelf();
+        $select->method('where')->willReturnCallback(
+            function (string $condition, mixed $value = null) use ($select, &$whereCalls) {
+                $whereCalls[$condition] = $value;
+                return $select;
+            }
+        );
+
+        $resourceConnection = $this->makeResourceConnection($this->makeConnection([], select: $select));
+        $this->makeCron($config, $resourceConnection)->execute();
+
+        if ($daysBack === null) {
+            self::assertArrayNotHasKey('o.created_at >= ?', $whereCalls);
+            return;
+        }
+
+        self::assertArrayHasKey('o.created_at >= ?', $whereCalls);
+        $expected = strtotime("-{$daysBack} days");
+        self::assertEqualsWithDelta($expected, strtotime((string) $whereCalls['o.created_at >= ?']), 60);
     }
 
     private function makeCron(

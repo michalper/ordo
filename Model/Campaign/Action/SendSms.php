@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\Campaign\Action;
 
 use Magento\Customer\Api\CustomerRepositoryInterface;
+use Magento\Store\Model\App\Emulation;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Campaign\FrequencyCapGate;
 use Ordo\Automation\Model\Campaign\MessageSendRetryQueue;
@@ -45,7 +46,8 @@ class SendSms extends AbstractPhoneMessageAction
         private readonly MessageSendRetryQueue $messageSendRetryQueue,
         LoggerInterface $logger,
         CustomerStoreResolver $customerStoreResolver,
-        PhoneNumberResolver $phoneNumberResolver
+        PhoneNumberResolver $phoneNumberResolver,
+        Emulation $emulation
     ) {
         parent::__construct(
             $customerRepository,
@@ -56,7 +58,8 @@ class SendSms extends AbstractPhoneMessageAction
             $frequencyCapGate,
             $logger,
             $customerStoreResolver,
-            $phoneNumberResolver
+            $phoneNumberResolver,
+            $emulation
         );
     }
 

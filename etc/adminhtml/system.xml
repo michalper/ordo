@@ -248,6 +248,12 @@
                     <validate>validate-digits validate-greater-than-zero</validate>
                     <depends><field id="enabled">1</field></depends>
                 </field>
+                <field id="max_age_days" translate="label comment" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Skip orders that became due more than N days ago</label>
+                    <comment>Keeps a newly enabled feature from contacting customers about their old history. Default 30. 0 = no limit.</comment>
+                    <validate>validate-digits</validate>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
             </group>
             <group id="offer" translate="label" type="text" sortOrder="70" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Offer Expiry Reminder</label>

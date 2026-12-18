@@ -47,6 +47,7 @@ class ScanReviewRequestDue
         }
 
         $delayDays = $this->config->getReviewRequestDelayDays();
+        $maxAgeDays = $this->config->getReviewRequestMaxAgeDays();
         $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$delayDays} days"));
 
         $connection = $this->resourceConnection->getConnection();
@@ -60,6 +61,12 @@ class ScanReviewRequestDue
             ->where('o.customer_id IS NOT NULL')
             ->where('o.created_at <= ?', $cutoff)
             ->where('l.entity_id IS NULL');
+        if ($maxAgeDays > 0) {
+            // Orders that became due long ago (e.g. the whole history, the first time the
+            // feature is switched on) are left alone.
+            $oldestDue = date('Y-m-d H:i:s', (int) strtotime('-' . ($delayDays + $maxAgeDays) . ' days'));
+            $select->where('o.created_at >= ?', $oldestDue);
+        }
 
         /** @var array<int, ReviewRequestDueRow> $rows */
         $rows = $connection->fetchAll($select);
