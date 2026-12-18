@@ -75,6 +75,9 @@ access to that data.
 
 **Loyalty & Referral**
 
+- Time-limited coupons — a campaign's generated coupon can be valid for a set number of days (Ordo enforces it,
+  since Magento doesn't check a single coupon's own expiry), with a "Coupon Expiring Soon" trigger to remind
+  the customer before it runs out.
 - Points-based loyalty program — customers earn points on every order and redeem them for a coupon, distinct
   from the existing order-count/spend-based loyalty tiers.
 - Digital loyalty wallet pass — an "Add to Google Wallet" button showing a customer's live points balance and

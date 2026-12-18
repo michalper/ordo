@@ -452,6 +452,29 @@ class ConfigTest extends TestCase
         self::assertSame('qa@example.test', $this->config->getSendTestModeEmailRecipient());
     }
 
+    /**
+     * @return array<string, array{mixed, int}>
+     */
+    public static function couponExpiryReminderDaysProvider(): array
+    {
+        return [
+            'set' => ['5', 5],
+            'zero turns it off' => ['0', 0],
+            'unset falls back to 3' => [null, 3],
+            'negative is off' => ['-2', 0],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('couponExpiryReminderDaysProvider')]
+    public function testCouponExpiryReminderDaysBeforeReadsTheDefaultScope(mixed $stored, int $expected): void
+    {
+        $this->scopeConfig->method('getValue')->willReturnMap([
+            ['ordo_automation/coupon_expiry/reminder_days_before', 'default', null, $stored],
+        ]);
+
+        self::assertSame($expected, $this->config->getCouponExpiryReminderDaysBefore());
+    }
+
     public function testSendTestModeIsOffWithNoRecipientWhenUnset(): void
     {
         $this->scopeConfig->method('isSetFlag')->willReturn(false);

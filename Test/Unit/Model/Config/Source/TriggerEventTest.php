@@ -41,6 +41,7 @@ class TriggerEventTest extends TestCase
                 CampaignTriggerInterface::TRIGGER_ORDER_SHIPPED,
                 CampaignTriggerInterface::TRIGGER_ORDER_REFUNDED,
                 CampaignTriggerInterface::TRIGGER_LOYALTY_POINTS_EXPIRING,
+                CampaignTriggerInterface::TRIGGER_COUPON_EXPIRING,
             ],
             $values
         );

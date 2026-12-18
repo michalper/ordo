@@ -88,6 +88,7 @@ class TriggerEvent implements OptionSourceInterface
                 'value' => CampaignTriggerInterface::TRIGGER_LOYALTY_POINTS_EXPIRING,
                 'label' => __('Loyalty Points Expiring Soon'),
             ],
+            ['value' => CampaignTriggerInterface::TRIGGER_COUPON_EXPIRING, 'label' => __('Coupon Expiring Soon')],
         ];
     }
 }
