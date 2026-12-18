@@ -10,7 +10,6 @@ use Ordo\Automation\Model\ConsentTopic;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\ReorderCycle;
-use Ordo\Automation\Model\SalesRepEmailContext;
 use Ordo\Automation\Model\TriggerOutcomeLogger;
 
 /**
@@ -38,7 +37,7 @@ class ReorderReminderSender
     public function __construct(
         private readonly ReminderEmailSender $emailSender,
         private readonly ReminderLogStore $reminderLogStore,
-        private readonly SalesRepEmailContext $salesRepEmailContext,
+        private readonly ReorderReminderTemplateVars $templateVars,
         private readonly ConsentManager $consentManager,
         private readonly TriggerOutcomeLogger $triggerOutcomeLogger
     ) {
@@ -75,11 +74,7 @@ class ReorderReminderSender
         try {
             $this->emailSender->send(
                 self::XML_PATH_EMAIL_TEMPLATE,
-                array_merge([
-                    'customer_name' => $customer->getFirstname(),
-                    'sku' => $cycle->getSku(),
-                    'avg_interval_days' => $cycle->getAvgIntervalDays(),
-                ], $this->salesRepEmailContext->getForLoadedCustomer($customer)),
+                $this->templateVars->build($cycle, $customer),
                 (string) $customer->getEmail(),
                 (string) $customer->getFirstname()
             );

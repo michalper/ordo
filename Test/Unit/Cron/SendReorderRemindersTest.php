@@ -29,6 +29,7 @@ use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\ReorderCycle;
 use Ordo\Automation\Model\ResourceModel\ReorderCycle\Collection;
 use Ordo\Automation\Model\ResourceModel\ReorderCycle\CollectionFactory;
+use Ordo\Automation\Model\ReorderCycle\ReorderReminderTemplateVars;
 use Ordo\Automation\Model\SalesRepEmailContext;
 use Ordo\Automation\Model\TriggerOutcomeLogger;
 use Ordo\Automation\Model\Cron\CronRunLogger;
@@ -296,7 +297,8 @@ class SendReorderRemindersTest extends TestCase
             $consentManager,
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->createStub(ReorderReminderTemplateVars::class)
         ))->execute();
     }
 
@@ -406,7 +408,8 @@ class SendReorderRemindersTest extends TestCase
             $this->makeConsentManager(),
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->createStub(ReorderReminderTemplateVars::class)
         ))->execute();
     }
 
@@ -458,7 +461,8 @@ class SendReorderRemindersTest extends TestCase
             $this->makeConsentManager(),
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->createStub(ReorderReminderTemplateVars::class)
         ))->execute();
     }
 
@@ -507,7 +511,8 @@ class SendReorderRemindersTest extends TestCase
             $this->makeConsentManager(),
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->createStub(ReorderReminderTemplateVars::class)
         );
     }
 }

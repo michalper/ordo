@@ -12,7 +12,7 @@ use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\ReorderCycle;
 use Ordo\Automation\Model\ReorderCycle\OptedOutException;
 use Ordo\Automation\Model\ReorderCycle\ReorderReminderSender;
-use Ordo\Automation\Model\SalesRepEmailContext;
+use Ordo\Automation\Model\ReorderCycle\ReorderReminderTemplateVars;
 use Ordo\Automation\Model\TriggerOutcomeLogger;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
@@ -21,7 +21,7 @@ class ReorderReminderSenderTest extends TestCase
 {
     private ReminderEmailSender $emailSender;
     private ReminderLogStore $reminderLogStore;
-    private SalesRepEmailContext $salesRepEmailContext;
+    private ReorderReminderTemplateVars $templateVars;
     private ConsentManager $consentManager;
     private TriggerOutcomeLogger $triggerOutcomeLogger;
     private ReorderReminderSender $sender;
@@ -30,15 +30,15 @@ class ReorderReminderSenderTest extends TestCase
     {
         $this->emailSender = $this->createMock(ReminderEmailSender::class);
         $this->reminderLogStore = $this->createMock(ReminderLogStore::class);
-        $this->salesRepEmailContext = $this->createStub(SalesRepEmailContext::class);
-        $this->salesRepEmailContext->method('getForLoadedCustomer')->willReturn([]);
+        $this->templateVars = $this->createStub(ReorderReminderTemplateVars::class);
+        $this->templateVars->method('build')->willReturn(['product_name' => 'Joust Duffle Bag']);
         $this->consentManager = $this->createMock(ConsentManager::class);
         $this->triggerOutcomeLogger = $this->createMock(TriggerOutcomeLogger::class);
 
         $this->sender = new ReorderReminderSender(
             $this->emailSender,
             $this->reminderLogStore,
-            $this->salesRepEmailContext,
+            $this->templateVars,
             $this->consentManager,
             $this->triggerOutcomeLogger
         );
@@ -91,7 +91,7 @@ class ReorderReminderSenderTest extends TestCase
         $this->emailSender->expects(self::once())->method('send')
             ->with(
                 'ordo_reorder_reminder',
-                self::callback(fn (array $vars) => $vars['sku'] === '24-MB01' && $vars['avg_interval_days'] === 30),
+                ['product_name' => 'Joust Duffle Bag'],
                 'jane@example.com',
                 'Jane'
             );
