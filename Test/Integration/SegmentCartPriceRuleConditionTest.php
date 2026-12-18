@@ -83,6 +83,21 @@ class SegmentCartPriceRuleConditionTest extends TestCase
         self::assertTrue($isNotIn->getConditions()->validate($this->cartAddress(null)));
     }
 
+    public function testADisabledSegmentGivesTheDiscountToNobodyEitherWay(): void
+    {
+        $this->segmentId = $this->createSegmentOfCustomerGroup(2);
+        $member = $this->createCustomer(2);
+        $segment = self::$objectManager->get(SegmentFactory::class)->create();
+        $resource = self::$objectManager->get(SegmentResource::class);
+        $resource->load($segment, $this->segmentId);
+        $segment->setEnabled(false);
+        $resource->save($segment);
+
+        self::assertFalse($this->rule('==')->getConditions()->validate($this->cartAddress($member)));
+        self::assertFalse($this->rule('!=')->getConditions()->validate($this->cartAddress($member)));
+        self::assertFalse($this->rule('!=')->getConditions()->validate($this->cartAddress(null)));
+    }
+
     private function rule(string $operator): Rule
     {
         $rule = self::$objectManager->create(Rule::class);

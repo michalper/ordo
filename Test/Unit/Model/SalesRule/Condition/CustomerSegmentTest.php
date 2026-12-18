@@ -23,6 +23,7 @@ class CustomerSegmentTest extends TestCase
     protected function setUp(): void
     {
         $this->segmentMatcher = $this->createMock(SegmentMatcher::class);
+        $this->segmentMatcher->method('isSegmentEnabled')->willReturnCallback(fn (int $id) => $id !== 99);
     }
 
     /**
@@ -82,11 +83,36 @@ class CustomerSegmentTest extends TestCase
         self::assertFalse($this->condition('==', '28')->validate($model));
     }
 
+    /**
+     * A switched-off segment has no members, but "is not in" it must not give everyone the
+     * discount: neither operator matches.
+     */
+    public function testADisabledSegmentMatchesNobodyEitherWay(): void
+    {
+        $this->segmentMatcher->method('isCustomerInSegment')->willReturn(false);
+
+        self::assertFalse($this->condition('==', '99')->validate($this->address(7)));
+        self::assertFalse($this->condition('!=', '99')->validate($this->address(7)));
+        self::assertFalse($this->condition('!=', '99')->validate($this->address(null)));
+    }
+
+    public function testTheEnabledCheckRunsOncePerSegment(): void
+    {
+        $matcher = $this->createMock(SegmentMatcher::class);
+        $matcher->expects(self::once())->method('isSegmentEnabled')->with(28)->willReturn(true);
+        $condition = new CustomerSegment($this->context(), $matcher, $this->createStub(SegmentOptions::class));
+        $condition->setData(['operator' => '!=', 'value' => '28']);
+
+        self::assertTrue($condition->validate($this->address(null)));
+        self::assertTrue($condition->validate($this->address(null)));
+    }
+
     public function testNoSegmentChosenNeverMatches(): void
     {
         $this->segmentMatcher->expects(self::never())->method('isCustomerInSegment');
 
         self::assertFalse($this->condition('==', '')->validate($this->address(7)));
+        self::assertFalse($this->condition('!=', '')->validate($this->address(7)));
     }
 
     /**
