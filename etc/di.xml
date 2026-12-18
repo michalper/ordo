@@ -41,6 +41,17 @@
     <preference for="Ordo\Automation\Model\Sms\SmsSenderInterface" type="Ordo\Automation\Model\Sms\TwilioSmsSender"/>
     <preference for="Ordo\Automation\Model\Rcs\RcsSenderInterface" type="Ordo\Automation\Model\Rcs\TwilioRcsSender"/>
 
+    <!-- Send test mode: see Model\TestMode\SendTestMode. -->
+    <type name="Ordo\Automation\Model\Twilio\AbstractTwilioMessageSender">
+        <plugin name="ordo_automation_send_test_mode" type="Ordo\Automation\Plugin\TestMode\SuppressOutboundSendPlugin"/>
+    </type>
+    <type name="Ordo\Automation\Model\WhatsApp\WhatsAppSender">
+        <plugin name="ordo_automation_send_test_mode" type="Ordo\Automation\Plugin\TestMode\SuppressOutboundSendPlugin"/>
+    </type>
+    <type name="Ordo\Automation\Model\Push\PushSender">
+        <plugin name="ordo_automation_send_test_mode" type="Ordo\Automation\Plugin\TestMode\SuppressOutboundSendPlugin"/>
+    </type>
+
     <type name="Magento\Framework\Mail\EmailMessageInterfaceFactory">
         <plugin name="ordo_automation_email_message_id" type="Ordo\Automation\Plugin\Email\EmailMessageMessageIdPlugin"/>
         <plugin name="ordo_automation_email_unsubscribe_header" type="Ordo\Automation\Plugin\Email\EmailMessageUnsubscribeHeaderPlugin"/>

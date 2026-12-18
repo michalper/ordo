@@ -26,6 +26,7 @@ use Ordo\Automation\Model\Email\PendingMessageIdHolder;
 use Ordo\Automation\Model\Email\PendingUnsubscribeHeaderHolder;
 use Ordo\Automation\Model\Email\UnsubscribeContext;
 use Ordo\Automation\Model\Sms\MessageLogWriter;
+use Ordo\Automation\Model\TestMode\SendTestMode;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -89,7 +90,8 @@ class SendEmail implements ActionInterface
         private readonly EmailTemplateOptions $emailTemplateOptions,
         private readonly UnsubscribeContext $unsubscribeContext,
         private readonly PendingUnsubscribeHeaderHolder $pendingUnsubscribeHeaderHolder,
-        private readonly Config $config
+        private readonly Config $config,
+        private readonly SendTestMode $sendTestMode
     ) {
     }
 
@@ -194,17 +196,29 @@ class SendEmail implements ActionInterface
         $this->pendingMessageIdHolder->set($messageId);
         $this->pendingUnsubscribeHeaderHolder->set($unsubscribeContext['unsubscribe_url']);
 
+        $recipient = $this->sendTestMode->emailRecipient((string) $customer->getEmail());
+
         try {
             // Only the actual network send is retried, not building the transport - a transient
             // SMTP/relay hiccup is exactly the kind of failure that previously dropped this
             // message permanently on its first attempt (see SendRetrier's own docblock).
-            $this->sendRetrier->attempt(function () use ($templateIdentifier, $store, $templateVars, $customer) {
+            $this->sendRetrier->attempt(function () use (
+                $templateIdentifier,
+                $store,
+                $templateVars,
+                $customer,
+                $recipient
+            ) {
+                if ($recipient === null) {
+                    return;
+                }
+
                 $transport = $this->transportBuilder
                     ->setTemplateIdentifier($templateIdentifier)
                     ->setTemplateOptions(['area' => Area::AREA_FRONTEND, 'store' => $store->getId()])
                     ->setTemplateVars($templateVars)
                     ->setFromByScope(self::XML_PATH_EMAIL_SENDER, $store->getId())
-                    ->addTo($customer->getEmail(), $customer->getFirstname())
+                    ->addTo($recipient, $customer->getFirstname())
                     ->getTransport();
 
                 $transport->sendMessage();

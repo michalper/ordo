@@ -537,6 +537,20 @@
                     <comment>Base64-encoded ECDSA public key from the SendGrid account's Event Webhook settings page (Signed Event Webhook Requests). Register "/ordo/email/statuscallback" as that account's Event Webhook URL to receive delivered/bounce/dropped status updates for "send_email" campaign actions into the same message log "Send SMS" already writes to.</comment>
                 </field>
             </group>
+            <group id="test_mode" translate="label comment" type="text" sortOrder="5" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Test Mode</label>
+                <comment>For a staging or test copy of the store. While on, no message reaches a real customer: emails go to the test address below, and SMS, RCS, WhatsApp and push messages are not sent at all, only written to the log.</comment>
+                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Enabled</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="email_recipient" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Send all emails to</label>
+                    <comment>Every email is delivered here instead of to the customer. Left empty, emails are not sent at all.</comment>
+                    <validate>validate-email</validate>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+            </group>
             <group id="email_template_versioning" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Email Template Version History</label>
                 <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">

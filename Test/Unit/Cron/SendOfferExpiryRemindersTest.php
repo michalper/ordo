@@ -32,6 +32,7 @@ use Ordo\Automation\Model\ResourceModel\Offer\CollectionFactory;
 use Ordo\Automation\Model\SalesRepEmailContext;
 use Ordo\Automation\Model\TriggerOutcomeLogger;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\TestMode\SendTestMode;
 use Psr\Log\LoggerInterface;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -262,7 +263,8 @@ class SendOfferExpiryRemindersTest extends TestCase
                 $this->createStub(TransportBuilder::class),
                 $this->createStub(StoreManagerInterface::class),
                 $this->createStub(StateInterface::class)
-            , new PendingMessageIdHolder()),
+            , new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))),
             new ReminderLogStore($resourceConnection),
             $this->createStub(SalesRepEmailContext::class),
             $consentManager,
@@ -371,7 +373,8 @@ class SendOfferExpiryRemindersTest extends TestCase
                 $transportBuilder,
                 $this->createStub(StoreManagerInterface::class),
                 $this->createStub(StateInterface::class)
-            , new PendingMessageIdHolder()),
+            , new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))),
             new ReminderLogStore($resourceConnection),
             $this->createStub(SalesRepEmailContext::class),
             $this->makeConsentManager(),
@@ -422,7 +425,8 @@ class SendOfferExpiryRemindersTest extends TestCase
                 $this->createStub(TransportBuilder::class),
                 $this->createStub(StoreManagerInterface::class),
                 $this->createStub(StateInterface::class)
-            , new PendingMessageIdHolder()),
+            , new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))),
             new ReminderLogStore($resourceConnection),
             $this->createStub(SalesRepEmailContext::class),
             $this->makeConsentManager(),
@@ -465,7 +469,13 @@ class SendOfferExpiryRemindersTest extends TestCase
             $config,
             $collectionFactory,
             $customerMapBuilder,
-            new ReminderEmailSender($transportBuilder, $storeManager, $this->createStub(StateInterface::class), new PendingMessageIdHolder()),
+            new ReminderEmailSender(
+                $transportBuilder,
+                $storeManager,
+                $this->createStub(StateInterface::class),
+                new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
+            ),
             new ReminderLogStore($resourceConnection),
             $salesRepEmailContext,
             $this->makeConsentManager(),

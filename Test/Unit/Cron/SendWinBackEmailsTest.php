@@ -26,6 +26,7 @@ use Ordo\Automation\Model\Email\PendingMessageIdHolder;
 use Ordo\Automation\Model\CustomerTagManager;
 use Ordo\Automation\Model\TriggerOutcomeLogger;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\TestMode\SendTestMode;
 use Psr\Log\LoggerInterface;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -61,7 +62,13 @@ class SendWinBackEmailsTest extends TestCase
         $storeManager = $this->createStub(StoreManagerInterface::class);
         $storeManager->method('getStore')->willReturn($store);
 
-        return new ReminderEmailSender($transportBuilder, $storeManager, $this->createStub(StateInterface::class), new PendingMessageIdHolder());
+        return new ReminderEmailSender(
+            $transportBuilder,
+            $storeManager,
+            $this->createStub(StateInterface::class),
+            new PendingMessageIdHolder(),
+            new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
+        );
     }
 
     private function makeConsentManager(bool $hasConsent = true): ConsentManager
