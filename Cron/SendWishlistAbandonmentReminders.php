@@ -87,6 +87,11 @@ class SendWishlistAbandonmentReminders extends AbstractCappedTriggerDispatchCron
         $delayDays = $this->config->getWishlistAbandonmentDelayDays();
         $maxReminders = $this->config->getWishlistAbandonmentMaxReminders();
         $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$delayDays} days"));
+        $maxAgeDays = $this->config->getWishlistAbandonmentMaxAgeDays();
+        // 0 = no limit: the epoch keeps the condition in place but excludes nothing.
+        $oldest = $maxAgeDays > 0
+            ? date('Y-m-d H:i:s', (int) strtotime('-' . ($delayDays + $maxAgeDays) . ' days'))
+            : '1970-01-01 00:00:00';
 
         $connection = $this->resourceConnection->getConnection();
         $wishlistTable = $this->resourceConnection->getTableName('wishlist');
@@ -117,6 +122,7 @@ class SendWishlistAbandonmentReminders extends AbstractCappedTriggerDispatchCron
                 ['reminders_sent' => new \Zend_Db_Expr('COUNT(l.entity_id)')]
             )
             ->where('wi.added_at <= ?', $cutoff)
+            ->where('wi.added_at >= ?', $oldest)
             ->where($notExistsOrderSinceForSku)
             ->group(['w.customer_id', 'cpe.sku'])
             ->having('reminders_sent < ?', $maxReminders)
