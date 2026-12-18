@@ -436,6 +436,31 @@ class ConfigTest extends TestCase
         self::assertSame('', $this->config->getAiAgentContactEmail());
     }
 
+    /**
+     * Test mode is one installation-wide switch, read at default scope only.
+     */
+    public function testSendTestModeReadsTheDefaultScopeSwitchAndTrimmedRecipient(): void
+    {
+        $this->scopeConfig->method('isSetFlag')->willReturnMap([
+            ['ordo_channels/test_mode/enabled', 'default', null, true],
+        ]);
+        $this->scopeConfig->method('getValue')->willReturnMap([
+            ['ordo_channels/test_mode/email_recipient', 'default', null, '  qa@example.test '],
+        ]);
+
+        self::assertTrue($this->config->isSendTestModeEnabled());
+        self::assertSame('qa@example.test', $this->config->getSendTestModeEmailRecipient());
+    }
+
+    public function testSendTestModeIsOffWithNoRecipientWhenUnset(): void
+    {
+        $this->scopeConfig->method('isSetFlag')->willReturn(false);
+        $this->scopeConfig->method('getValue')->willReturn(null);
+
+        self::assertFalse($this->config->isSendTestModeEnabled());
+        self::assertSame('', $this->config->getSendTestModeEmailRecipient());
+    }
+
     public function testIntGettersUseDefaultWhenUnset(): void
     {
         $this->scopeConfig->method('getValue')->willReturn(null);
