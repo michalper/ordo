@@ -902,7 +902,7 @@
                 <field id="email_capture_enabled" translate="label comment" type="select" sortOrder="190" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enable the newsletter signup popup</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Shows a small popup after a delay, inviting a visitor to sign up for your newsletter (e.g. for a discount). Signing up subscribes them through your store's own newsletter and tags them so a campaign can react (e.g. send a welcome email). Requires tracking to be enabled above.</comment>
+                    <comment>Shows a small popup after a delay, inviting a visitor to sign up for your newsletter (e.g. for a discount). Signing up subscribes them through your store's own newsletter and tags them so a campaign can react (e.g. send a welcome email). Requires tracking to be enabled above. To add an address only after its owner clicks a confirmation link (double opt-in), set Customers → Newsletter → Subscription Options → Need to Confirm to Yes: the popup then asks the visitor to check their inbox.</comment>
                     <depends><field id="enabled">1</field></depends>
                 </field>
                 <field id="email_capture_delay_seconds" translate="label comment" type="text" sortOrder="200" showInDefault="1" showInWebsite="1" showInStore="1">

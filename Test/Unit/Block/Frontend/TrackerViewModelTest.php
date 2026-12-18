@@ -157,4 +157,14 @@ class TrackerViewModelTest extends TestCase
         self::assertSame('Body', $viewModel->getEmailCaptureBody());
         self::assertSame('Go', $viewModel->getEmailCaptureCtaLabel());
     }
+
+    public function testEmailCaptureConfirmTextAsksToCheckTheInbox(): void
+    {
+        $viewModel = new TrackerViewModel($this->createStub(Config::class));
+
+        self::assertSame(
+            'Almost done! Check your inbox and click the link in our email to confirm your subscription.',
+            $viewModel->getEmailCaptureConfirmText()
+        );
+    }
 }

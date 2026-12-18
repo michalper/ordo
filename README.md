@@ -58,7 +58,8 @@ access to that data.
   Twilio credentials.
 - Price-drop / back-in-stock alerts — a customer/visitor watches a product from its PDP, two scan crons dispatch
   `price_drop`/`back_in_stock` campaign triggers on the first real change.
-- Low-stock and social-proof PDP widgets, and a newsletter signup popup for anonymous visitors.
+- Low-stock and social-proof PDP widgets, and a newsletter signup popup for anonymous visitors (with double opt-in
+  through Magento's own "Need to Confirm" newsletter option).
 - Stalled payment recovery — reminds a registered customer once about an order stuck in `pending_payment` past a
   configurable lead time.
 - Churn-risk detection — a self-relative "drifting from their own order cadence" signal (median order interval,

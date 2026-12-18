@@ -1422,6 +1422,40 @@ QUnit.module('Ordo_Automation/js/tracker (email capture)', function () {
         assert.ok(document.cookie.indexOf('ordo_email_capture_dismissed=1') !== -1, 'dismissed cookie set');
     });
 
+    QUnit.test('when the store requires confirmation, the banner asks to check the inbox instead of closing', async function (assert) {
+        const env = loadTracker({
+            'data-email-capture-enabled': '1',
+            'data-email-capture-confirm-text': 'Check your inbox, please.',
+        });
+        const document = env.dom.window.document;
+
+        env.timeouts[0].fn();
+        env.setPollResponse({ ok: true, confirm: true });
+        submitForm(document, 'jane@example.com');
+        await flush();
+
+        const banner = document.getElementById('ordo-email-capture-banner');
+        assert.ok(banner, 'banner stays');
+        assert.notOk(banner.querySelector('form'), 'form replaced');
+        assert.strictEqual(banner.querySelector('[role="status"]').textContent, 'Check your inbox, please.');
+        assert.ok(document.cookie.indexOf('ordo_email_capture_dismissed=1') !== -1, 'not shown again');
+    });
+
+    QUnit.test('the confirmation message falls back to a default text', async function (assert) {
+        const env = loadTracker({ 'data-email-capture-enabled': '1' });
+        const document = env.dom.window.document;
+
+        env.timeouts[0].fn();
+        env.setPollResponse({ ok: true, confirm: true });
+        submitForm(document, 'jane@example.com');
+        await flush();
+
+        assert.strictEqual(
+            document.querySelector('#ordo-email-capture-banner [role="status"]').textContent,
+            'Check your inbox to confirm your subscription.'
+        );
+    });
+
     QUnit.test('shows an error and keeps the banner when the server rejects the email', async function (assert) {
         const env = loadTracker({ 'data-email-capture-enabled': '1' });
         const document = env.dom.window.document;
