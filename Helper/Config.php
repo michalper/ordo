@@ -17,6 +17,9 @@ class Config
     private const string XML_PATH_REORDER_AT_RISK_DRIFT_RATIO = 'ordo_automation/reorder/at_risk_drift_ratio';
 
     private const string XML_PATH_HEALTH_ADMIN_WARNING = 'ordo_automation/health/admin_warning';
+    private const string XML_PATH_OWNER_SUMMARY_ENABLED = 'ordo_automation/owner_summary/enabled';
+    private const string XML_PATH_OWNER_SUMMARY_RECIPIENT = 'ordo_automation/owner_summary/recipient';
+    private const string XML_PATH_GENERAL_CONTACT_EMAIL = 'trans_email/ident_general/email';
     private const string XML_PATH_CART_ENABLED = 'ordo_automation/abandoned_cart/enabled';
     private const string XML_PATH_CART_DELAY_MINUTES = 'ordo_automation/abandoned_cart/delay_minutes';
     private const string XML_PATH_CART_MIN_SUBTOTAL = 'ordo_automation/abandoned_cart/min_subtotal';
@@ -364,6 +367,27 @@ class Config
     public function isHealthAdminWarningEnabled(): bool
     {
         return $this->scopeConfig->isSetFlag(self::XML_PATH_HEALTH_ADMIN_WARNING);
+    }
+
+    public function isOwnerSummaryEnabled(): bool
+    {
+        return $this->scopeConfig->isSetFlag(self::XML_PATH_OWNER_SUMMARY_ENABLED);
+    }
+
+    /**
+     * Who gets the weekly owner summary: the configured address, or the store's General Contact
+     * email when none is set. Empty only when neither is set.
+     */
+    public function getOwnerSummaryRecipient(): string
+    {
+        foreach ([self::XML_PATH_OWNER_SUMMARY_RECIPIENT, self::XML_PATH_GENERAL_CONTACT_EMAIL] as $path) {
+            $value = $this->scopeConfig->getValue($path);
+            if (is_string($value) && trim($value) !== '') {
+                return trim($value);
+            }
+        }
+
+        return '';
     }
 
     public function isAbandonedCartEnabled(?int $storeId = null): bool
