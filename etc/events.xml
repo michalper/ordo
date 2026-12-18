@@ -6,6 +6,11 @@
         <observer name="ordo_automation_assign_lead_routing_rule" instance="Ordo\Automation\Observer\AssignLeadRoutingRule"/>
         <observer name="ordo_automation_redeem_referral_code" instance="Ordo\Automation\Observer\RedeemReferralCode"/>
     </event>
+    <!-- Magento's own hook for extra cart price rule conditions; the list is built in the admin
+         (rule editor) and again wherever rules are validated (storefront, REST, GraphQL). -->
+    <event name="salesrule_rule_condition_combine">
+        <observer name="ordo_automation_add_segment_sales_rule_condition" instance="Ordo\Automation\Observer\AddSegmentSalesRuleCondition"/>
+    </event>
     <event name="sales_order_place_after">
         <observer name="ordo_automation_hold_order_for_approval" instance="Ordo\Automation\Observer\HoldOrderForApproval"/>
     </event>
