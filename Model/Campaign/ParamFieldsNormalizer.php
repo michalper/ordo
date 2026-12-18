@@ -36,6 +36,12 @@ class ParamFieldsNormalizer
             $name = $field['name'];
             $value = trim((string) ($row[$name] ?? ''));
             if ($value === '') {
+                // Posted but empty means the admin cleared it ("leave empty = any product"), so
+                // the old value from params_json must go too. A field that wasn't posted at all
+                // keeps whatever params_json holds.
+                if (array_key_exists($name, $row)) {
+                    unset($params[$name]);
+                }
                 continue;
             }
 
