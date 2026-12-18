@@ -16,6 +16,7 @@ class Config
     private const string XML_PATH_REORDER_LEAD_DAYS = 'ordo_automation/reorder/lead_days';
     private const string XML_PATH_REORDER_AT_RISK_DRIFT_RATIO = 'ordo_automation/reorder/at_risk_drift_ratio';
 
+    private const string XML_PATH_HEALTH_ADMIN_WARNING = 'ordo_automation/health/admin_warning';
     private const string XML_PATH_CART_ENABLED = 'ordo_automation/abandoned_cart/enabled';
     private const string XML_PATH_CART_DELAY_MINUTES = 'ordo_automation/abandoned_cart/delay_minutes';
     private const string XML_PATH_CART_MIN_SUBTOTAL = 'ordo_automation/abandoned_cart/min_subtotal';
@@ -352,6 +353,15 @@ class Config
         );
 
         return $value !== null && $value !== '' ? (float) $value : 0.75;
+    }
+
+    /**
+     * Installation-wide (default scope): the cron jobs and queue consumers it watches serve
+     * every store view at once.
+     */
+    public function isHealthAdminWarningEnabled(): bool
+    {
+        return $this->scopeConfig->isSetFlag(self::XML_PATH_HEALTH_ADMIN_WARNING);
     }
 
     public function isAbandonedCartEnabled(?int $storeId = null): bool

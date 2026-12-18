@@ -1,6 +1,13 @@
 <?xml version="1.0"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
     <default>
+        <ordo_automation>
+            <health>
+                <!-- On by default: it only reads, and an install whose cron or queue consumers
+                     stopped is exactly the one whose owner doesn't know yet. -->
+                <admin_warning>1</admin_warning>
+            </health>
+        </ordo_automation>
         <ordo_channels>
             <email>
                 <!--

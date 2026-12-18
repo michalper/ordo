@@ -133,6 +133,8 @@ access to that data.
   self-service storefront/headless "Communication Preferences" page (REST + GraphQL) a logged-in customer can
   manage themselves — including their own message-frequency cap, always the tighter of it and the admin-wide
   cap — and a no-login one-click unsubscribe (RFC 8058) on every `send_email` send.
+- Health warning — a message at the top of the admin when Ordo's scheduled jobs stop running or its queued
+  campaign work gets stuck, so a stopped cron doesn't go unnoticed.
 - Send test mode — for a staging or test copy of a live store: every email goes to one test address and SMS,
   RCS, WhatsApp and push messages are only logged, so no real customer is contacted.
 
