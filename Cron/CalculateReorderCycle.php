@@ -66,6 +66,10 @@ class CalculateReorderCycle
             ->where('o.customer_id IS NOT NULL')
             ->where('o.state != ?', 'canceled')
             ->where('o.created_at >= ?', $this->lookbackCutoff())
+            // One row per order and SKU: a configurable product's line is stored as a parent and
+            // a child item with the same SKU, and two rows on the same date made every interval
+            // median 0 - so a cycle was never calculated for a configurable product.
+            ->group(['o.entity_id', 'oi.sku'])
             ->order(['o.customer_id ASC', 'oi.sku ASC', 'o.created_at ASC']);
 
         /** @var array<int, array{customer_id: int|string, sku: string, created_at: string}> $rows */

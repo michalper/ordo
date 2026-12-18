@@ -1,0 +1,1 @@
+- Reorder reminders now work for products with variants (for example sizes or flavours). Before, a reorder pattern was never detected for them.
