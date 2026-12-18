@@ -15,11 +15,11 @@ class CustomerDataTableProviderTest extends TestCase
         $this->provider = new CustomerDataTableProvider();
     }
 
-    public function testGetTablesReturnsAllThirtyFiveCustomerKeyedTables(): void
+    public function testGetTablesReturnsAllThirtySixCustomerKeyedTables(): void
     {
         $tables = $this->provider->getTables();
 
-        self::assertCount(35, $tables);
+        self::assertCount(36, $tables);
         self::assertContains('ordo_customer_consent', $tables);
         self::assertContains('ordo_customer_consent_topic', $tables);
         self::assertContains('ordo_customer_consent_log', $tables);
@@ -69,6 +69,7 @@ class CustomerDataTableProviderTest extends TestCase
         // before ever shipping, the exact failure mode every earlier dated comment above
         // documents discovering only after the fact.
         self::assertContains('ordo_loyalty_points_expiring_reminder_log', $tables);
+        self::assertContains('ordo_coupon_expiry', $tables);
     }
 
     public function testGetExportKeysByTableMapsEveryTableToItsExportKey(): void
@@ -111,6 +112,7 @@ class CustomerDataTableProviderTest extends TestCase
             'ordo_stalled_payment_reminder_log' => 'stalled_payment_reminder_log',
             'ordo_loyalty_points_ledger' => 'loyalty_points_ledger',
             'ordo_loyalty_points_expiring_reminder_log' => 'loyalty_points_expiring_reminder_log',
+            'ordo_coupon_expiry' => 'coupon_expiry',
         ], $map);
     }
 

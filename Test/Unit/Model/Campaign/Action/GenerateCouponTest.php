@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Model\Campaign\Action;
 
+use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Ordo\Automation\Model\Campaign\Action\GenerateCoupon;
 use Ordo\Automation\Model\Config\Source\CartPriceRuleOptions;
 use Ordo\Automation\Model\CouponGenerator;
@@ -12,6 +13,19 @@ use Psr\Log\LoggerInterface;
 
 class GenerateCouponTest extends TestCase
 {
+    private function makeTimezone(): TimezoneInterface
+    {
+        $timezone = $this->createStub(TimezoneInterface::class);
+        $timezone->method('date')->willReturnCallback(
+            fn ($timestamp) => (new \DateTimeImmutable('@' . $timestamp))
+        );
+        $timezone->method('formatDate')->willReturnCallback(
+            fn (\DateTimeInterface $date) => $date->format('Y-m-d')
+        );
+
+        return $timezone;
+    }
+
     private function makeCartPriceRuleOptions(): CartPriceRuleOptions
     {
         $options = $this->createStub(CartPriceRuleOptions::class);
@@ -29,7 +43,8 @@ class GenerateCouponTest extends TestCase
         $action = new GenerateCoupon(
             $generator,
             $this->createStub(LoggerInterface::class),
-            $this->makeCartPriceRuleOptions()
+            $this->makeCartPriceRuleOptions(),
+            $this->makeTimezone()
         );
 
         $context = [];
@@ -53,7 +68,8 @@ class GenerateCouponTest extends TestCase
         $action = new GenerateCoupon(
             $generator,
             $this->createStub(LoggerInterface::class),
-            $this->makeCartPriceRuleOptions()
+            $this->makeCartPriceRuleOptions(),
+            $this->makeTimezone()
         );
 
         $context = ['campaign_id' => 42];
@@ -70,7 +86,8 @@ class GenerateCouponTest extends TestCase
         $action = new GenerateCoupon(
             $generator,
             $this->createStub(LoggerInterface::class),
-            $this->makeCartPriceRuleOptions()
+            $this->makeCartPriceRuleOptions(),
+            $this->makeTimezone()
         );
 
         $context = [];
@@ -85,7 +102,7 @@ class GenerateCouponTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('error');
 
-        $action = new GenerateCoupon($generator, $logger, $this->makeCartPriceRuleOptions());
+        $action = new GenerateCoupon($generator, $logger, $this->makeCartPriceRuleOptions(), $this->makeTimezone());
 
         $context = [];
         $action->execute($context, []);
@@ -108,7 +125,7 @@ class GenerateCouponTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::never())->method('error');
 
-        $action = new GenerateCoupon($generator, $logger, $this->makeCartPriceRuleOptions());
+        $action = new GenerateCoupon($generator, $logger, $this->makeCartPriceRuleOptions(), $this->makeTimezone());
 
         $context = [];
         $this->expectException(\RuntimeException::class);
@@ -116,14 +133,77 @@ class GenerateCouponTest extends TestCase
         $action->execute($context, ['rule_id' => 5]);
     }
 
-    public function testGetParamFieldsListsRuleIdAndPrefix(): void
+    public function testGetParamFieldsListsRuleIdPrefixAndValidDays(): void
     {
         $action = new GenerateCoupon(
             $this->createStub(CouponGenerator::class),
             $this->createStub(LoggerInterface::class),
-            $this->makeCartPriceRuleOptions()
+            $this->makeCartPriceRuleOptions(),
+            $this->makeTimezone()
         );
 
-        self::assertSame(['rule_id', 'prefix'], array_column($action->getParamFields(), 'name'));
+        self::assertSame(['rule_id', 'prefix', 'valid_days'], array_column($action->getParamFields(), 'name'));
+    }
+
+    /**
+     * "Valid for N days" reaches the generator with the customer it's for, and the expiry date
+     * lands in the context for the email that follows.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testValidDaysDatesTheCouponForTheContextsCustomer(): void
+    {
+        $generator = $this->createMock(CouponGenerator::class);
+        $generator->expects(self::once())->method('generate')
+            ->with(5, 'COMEBACK', 1, 42, 7, 274)
+            ->willReturn('COMEBACK-XYZ');
+        $action = new GenerateCoupon(
+            $generator,
+            $this->createStub(LoggerInterface::class),
+            $this->makeCartPriceRuleOptions(),
+            $this->makeTimezone()
+        );
+
+        $context = ['campaign_id' => 42, 'customer_id' => '274'];
+        $action->execute($context, ['rule_id' => '5', 'prefix' => 'COMEBACK', 'valid_days' => '7']);
+
+        self::assertSame('COMEBACK-XYZ', $context['coupon_code']);
+        self::assertSame(gmdate('Y-m-d', time() + 7 * 86400), $context['coupon_expires_at']);
+    }
+
+    /**
+     * @return array<string, array{array<string, string>}>
+     */
+    public static function noExpiryProvider(): array
+    {
+        return [
+            'not set' => [[]],
+            'empty' => [['valid_days' => '']],
+            'zero' => [['valid_days' => '0']],
+            'not a number' => [['valid_days' => 'soon']],
+        ];
+    }
+
+    /**
+     * @param array<string, string> $extraParams
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('noExpiryProvider')]
+    #[AllowMockObjectsWithoutExpectations]
+    public function testWithoutValidDaysTheCouponNeverExpires(array $extraParams): void
+    {
+        $generator = $this->createMock(CouponGenerator::class);
+        $generator->expects(self::once())->method('generate')
+            ->with(5, 'ORDO', 1, null, null, null)
+            ->willReturn('ORDO-XYZ');
+        $action = new GenerateCoupon(
+            $generator,
+            $this->createStub(LoggerInterface::class),
+            $this->makeCartPriceRuleOptions(),
+            $this->makeTimezone()
+        );
+
+        $context = [];
+        $action->execute($context, ['rule_id' => '5', 'prefix' => 'ORDO'] + $extraParams);
+
+        self::assertArrayNotHasKey('coupon_expires_at', $context);
     }
 }

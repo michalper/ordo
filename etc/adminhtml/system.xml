@@ -194,6 +194,14 @@
                     <depends><field id="enabled">1</field></depends>
                 </field>
             </group>
+            <group id="coupon_expiry" translate="label" type="text" sortOrder="46" showInDefault="1">
+                <label>Coupon Expiry</label>
+                <field id="reminder_days_before" translate="label comment" type="text" sortOrder="10" showInDefault="1">
+                    <label>Remind this many days before a coupon expires (0 = no reminder)</label>
+                    <comment>For coupons a campaign's "Generate coupon" action created with "Valid for (days)" set. Dispatches the "Coupon Expiring Soon" campaign trigger once per unused coupon - add a send_email action to that trigger to actually notify the customer.</comment>
+                    <validate>validate-digits</validate>
+                </field>
+            </group>
             <group id="loyalty_milestones" translate="label" type="text" sortOrder="46" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Loyalty Milestones</label>
                 <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">

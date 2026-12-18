@@ -494,6 +494,10 @@
         <plugin name="ordo_automation_block_over_limit_checkout" type="Ordo\Automation\Plugin\Quote\BlockOverLimitCheckout" sortOrder="10"/>
     </type>
 
+    <!-- Enforces "valid for N days" on coupons Ordo minted - see docs/adr/0107. -->
+    <type name="Magento\SalesRule\Model\Utility">
+        <plugin name="ordo_automation_reject_expired_ordo_coupon" type="Ordo\Automation\Plugin\SalesRule\RejectExpiredOrdoCouponPlugin"/>
+    </type>
     <type name="Magento\SalesRule\Model\Rule\Action\Discount\CalculatorFactory">
         <arguments>
             <argument name="discountRules" xsi:type="array">

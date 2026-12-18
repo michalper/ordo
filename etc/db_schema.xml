@@ -881,6 +881,23 @@
         </index>
     </table>
 
+    <table name="ordo_coupon_expiry" resource="default" engine="innodb" comment="Expiry of a coupon a generate_coupon action minted with a valid-for-N-days limit - Magento itself never checks the expiration date of a single coupon, so Plugin\SalesRule\RejectExpiredOrdoCoupon enforces this one, and Cron\SendCouponExpiringReminders reminds the customer before it - see docs/adr/0107">
+        <column xsi:type="int" name="coupon_id" padding="10" unsigned="true" nullable="false" comment="salesrule_coupon.coupon_id"/>
+        <column xsi:type="int" name="customer_id" padding="10" unsigned="true" nullable="true" comment="Customer the coupon was minted for - null when the campaign ran without one, which only skips the reminder"/>
+        <column xsi:type="timestamp" name="expires_at" nullable="false" comment="When the coupon stops working (UTC)"/>
+        <column xsi:type="timestamp" name="reminded_at" nullable="true" comment="When the coupon_expiring trigger was dispatched for it - claim column, at most one reminder per coupon"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="coupon_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="ORDO_COUPON_EXPIRY_COUPON_ID_SALESRULE_COUPON_COUPON_ID" table="ordo_coupon_expiry" column="coupon_id" referenceTable="salesrule_coupon" referenceColumn="coupon_id" onDelete="CASCADE"/>
+        <index referenceId="ORDO_COUPON_EXPIRY_EXPIRES_AT" indexType="btree">
+            <column name="expires_at"/>
+        </index>
+        <index referenceId="ORDO_COUPON_EXPIRY_CUSTOMER_ID" indexType="btree">
+            <column name="customer_id"/>
+        </index>
+    </table>
+
     <table name="ordo_ad_audience" resource="default" engine="innodb" comment="A segment configured to sync as a remarketing audience to an external ad platform (google_ads or meta) - Cron\SyncAdAudiences hashes each matching segment members email (Model\AdAudience\PiiHasher) and pushes the list via the platform SyncClientInterface implementation, refreshed on a cron.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="varchar" name="name" nullable="false" length="255" comment="Admin-facing name"/>

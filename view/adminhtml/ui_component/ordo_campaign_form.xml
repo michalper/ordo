@@ -2663,6 +2663,11 @@
                                             <callback>visible</callback>
                                             <params><param name="0" xsi:type="boolean">false</param></params>
                                         </action>
+                                        <action name="11">
+                                            <target>${ $.parentName }.valid_days</target>
+                                            <callback>visible</callback>
+                                            <params><param name="0" xsi:type="boolean">false</param></params>
+                                        </action>
                                     </actions>
                                 </rule>
                                 <rule name="1">
@@ -2722,6 +2727,11 @@
                                             <target>${ $.parentName }.topic</target>
                                             <callback>visible</callback>
                                             <params><param name="0" xsi:type="boolean">false</param></params>
+                                        </action>
+                                        <action name="11">
+                                            <target>${ $.parentName }.valid_days</target>
+                                            <callback>visible</callback>
+                                            <params><param name="0" xsi:type="boolean">true</param></params>
                                         </action>
                                     </actions>
                                 </rule>
@@ -2783,6 +2793,11 @@
                                             <callback>visible</callback>
                                             <params><param name="0" xsi:type="boolean">true</param></params>
                                         </action>
+                                        <action name="11">
+                                            <target>${ $.parentName }.valid_days</target>
+                                            <callback>visible</callback>
+                                            <params><param name="0" xsi:type="boolean">false</param></params>
+                                        </action>
                                     </actions>
                                 </rule>
                                 <rule name="3">
@@ -2840,6 +2855,11 @@
                                         </action>
                                         <action name="10">
                                             <target>${ $.parentName }.topic</target>
+                                            <callback>visible</callback>
+                                            <params><param name="0" xsi:type="boolean">false</param></params>
+                                        </action>
+                                        <action name="11">
+                                            <target>${ $.parentName }.valid_days</target>
                                             <callback>visible</callback>
                                             <params><param name="0" xsi:type="boolean">false</param></params>
                                         </action>
@@ -2903,6 +2923,11 @@
                                             <callback>visible</callback>
                                             <params><param name="0" xsi:type="boolean">false</param></params>
                                         </action>
+                                        <action name="11">
+                                            <target>${ $.parentName }.valid_days</target>
+                                            <callback>visible</callback>
+                                            <params><param name="0" xsi:type="boolean">false</param></params>
+                                        </action>
                                     </actions>
                                 </rule>
                                 <rule name="4">
@@ -2960,6 +2985,11 @@
                                         </action>
                                         <action name="10">
                                             <target>${ $.parentName }.topic</target>
+                                            <callback>visible</callback>
+                                            <params><param name="0" xsi:type="boolean">false</param></params>
+                                        </action>
+                                        <action name="11">
+                                            <target>${ $.parentName }.valid_days</target>
                                             <callback>visible</callback>
                                             <params><param name="0" xsi:type="boolean">false</param></params>
                                         </action>
@@ -3022,6 +3052,11 @@
                                             <target>${ $.parentName }.topic</target>
                                             <callback>visible</callback>
                                             <params><param name="0" xsi:type="boolean">true</param></params>
+                                        </action>
+                                        <action name="11">
+                                            <target>${ $.parentName }.valid_days</target>
+                                            <callback>visible</callback>
+                                            <params><param name="0" xsi:type="boolean">false</param></params>
                                         </action>
                                     </actions>
                                 </rule>
@@ -3088,6 +3123,11 @@
                                             <callback>visible</callback>
                                             <params><param name="0" xsi:type="boolean">false</param></params>
                                         </action>
+                                        <action name="12">
+                                            <target>${ $.parentName }.valid_days</target>
+                                            <callback>visible</callback>
+                                            <params><param name="0" xsi:type="boolean">false</param></params>
+                                        </action>
                                     </actions>
                                 </rule>
                                 <rule name="7">
@@ -3150,6 +3190,11 @@
                                         </action>
                                         <action name="11">
                                             <target>${ $.parentName }.topic</target>
+                                            <callback>visible</callback>
+                                            <params><param name="0" xsi:type="boolean">false</param></params>
+                                        </action>
+                                        <action name="12">
+                                            <target>${ $.parentName }.valid_days</target>
                                             <callback>visible</callback>
                                             <params><param name="0" xsi:type="boolean">false</param></params>
                                         </action>
@@ -3220,6 +3265,11 @@
                                             <callback>visible</callback>
                                             <params><param name="0" xsi:type="boolean">false</param></params>
                                         </action>
+                                        <action name="12">
+                                            <target>${ $.parentName }.valid_days</target>
+                                            <callback>visible</callback>
+                                            <params><param name="0" xsi:type="boolean">false</param></params>
+                                        </action>
                                     </actions>
                                 </rule>
                                 <!-- "remove_tag" uses the same "tags" field as add_tag (rule 0 above). -->
@@ -3281,6 +3331,11 @@
                                             <callback>visible</callback>
                                             <params><param name="0" xsi:type="boolean">false</param></params>
                                         </action>
+                                        <action name="11">
+                                            <target>${ $.parentName }.valid_days</target>
+                                            <callback>visible</callback>
+                                            <params><param name="0" xsi:type="boolean">false</param></params>
+                                        </action>
                                     </actions>
                                 </rule>
                             </rules>
@@ -3333,6 +3388,17 @@
                     <settings>
                         <dataType>text</dataType>
                         <label translate="true">Coupon code prefix</label>
+                        <visible>false</visible>
+                    </settings>
+                </field>
+                <field name="valid_days" formElement="input" sortOrder="17">
+                    <settings>
+                        <dataType>text</dataType>
+                        <label translate="true">Valid for (days, empty = no expiry)</label>
+                        <notice translate="true">The coupon stops working this many days after it's generated. A "Coupon Expiring Soon" campaign can remind the customer before that.</notice>
+                        <validation>
+                            <rule name="validate-digits" xsi:type="boolean">true</rule>
+                        </validation>
                         <visible>false</visible>
                     </settings>
                 </field>

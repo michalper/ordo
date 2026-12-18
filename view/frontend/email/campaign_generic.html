@@ -11,6 +11,9 @@
             {{depend coupon_code}}
             <p>Here's a code for you: <strong>{{var coupon_code}}</strong></p>
             {{/depend}}
+            {{depend coupon_expires_at}}
+            <p>It's valid until {{var coupon_expires_at}}.</p>
+            {{/depend}}
         </td>
     </tr>
     {{depend recommended_products_html}}

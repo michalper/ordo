@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Model\Campaign\Action;
 
+use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Ordo\Automation\Api\Campaign\ActionInterface;
 use Ordo\Automation\Model\Campaign\OptionSourceFlattener;
 use Ordo\Automation\Model\Config\Source\CartPriceRuleOptions;
@@ -10,15 +11,18 @@ use Ordo\Automation\Model\CouponGenerator;
 use Psr\Log\LoggerInterface;
 
 /**
- * Params: {"rule_id": "5", "prefix": "COMEBACK"}. Writes "coupon_code" into the context so a
- * later "send_email" action on the same campaign can reference {{var coupon_code}}.
+ * Params: {"rule_id": "5", "prefix": "COMEBACK", "valid_days": "7"}. Writes "coupon_code" into
+ * the context so a later "send_email" action on the same campaign can reference
+ * {{var coupon_code}}. With "valid_days" the coupon stops working that many days later (see
+ * docs/adr/0107), and "coupon_expires_at" (the date in the store's timezone) is written too.
  */
 class GenerateCoupon implements ActionInterface
 {
     public function __construct(
         private readonly CouponGenerator $couponGenerator,
         private readonly LoggerInterface $logger,
-        private readonly CartPriceRuleOptions $cartPriceRuleOptions
+        private readonly CartPriceRuleOptions $cartPriceRuleOptions,
+        private readonly TimezoneInterface $timezone
     ) {
     }
 
@@ -40,7 +44,21 @@ class GenerateCoupon implements ActionInterface
         // ever set. CampaignDispatcher::runOneActionOrSplitStoppingChainOnFailure() is the one
         // place that's supposed to catch an action's own exception (and it logs the same failure
         // itself, so nothing is lost by not logging it twice here).
-        $context['coupon_code'] = $this->couponGenerator->generate($ruleId, $prefix, campaignId: $campaignId);
+        $validDays = is_numeric($params['valid_days'] ?? null) ? (int) $params['valid_days'] : 0;
+        $customerId = is_numeric($context['customer_id'] ?? null) ? (int) $context['customer_id'] : null;
+        $context['coupon_code'] = $this->couponGenerator->generate(
+            $ruleId,
+            $prefix,
+            campaignId: $campaignId,
+            validDays: $validDays > 0 ? $validDays : null,
+            customerId: $customerId
+        );
+        if ($validDays > 0) {
+            $context['coupon_expires_at'] = $this->timezone->formatDate(
+                $this->timezone->date(time() + $validDays * 86400),
+                \IntlDateFormatter::MEDIUM
+            );
+        }
     }
 
     public function getParamFields(): array
@@ -52,6 +70,7 @@ class GenerateCoupon implements ActionInterface
                 'options' => OptionSourceFlattener::toMap($this->cartPriceRuleOptions),
             ],
             ['name' => 'prefix', 'label' => (string) __('Coupon code prefix')],
+            ['name' => 'valid_days', 'label' => (string) __('Valid for (days, empty = no expiry)')],
         ];
     }
 }

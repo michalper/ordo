@@ -27,7 +27,7 @@ class CouponGeneratorTest extends TestCase
         $this->connection = $this->createMock(AdapterInterface::class);
         $this->resourceConnection->method('getConnection')->willReturn($this->connection);
         $this->resourceConnection->method('getTableName')
-            ->willReturnMap([['ordo_coupon_campaign_log', 'ordo_coupon_campaign_log']]);
+            ->willReturnCallback(fn (string $table) => $table);
         $this->logger = $this->createMock(LoggerInterface::class);
     }
 
@@ -144,5 +144,74 @@ class CouponGeneratorTest extends TestCase
         $generator = $this->makeGenerator($couponFactory, $couponResource, $random);
 
         self::assertSame('ORDO-ABC', $generator->generate(1, campaignId: 42));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testValidDaysDatesTheCouponAndRecordsItsExpiryForTheCustomer(): void
+    {
+        $couponFactory = $this->createStub(CouponFactory::class);
+        $random = $this->createStub(Random::class);
+        $random->method('getRandomString')->willReturn('abc');
+        $coupon = $this->createMock(Coupon::class);
+        $coupon->method('getId')->willReturn(99);
+        $couponFactory->method('create')->willReturn($coupon);
+
+        $expected = gmdate('Y-m-d H:i', time() + 7 * 86400);
+        $coupon->expects(self::once())->method('setExpirationDate')->with(
+            self::callback(fn (string $date) => str_starts_with($date, $expected))
+        );
+        $inserts = [];
+        $this->connection->method('insert')->willReturnCallback(function (string $table, array $row) use (&$inserts) {
+            $inserts[$table] = $row;
+
+            return 1;
+        });
+
+        $this->makeGenerator($couponFactory, $this->createStub(CouponResource::class), $random)
+            ->generate(1, campaignId: 42, validDays: 7, customerId: 274);
+
+        self::assertSame(99, $inserts['ordo_coupon_expiry']['coupon_id']);
+        self::assertSame(274, $inserts['ordo_coupon_expiry']['customer_id']);
+        self::assertStringStartsWith($expected, $inserts['ordo_coupon_expiry']['expires_at']);
+        self::assertSame(['coupon_id' => 99, 'campaign_id' => 42], $inserts['ordo_coupon_campaign_log']);
+    }
+
+    /**
+     * A coupon from a campaign that ran without a customer still expires; it just can't be
+     * reminded about.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAnExpiryWithoutACustomerIsStillRecorded(): void
+    {
+        $couponFactory = $this->createStub(CouponFactory::class);
+        $random = $this->createStub(Random::class);
+        $random->method('getRandomString')->willReturn('abc');
+        $coupon = $this->createStub(Coupon::class);
+        $coupon->method('getId')->willReturn(99);
+        $couponFactory->method('create')->willReturn($coupon);
+
+        $this->connection->expects(self::once())->method('insert')->with(
+            'ordo_coupon_expiry',
+            self::callback(fn (array $row) => $row['customer_id'] === null)
+        );
+
+        $this->makeGenerator($couponFactory, $this->createStub(CouponResource::class), $random)
+            ->generate(1, validDays: 3, customerId: 0);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testNoValidDaysMeansNoExpiry(): void
+    {
+        $couponFactory = $this->createStub(CouponFactory::class);
+        $random = $this->createStub(Random::class);
+        $random->method('getRandomString')->willReturn('abc');
+        $coupon = $this->createMock(Coupon::class);
+        $couponFactory->method('create')->willReturn($coupon);
+
+        $coupon->expects(self::never())->method('setExpirationDate');
+        $this->connection->expects(self::never())->method('insert');
+
+        $this->makeGenerator($couponFactory, $this->createStub(CouponResource::class), $random)
+            ->generate(1, validDays: 0, customerId: 274);
     }
 }

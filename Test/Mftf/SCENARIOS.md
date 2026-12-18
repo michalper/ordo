@@ -50,6 +50,7 @@ cases separately from the type-by-type ones.
 | `order_shipped`           | `Observer/DispatchOrderShippedCampaigns.php` (`sales_order_shipment_save_after`, Magento core; docs/adr/0086) | ✅ `AdminCampaignOrderShippedTriggerTest`    |
 | `order_refunded`          | `Observer/DispatchOrderRefundedCampaigns.php` (`sales_order_creditmemo_save_after`, Magento core; docs/adr/0086) | ✅ `AdminCampaignOrderRefundedTriggerTest` |
 | `loyalty_points_expiring` | `Cron/SendLoyaltyPointsExpiringReminders.php`'s own dispatch, not a live observer (docs/adr/0090) | ✅ `Test/Integration/SendLoyaltyPointsExpiringRemindersTest.php` — real ledger row, real campaign, real `add_tag` action; no admin-rendered page reflects a reminder's own progress, same reasoning other cron-only triggers' rows already give |
+| `coupon_expiring` | `Cron/SendCouponExpiringReminders.php`'s own dispatch, not a live observer (docs/adr/0107) | ✅ `Test/Integration/CouponExpiryTest.php` — real cart price rule, real coupon, real campaign, real `add_tag` action, plus Magento's own rule check before and after expiry |
 | `customer_registered`     | `Observer/DispatchCustomerRegisteredCampaigns.php`                            | ✅ `AdminCampaignCustomerRegisteredTriggerTest`   |
 | `tag_added`               | `Observer/DispatchTagAddedCampaigns.php` (`ordo_customer_tag_added`)          | ✅ `AdminCampaignTagAddedTriggerTest`             |
 | `cart_abandoned`          | `Cron/SendAbandonedCartReminders.php`'s own dispatch, not a live observer     | ✅ `AdminSendAbandonedCartReminderAndTriggerTest` |
