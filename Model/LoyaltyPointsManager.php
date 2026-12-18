@@ -207,6 +207,50 @@ class LoyaltyPointsManager
         $this->insertRow($customerId, self::TYPE_EARN, $points, null, null, $reason);
     }
 
+    /**
+     * The customer's newest ledger rows first, for the storefront "My Points" page - each with
+     * the order's own increment id when the row came from an order.
+     *
+     * @return array<int, array{type: string, points_delta: int, created_at: string,
+     *   order_increment_id: ?string, coupon_code: ?string}>
+     */
+    public function getHistory(int $customerId, int $limit): array
+    {
+        $connection = $this->resourceConnection->getConnection();
+        $select = $connection->select()
+            ->from(
+                ['ledger' => $this->resourceConnection->getTableName('ordo_loyalty_points_ledger')],
+                ['type', 'points_delta', 'created_at', 'coupon_code']
+            )
+            ->joinLeft(
+                ['sales_order' => $this->resourceConnection->getTableName('sales_order')],
+                'sales_order.entity_id = ledger.order_id',
+                ['order_increment_id' => 'increment_id']
+            )
+            ->where('ledger.customer_id = ?', $customerId)
+            ->order(['ledger.created_at DESC', 'ledger.entity_id DESC'])
+            ->limit($limit);
+
+        $text = static fn (mixed $value): ?string => is_scalar($value) ? (string) $value : null;
+
+        $history = [];
+        foreach ($connection->fetchAll($select) as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+
+            $history[] = [
+                'type' => $text($row['type'] ?? null) ?? '',
+                'points_delta' => is_numeric($row['points_delta'] ?? null) ? (int) $row['points_delta'] : 0,
+                'created_at' => $text($row['created_at'] ?? null) ?? '',
+                'order_increment_id' => $text($row['order_increment_id'] ?? null),
+                'coupon_code' => $text($row['coupon_code'] ?? null),
+            ];
+        }
+
+        return $history;
+    }
+
     private function hasEarnedForOrder(int $orderId): bool
     {
         $connection = $this->resourceConnection->getConnection();

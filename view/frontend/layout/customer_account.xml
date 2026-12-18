@@ -9,6 +9,13 @@
                     <argument name="sortOrder" xsi:type="number">150</argument>
                 </arguments>
             </block>
+            <block class="Magento\Customer\Block\Account\SortLinkInterface" name="customer-account-navigation-ordo-loyalty-link" ifconfig="ordo_automation/loyalty_points/enabled">
+                <arguments>
+                    <argument name="label" xsi:type="string" translate="true">My Points</argument>
+                    <argument name="path" xsi:type="string">ordo/loyalty/index</argument>
+                    <argument name="sortOrder" xsi:type="number">155</argument>
+                </arguments>
+            </block>
             <block class="Magento\Customer\Block\Account\SortLinkInterface" name="customer-account-navigation-ordo-consent-link">
                 <arguments>
                     <argument name="label" xsi:type="string" translate="true">Communication Preferences</argument>

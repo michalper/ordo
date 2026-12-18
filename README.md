@@ -79,7 +79,8 @@ access to that data.
   since Magento doesn't check a single coupon's own expiry), with a "Coupon Expiring Soon" trigger to remind
   the customer before it runs out.
 - Points-based loyalty program — customers earn points on every order and redeem them for a coupon, distinct
-  from the existing order-count/spend-based loyalty tiers.
+  from the existing order-count/spend-based loyalty tiers. A "My Points" page in the customer account shows the
+  balance and history, redeems points with one click, and shows the customer's referral link.
 - Digital loyalty wallet pass — an "Add to Google Wallet" button showing a customer's live points balance and
   tier as a scannable membership card.
 - Gamified milestones — automatic customer tagging at a fixed order-count milestone (1st/5th/10th/25th/50th) or
