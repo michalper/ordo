@@ -443,6 +443,15 @@ class ConfigTest extends TestCase
         self::assertSame(0, $this->config->getReviewRequestMaxAgeDays());
     }
 
+    public function testHealthAdminWarningReadsTheDefaultScopeSwitch(): void
+    {
+        $this->scopeConfig->method('isSetFlag')->willReturnMap([
+            ['ordo_automation/health/admin_warning', 'default', null, true],
+        ]);
+
+        self::assertTrue($this->config->isHealthAdminWarningEnabled());
+    }
+
     public function testIntGettersUseDefaultWhenUnset(): void
     {
         $this->scopeConfig->method('getValue')->willReturn(null);
