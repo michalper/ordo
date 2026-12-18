@@ -12,6 +12,10 @@ type Query {
     ordoConsentPreferences: OrdoConsentPreferences @resolver(class: "Ordo\\Automation\\Model\\GraphQl\\Resolver\\ConsentPreferences") @doc(description: "The logged-in customer's own channel/topic consent, same data as GET /V1/ordo/consent-preferences/mine and the storefront Communication Preferences account page. Requires a logged-in customer - a guest request is a GraphQL authorization error, not a null/empty result.")
 
     ordoMySegments: [OrdoSegment] @resolver(class: "Ordo\\Automation\\Model\\GraphQl\\Resolver\\MySegments") @doc(description: "The enabled segments the logged-in customer currently matches, for storefront personalization - only segments an admin has explicitly marked customer_facing (see Model\\Segment, Stores > Ordo Automation segment form's own \"Customer-facing\" field); most segments stay internal/operational and are never returned here regardless of membership. Empty for a guest - there is no customer to match segments against.")
+
+    ordoReferralCode: OrdoReferralCode @resolver(class: "Ordo\\Automation\\Model\\GraphQl\\Resolver\\ReferralCode") @doc(description: "The logged-in customer's own referral code, created on first request, and the link to share - same data as the storefront ordo/referral/myCode endpoint. Requires a logged-in customer - a guest request is a GraphQL authorization error.")
+
+    ordoGoogleWalletPass: OrdoGoogleWalletPass @resolver(class: "Ordo\\Automation\\Model\\GraphQl\\Resolver\\GoogleWalletPass") @doc(description: "A \"Save to Google Wallet\" link for the logged-in customer's loyalty card (points balance and tier) - same as GET /V1/ordo/loyalty-wallet-pass/google. ok: false with the reason when the feature is off or not configured. Requires a logged-in customer - a guest request is a GraphQL authorization error.")
 }
 
 type Mutation {
@@ -160,6 +164,19 @@ type OrdoRegisterPriceWatchOutput {
 type OrdoRegisterPushSubscriptionOutput {
     ok: Boolean!
     reason: String @doc(description: "Set only when ok is false - e.g. \"push_disabled\", \"invalid_payload\" or \"invalid_endpoint\".")
+}
+
+type OrdoReferralCode {
+    ok: Boolean!
+    reason: String @doc(description: "Set only when ok is false: referral_disabled when the referral program is off for this store.")
+    code: String @doc(description: "The customer's referral code, set only when ok is true.")
+    shareUrl: String @doc(description: "The link a friend opens to be credited to this customer, set only when ok is true.")
+}
+
+type OrdoGoogleWalletPass {
+    ok: Boolean!
+    reason: String @doc(description: "Set only when ok is false - why the pass isn't available (feature disabled, Google Wallet not configured).")
+    saveUrl: String @doc(description: "The \"Save to Google Wallet\" URL, set only when ok is true - open it in the browser or app.")
 }
 
 type OrdoRedeemLoyaltyPointsOutput {
