@@ -170,7 +170,8 @@ bin/magento cache:flush
 - [docs/CHANGELOG.md](docs/CHANGELOG.md) — implementation history.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — directory/class map.
 - [VERIFICATION.md](VERIFICATION.md) — install/test checklist run against a real Magento instance.
-- [API.md](API.md) — REST service contract reference.
+- [API.md](API.md) — REST service contract reference, including read-only segments, segment
+  membership and the message log for ERP/BI/CRM integrations.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — quality/testing requirements for changes.
 - [GOVERNANCE.md](GOVERNANCE.md) — who decides what, and the bus-factor risk that implies.
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community standards for this project's spaces.

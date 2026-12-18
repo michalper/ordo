@@ -14,6 +14,8 @@ HTTP calls against a running instance, no mocks) via a portable, self-contained 
 - `CampaignConditionActionApiTest.php` — CRUD on a campaign's condition/action rows, filtered listing.
 - `OfferApiTest.php` — CRUD, plus the customer-scoped self-extend endpoint.
 - `ReorderCycleApiTest.php` — GET list / GET by id (read-only).
+- `SegmentAndMessageLogApiTest.php` — segment list/by id/members, a customer's segments, filtered
+  message log, anonymous callers rejected (all read-only).
 - `CustomerTagManagementApiTest.php` — add/get/hasTag/getCustomerIdsWithTag/remove round trip.
 - `OrderApprovalApiTest.php` — admin list, anonymous approve/reject-by-token, `decision-links`.
 - `CreditLimitApiTest.php` — admin by-id lookup, customer-scoped `mine`, auth/authorization edge cases.
