@@ -21,7 +21,7 @@ use Ordo\Automation\Model\Segment\SegmentMatcher;
  * Membership is evaluated live with the same SegmentMatcher the in_segment campaign condition
  * uses, so the rule always agrees with what the segment's own page shows. A guest is never in a
  * segment (segments are sets of customer accounts), so "is in" never matches a guest and
- * "is not in" always does.
+ * "is not in" does. A disabled segment matches nobody either way (see validate()).
  */
 class CustomerSegment extends AbstractCondition
 {
@@ -34,6 +34,9 @@ class CustomerSegment extends AbstractCondition
      * @var array<string, bool>
      */
     private array $membership = [];
+
+    /** @var array<int, bool> */
+    private array $enabledSegments = [];
 
     /**
      * @param array<string, mixed> $data
@@ -104,8 +107,13 @@ class CustomerSegment extends AbstractCondition
         $customerId = $quote instanceof Quote && is_numeric($quote->getCustomerId()) ? (int) $quote->getCustomerId() : 0;
         $segmentId = $this->getValue();
         $isMember = $customerId > 0 && is_numeric($segmentId) && $this->isMember((int) $segmentId, $customerId);
+        if ($this->getOperator() !== '!=') {
+            return $isMember;
+        }
 
-        return $this->getOperator() === '!=' ? !$isMember : $isMember;
+        // A switched-off segment has no members, but "is not in" it must not give the discount
+        // to everyone - it fails closed, same as the not_in_segment campaign condition.
+        return !$isMember && is_numeric($segmentId) && $this->isEnabled((int) $segmentId);
     }
 
     /**
@@ -122,6 +130,11 @@ class CustomerSegment extends AbstractCondition
         }
 
         return null;
+    }
+
+    private function isEnabled(int $segmentId): bool
+    {
+        return $this->enabledSegments[$segmentId] ??= $this->segmentMatcher->isSegmentEnabled($segmentId);
     }
 
     private function isMember(int $segmentId, int $customerId): bool
