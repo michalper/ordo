@@ -128,7 +128,8 @@ abstract class AbstractPhoneMessageAction implements ActionInterface
 
         // The customer's own store, not Magento's ambient "current store" - fetched before the
         // config check specifically so this check is store-scoped too.
-        if (!$this->isChannelEnabled($this->customerStoreResolver->resolveStoreId($customer))) {
+        $storeId = $this->customerStoreResolver->resolveStoreId($customer);
+        if (!$this->isChannelEnabled($storeId)) {
             $this->logger->debug(sprintf(
                 'Ordo_Automation: %s action skipped, %s sending is disabled in config.',
                 $this->actionType(),
@@ -170,7 +171,8 @@ abstract class AbstractPhoneMessageAction implements ActionInterface
             $phone,
             $this->actionType(),
             $campaignId,
-            $variant
+            $variant,
+            $storeId
         )) {
             return;
         }

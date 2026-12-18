@@ -227,6 +227,23 @@ class SendPushTest extends TestCase
         $this->makeAction()->execute($context, ['title' => 'Hi']);
     }
 
+    /**
+     * The frequency cap is read for the customer's own store view too, not default scope.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteChecksTheFrequencyCapForTheCustomersOwnStore(): void
+    {
+        $this->customerRepository = $this->createStub(CustomerRepositoryInterface::class);
+        $this->customerRepository->method('getById')->willReturn($this->customerOnStore(3));
+        $this->frequencyCapGate = $this->createMock(FrequencyCapGate::class);
+        $this->frequencyCapGate->expects(self::once())->method('allows')
+            ->with(42, 'push', '', 'send_push', null, null, 3)->willReturn(false);
+        $this->pushSubscriptionSender->expects(self::never())->method('send');
+
+        $context = ['customer_id' => 42];
+        $this->makeAction()->execute($context, ['title' => 'Hi']);
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testExecuteDoesNothingWhenNoSubscriptionsRegistered(): void
     {

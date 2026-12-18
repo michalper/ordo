@@ -399,6 +399,25 @@ class SendEmailTest extends TestCase
         $this->makeAction()->execute($context, ['template' => 'ordo_campaign_generic']);
     }
 
+    /**
+     * The frequency cap is read for the customer's own store view too, not default scope.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteChecksTheFrequencyCapForTheCustomersOwnStore(): void
+    {
+        $customer = $this->createStub(CustomerInterface::class);
+        $this->customerRepository->method('getById')->willReturn($customer);
+        $this->customerStoreResolver = $this->createStub(CustomerStoreResolver::class);
+        $this->customerStoreResolver->method('resolveStoreId')->willReturn(3);
+        $this->frequencyCapGate = $this->createMock(FrequencyCapGate::class);
+        $this->frequencyCapGate->expects(self::once())->method('allows')
+            ->with(42, 'email', '', 'send_email', null, null, 3)->willReturn(false);
+        $this->transportBuilder->expects(self::never())->method('getTransport');
+
+        $context = ['customer_id' => 42];
+        $this->makeAction()->execute($context, ['template' => 'ordo_campaign_generic']);
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testExecuteLogsErrorWhenCustomerIdMissing(): void
     {
