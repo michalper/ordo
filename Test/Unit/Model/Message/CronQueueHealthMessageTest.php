@@ -12,19 +12,19 @@ use PHPUnit\Framework\TestCase;
 
 class CronQueueHealthMessageTest extends TestCase
 {
+    private const string CRON_PART = 'none of its scheduled jobs has run in the last 30 minutes';
+    private const string QUEUE_PART = 'queued campaign tasks have waited more than 15 minutes';
+
     /**
      * @return array<string, array{bool, int, bool, list<string>}>
      */
     public static function stateProvider(): array
     {
-        $cron = 'none of its scheduled jobs has run in the last 30 minutes';
-        $queue = '4 queued campaign tasks have waited more than 15 minutes';
-
         return [
             'all running' => [false, 0, false, []],
-            'cron stopped' => [true, 0, true, [$cron]],
-            'queue stuck' => [false, 4, true, [$queue]],
-            'both' => [true, 4, true, [$cron, $queue]],
+            'cron stopped' => [true, 0, true, [self::CRON_PART]],
+            'queue stuck' => [false, 4, true, [self::QUEUE_PART]],
+            'both' => [true, 4, true, [self::CRON_PART, self::QUEUE_PART]],
         ];
     }
 
@@ -43,8 +43,14 @@ class CronQueueHealthMessageTest extends TestCase
 
         self::assertSame($displayed, $message->isDisplayed());
         $text = $message->getText();
-        foreach ($expectedParts as $part) {
-            self::assertStringContainsString($part, $text);
+        // Only the part that actually stopped is named.
+        foreach ([self::CRON_PART, self::QUEUE_PART] as $part) {
+            in_array($part, $expectedParts, true)
+                ? self::assertStringContainsString($part, $text)
+                : self::assertStringNotContainsString($part, $text);
+        }
+        if (in_array(self::QUEUE_PART, $expectedParts, true)) {
+            self::assertStringContainsString($stuck . ' ' . self::QUEUE_PART, $text);
         }
         if ($expectedParts !== []) {
             self::assertStringStartsWith('Ordo Automation is not sending reminders or campaigns: ', $text);

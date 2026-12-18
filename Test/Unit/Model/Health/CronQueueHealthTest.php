@@ -19,6 +19,9 @@ class CronQueueHealthTest extends TestCase
     /** @var array<int, array{mixed, mixed}> */
     private array $fromCalls = [];
 
+    /** @var array<int, array{mixed, mixed, mixed}> */
+    private array $joinCalls = [];
+
     /**
      * @return array<string, array{string|false, bool}>
      */
@@ -40,7 +43,7 @@ class CronQueueHealthTest extends TestCase
         $stalled = (new CronQueueHealth($this->makeResourceConnection($connection)))->isCronStalled();
 
         self::assertSame($expected, $stalled);
-        self::assertSame('cron_schedule', $this->fromCalls[0][0]);
+        self::assertSame(['cron_schedule', ['schedule_id']], $this->fromCalls[0]);
         self::assertSame('ordo_automation_%', $this->valueOf('job_code LIKE ?'));
         self::assertSame('success', $this->valueOf('status = ?'));
         $this->assertMinutesAgo(30, (string) $this->valueOf('finished_at >= ?'), $before);
@@ -56,7 +59,8 @@ class CronQueueHealthTest extends TestCase
         $count = (new CronQueueHealth($this->makeResourceConnection($connection)))->countStuckQueueMessages();
 
         self::assertSame(3, $count);
-        self::assertSame(['s' => 'queue_message_status'], $this->fromCalls[0][0]);
+        self::assertSame([['s' => 'queue_message_status'], ['COUNT(*)']], $this->fromCalls[0]);
+        self::assertSame([['q' => 'queue'], 'q.id = s.queue_id', []], $this->joinCalls[0]);
         self::assertSame('ordo.automation.%', $this->valueOf('q.name LIKE ?'));
         self::assertSame([2, 5], $this->valueOf('s.status IN (?)'));
         $this->assertMinutesAgo(15, (string) $this->valueOf('s.updated_at < ?'), $before);
@@ -85,7 +89,11 @@ class CronQueueHealthTest extends TestCase
 
             return $select;
         });
-        $select->method('joinInner')->willReturnSelf();
+        $select->method('joinInner')->willReturnCallback(function ($name, $condition, $columns) use ($select) {
+            $this->joinCalls[] = [$name, $condition, $columns];
+
+            return $select;
+        });
         $select->method('where')->willReturnCallback(function (string $condition, $value = null) use ($select) {
             $this->conditions[] = [$condition, $value];
 
