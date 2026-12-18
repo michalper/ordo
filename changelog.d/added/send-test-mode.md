@@ -1,0 +1,1 @@
+- Send test mode for staging and test copies of a store: all emails go to one test address and SMS, RCS, WhatsApp and push messages are only logged, so no real customer is contacted. Stores → Configuration → Ordo Automation → Messaging Channels → Test Mode.

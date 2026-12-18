@@ -9,11 +9,14 @@ use Magento\Framework\Mail\TransportInterface;
 use Magento\Framework\Translate\Inline\StateInterface;
 use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManagerInterface;
+use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
 use Ordo\Automation\Model\PriceWatch\GuestPriceWatchNotifier;
 use Ordo\Automation\Model\PriceWatch\PriceWatchSubscription;
+use Ordo\Automation\Model\TestMode\SendTestMode;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 class GuestPriceWatchNotifierTest extends TestCase
 {
@@ -28,7 +31,8 @@ class GuestPriceWatchNotifierTest extends TestCase
             $transportBuilder,
             $storeManager,
             $this->createStub(StateInterface::class),
-            new \Ordo\Automation\Model\Email\PendingMessageIdHolder()
+            new \Ordo\Automation\Model\Email\PendingMessageIdHolder(),
+            new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
         );
 
         return new GuestPriceWatchNotifier($reminderEmailSender);

@@ -9,6 +9,7 @@ use Magento\Framework\Translate\Inline\StateInterface;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Model\Email\PendingMessageIdHolder;
+use Ordo\Automation\Model\TestMode\SendTestMode;
 
 /**
  * "Suspend inline translation, build a transport for a template with the given vars, send it,
@@ -28,7 +29,8 @@ class ReminderEmailSender
         private readonly TransportBuilder $transportBuilder,
         private readonly StoreManagerInterface $storeManager,
         private readonly StateInterface $inlineTranslation,
-        private readonly PendingMessageIdHolder $pendingMessageIdHolder
+        private readonly PendingMessageIdHolder $pendingMessageIdHolder,
+        private readonly SendTestMode $sendTestMode
     ) {
     }
 
@@ -61,6 +63,11 @@ class ReminderEmailSender
         ?StoreInterface $store = null,
         ?string $messageId = null
     ): void {
+        $recipient = $this->sendTestMode->emailRecipient($toAddress);
+        if ($recipient === null) {
+            return;
+        }
+
         $store ??= $this->getStore();
 
         $this->inlineTranslation->suspend();
@@ -74,7 +81,7 @@ class ReminderEmailSender
                 ->setTemplateOptions(['area' => Area::AREA_FRONTEND, 'store' => $store->getId()])
                 ->setTemplateVars($templateVars + ['store' => $store])
                 ->setFromByScope(self::XML_PATH_EMAIL_SENDER, $store->getId())
-                ->addTo($toAddress, $toName)
+                ->addTo($recipient, $toName)
                 ->getTransport();
 
             $transport->sendMessage();

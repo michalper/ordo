@@ -220,6 +220,8 @@ class Config
         = 'ordo_integrations/ai_agent/estimated_delivery_days';
 
     private const string XML_PATH_EMAIL_ENABLED = 'ordo_channels/email/enabled';
+    private const string XML_PATH_SEND_TEST_MODE_ENABLED = 'ordo_channels/test_mode/enabled';
+    private const string XML_PATH_SEND_TEST_MODE_EMAIL_RECIPIENT = 'ordo_channels/test_mode/email_recipient';
 
     private const string XML_PATH_EMAIL_TEMPLATE_VERSIONING_ENABLED
         = 'ordo_channels/email_template_versioning/enabled';
@@ -1458,6 +1460,22 @@ class Config
     public function getAiAgentEstimatedDeliveryDays(?int $storeId = null): int
     {
         return $this->intConfig(self::XML_PATH_AI_AGENT_ESTIMATED_DELIVERY_DAYS, 5, $storeId);
+    }
+
+    /**
+     * Installation-wide on purpose: a staging copy of a live store is one whole installation, and
+     * a per-store switch left off for one store view would still contact real customers there.
+     */
+    public function isSendTestModeEnabled(): bool
+    {
+        return $this->scopeConfig->isSetFlag(self::XML_PATH_SEND_TEST_MODE_ENABLED);
+    }
+
+    public function getSendTestModeEmailRecipient(): string
+    {
+        $value = $this->scopeConfig->getValue(self::XML_PATH_SEND_TEST_MODE_EMAIL_RECIPIENT);
+
+        return is_string($value) ? trim($value) : '';
     }
 
     public function isEmailEnabled(?int $storeId = null): bool

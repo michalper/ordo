@@ -27,6 +27,7 @@ use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\CustomerMapBuilder;
 use Ordo\Automation\Model\CustomerStoreResolver;
 use Ordo\Automation\Model\Email\PendingMessageIdHolder;
+use Ordo\Automation\Model\TestMode\SendTestMode;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -215,7 +216,8 @@ class SendStalledPaymentRemindersTest extends TestCase
                 $this->createStub(TransportBuilder::class),
                 $this->createStub(StoreManagerInterface::class),
                 $this->createStub(StateInterface::class),
-                new PendingMessageIdHolder()
+                new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
             ),
             new ReminderLogStore($resourceConnection),
             $consentManager,
@@ -260,7 +262,8 @@ class SendStalledPaymentRemindersTest extends TestCase
                 $transportBuilder,
                 $this->createStub(StoreManagerInterface::class),
                 $this->createStub(StateInterface::class),
-                new PendingMessageIdHolder()
+                new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
             ),
             new ReminderLogStore($resourceConnection),
             $this->makeConsentManager(),
@@ -302,7 +305,8 @@ class SendStalledPaymentRemindersTest extends TestCase
                 $this->createStub(TransportBuilder::class),
                 $this->createStub(StoreManagerInterface::class),
                 $this->createStub(StateInterface::class),
-                new PendingMessageIdHolder()
+                new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
             ),
             new ReminderLogStore($resourceConnection),
             $this->makeConsentManager(),
@@ -344,7 +348,8 @@ class SendStalledPaymentRemindersTest extends TestCase
                 $transportBuilder,
                 $storeManager,
                 $this->createStub(StateInterface::class),
-                new PendingMessageIdHolder()
+                new PendingMessageIdHolder(),
+                new SendTestMode($this->createStub(Config::class), $this->createStub(LoggerInterface::class))
             ),
             new ReminderLogStore($resourceConnection),
             $this->makeConsentManager(),
