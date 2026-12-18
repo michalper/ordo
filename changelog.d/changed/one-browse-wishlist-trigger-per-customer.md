@@ -1,0 +1,1 @@
+- Browse and wishlist abandonment campaigns now send one message per customer, about the newest product, instead of one message per product viewed or wishlisted.

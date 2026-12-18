@@ -19,6 +19,12 @@ use Ordo\Automation\Model\Cron\ReminderLogStore;
  * Cron\ScanReviewRequestDue, a structurally similar but not identical cron (dispatches exactly
  * once per order, not capped per customer/event_key, no freshness guard), was deliberately left
  * out of this abstraction rather than forced into it.
+ *
+ * One trigger per customer per run: a customer who viewed (or wishlisted) twelve products used
+ * to get twelve triggers - twelve emails - in a single run. Only the most recent item is
+ * dispatched now; the customer's other due items in the same run are logged as handled without
+ * dispatching, so they don't come back on a later run either. fetchDueRows() returns rows newest
+ * first for this.
  */
 abstract class AbstractCappedTriggerDispatchCron
 {
@@ -48,7 +54,12 @@ abstract class AbstractCappedTriggerDispatchCron
     abstract protected function triggerLabel(): string;
 
     /**
-     * @return array<int, array{customer_id: int|string, event_key: string, reminders_sent: int|string}>
+     * @return array<int, array{
+     *     customer_id: int|string,
+     *     event_key: string,
+     *     reminders_sent: int|string,
+     *     last_event_at: string
+     * }> newest item first - the first row per customer is the one dispatched
      */
     abstract protected function fetchDueRows(): array;
 
@@ -68,9 +79,13 @@ abstract class AbstractCappedTriggerDispatchCron
         $rows = $this->fetchDueRows();
 
         $dispatched = 0;
+        $coveredByThisRun = 0;
+        /** @var list<int> $dispatchedCustomers */
+        $dispatchedCustomers = [];
         foreach ($rows as $row) {
             $customerId = (int) $row['customer_id'];
             $eventKey = (string) $row['event_key'];
+            $alreadyDispatchedThisRun = in_array($customerId, $dispatchedCustomers, true);
 
             try {
                 // Claim (log) BEFORE dispatching, not after - a crash between a successful
@@ -93,7 +108,11 @@ abstract class AbstractCappedTriggerDispatchCron
                         'event_key' => $eventKey,
                         'sent_at' => date('Y-m-d H:i:s'),
                     ],
-                    function () use ($customerId, $eventKey): void {
+                    function () use ($customerId, $eventKey, $alreadyDispatchedThisRun): void {
+                        if ($alreadyDispatchedThisRun) {
+                            return;
+                        }
+
                         $this->campaignDispatcher->dispatch($this->triggerCode(), [
                             'customer_id' => $customerId,
                             'product_sku' => $eventKey,
@@ -113,11 +132,24 @@ abstract class AbstractCappedTriggerDispatchCron
                 continue;
             }
 
-            if ($claimed) {
-                $dispatched++;
+            if (!$claimed) {
+                continue;
             }
+
+            if ($alreadyDispatchedThisRun) {
+                $coveredByThisRun++;
+                continue;
+            }
+
+            $dispatchedCustomers[] = $customerId;
+            $dispatched++;
         }
 
-        $this->cronRunLogger->logSummary(sprintf('dispatched %d %s triggers', $dispatched, $this->triggerLabel()));
+        $this->cronRunLogger->logSummary(sprintf(
+            'dispatched %d %s triggers (%d more items covered by a trigger already sent to the same customer)',
+            $dispatched,
+            $this->triggerLabel(),
+            $coveredByThisRun
+        ));
     }
 }
