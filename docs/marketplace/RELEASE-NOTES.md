@@ -7,6 +7,45 @@ every future version submitted to the Marketplace (newest first), written in the
 
 ---
 
+## 1.19.1
+
+This release catches the Marketplace listing up from 1.9.0 to 1.19.1, bringing everything added since:
+
+New capabilities:
+
+- Customer group, country, cart value and refund amount conditions, so a campaign or segment can
+  target exactly the customers it should
+- Condition groups with AND/OR logic, nested as deep as needed, in both campaigns and segments
+- "Checkout abandoned" trigger, a stronger signal than an abandoned cart, plus "segment blast" for a
+  one-time or scheduled send to a whole segment, and "search with no results"
+- Wishlist abandonment and stalled payment reminders
+- Campaign holdout group, to measure how many extra sales a campaign really brings
+- Exit conditions: a multi-step campaign stops as soon as the customer has, for example, placed an order
+- Split tests can now pick the winner by revenue, not just by clicks
+- Google Wallet loyalty card with the customer's points and tier
+- "Spin the wheel" reward popup, and on-site survey questions (text or multiple choice)
+- Double-sided referral rewards, with a warning on likely self-referrals
+- Loyalty milestones (1st, 5th, 10th order...) and churn-risk scoring, shown on the Customer 360 page
+  and in the sales rep digest
+- Storefront preference center: customers choose their channels, topics and how often they hear from
+  the store; every email gets a one-click unsubscribe link
+- RCS as a messaging channel, two-way replies to SMS and WhatsApp, and WhatsApp read receipts
+- Thank-you page cross-sell widget and acquisition source (UTM) capture
+- GraphQL access to the customer's segments, for headless storefronts
+
+Fixes and improvements:
+
+- Follow-up reminders (abandoned cart, checkout, browse, wishlist) are spaced out by the configured
+  delay instead of going out at every cron run
+- Recurring schedules fire reliably, and website-limited campaigns no longer reach customers of other
+  websites
+- Per-store-view settings (email and push channels, quiet hours, GA4/Meta/webhook actions) are respected
+- Anniversary campaigns no longer fire on the day of registration, and handle 29 February
+- Flow editor: actions keep their canvas order, and undo/redo keeps what was typed
+- Release packages are now signed, and the project holds the OpenSSF Best Practices Silver badge
+
+---
+
 ## 1.9.0
 
 This release catches the Marketplace listing up from 1.2.0 to the current 1.9.0, bringing everything
