@@ -16,15 +16,18 @@ class ActionTypeTest extends TestCase
         $source = new ActionType($pool, new TypeLabels());
 
         self::assertSame(
-            [['value' => 'tag_customer', 'label' => 'Tag Customer']],
+            [
+                ['value' => 'tag_customer', 'label' => 'Tag Customer'],
+                ['value' => 'split', 'label' => (new TypeLabels())->actionLabel('split')],
+            ],
             $source->toOptionArray()
         );
     }
 
-    public function testToOptionArrayEmptyWhenPoolEmpty(): void
+    public function testToOptionArrayOffersOnlySplitWhenPoolEmpty(): void
     {
         $source = new ActionType(new ActionPool(), new TypeLabels());
 
-        self::assertSame([], $source->toOptionArray());
+        self::assertSame(['split'], array_column($source->toOptionArray(), 'value'));
     }
 }
