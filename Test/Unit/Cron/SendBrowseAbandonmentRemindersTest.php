@@ -101,6 +101,40 @@ class SendBrowseAbandonmentRemindersTest extends TestCase
         $this->makeCron($config, $resourceConnection, $dispatcher, $logger)->execute();
     }
 
+    /**
+     * The reminder log is joined onto every view of the product, so the sent-reminder count has
+     * to count distinct log rows - a plain COUNT counted one sent reminder once per view and
+     * stopped follow-ups too early when max reminders is above 1.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRemindersSentCountsDistinctLogRowsNotJoinedViews(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isBrowseAbandonmentEnabled')->willReturn(true);
+        $config->method('getBrowseAbandonmentDelayMinutes')->willReturn(60);
+        $config->method('getBrowseAbandonmentMaxReminders')->willReturn(2);
+
+        $joinedColumns = null;
+        $select = $this->createStub(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('joinLeft')->willReturnCallback(
+            function ($name, $cond, $cols) use (&$joinedColumns, &$select) {
+                $joinedColumns = $cols;
+                return $select;
+            }
+        );
+        $select->method('where')->willReturnSelf();
+        $select->method('group')->willReturnSelf();
+        $select->method('having')->willReturnSelf();
+        $select->method('order')->willReturnSelf();
+
+        $this->makeCron($config, $this->makeResourceConnection($this->makeConnection([], 0, $select)))->execute();
+
+        self::assertIsArray($joinedColumns);
+        self::assertArrayHasKey('reminders_sent', $joinedColumns);
+        self::assertSame('COUNT(DISTINCT l.entity_id)', (string) $joinedColumns['reminders_sent']);
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testExecuteLogsErrorAndRollsBackClaimWhenDispatchThrows(): void
     {
