@@ -8,102 +8,101 @@ use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\Controller\Result\Json;
 use Magento\Framework\Controller\Result\JsonFactory;
 use Ordo\Automation\Controller\Adminhtml\Segment\AudienceSize;
-use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
-use Ordo\Automation\Model\Segment;
-use Ordo\Automation\Model\Segment\SegmentAudienceSizeRecalculator;
-use Ordo\Automation\Model\SegmentFactory;
+use Ordo\Automation\Model\Queue\SegmentAudienceSizePublisher;
+use Ordo\Automation\Model\Segment\AudienceSizeRecountState;
 use Ordo\Automation\Test\Unit\Controller\AbstractAdminActionTestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 
 class AudienceSizeTest extends AbstractAdminActionTestCase
 {
-    public function testIsPostOnlyBecauseItStoresTheCount(): void
+    public function testIsPostOnlyBecauseItChangesTheSegmentState(): void
     {
         self::assertTrue(is_subclass_of(AudienceSize::class, HttpPostActionInterface::class));
         self::assertFalse(is_subclass_of(AudienceSize::class, HttpGetActionInterface::class));
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testExecuteReturnsZeroForMissingSegmentIdWithoutLoadingOrRecalculating(): void
-    {
-        $context = $this->makeContext();
-        $this->request->method('getParam')->willReturnMap([['segment_id', null, '0']]);
-
-        $segment = $this->createStub(Segment::class);
-        $segment->method('getEntityId')->willReturn(null);
-
-        $segmentResource = $this->createMock(SegmentResource::class);
-        $segmentResource->expects(self::never())->method('load');
-
-        $recalculator = $this->createMock(SegmentAudienceSizeRecalculator::class);
-        $recalculator->expects(self::never())->method('recalculateSegment');
-
-        $this->makeController($context, $this->expectJson(['count' => 0]), $segment, $segmentResource, $recalculator)
-            ->execute();
-    }
-
-    #[AllowMockObjectsWithoutExpectations]
-    public function testExecuteReturnsZeroForAnUnknownSegmentWithoutRecalculating(): void
-    {
-        $context = $this->makeContext();
-        $this->request->method('getParam')->willReturnMap([['segment_id', null, '1']]);
-
-        $segment = $this->createStub(Segment::class);
-        $segment->method('getEntityId')->willReturn(null);
-
-        $segmentResource = $this->createMock(SegmentResource::class);
-        $segmentResource->expects(self::once())->method('load')->with($segment, self::identicalTo(1));
-
-        $recalculator = $this->createMock(SegmentAudienceSizeRecalculator::class);
-        $recalculator->expects(self::never())->method('recalculateSegment');
-
-        $this->makeController($context, $this->expectJson(['count' => 0]), $segment, $segmentResource, $recalculator)
-            ->execute();
-    }
-
-    #[AllowMockObjectsWithoutExpectations]
-    public function testExecuteRecalculatesAndStoresTheSegmentAndReturnsItsCount(): void
+    public function testAnswersQueuedWithoutReadingTheRowWhenThisClickQueuedTheRecount(): void
     {
         $context = $this->makeContext();
         $this->request->method('getParam')->willReturnMap([['segment_id', null, '7']]);
 
-        $segment = $this->createStub(Segment::class);
-        $segment->method('getEntityId')->willReturn(7);
+        $publisher = $this->createMock(SegmentAudienceSizePublisher::class);
+        $publisher->expects(self::once())->method('request')->with(7)->willReturn(true);
+        $state = $this->createMock(AudienceSizeRecountState::class);
+        $state->expects(self::never())->method('getStatus');
 
-        $segmentResource = $this->createMock(SegmentResource::class);
-        $segmentResource->expects(self::once())->method('load')->with($segment, self::identicalTo(7));
-
-        $recalculator = $this->createMock(SegmentAudienceSizeRecalculator::class);
-        $recalculator->expects(self::once())->method('recalculateSegment')->with($segment)->willReturn(3);
-
-        $this->makeController($context, $this->expectJson(['count' => 3]), $segment, $segmentResource, $recalculator)
-            ->execute();
-    }
-
-    /**
-     * @param array<string, int> $expectedData
-     */
-    private function expectJson(array $expectedData): JsonFactory
-    {
         $result = $this->createMock(Json::class);
-        $result->expects(self::once())->method('setData')->with($expectedData)->willReturnSelf();
+        $result->expects(self::once())->method('setData')->with(['status' => 'queued'])->willReturnSelf();
+        $result->expects(self::never())->method('setHttpResponseCode');
 
-        $resultJsonFactory = $this->createStub(JsonFactory::class);
-        $resultJsonFactory->method('create')->willReturn($result);
-
-        return $resultJsonFactory;
+        $controller = new AudienceSize($context, $this->makeJsonFactory($result), $publisher, $state);
+        self::assertSame($result, $controller->execute());
     }
 
-    private function makeController(
-        \Magento\Backend\App\Action\Context $context,
-        JsonFactory $resultJsonFactory,
-        Segment $segment,
-        SegmentResource $segmentResource,
-        SegmentAudienceSizeRecalculator $recalculator
-    ): AudienceSize {
-        $segmentFactory = $this->createStub(SegmentFactory::class);
-        $segmentFactory->method('create')->willReturn($segment);
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAnswersTheStoredStatusWhenNothingWasQueued(): void
+    {
+        $context = $this->makeContext();
+        $this->request->method('getParam')->willReturnMap([['segment_id', null, '7']]);
 
-        return new AudienceSize($context, $resultJsonFactory, $segmentFactory, $segmentResource, $recalculator);
+        $publisher = $this->createStub(SegmentAudienceSizePublisher::class);
+        $publisher->method('request')->willReturn(false);
+        $stored = ['status' => 'idle', 'size' => 4, 'computed_at' => '2026-01-01 00:00:00'];
+        $state = $this->createMock(AudienceSizeRecountState::class);
+        $state->expects(self::once())->method('getStatus')->with(7)->willReturn($stored);
+
+        $result = $this->createMock(Json::class);
+        $result->expects(self::once())->method('setData')->with($stored)->willReturnSelf();
+        $result->expects(self::never())->method('setHttpResponseCode');
+
+        $controller = new AudienceSize($context, $this->makeJsonFactory($result), $publisher, $state);
+        self::assertSame($result, $controller->execute());
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAnswers404ForAMissingSegmentId(): void
+    {
+        $context = $this->makeContext();
+        $this->request->method('getParam')->willReturnMap([['segment_id', null, '0']]);
+
+        $publisher = $this->createMock(SegmentAudienceSizePublisher::class);
+        $publisher->expects(self::never())->method('request');
+        $state = $this->createMock(AudienceSizeRecountState::class);
+        $state->expects(self::never())->method('getStatus');
+
+        $result = $this->createMock(Json::class);
+        $result->expects(self::once())->method('setHttpResponseCode')->with(404)->willReturnSelf();
+        $result->expects(self::once())->method('setData')->with(['error' => 'This segment no longer exists.'])->willReturnSelf();
+
+        $controller = new AudienceSize($context, $this->makeJsonFactory($result), $publisher, $state);
+        self::assertSame($result, $controller->execute());
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAnswers404ForADeletedSegment(): void
+    {
+        $context = $this->makeContext();
+        $this->request->method('getParam')->willReturnMap([['segment_id', null, '7']]);
+
+        $publisher = $this->createStub(SegmentAudienceSizePublisher::class);
+        $publisher->method('request')->willReturn(false);
+        $state = $this->createStub(AudienceSizeRecountState::class);
+        $state->method('getStatus')->willReturn(null);
+
+        $result = $this->createMock(Json::class);
+        $result->expects(self::once())->method('setHttpResponseCode')->with(404)->willReturnSelf();
+        $result->expects(self::once())->method('setData')->with(['error' => 'This segment no longer exists.'])->willReturnSelf();
+
+        $controller = new AudienceSize($context, $this->makeJsonFactory($result), $publisher, $state);
+        self::assertSame($result, $controller->execute());
+    }
+
+    private function makeJsonFactory(Json $result): JsonFactory
+    {
+        $factory = $this->createStub(JsonFactory::class);
+        $factory->method('create')->willReturn($result);
+
+        return $factory;
     }
 }

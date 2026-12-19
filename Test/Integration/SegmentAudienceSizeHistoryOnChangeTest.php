@@ -79,13 +79,16 @@ class SegmentAudienceSizeHistoryOnChangeTest extends TestCase
         $recalculator->recalculateAll();
         self::assertSame([0], $this->historySizes());
 
-        // Second pass, nothing changed: no new row.
+        // Second pass, nothing changed: no new row. (Each pass first moves the last count out of
+        // the cooldown window - otherwise the cron rightly skips a segment counted moments ago.)
+        $this->expireCooldown();
         $recalculator->recalculateAll();
         self::assertSame([0], $this->historySizes());
 
         // A customer joins the segment: the next pass records the new size.
         $this->customerId = $this->createCustomer();
         self::$objectManager->get(CustomerTagManager::class)->addTag($this->customerId, $this->tag);
+        $this->expireCooldown();
         $recalculator->recalculateAll();
         self::assertSame([0, 1], $this->historySizes());
 
@@ -96,6 +99,15 @@ class SegmentAudienceSizeHistoryOnChangeTest extends TestCase
                 ->where('entity_id = ?', $this->segmentId)
         );
         self::assertSame(1, (int) $cachedSize);
+    }
+
+    private function expireCooldown(): void
+    {
+        $this->resourceConnection->getConnection()->update(
+            $this->resourceConnection->getTableName('ordo_segment'),
+            ['audience_size_computed_at' => gmdate('Y-m-d H:i:s', time() - 3600)],
+            ['entity_id = ?' => $this->segmentId]
+        );
     }
 
     /**

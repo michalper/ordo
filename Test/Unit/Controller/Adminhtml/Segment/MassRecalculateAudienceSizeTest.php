@@ -7,63 +7,53 @@ use Magento\Backend\Model\View\Result\Redirect;
 use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Ui\Component\MassAction\Filter;
 use Ordo\Automation\Controller\Adminhtml\Segment\MassRecalculateAudienceSize;
+use Ordo\Automation\Model\Queue\SegmentAudienceSizePublisher;
 use Ordo\Automation\Model\ResourceModel\Segment\Collection as SegmentCollection;
 use Ordo\Automation\Model\ResourceModel\Segment\CollectionFactory as SegmentCollectionFactory;
-use Ordo\Automation\Model\Segment;
-use Ordo\Automation\Model\Segment\SegmentAudienceSizeRecalculator;
 use Ordo\Automation\Test\Unit\Controller\AbstractAdminActionTestCase;
-use Ordo\Automation\Test\Unit\Controller\MakesRealCollectionTrait;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 
 class MassRecalculateAudienceSizeTest extends AbstractAdminActionTestCase
 {
-    use MakesRealCollectionTrait;
-
     public function testIsPostOnly(): void
     {
         self::assertTrue(is_subclass_of(MassRecalculateAudienceSize::class, HttpPostActionInterface::class));
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testExecuteRecalculatesEverySelectedSegmentAndReportsHowMany(): void
+    public function testQueuesEverySelectedSegmentAndReportsQueuedAndSkipped(): void
     {
         $context = $this->makeContext();
         $redirect = $this->createMock(Redirect::class);
         $redirect->expects(self::once())->method('setPath')->with('*/*/')->willReturnSelf();
         $this->resultRedirectFactory->method('create')->willReturn($redirect);
 
-        $segmentA = $this->createStub(Segment::class);
-        $segmentA->method('getId')->willReturn(1);
-        $segmentB = $this->createStub(Segment::class);
-        $segmentB->method('getId')->willReturn(2);
-
-        $collection = $this->makeRealCollection(SegmentCollection::class, 'ordo_segment');
-        $collection->addItem($segmentA);
-        $collection->addItem($segmentB);
-
         $segmentCollection = $this->createStub(SegmentCollection::class);
         $segmentCollectionFactory = $this->createStub(SegmentCollectionFactory::class);
         $segmentCollectionFactory->method('create')->willReturn($segmentCollection);
 
+        $selected = $this->createMock(SegmentCollection::class);
+        $selected->expects(self::once())->method('getAllIds')->willReturn(['1', '2', '3']);
         $filter = $this->createMock(Filter::class);
-        $filter->expects(self::once())->method('getCollection')->with($segmentCollection)->willReturn($collection);
+        $filter->expects(self::once())->method('getCollection')->with($segmentCollection)->willReturn($selected);
 
-        $recalculated = [];
-        $recalculator = $this->createMock(SegmentAudienceSizeRecalculator::class);
-        $recalculator->expects(self::exactly(2))->method('recalculateSegment')->willReturnCallback(
-            static function (Segment $segment) use (&$recalculated): int {
-                $recalculated[] = $segment;
+        $requested = [];
+        $publisher = $this->createMock(SegmentAudienceSizePublisher::class);
+        $publisher->expects(self::exactly(3))->method('request')->willReturnCallback(
+            static function (int $segmentId) use (&$requested): bool {
+                $requested[] = $segmentId;
 
-                return 5;
+                return $segmentId !== 2;
             }
         );
 
-        $this->messageManager->expects(self::once())->method('addSuccessMessage')
-            ->with(__('A total of %1 segment(s) have had their audience size recalculated.', 2));
+        $this->messageManager->expects(self::once())->method('addSuccessMessage')->with(self::callback(
+            static fn (\Magento\Framework\Phrase $phrase): bool => $phrase->render()
+                === '2 segment(s) queued for audience size recalculation, 1 skipped (already up to date or in progress).'
+        ));
 
-        $controller = new MassRecalculateAudienceSize($context, $filter, $segmentCollectionFactory, $recalculator);
-        $controller->execute();
-
-        self::assertSame([$segmentA, $segmentB], $recalculated);
+        $controller = new MassRecalculateAudienceSize($context, $filter, $segmentCollectionFactory, $publisher);
+        self::assertSame($redirect, $controller->execute());
+        self::assertSame([1, 2, 3], $requested);
     }
 }

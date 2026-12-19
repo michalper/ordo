@@ -7,4 +7,17 @@
               handler="Ordo\Automation\Model\Queue\VisitorAggregationConsumer::execute"/>
     <consumer name="ordo.automation.segment.bulk_action" queue="ordo.automation.segment.bulk_action"
               handler="Ordo\Automation\Model\Queue\SegmentBulkActionConsumer::execute"/>
+    <!--
+        Audience size recounts are heavy (real aggregate queries per segment condition), so this
+        consumer is meant to run as ONE sequential process: cron_consumers_runner starts it with
+        single-thread (lock-protected, never a second copy) unless env.php lists it under
+        cron_consumers_runner/multiple_processes - do not add it there. Even then the per-segment
+        lock (Model\Segment\AudienceSizeRecountState) keeps one segment from being counted twice
+        at once. onlySpawnWhenMessageAvailable: cron does not start a PHP process while nobody has
+        asked for a recount; maxIdleTime/sleep: a started process polls the queue every 5 s and
+        exits after 2 idle minutes instead of staying resident.
+    -->
+    <consumer name="ordo.automation.segment.audience_size" queue="ordo.automation.segment.audience_size"
+              handler="Ordo\Automation\Model\Queue\SegmentAudienceSizeConsumer::execute"
+              onlySpawnWhenMessageAvailable="true" maxIdleTime="120" sleep="5"/>
 </config>

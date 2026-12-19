@@ -188,11 +188,11 @@ This test environment **has no RabbitMQ** — Magento uses the default database-
 **This is already automated in the test environment, nothing to do manually.** The `php` container (`Dockerfile.php` + `docker/entrypoint.sh` + `supervisord.conf` in `magento-ordo-test/`) starts via `supervisord` instead of `sleep infinity`:
 
 - `entrypoint.sh` appends a `cron_consumers_runner` section with `cron_run => false` to `app/etc/env.php` on every container start (if `env.php` already exists, i.e. Magento is installed).
-- `cron_run` is deliberately `false`, because the consumers are **not** run via cron — supervisord keeps them as persistent, long-running processes (`docker/run-consumer.sh ordo.automation.campaign.dispatch` / `...visitor.aggregate`, with `autorestart=true`), so there's no point in cron *also* firing them (it would duplicate the real consumer process and waste cycles).
+- `cron_run` is deliberately `false`, because the consumers are **not** run via cron — supervisord keeps them as persistent, long-running processes (`docker/run-consumer.sh ordo.automation.campaign.dispatch` / `...visitor.aggregate` / `...segment.audience_size`, with `autorestart=true`), so there's no point in cron *also* firing them (it would duplicate the real consumer process and waste cycles).
 - `docker/run-magento-cron.sh` separately loops `bin/magento cron:run` every 60s — this handles the module's regular cron jobs (e.g. `Cron\PrunePendingPopups`), independent of the queue consumers.
 - All three scripts loop-wait until `bin/magento`/`env.php` actually exist (in case of a freshly built image before Magento is installed), so they safely survive `docker compose up -d --build` against an empty `magento/`.
 
-After a fresh Magento install (`setup:install`/`setup:upgrade`), `docker compose restart php` is enough for the entrypoint to append `cron_consumers_runner` and for supervisord to start keeping the consumers alive. Check `bin/magento queue:consumers:list` — it should show `ordo.automation.campaign.dispatch` and `ordo.automation.visitor.aggregate`.
+After a fresh Magento install (`setup:install`/`setup:upgrade`), `docker compose restart php` is enough for the entrypoint to append `cron_consumers_runner` and for supervisord to start keeping the consumers alive. Check `bin/magento queue:consumers:list` — it should show `ordo.automation.campaign.dispatch`, `ordo.automation.visitor.aggregate` and `ordo.automation.segment.audience_size` (the last one needs `consumer-segment-audience-size` in the sandbox's `supervisord.conf`; an image built before it was added needs `docker compose up -d --build php`).
 
 Incidentally, `docker-compose.yml`'s `db` service now has `--log_bin_trust_function_creators=1` permanently in its `command`, so `SET GLOBAL log_bin_trust_function_creators = 1;` no longer needs to be manually reapplied after every DB container restart before `setup:upgrade`.
 
@@ -219,14 +219,14 @@ docker compose up -d
 docker compose exec php sh -c "rm -rf vendor/michalper/ordo && composer update michalper/ordo"
 
 # stop the persistent consumers while running integration tests
-docker compose exec php supervisorctl stop consumer-campaign-dispatch consumer-visitor-aggregate
+docker compose exec php supervisorctl stop consumer-campaign-dispatch consumer-visitor-aggregate consumer-segment-audience-size
 
 # from the Magento directory (not the module!) — requires --bootstrap app/bootstrap.php, otherwise BP doesn't exist
 docker compose exec php vendor/bin/phpunit --bootstrap app/bootstrap.php \
     vendor/michalper/ordo/Test/Integration
 
 # start them back up after the tests
-docker compose exec php supervisorctl start consumer-campaign-dispatch consumer-visitor-aggregate
+docker compose exec php supervisorctl start consumer-campaign-dispatch consumer-visitor-aggregate consumer-segment-audience-size
 ```
 
 Requires this environment's working `app/etc/env.php` (database, cache) — this isn't stateless, the tests actually connect to the dev database. `CampaignQueueWiringTest` additionally runs `bin/magento` as a subprocess (`exec()`), so PHP in the container needs permission to run shell commands.

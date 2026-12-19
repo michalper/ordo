@@ -13,4 +13,8 @@
         <handler name="ordoAutomationSegmentBulkAction"
                  type="Ordo\Automation\Model\Queue\SegmentBulkActionConsumer" method="execute"/>
     </topic>
+    <topic name="ordo.automation.segment.audience_size" is_synchronous="false" request="string">
+        <handler name="ordoAutomationSegmentAudienceSize"
+                 type="Ordo\Automation\Model\Queue\SegmentAudienceSizeConsumer" method="execute"/>
+    </topic>
 </config>

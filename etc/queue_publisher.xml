@@ -4,4 +4,5 @@
     <publisher topic="ordo.automation.campaign.dispatch"/>
     <publisher topic="ordo.automation.visitor.aggregate"/>
     <publisher topic="ordo.automation.segment.bulk_action"/>
+    <publisher topic="ordo.automation.segment.audience_size"/>
 </config>

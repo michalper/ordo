@@ -4,10 +4,15 @@
 if (!$block->isSegmentSaved()) {
     return;
 }
+$stored = $block->getStoredAudienceSize();
 ?>
 <div class="admin__fieldset-wrapper ordo-audience-size-panel"
      data-segment-id="<?= (int) $block->getSegmentId() ?>"
-     data-audience-size-url="<?= $escaper->escapeUrl($block->getAudienceSizeUrl()) ?>">
+     data-audience-size-url="<?= $escaper->escapeUrl($block->getAudienceSizeUrl()) ?>"
+     data-audience-size-status-url="<?= $escaper->escapeUrl($block->getAudienceSizeStatusUrl()) ?>"
+     data-audience-size-status="<?= $escaper->escapeHtmlAttr($stored['status']) ?>"
+     data-audience-size-size="<?= $stored['size'] === null ? '' : (int) $stored['size'] ?>"
+     data-audience-size-computed-at="<?= $escaper->escapeHtmlAttr($stored['computed_at']) ?>">
     <div class="admin__fieldset-wrapper-title">
         <strong><?= $escaper->escapeHtml(__('Estimated Audience Size')) ?></strong>
     </div>

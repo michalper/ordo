@@ -3,19 +3,59 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Block\Adminhtml\Segment;
 
+use Magento\Backend\Block\Template\Context;
+use Magento\Framework\Registry;
+use Ordo\Automation\Model\Segment\AudienceSizeRecountState;
+
 /**
- * "Estimated audience size" counter on the Segment Edit page - an explicit-refresh, on-demand
- * equivalent of the segment grid's cached estimated_audience_size column (see
- * Model\Segment\SegmentAudienceSizeRecalculator/Cron\RecalculateSegmentAudienceSizes for that
- * one). One segment in view here, so re-resolving live via SegmentMemberResolver on a button
- * click (Controller\Adminhtml\Segment\AudienceSize) is cheap enough, and gives an exact answer
- * instead of a snapshot that might be up to an hour stale - the click also stores that answer as
- * the grid's cached value.
+ * "Estimated audience size" panel on the Segment Edit page. Shows the segment's stored count
+ * (the same cached column the segment grid shows) and lets the admin queue a recount
+ * (Controller\Adminhtml\Segment\AudienceSize), then polls AudienceSizeStatus until it is stored -
+ * see view/adminhtml/web/js/segment-audience-size.js. The initial values come from the segment
+ * the edit controller already loaded, so rendering the panel costs no extra query.
  */
 class AudienceSize extends AbstractSegmentEditBlock
 {
+    /**
+     * @param array<string, mixed> $data
+     */
+    public function __construct(
+        Context $context,
+        Registry $registry,
+        private readonly AudienceSizeRecountState $recountState,
+        array $data = []
+    ) {
+        parent::__construct($context, $registry, $data);
+    }
+
     public function getAudienceSizeUrl(): string
     {
         return $this->getUrl('*/segment/audienceSize');
+    }
+
+    public function getAudienceSizeStatusUrl(): string
+    {
+        return $this->getUrl('*/segment/audienceSizeStatus');
+    }
+
+    /**
+     * @return array{status: string, size: int|null, computed_at: string}
+     */
+    public function getStoredAudienceSize(): array
+    {
+        $segment = $this->getSegment();
+        $size = $segment?->getData('estimated_audience_size');
+        $status = $segment?->getData('audience_size_status');
+        $requestedAt = $segment?->getData('audience_size_requested_at');
+        $computedAt = $segment?->getData('audience_size_computed_at');
+
+        return [
+            'status' => $this->recountState->effectiveStatus(
+                is_string($status) ? $status : '',
+                is_string($requestedAt) ? $requestedAt : null
+            ),
+            'size' => is_numeric($size) ? (int) $size : null,
+            'computed_at' => is_string($computedAt) ? $computedAt : '',
+        ];
     }
 }

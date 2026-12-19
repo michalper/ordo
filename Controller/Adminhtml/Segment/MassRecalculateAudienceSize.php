@@ -5,45 +5,48 @@ namespace Ordo\Automation\Controller\Adminhtml\Segment;
 
 use Magento\Backend\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
-use Magento\Framework\Phrase;
 use Magento\Ui\Component\MassAction\Filter;
-use Ordo\Automation\Controller\Adminhtml\Shared\RunsMassActionTrait;
+use Ordo\Automation\Model\Queue\SegmentAudienceSizePublisher;
 use Ordo\Automation\Model\ResourceModel\Segment\CollectionFactory as SegmentCollectionFactory;
-use Ordo\Automation\Model\Segment;
-use Ordo\Automation\Model\Segment\SegmentAudienceSizeRecalculator;
 
 /**
- * Grid mass action that recounts the selected segments' audience size right away and stores it,
- * through the same SegmentAudienceSizeRecalculator the hourly cron uses - so the grid's cached
- * "Estimated Audience Size" column doesn't have to wait for the next cron pass. Same
- * Ui\Component\MassAction\Filter shape as MassEnable/MassDisable.
+ * Grid mass action that queues an audience size recount for each selected segment
+ * (SegmentAudienceSizePublisher) and returns straight away - the queue consumer does the counting
+ * and the grid shows the new size once it is stored. Segments already queued/running or counted
+ * within the cooldown are skipped, and the message says how many. Reads only the selected ids,
+ * never loads the segments themselves.
  */
 class MassRecalculateAudienceSize extends AbstractSegmentAction implements HttpPostActionInterface
 {
-    use RunsMassActionTrait;
-
     public function __construct(
         Context $context,
         private readonly Filter $filter,
         private readonly SegmentCollectionFactory $segmentCollectionFactory,
-        private readonly SegmentAudienceSizeRecalculator $segmentAudienceSizeRecalculator
+        private readonly SegmentAudienceSizePublisher $segmentAudienceSizePublisher
     ) {
         parent::__construct($context);
     }
 
-    protected function getMassActionCollection(): iterable
+    public function execute()
     {
-        return $this->filter->getCollection($this->segmentCollectionFactory->create());
-    }
+        $segmentIds = array_map(
+            static fn (mixed $segmentId): int => is_numeric($segmentId) ? (int) $segmentId : 0,
+            $this->filter->getCollection($this->segmentCollectionFactory->create())->getAllIds()
+        );
 
-    protected function applyToEntity(object $entity): void
-    {
-        /** @var Segment $entity */
-        $this->segmentAudienceSizeRecalculator->recalculateSegment($entity);
-    }
+        $queued = 0;
+        foreach ($segmentIds as $segmentId) {
+            if ($this->segmentAudienceSizePublisher->request($segmentId)) {
+                $queued++;
+            }
+        }
 
-    protected function getMassActionSuccessMessage(int $count): Phrase
-    {
-        return __('A total of %1 segment(s) have had their audience size recalculated.', $count);
+        $this->messageManager->addSuccessMessage(__(
+            '%1 segment(s) queued for audience size recalculation, %2 skipped (already up to date or in progress).',
+            $queued,
+            count($segmentIds) - $queued
+        ));
+
+        return $this->resultRedirectFactory->create()->setPath('*/*/');
     }
 }
