@@ -42,13 +42,13 @@ abstract class AbstractPercentileAtLeast implements ConditionInterface, BulkReso
             return false;
         }
 
-        $ranks = $this->rfmCalculator->getPercentileRanks();
+        $ranks = $this->rfmCalculator->getPercentileRanksForCustomer($customerId);
 
-        if (!isset($ranks[$customerId])) {
+        if ($ranks === null) {
             return false;
         }
 
-        return $ranks[$customerId][$this->getPercentileKey()] >= (float) $percentile;
+        return $ranks[$this->getPercentileKey()] >= (float) $percentile;
     }
 
     /**
