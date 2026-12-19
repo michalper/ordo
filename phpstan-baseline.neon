@@ -49,12 +49,6 @@ parameters:
 			path: Block/Adminhtml/Customer360/Index.php
 
 		-
-			message: '#^Constant Ordo\\Automation\\Block\\Adminhtml\\Dashboard\\DashboardViewModel\:\:COUNT_CACHE_LIFETIME is unused\.$#'
-			identifier: classConstant.unused
-			count: 1
-			path: Block/Adminhtml/Dashboard/DashboardViewModel.php
-
-		-
 			message: '#^Strict comparison using \!\=\= between string and false will always evaluate to true\.$#'
 			identifier: notIdentical.alwaysTrue
 			count: 1

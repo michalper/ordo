@@ -455,6 +455,130 @@ class DashboardViewModelTest extends TestCase
         );
     }
 
+    public function testCampaignOutcomeStatsAreCachedForAMinuteOnAMiss(): void
+    {
+        $stats = [
+            ['campaign_id' => 5, 'variant' => null, 'sent' => 4, 'converted' => 1, 'conversion_rate' => 25.0, 'revenue' => 100.5],
+        ];
+        $campaignOutcomeLogger = $this->createMock(CampaignOutcomeLogger::class);
+        $campaignOutcomeLogger->expects(self::once())->method('getStats')->willReturn($stats);
+
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->expects(self::once())->method('load')->with('ordo_dashboard_count_campaign_outcome_stats')->willReturn(false);
+        $cache->expects(self::once())->method('save')
+            ->with((string) json_encode($stats, JSON_PRESERVE_ZERO_FRACTION), 'ordo_dashboard_count_campaign_outcome_stats', [], 60);
+
+        $viewModel = $this->makeViewModel(campaignOutcomeLogger: $campaignOutcomeLogger, cache: $cache);
+
+        self::assertSame(
+            ['sent' => 4, 'converted' => 1, 'conversion_rate' => 25.0, 'revenue' => 100.5],
+            $viewModel->getCampaignFunnelSummary()
+        );
+    }
+
+    public function testCampaignOutcomeStatsCacheHitSkipsTheAggregateQuery(): void
+    {
+        $campaignOutcomeLogger = $this->createMock(CampaignOutcomeLogger::class);
+        $campaignOutcomeLogger->expects(self::never())->method('getStats');
+
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->method('load')->willReturn((string) json_encode([
+            ['campaign_id' => 5, 'variant' => 'a', 'sent' => 4, 'converted' => 1, 'conversion_rate' => 25.0, 'revenue' => 100.0],
+            ['campaign_id' => 6, 'variant' => null, 'sent' => 6, 'converted' => 3, 'conversion_rate' => 50.0, 'revenue' => 200.25],
+        ]));
+        $cache->expects(self::never())->method('save');
+
+        $viewModel = $this->makeViewModel(campaignOutcomeLogger: $campaignOutcomeLogger, cache: $cache);
+
+        self::assertSame(
+            ['sent' => 10, 'converted' => 4, 'conversion_rate' => 40.0, 'revenue' => 300.25],
+            $viewModel->getCampaignFunnelSummary()
+        );
+    }
+
+    public function testAnUnreadableCacheEntryIsRecomputed(): void
+    {
+        $campaignOutcomeLogger = $this->createMock(CampaignOutcomeLogger::class);
+        $campaignOutcomeLogger->expects(self::once())->method('getStats')->willReturn([]);
+
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->method('load')->willReturn('not json');
+        $cache->expects(self::once())->method('save')->with('[]', 'ordo_dashboard_count_campaign_outcome_stats', [], 60);
+
+        $viewModel = $this->makeViewModel(campaignOutcomeLogger: $campaignOutcomeLogger, cache: $cache);
+
+        self::assertSame(0, $viewModel->getCampaignFunnelSummary()['sent']);
+    }
+
+    public function testTriggerOutcomeStatsAreCachedForAMinuteOnAMiss(): void
+    {
+        $stats = [TriggerOutcomeLogger::TRIGGER_REORDER_REMINDER => [
+            'sent' => 2, 'responded' => 1, 'response_rate' => 50.0, 'recovered_revenue' => 12.5,
+        ]];
+        $triggerOutcomeLogger = $this->createMock(TriggerOutcomeLogger::class);
+        $triggerOutcomeLogger->expects(self::once())->method('getStats')->willReturn($stats);
+
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->expects(self::once())->method('load')->with('ordo_dashboard_count_trigger_outcome_stats')->willReturn(false);
+        $cache->expects(self::once())->method('save')
+            ->with((string) json_encode($stats, JSON_PRESERVE_ZERO_FRACTION), 'ordo_dashboard_count_trigger_outcome_stats', [], 60);
+
+        $viewModel = $this->makeViewModel(triggerOutcomeLogger: $triggerOutcomeLogger, cache: $cache);
+
+        self::assertSame(2, $viewModel->getTriggerStats()[TriggerOutcomeLogger::TRIGGER_REORDER_REMINDER]['sent']);
+    }
+
+    public function testTriggerOutcomeStatsCacheHitSkipsTheAggregateQuery(): void
+    {
+        $triggerOutcomeLogger = $this->createMock(TriggerOutcomeLogger::class);
+        $triggerOutcomeLogger->expects(self::never())->method('getStats');
+
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->method('load')->willReturn(
+            '{"' . TriggerOutcomeLogger::TRIGGER_REORDER_REMINDER . '":{"sent":8,"responded":2,"response_rate":25.0,"recovered_revenue":40.0}}'
+        );
+        $cache->expects(self::never())->method('save');
+
+        $viewModel = $this->makeViewModel(triggerOutcomeLogger: $triggerOutcomeLogger, cache: $cache);
+        $row = $viewModel->getTriggerStats()[TriggerOutcomeLogger::TRIGGER_REORDER_REMINDER];
+
+        self::assertSame([8, 2, 25.0, 40.0], [$row['sent'], $row['responded'], $row['response_rate'], $row['recovered_revenue']]);
+    }
+
+    public function testLoyaltyTierDistributionIsCachedForAMinuteOnAMiss(): void
+    {
+        $loyaltyTierCalculator = $this->createMock(LoyaltyTierCalculator::class);
+        $loyaltyTierCalculator->method('getAllTiers')->willReturn(['gold']);
+        $loyaltyTierCalculator->method('getTierLabel')->willReturn('Gold');
+        $loyaltyTierCalculator->expects(self::once())->method('getTierDistribution')
+            ->willReturn(['bronze' => 40, 'silver' => 7, 'gold' => 3]);
+
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->expects(self::once())->method('load')->with('ordo_dashboard_count_loyalty_tier_distribution')->willReturn(false);
+        $cache->expects(self::once())->method('save')
+            ->with('{"bronze":40,"silver":7,"gold":3}', 'ordo_dashboard_count_loyalty_tier_distribution', [], 60);
+
+        $viewModel = $this->makeViewModel(loyaltyTierCalculator: $loyaltyTierCalculator, cache: $cache);
+
+        self::assertSame([['tier' => 'gold', 'label' => 'Gold', 'count' => 3]], $viewModel->getLoyaltyTierDistribution());
+    }
+
+    public function testLoyaltyTierDistributionCacheHitSkipsTheCounts(): void
+    {
+        $loyaltyTierCalculator = $this->createMock(LoyaltyTierCalculator::class);
+        $loyaltyTierCalculator->method('getAllTiers')->willReturn(['silver']);
+        $loyaltyTierCalculator->method('getTierLabel')->willReturn('Silver');
+        $loyaltyTierCalculator->expects(self::never())->method('getTierDistribution');
+
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->method('load')->willReturn('{"bronze":1,"silver":9,"gold":0}');
+        $cache->expects(self::never())->method('save');
+
+        $viewModel = $this->makeViewModel(loyaltyTierCalculator: $loyaltyTierCalculator, cache: $cache);
+
+        self::assertSame([['tier' => 'silver', 'label' => 'Silver', 'count' => 9]], $viewModel->getLoyaltyTierDistribution());
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testIsShoppingFeedEnabledReflectsConfig(): void
     {
