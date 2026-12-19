@@ -179,6 +179,58 @@ page, etc.) ships with both of these, not just one:
 This applies going forward, to new work — it isn't a mandate to retrofit every pre-existing gap
 `Test/Mftf/SCENARIOS.md` already tracks as an accepted, explained one.
 
+## Performance rules — every change is judged against a big store
+
+Ordo runs inside real Magento stores, not in a 15-order sandbox. Write and review every change as
+if the store had **50k customers, 500k orders, ~1.5M order items, 20k SKUs and real storefront
+traffic**. A full-repo audit in December 2026 found dozens of places that were fine on sandbox data
+and would time out, run out of memory or stall other crons on a store that size. These rules exist
+so that doesn't come back with the next feature. A PR that breaks one needs a written reason in its
+description (and an ADR if it's a deliberate trade-off).
+
+**HTTP requests (admin, storefront, REST, GraphQL, AJAX, observers on the request path)**
+
+- No work whose cost grows with store data inside a request — not even behind a "single item"
+  button. Resolving a segment, recalculating anything for all customers, regenerating a feed,
+  deleting "all selected" rows, calling a slow external API in a loop: all of it goes to the Magento
+  queue. The request only enqueues (deduplicated: a job already queued or running is not queued
+  again) and returns at once; the UI shows "in progress" and polls a cheap status endpoint (one
+  primary-key read, with backoff, stopping when done).
+- Mass actions never iterate a full collection and save/delete row by row: delete/update by ids in
+  chunks, or queue the job.
+- Admin grids: no per-row queries in columns (batch-load for the ids on the current page), no
+  aggregate over whole order history on every load (materialise it in a cron table or cache it),
+  and the grid's COUNT query must not keep joins that don't change the row count.
+- Storefront: nothing that disables the full-page cache for a page (`cacheable="false"` only on
+  account/token pages), custom blocks declare cache identities so price/content changes purge
+  them, and every AJAX call fired on page load is justified — count them per pageview in the PR.
+
+**Crons and queue consumers**
+
+- Never load an unbounded set into PHP: page by primary key / keyset (`id > last ORDER BY id
+  LIMIT n`), never `fetchAll()` / `getList()` over a whole table, never full EAV models in a loop
+  when only a few columns are needed (read those columns straight from the table).
+- Every run has a cap (rows or a time budget) and finishes well inside its schedule interval; the
+  claim columns let the next run continue where this one stopped. Retry loops stop after a run of
+  failures from the same provider instead of hammering it.
+- Long-lived consumers must not grow: no unbounded in-memory caches across messages, and nothing
+  deferred to process shutdown.
+
+**Database**
+
+- Every new query's WHERE / JOIN / ORDER BY columns are covered by an index (leftmost prefix) —
+  name the index in the PR. That includes queries on Magento core tables (see ADR 0112 for how this
+  module adds an index to a core table).
+- Every new table that is only ever appended to (logs, claims, events, history) gets a retention
+  prune cron, and prunes delete in batches, not in one huge DELETE.
+- Don't add an index that is a prefix of another index on the same table.
+
+**Prove it**
+
+- Measure before/after on seeded data of the size above (query count, peak memory, run time —
+  `memory_get_peak_usage()`, the DB profiler, EXPLAIN) and put the numbers in the PR. "Works on the
+  sandbox's 15 orders" is not a measurement.
+
 ## Campaign dispatch is asynchronous (Magento queue)
 
 Triggers (`order_placed`, `customer_registered`, `tag_added`) no longer call `CampaignDispatcher::dispatch()` directly from the observer — they publish a message on the `ordo.automation.campaign.dispatch` topic (`Model/Queue/CampaignDispatchPublisher.php`), consumed by `Model/Queue/CampaignDispatchConsumer.php`. This is so checkout/customer registration doesn't wait on condition/action evaluation.

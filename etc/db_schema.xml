@@ -1441,4 +1441,15 @@
         </index>
     </table>
 
+    <!-- Magento_Sales own table: Ordo only adds two lookup indexes (docs/adr/0112), no column,
+         comment or engine change - so only name and resource are declared here. -->
+    <table name="sales_order_item" resource="sales">
+        <index referenceId="SALES_ORDER_ITEM_SKU" indexType="btree">
+            <column name="sku"/>
+        </index>
+        <index referenceId="SALES_ORDER_ITEM_PRODUCT_ID" indexType="btree">
+            <column name="product_id"/>
+        </index>
+    </table>
+
 </schema>
