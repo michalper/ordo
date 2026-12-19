@@ -1,6 +1,7 @@
 /**
- * "Estimated Audience Size" panel (audiencesize.phtml) - fetches the segment's live member count
- * from Controller\Adminhtml\Segment\AudienceSize on an explicit "Refresh" click, never
+ * "Estimated Audience Size" panel (audiencesize.phtml) - recalculates the segment's live member
+ * count (and stores it for the segment grid) via Controller\Adminhtml\Segment\AudienceSize on an
+ * explicit "Refresh" click, never
  * automatically (see AudienceSize.php's own docblock for why: SegmentMemberResolver runs real
  * aggregate queries, so this is deliberately opt-in rather than fired on page load or on every
  * condition edit). Plain fetch(), not $.ajax() - same idiom as segment-sku-autocomplete.js/
@@ -29,7 +30,18 @@ function refresh($panel) {
     $button.prop('disabled', true);
     $value.text('Calculating...');
 
-    return fetch(url + '?segment_id=' + encodeURIComponent(segmentId), {credentials: 'same-origin'})
+    // POST with the admin form key: AudienceSize.php also stores the fresh count on the segment
+    // (so the segment grid shows it right away), and Magento's admin CSRF check silently 302s a
+    // POST without form_key to the dashboard - see template-test-send.js's identical comment.
+    return fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: new URLSearchParams({
+            segment_id: String(segmentId),
+            form_key: window.FORM_KEY || ''
+        }).toString()
+    })
         .then(function (response) {
             return response.ok ? response.json() : null;
         })

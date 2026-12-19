@@ -7,6 +7,7 @@ use Magento\Framework\Stdlib\DateTime\DateTime;
 use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
 use Ordo\Automation\Model\ResourceModel\Segment\CollectionFactory as SegmentCollectionFactory;
 use Ordo\Automation\Model\ResourceModel\Segment\SegmentAudienceSizeHistory as SegmentAudienceSizeHistoryResource;
+use Ordo\Automation\Model\Segment;
 
 /**
  * Refreshes ordo_segment.estimated_audience_size/audience_size_computed_at for every segment -
@@ -14,9 +15,10 @@ use Ordo\Automation\Model\ResourceModel\Segment\SegmentAudienceSizeHistory as Se
  * no per-row resolve). Deliberately a periodic batch job rather than resolving on every grid
  * load: SegmentMemberResolver runs real aggregate queries per condition, and a grid can list many
  * segments at once, so paying that cost once per segment per cron run scales far better than once
- * per segment per admin page view. The segment edit page's own "Estimated audience size" counter
- * is the live, on-demand equivalent for a single segment (Controller\Adminhtml\Segment\
- * AudienceSize), used there instead of this cache because only one segment is in view.
+ * per segment per admin page view. recalculateSegment() is the on-demand, single-segment
+ * equivalent (the edit page's Refresh button, Controller\Adminhtml\Segment\AudienceSize, and
+ * the grid's MassRecalculateAudienceSize) - it stores the result the same way, so the grid shows
+ * it straight away.
  *
  * Also appends an ordo_segment_audience_size_history row (Model\Segment\SegmentAudienceSizeHistory)
  * - unlike ordo_segment's own columns (overwritten in place), this never updates a previous row,
@@ -54,24 +56,9 @@ class SegmentAudienceSizeRecalculator
         $this->segmentMemberResolver->beginBatch();
 
         try {
-            /** @var \Ordo\Automation\Model\Segment $segment */
+            /** @var Segment $segment */
             foreach ($collection as $segment) {
-                $segmentId = (int) $segment->getEntityId();
-                $size = count($this->segmentMemberResolver->getMatchingCustomerIds($segmentId));
-                $previousSize = $segment->getData('estimated_audience_size');
-
-                $segment->setData('estimated_audience_size', $size);
-                $segment->setData('audience_size_computed_at', $now);
-                $this->segmentResource->save($segment);
-
-                if (!is_numeric($previousSize) || (int) $previousSize !== $size) {
-                    $historyEntry = $this->segmentAudienceSizeHistoryFactory->create();
-                    $historyEntry->setSegmentId($segmentId);
-                    $historyEntry->setAudienceSize($size);
-                    $historyEntry->setComputedAt($now);
-                    $this->segmentAudienceSizeHistoryResource->save($historyEntry);
-                }
-
+                $this->store($segment, $now);
                 $count++;
             }
         } finally {
@@ -79,5 +66,38 @@ class SegmentAudienceSizeRecalculator
         }
 
         return $count;
+    }
+
+    /**
+     * Recounts one segment right now and stores the result exactly as a cron pass would - backs
+     * the admin's on-demand recalculation (the segment edit page's Refresh button and the grid's
+     * mass action), so the grid doesn't have to wait for the next hourly pass.
+     *
+     * @return int The segment's new audience size.
+     */
+    public function recalculateSegment(Segment $segment): int
+    {
+        return $this->store($segment, $this->dateTime->gmtDate());
+    }
+
+    private function store(Segment $segment, string $now): int
+    {
+        $segmentId = (int) $segment->getEntityId();
+        $size = count($this->segmentMemberResolver->getMatchingCustomerIds($segmentId));
+        $previousSize = $segment->getData('estimated_audience_size');
+
+        $segment->setData('estimated_audience_size', $size);
+        $segment->setData('audience_size_computed_at', $now);
+        $this->segmentResource->save($segment);
+
+        if (!is_numeric($previousSize) || (int) $previousSize !== $size) {
+            $historyEntry = $this->segmentAudienceSizeHistoryFactory->create();
+            $historyEntry->setSegmentId($segmentId);
+            $historyEntry->setAudienceSize($size);
+            $historyEntry->setComputedAt($now);
+            $this->segmentAudienceSizeHistoryResource->save($historyEntry);
+        }
+
+        return $size;
     }
 }

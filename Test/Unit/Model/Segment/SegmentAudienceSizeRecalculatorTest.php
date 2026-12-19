@@ -263,4 +263,95 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
         $this->expectException(\RuntimeException::class);
         $recalculator->recalculateAll();
     }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRecalculateSegmentStoresTheNewSizeAndTimestampAndReturnsTheSize(): void
+    {
+        $segment = $this->createMock(Segment::class);
+        $segment->method('getEntityId')->willReturn(7);
+        $segment->method('getData')->willReturnCallback(
+            static fn (string $key = ''): mixed => $key === 'estimated_audience_size' ? '2' : null
+        );
+        $stored = [];
+        $segment->method('setData')->willReturnCallback(
+            static function (string $key, mixed $value) use (&$stored, $segment): Segment {
+                $stored[$key] = $value;
+
+                return $segment;
+            }
+        );
+
+        $segmentMemberResolver = $this->createMock(SegmentMemberResolver::class);
+        $segmentMemberResolver->method('getMatchingCustomerIds')->willReturnCallback(
+            static fn (int $segmentId): array => $segmentId === 7 ? [1, 2, 3] : []
+        );
+        // A single segment has no batch to share an RFM snapshot with.
+        $segmentMemberResolver->expects(self::never())->method('beginBatch');
+
+        $dateTime = $this->createStub(DateTime::class);
+        $dateTime->method('gmtDate')->willReturn('2026-12-19 10:00:00');
+
+        $segmentResource = $this->createMock(SegmentResource::class);
+        $segmentResource->expects(self::once())->method('save')->with($segment);
+
+        $historyEntry = $this->createMock(SegmentAudienceSizeHistory::class);
+        $historyEntry->expects(self::once())->method('setSegmentId')->with(7);
+        $historyEntry->expects(self::once())->method('setAudienceSize')->with(3);
+        $historyEntry->expects(self::once())->method('setComputedAt')->with('2026-12-19 10:00:00');
+        $historyFactory = $this->createStub(SegmentAudienceSizeHistoryFactory::class);
+        $historyFactory->method('create')->willReturn($historyEntry);
+        $historyResource = $this->createMock(SegmentAudienceSizeHistoryResource::class);
+        $historyResource->expects(self::once())->method('save')->with($historyEntry);
+
+        $collectionFactory = $this->createMock(SegmentCollectionFactory::class);
+        $collectionFactory->expects(self::never())->method('create');
+
+        $recalculator = new SegmentAudienceSizeRecalculator(
+            $collectionFactory,
+            $segmentResource,
+            $segmentMemberResolver,
+            $dateTime,
+            $historyFactory,
+            $historyResource
+        );
+
+        self::assertSame(3, $recalculator->recalculateSegment($segment));
+        self::assertSame(
+            ['estimated_audience_size' => 3, 'audience_size_computed_at' => '2026-12-19 10:00:00'],
+            $stored
+        );
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRecalculateSegmentSkipsTheHistoryRowWhenTheSizeIsUnchanged(): void
+    {
+        $segment = $this->createStub(Segment::class);
+        $segment->method('getEntityId')->willReturn(7);
+        $segment->method('getData')->willReturnCallback(
+            static fn (string $key = ''): mixed => $key === 'estimated_audience_size' ? '3' : null
+        );
+
+        $segmentMemberResolver = $this->createStub(SegmentMemberResolver::class);
+        $segmentMemberResolver->method('getMatchingCustomerIds')->willReturn([1, 2, 3]);
+
+        $segmentResource = $this->createMock(SegmentResource::class);
+        $segmentResource->expects(self::once())->method('save')->with($segment);
+
+        $historyResource = $this->createMock(SegmentAudienceSizeHistoryResource::class);
+        $historyResource->expects(self::never())->method('save');
+
+        $dateTime = $this->createStub(DateTime::class);
+        $dateTime->method('gmtDate')->willReturn('2026-12-19 10:00:00');
+
+        $recalculator = new SegmentAudienceSizeRecalculator(
+            $this->createStub(SegmentCollectionFactory::class),
+            $segmentResource,
+            $segmentMemberResolver,
+            $dateTime,
+            $this->createStub(SegmentAudienceSizeHistoryFactory::class),
+            $historyResource
+        );
+
+        self::assertSame(3, $recalculator->recalculateSegment($segment));
+    }
 }

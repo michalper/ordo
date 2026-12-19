@@ -48,6 +48,47 @@ QUnit.module('Ordo_Automation/js/segment-audience-size', function () {
         });
     });
 
+    QUnit.test('refresh() POSTs the segment id and the admin form key, since it stores the count', function (assert) {
+        let calledUrl = null;
+        let calledInit = null;
+
+        global.fetch = function (url, init) {
+            calledUrl = url;
+            calledInit = init;
+
+            return Promise.resolve({ok: true, json: function () { return Promise.resolve({count: 1}); }});
+        };
+
+        const api = loadModule(MODULE_PATH, panelHtml());
+        global.window.FORM_KEY = 'abc123';
+
+        return api.refresh(global.$('.ordo-audience-size-panel')).then(function () {
+            assert.strictEqual(calledUrl, '/admin/ordo/segment/audienceSize');
+            assert.strictEqual(calledInit.method, 'POST');
+            assert.strictEqual(calledInit.credentials, 'same-origin');
+            assert.strictEqual(calledInit.headers['Content-Type'], 'application/x-www-form-urlencoded');
+            assert.strictEqual(calledInit.body, 'segment_id=7&form_key=abc123');
+            delete global.window.FORM_KEY;
+        });
+    });
+
+    QUnit.test('refresh() sends an empty form key when the page has none', function (assert) {
+        let calledInit = null;
+
+        global.fetch = function (url, init) {
+            calledInit = init;
+
+            return Promise.resolve({ok: true, json: function () { return Promise.resolve({count: 1}); }});
+        };
+
+        const api = loadModule(MODULE_PATH, panelHtml());
+        delete global.window.FORM_KEY;
+
+        return api.refresh(global.$('.ordo-audience-size-panel')).then(function () {
+            assert.strictEqual(calledInit.body, 'segment_id=7&form_key=');
+        });
+    });
+
     QUnit.test('refresh() shows an error message on a non-ok response', function (assert) {
         stubFetch({ok: false});
 

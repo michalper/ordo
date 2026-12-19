@@ -69,6 +69,13 @@
                     <label translate="true">Disable</label>
                 </settings>
             </action>
+            <action name="recalculate_audience_size">
+                <settings>
+                    <url path="*/*/massRecalculateAudienceSize"/>
+                    <type>recalculate_audience_size</type>
+                    <label translate="true">Recalculate Audience Size</label>
+                </settings>
+            </action>
             <action name="delete">
                 <settings>
                     <confirm>

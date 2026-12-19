@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tests xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="urn:magento:mftf:Test/etc/testSchema.xsd">
+    <test name="AdminSegmentRecalculateAudienceSizeOnDemandTest">
+        <annotations>
+            <features value="Ordo Automation"/>
+            <stories value="Segmentation"/>
+            <title value="An admin can recalculate a segment's stored audience size on demand - from the edit page's Refresh button and from the segment grid's mass action - without waiting for the hourly cron"/>
+            <description value="No cron is run in this test, so the grid's 'Estimated Audience Size' column can only change because the click itself stored the new count. Step 1: one of two real customers is tagged, the edit page's Refresh shows 1 and the grid then shows 1. Step 2: the second customer is tagged, the segment is selected in the grid and the 'Recalculate Audience Size' mass action is applied - the grid then shows 2. Same tagging (CustomerTagTestHelper) and grid-row reading technique as AdminSegmentAudienceSizeReflectsRealDataTest."/>
+            <severity value="MINOR"/>
+            <group value="ordo_automation"/>
+            <group value="campaign2"/>
+        </annotations>
+        <before>
+            <createData entity="Simple_US_Customer" stepKey="createCustomer1"/>
+            <createData entity="Simple_US_Customer" stepKey="createCustomer2"/>
+            <actionGroup ref="AdminLoginActionGroup" stepKey="loginAsAdmin"/>
+        </before>
+        <after>
+            <deleteData createDataKey="createCustomer1" stepKey="deleteCustomer1"/>
+            <deleteData createDataKey="createCustomer2" stepKey="deleteCustomer2"/>
+            <actionGroup ref="AdminLogoutActionGroup" stepKey="logoutAsAdmin"/>
+        </after>
+
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\CustomerTagTestHelper" method="addTagViaApi" stepKey="tagCustomer1">
+            <argument name="restBaseUrl">{{_ENV.MAGENTO_BASE_URL}}rest</argument>
+            <argument name="customerId">$createCustomer1.id$</argument>
+            <argument name="tag">recalc_audience_test</argument>
+            <argument name="adminUsername">{{_ENV.MAGENTO_ADMIN_USERNAME}}</argument>
+            <argument name="adminPassword">{{_ENV.MAGENTO_ADMIN_PASSWORD}}</argument>
+        </helper>
+
+        <amOnPage url="admin/ordo/segment/new" stepKey="goToNewSegmentPage"/>
+        <waitForPageLoad stepKey="waitForNewSegmentPage"/>
+        <waitForElementVisible selector="[name='name']" stepKey="waitForSegmentNameField"/>
+        <fillField selector="[name='name']" userInput="Recalculate Audience Test Segment" stepKey="fillSegmentName"/>
+        <click selector="//*[contains(text(), 'Add Condition')]" stepKey="addSegmentConditionRow"/>
+        <waitForElementVisible selector="[name='conditions[conditions][0][type]']" stepKey="waitForSegmentConditionRow"/>
+        <selectOption selector="[name='conditions[conditions][0][type]']" userInput="tag" stepKey="selectSegmentConditionType"/>
+        <!-- See AdminSegmentAudienceSizeReflectsRealDataTest.xml for why the hidden tag input is set via JS. -->
+        <executeJS function="var el = document.querySelector(&quot;[name='conditions[conditions][0][tags]']&quot;); el.value = JSON.stringify(['recalc_audience_test']); el.dispatchEvent(new Event('change'));" stepKey="fillSegmentConditionParams"/>
+        <click selector="//button[contains(., 'Save &amp; Continue Edit')]" stepKey="clickSaveAndContinueSegment"/>
+        <waitForPageLoad stepKey="waitForSegmentSave"/>
+        <see selector=".message-success" userInput="The segment has been saved." stepKey="seeSegmentSuccessMessage"/>
+        <grabFromCurrentUrl regex="/entity_id\/(\d+)/" stepKey="grabSegmentId"/>
+
+        <!-- Step 1: Refresh on the edit page stores the count, so the grid shows it right away. -->
+        <waitForElementVisible selector="[data-audience-size-refresh]" stepKey="waitForRefreshButton"/>
+        <click selector="[data-audience-size-refresh]" stepKey="clickRefreshAudienceSize"/>
+        <waitForText selector="[data-audience-size-value]" userInput="1 customer(s)" stepKey="seeLiveAudienceSizeIsOne"/>
+
+        <amOnPage url="admin/ordo/segment/" stepKey="goToSegmentGridAfterRefresh"/>
+        <waitForPageLoad stepKey="waitForSegmentGridAfterRefresh"/>
+        <waitForElementVisible selector="//tr[contains(., 'Recalculate Audience Test Segment')]" stepKey="waitForSegmentGridRowAfterRefresh"/>
+        <!-- "|1|" rather than "contains 1": see AdminSegmentAudienceSizeReflectsRealDataTest.xml. -->
+        <executeJS function="var rows = document.querySelectorAll('.data-grid tbody tr'); for (var i = 0; i &lt; rows.length; i++) { if (rows[i].textContent.indexOf('Recalculate Audience Test Segment') !== -1) { var cells = rows[i].querySelectorAll('td'); return '|' + Array.from(cells).map(function(c){return c.textContent.trim();}).join('|') + '|'; } } return '';" stepKey="grabGridRowAfterRefresh"/>
+        <assertStringContainsString stepKey="seeGridAudienceSizeIsOne">
+            <expectedResult type="string">|1|</expectedResult>
+            <actualResult type="variable">grabGridRowAfterRefresh</actualResult>
+        </assertStringContainsString>
+
+        <!-- Step 2: a second customer joins; the grid mass action stores the new count. -->
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\CustomerTagTestHelper" method="addTagViaApi" stepKey="tagCustomer2">
+            <argument name="restBaseUrl">{{_ENV.MAGENTO_BASE_URL}}rest</argument>
+            <argument name="customerId">$createCustomer2.id$</argument>
+            <argument name="tag">recalc_audience_test</argument>
+            <argument name="adminUsername">{{_ENV.MAGENTO_ADMIN_USERNAME}}</argument>
+            <argument name="adminPassword">{{_ENV.MAGENTO_ADMIN_PASSWORD}}</argument>
+        </helper>
+        <click selector="//tr[contains(., 'Recalculate Audience Test Segment')]//input[@type='checkbox']" stepKey="clickSegmentRowCheckbox"/>
+        <waitForElementVisible selector="button.action-select" stepKey="waitForActionsButton"/>
+        <click selector="button.action-select" stepKey="clickActionsButton"/>
+        <waitForElementVisible selector="//li[contains(., 'Recalculate Audience Size')]" stepKey="waitForRecalculateMenuItem"/>
+        <click selector="//li[contains(., 'Recalculate Audience Size')]" stepKey="clickRecalculateMenuItem"/>
+        <waitForPageLoad stepKey="waitForMassActionRedirect"/>
+        <see selector=".message-success" userInput="A total of 1 segment(s) have had their audience size recalculated." stepKey="seeMassActionSuccessMessage"/>
+        <waitForElementVisible selector="//tr[contains(., 'Recalculate Audience Test Segment')]" stepKey="waitForSegmentGridRowAfterMassAction"/>
+        <executeJS function="var rows = document.querySelectorAll('.data-grid tbody tr'); for (var i = 0; i &lt; rows.length; i++) { if (rows[i].textContent.indexOf('Recalculate Audience Test Segment') !== -1) { var cells = rows[i].querySelectorAll('td'); return '|' + Array.from(cells).map(function(c){return c.textContent.trim();}).join('|') + '|'; } } return '';" stepKey="grabGridRowAfterMassAction"/>
+        <assertStringContainsString stepKey="seeGridAudienceSizeIsTwo">
+            <expectedResult type="string">|2|</expectedResult>
+            <actualResult type="variable">grabGridRowAfterMassAction</actualResult>
+        </assertStringContainsString>
+
+        <actionGroup ref="AdminDeleteOrdoEntityByFormPostActionGroup" stepKey="deleteSegment">
+            <argument name="url" value="admin/ordo/segment/delete/entity_id/{$grabSegmentId}"/>
+            <argument name="successMessage" value="The segment has been deleted."/>
+        </actionGroup>
+    </test>
+</tests>
