@@ -19,8 +19,9 @@ use Psr\Log\LoggerInterface;
  * carries all the actual due-ness logic.
  *
  * scheduled_at fires at most once ever, exactly when its own datetime has passed.
- * recurring_schedule fires every time the current time matches its own cron expression, the
- * same way Magento's own cron scheduler matches a job's <schedule> (via
+ * recurring_schedule fires every time the current time, on the store's own clock (config
+ * timezone), matches its own cron expression, the same way Magento's own cron scheduler matches a
+ * job's <schedule> (via
  * Magento\Cron\Model\Schedule::matchCronExpression() - reused here rather than adding a new
  * cron-expression-parsing dependency). Precision for both is bounded by how often THIS scanner
  * itself runs (every 5 minutes): a scheduled_at datetime fires at the first tick at or after it,
@@ -168,19 +169,46 @@ class ScheduledTriggerScanner
     /**
      * The most recent minute in (now - RECURRING_CATCH_UP_MINUTES, now] the cron expression
      * matches, or null if none does.
+     *
+     * The admin types the expression in the store's timezone (like scheduled_at, and like
+     * Magento's own cron matches its <schedule>), so each minute is matched on the store's local
+     * clock - but the minute returned stays in $now's own (UTC) timeline, the same one
+     * last_fired_at is written in, so isDue()'s "already fired for this minute" comparison never
+     * runs backwards when the store's clock does (DST).
+     *
+     * When the clocks go back, an hour of local times happens twice. A fixed-hour schedule (e.g.
+     * "30 2 * * *") must still fire once that night, so the second pass through a local minute is
+     * not a match; an every-hour schedule (hour field "*") keeps firing through it, since skipping
+     * it would leave an hour-long gap instead.
      */
     private function latestMatchingMinute(string $cronExpression, \DateTimeImmutable $now): ?\DateTimeImmutable
     {
+        $storeTimezone = new \DateTimeZone($this->timezone->getConfigTimezone());
         $minute = $now->setTime((int) $now->format('H'), (int) $now->format('i'));
 
         for ($i = 0; $i < self::RECURRING_CATCH_UP_MINUTES; $i++) {
-            if ($this->matchesCronExpression($cronExpression, $minute)) {
+            $localMinute = $minute->setTimezone($storeTimezone);
+            if ($this->matchesCronExpression($cronExpression, $localMinute)
+                && !$this->isRepeatedLocalMinuteOfAFixedHourSchedule($cronExpression, $minute, $storeTimezone)
+            ) {
                 return $minute;
             }
             $minute = $minute->modify('-1 minute');
         }
 
         return null;
+    }
+
+    private function isRepeatedLocalMinuteOfAFixedHourSchedule(
+        string $cronExpression,
+        \DateTimeImmutable $minute,
+        \DateTimeZone $storeTimezone
+    ): bool {
+        $hourField = $this->splitCronExpression($cronExpression)[1] ?? '*';
+
+        return $hourField !== '*'
+            && $minute->modify('-1 hour')->setTimezone($storeTimezone)->format('Y-m-d H:i')
+                === $minute->setTimezone($storeTimezone)->format('Y-m-d H:i');
     }
 
     /**

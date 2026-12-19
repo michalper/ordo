@@ -483,6 +483,14 @@ class FlowTest extends TestCase
 
         self::assertSame('scheduled_at', $config['trigger']['scheduled_at'][0]['name']);
         self::assertSame('cron_expression', $config['trigger']['recurring_schedule'][0]['name']);
+        // The admin types the expression in store time, and the scanner runs every 5 minutes -
+        // the field has to say both.
+        self::assertSame('Cron expression (store timezone)', $config['trigger']['recurring_schedule'][0]['label']);
+        self::assertSame(
+            'Standard 5-field cron, e.g. "0 8 * * 1" for every Monday at 08:00. Checked every'
+            . ' 5 minutes, so it fires up to 5 minutes after the matching time.',
+            $config['trigger']['recurring_schedule'][0]['notice']
+        );
         self::assertSame('date_source', $config['trigger']['customer_anniversary'][0]['name']);
         self::assertSame(
             ['dob', 'registration', 'first_order'],

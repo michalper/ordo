@@ -6,6 +6,7 @@ namespace Ordo\Automation\Test\Integration;
 use Magento\Framework\App\Bootstrap;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\ObjectManagerInterface;
+use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Ordo\Automation\Model\Campaign;
 use Ordo\Automation\Model\Campaign\ScheduledTriggerScanner;
 use Ordo\Automation\Model\CampaignFactory;
@@ -19,7 +20,8 @@ use PHPUnit\Framework\TestCase;
  * Real DI/DB coverage for a recurring_schedule minute that isn't on the scan cron's own 5-minute
  * grid: a real campaign with a "7 9 * * *" trigger, scanned by the real scanner at the 09:10,
  * 09:15 and next-day 09:10 ticks, checked through the real fire-tracking row
- * (ordo_campaign_scheduled_trigger_state) the scanner writes.
+ * (ordo_campaign_scheduled_trigger_state) the scanner writes. Plus the store-timezone reading of
+ * the expression: "0 8 * * 1" in a Warsaw store fires at 07:00 UTC on a winter Monday.
  *
  * Run from the Magento root: vendor/bin/phpunit --bootstrap app/bootstrap.php
  * vendor/michalper/ordo/Test/Integration/ScheduledTriggerCatchUpTest.php
@@ -57,7 +59,7 @@ class ScheduledTriggerCatchUpTest extends TestCase
     public function testAMinuteOffTheFiveMinuteGridFiresOnceAtTheNextTickAndAgainTheNextDay(): void
     {
         $this->campaignId = $this->createCampaignWithRecurringTrigger('7 9 * * *');
-        $scanner = self::$objectManager->create(ScheduledTriggerScanner::class);
+        $scanner = $this->scannerInStoreTimezone('UTC');
 
         $scanner->scan($this->utc('2026-12-15 09:10:00'));
         self::assertSame('2026-12-15 09:10:00', $this->lastFiredAt(), 'fires at the first tick after 09:07');
@@ -67,6 +69,30 @@ class ScheduledTriggerCatchUpTest extends TestCase
 
         $scanner->scan($this->utc('2026-12-16 09:10:00'));
         self::assertSame('2026-12-16 09:10:00', $this->lastFiredAt(), 'fires again the next day');
+    }
+
+    public function testTheExpressionIsMatchedOnTheStoreClock(): void
+    {
+        $this->campaignId = $this->createCampaignWithRecurringTrigger('0 8 * * 1');
+        $scanner = $this->scannerInStoreTimezone('Europe/Warsaw');
+
+        $scanner->scan($this->utc('2026-12-14 08:00:00'));
+        self::assertNull($this->lastFiredAt(), '08:00 UTC is already 09:00 in Warsaw - no match');
+
+        $scanner->scan($this->utc('2026-12-14 07:00:00'));
+        self::assertSame('2026-12-14 07:00:00', $this->lastFiredAt(), 'Monday 08:00 Warsaw is 07:00 UTC');
+    }
+
+    /**
+     * The real scanner and its real DB/DI wiring, with only the store timezone pinned - the
+     * sandbox's own store timezone setting must not decide what these tests expect.
+     */
+    private function scannerInStoreTimezone(string $storeTimezone): ScheduledTriggerScanner
+    {
+        $timezone = $this->createStub(TimezoneInterface::class);
+        $timezone->method('getConfigTimezone')->willReturn($storeTimezone);
+
+        return self::$objectManager->create(ScheduledTriggerScanner::class, ['timezone' => $timezone]);
     }
 
     private function createCampaignWithRecurringTrigger(string $cronExpression): int
