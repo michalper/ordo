@@ -1,0 +1,23 @@
+<?php
+/**
+ * "Run now" button and status line for a queued store-wide admin job - see
+ * Block\Adminhtml\BackgroundJob\Status and view/adminhtml/web/js/background-job-status.js.
+ *
+ * @var \Ordo\Automation\Block\Adminhtml\BackgroundJob\Status $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+$jobStatus = $block->getJobStatus();
+?>
+<div class="ordo-background-job"
+     data-background-job-status-url="<?= $escaper->escapeUrl($block->getStatusUrl()) ?>"
+     data-background-job-status="<?= $escaper->escapeHtmlAttr($jobStatus['status']) ?>"
+     data-background-job-finished-at="<?= $escaper->escapeHtmlAttr((string) $jobStatus['finished_at']) ?>"
+     data-background-job-result="<?= $escaper->escapeHtmlAttr((string) $jobStatus['result']) ?>">
+    <a class="ordo-btn" data-background-job-run="1" href="<?= $escaper->escapeUrl($block->getRunUrl()) ?>">
+        <?= $escaper->escapeHtml($block->getButtonLabel()) ?>
+    </a>
+    <span class="ordo-background-job-status" data-background-job-text="1"></span>
+</div>
+<script>
+require(['Ordo_Automation/js/background-job-status']);
+</script>

@@ -517,4 +517,11 @@
             </argument>
         </arguments>
     </type>
+    <type name="Ordo\Automation\Model\Queue\BackgroundJobConsumer">
+        <arguments>
+            <argument name="jobs" xsi:type="array">
+                <item name="reorder_cycle_recalculation" xsi:type="object">Ordo\Automation\Model\BackgroundJob\ReorderCycleRecalculationJob</item>
+            </argument>
+        </arguments>
+    </type>
 </config>

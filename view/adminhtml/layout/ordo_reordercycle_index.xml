@@ -12,9 +12,15 @@
                     <argument name="intro_text" xsi:type="string">Read-only view of what the reorder-detection engine has calculated for each customer/SKU pair, including whether a sent reminder actually led to a reorder. You don't need to check this screen for reminders to keep working — it's here to verify the detection looks right.</argument>
                 </arguments>
             </block>
-            <block class="Magento\Framework\View\Element\Template" name="ordo_reorder_cycle_recalculate_now_button"
-                   template="Ordo_Automation::reordercycle/recalculatenowbutton.phtml"
-                   before="ordo_reorder_cycle_listing"/>
+            <block class="Ordo\Automation\Block\Adminhtml\BackgroundJob\Status" name="ordo_reorder_cycle_recalculate_now_button"
+                   before="ordo_reorder_cycle_listing">
+                <arguments>
+                    <argument name="job_code" xsi:type="string">reorder_cycle_recalculation</argument>
+                    <argument name="run_route" xsi:type="string">ordo/reordercycle/recalculatenow</argument>
+                    <argument name="status_route" xsi:type="string">ordo/reordercycle/recalculatestatus</argument>
+                    <argument name="button_label" xsi:type="string" translate="true">Recalculate Now</argument>
+                </arguments>
+            </block>
             <uiComponent name="ordo_reorder_cycle_listing"/>
         </referenceContainer>
     </body>

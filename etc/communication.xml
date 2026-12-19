@@ -17,4 +17,8 @@
         <handler name="ordoAutomationSegmentAudienceSize"
                  type="Ordo\Automation\Model\Queue\SegmentAudienceSizeConsumer" method="execute"/>
     </topic>
+    <topic name="ordo.automation.background_job" is_synchronous="false" request="string">
+        <handler name="ordoAutomationBackgroundJob"
+                 type="Ordo\Automation\Model\Queue\BackgroundJobConsumer" method="execute"/>
+    </topic>
 </config>

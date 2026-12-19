@@ -10,5 +10,7 @@
                  destination="ordo.automation.segment.bulk_action"/>
         <binding id="OrdoAutomationSegmentAudienceSize" topic="ordo.automation.segment.audience_size"
                  destination="ordo.automation.segment.audience_size"/>
+        <binding id="OrdoAutomationBackgroundJob" topic="ordo.automation.background_job"
+                 destination="ordo.automation.background_job"/>
     </exchange>
 </config>
