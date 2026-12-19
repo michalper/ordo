@@ -4,11 +4,15 @@ declare(strict_types=1);
 namespace Ordo\Automation\Test\Integration;
 
 use Magento\Framework\App\Bootstrap;
+use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\ObjectManagerInterface;
 use Ordo\Automation\Model\AdAudience;
 use Ordo\Automation\Model\AdAudience\PiiHasher;
 use Ordo\Automation\Model\AdAudience\SyncClientPool;
 use Ordo\Automation\Model\AdAudienceFactory;
+use Ordo\Automation\Model\ConsentChannel;
+use Ordo\Automation\Model\ConsentManager;
+use Ordo\Automation\Model\CustomerMapBuilder;
 use Ordo\Automation\Model\CustomerTagManager;
 use Ordo\Automation\Model\ResourceModel\AdAudience as AdAudienceResource;
 use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
@@ -36,6 +40,9 @@ class SyncAdAudiencesTest extends TestCase
     private ?int $customerId = null;
     private ?int $segmentId = null;
     private ?int $adAudienceId = null;
+
+    /** @var int[] */
+    private array $extraCustomerIds = [];
 
     public static function setUpBeforeClass(): void
     {
@@ -73,6 +80,25 @@ class SyncAdAudiencesTest extends TestCase
             } catch (\Throwable $e) {
                 // Best-effort cleanup only.
             }
+        }
+        if ($this->extraCustomerIds !== []) {
+            $resourceConnection = self::$objectManager->get(ResourceConnection::class);
+            $connection = $resourceConnection->getConnection();
+            foreach (['ordo_customer_tag', 'ordo_customer_consent', 'ordo_customer_consent_log'] as $table) {
+                $connection->delete(
+                    $resourceConnection->getTableName($table),
+                    ['customer_id IN (?)' => $this->extraCustomerIds]
+                );
+            }
+            foreach ($this->extraCustomerIds as $customerId) {
+                try {
+                    self::$objectManager->get(\Magento\Customer\Api\CustomerRepositoryInterface::class)
+                        ->deleteById($customerId);
+                } catch (\Throwable $e) {
+                    // Best-effort cleanup only.
+                }
+            }
+            $this->extraCustomerIds = [];
         }
     }
 
@@ -137,5 +163,79 @@ class SyncAdAudiencesTest extends TestCase
         $adAudienceResource->load($adAudience, $this->adAudienceId);
         self::assertSame(AdAudience::STATUS_SUCCESS, $adAudience->getLastSyncStatus());
         self::assertNotNull($adAudience->getLastSyncedAt());
+    }
+
+    /**
+     * The sync used to load every segment member as a full customer record just to read the
+     * email; it now reads the email straight from the customer table. The payload handed to the
+     * ad platform must be byte-for-byte what the old full-record path produced: same members,
+     * same emails (mixed case left to PiiHasher, as before), same order, opted-out customers
+     * still left out.
+     */
+    public function testPayloadMatchesWhatTheFullCustomerRecordPathProduced(): void
+    {
+        $customerRepository = self::$objectManager->get(\Magento\Customer\Api\CustomerRepositoryInterface::class);
+        $customerFactory = self::$objectManager->get(\Magento\Customer\Api\Data\CustomerInterfaceFactory::class);
+        $storeManager = self::$objectManager->get(\Magento\Store\Model\StoreManagerInterface::class);
+        $tagManager = self::$objectManager->get(CustomerTagManager::class);
+
+        $tag = 'ad-audience-payload-' . uniqid('', true);
+        foreach (['Mixed.Case', 'lower', 'opted-out', 'another'] as $prefix) {
+            $customer = $customerFactory->create();
+            $customer->setEmail($prefix . '-ordo-ad-audience-' . uniqid('', true) . '@Example.test');
+            $customer->setFirstname('Ad');
+            $customer->setLastname('Audience');
+            $customer->setWebsiteId((int) $storeManager->getWebsite()->getId());
+            $customerId = (int) $customerRepository->save($customer)->getId();
+            $this->extraCustomerIds[] = $customerId;
+            $tagManager->addTag($customerId, $tag);
+        }
+        $optedOutId = $this->extraCustomerIds[2];
+        self::$objectManager->get(ConsentManager::class)->setConsent($optedOutId, ConsentChannel::Ads, false);
+
+        $segment = self::$objectManager->get(SegmentFactory::class)->create();
+        $segment->setData(['name' => 'Ad audience payload test ' . uniqid('', true), 'enabled' => true]);
+        self::$objectManager->get(SegmentResource::class)->save($segment);
+        $this->segmentId = (int) $segment->getEntityId();
+
+        $condition = self::$objectManager->get(SegmentConditionFactory::class)->create();
+        $condition->setSegmentId($this->segmentId);
+        $condition->setType('tag');
+        $condition->setParamsJson(json_encode(['tags' => [$tag]]));
+        $condition->setSortOrder(0);
+        self::$objectManager->get(SegmentConditionResource::class)->save($condition);
+
+        $adAudienceResource = self::$objectManager->get(AdAudienceResource::class);
+        $adAudience = self::$objectManager->get(AdAudienceFactory::class)->create();
+        $adAudience->setName('Ad audience payload test');
+        $adAudience->setSegmentId($this->segmentId);
+        $adAudience->setPlatform(AdAudience::PLATFORM_GOOGLE_ADS);
+        $adAudience->setExternalAudienceId('customers/123/userLists/789');
+        $adAudience->setEnabled(true);
+        $adAudienceResource->save($adAudience);
+        $this->adAudienceId = (int) $adAudience->getEntityId();
+
+        // What the old code sent: full customer records, consented members only, in load order.
+        $expectedEmails = [];
+        $customerMap = self::$objectManager->create(CustomerMapBuilder::class)->build($this->extraCustomerIds);
+        foreach ($customerMap as $customerId => $customer) {
+            if ($customerId !== $optedOutId) {
+                $expectedEmails[] = (string) $customer->getEmail();
+            }
+        }
+        self::assertCount(3, $expectedEmails);
+        $expectedPayload = (new PiiHasher())->hashEmails($expectedEmails);
+
+        $recordingClient = new RecordingSyncClient();
+        self::$objectManager->create(SyncAdAudiences::class, [
+            'syncClientPool' => new SyncClientPool(['google_ads' => $recordingClient]),
+        ])->execute();
+
+        $ourCall = array_values(array_filter(
+            $recordingClient->calls,
+            static fn (array $call): bool => $call['externalAudienceId'] === 'customers/123/userLists/789'
+        ));
+        self::assertCount(1, $ourCall);
+        self::assertSame($expectedPayload, $ourCall[0]['hashedEmails']);
     }
 }
