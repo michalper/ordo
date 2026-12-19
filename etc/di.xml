@@ -177,6 +177,7 @@
                 <item name="ordo_anomalyalert_listing_data_source" xsi:type="string">Ordo\Automation\Model\ResourceModel\Anomaly\AnomalyAlert\Grid\Collection</item>
                 <item name="ordo_referral_listing_data_source" xsi:type="string">Ordo\Automation\Model\ResourceModel\Referral\Grid\Collection</item>
                 <item name="ordo_loyaltypointsreport_listing_data_source" xsi:type="string">Ordo\Automation\Model\ResourceModel\LoyaltyPointsReport\Grid\Collection</item>
+                <item name="ordo_funnelreport_listing_data_source" xsi:type="string">Ordo\Automation\Model\ResourceModel\FunnelReport\Grid\Collection</item>
             </argument>
         </arguments>
     </type>
