@@ -42,14 +42,21 @@ class SendWinBackEmails
             return;
         }
 
-        $customerIds = $this->customerTagManager->getCustomerIdsWithTag(TagInactiveCustomers::TAG_INACTIVE);
-        $customerMap = $this->customerMapBuilder->build($customerIds);
+        $inactiveIds = $this->customerTagManager->getCustomerIdsWithTag(TagInactiveCustomers::TAG_INACTIVE);
         // One query each for the whole batch instead of one hasTag()/hasConsent() call per
         // candidate below - found via a performance audit, same reasoning as
-        // ConsentManager::hasConsentForCustomers().
+        // ConsentManager::hasConsentForCustomers(). Already-sent customers are dropped BEFORE
+        // loading anyone: nearly every inactive customer has had their one win-back email
+        // already, and loading the full customer record for each of them (thousands, every day)
+        // only to skip them was the bulk of this cron's cost.
         $alreadySent = array_flip(
-            $this->customerTagManager->getCustomerIdsWithTagFromSet($customerIds, self::TAG_WIN_BACK_SENT)
+            $this->customerTagManager->getCustomerIdsWithTagFromSet($inactiveIds, self::TAG_WIN_BACK_SENT)
         );
+        $customerIds = array_values(array_filter(
+            $inactiveIds,
+            static fn (int $customerId): bool => !isset($alreadySent[$customerId])
+        ));
+        $customerMap = $this->customerMapBuilder->build($customerIds);
         // Promotional - a win-back send is a marketing/recovery push, see ConsentTopic::
         // Promotional's own docblock.
         $consentByCustomer = $this->consentManager->hasTopicConsentForCustomers(
@@ -60,10 +67,6 @@ class SendWinBackEmails
 
         $sent = 0;
         foreach ($customerIds as $customerId) {
-            if (isset($alreadySent[$customerId])) {
-                continue;
-            }
-
             if (!isset($customerMap[$customerId])) {
                 continue;
             }
@@ -78,7 +81,7 @@ class SendWinBackEmails
             // tag write must never cause a resend on the next tick. If the send itself then
             // fails, the tag is removed so this customer is retried next run. addTagIfAbsent()
             // (not addTag()) because this claim must be atomic: two overlapping runs of this
-            // cron could otherwise both pass the earlier $alreadySent check before either claims,
+            // cron could otherwise both pass the earlier $alreadySent filter before either claims,
             // sending the same win-back email twice.
             if (!$this->customerTagManager->addTagIfAbsent($customerId, self::TAG_WIN_BACK_SENT)) {
                 continue;

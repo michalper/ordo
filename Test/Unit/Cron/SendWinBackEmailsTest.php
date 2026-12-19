@@ -151,6 +151,56 @@ class SendWinBackEmailsTest extends TestCase
         $this->makeCron($config, $tagManager)->execute();
     }
 
+    /**
+     * Performance: customers who already got their win-back email are dropped BEFORE the customer
+     * records are loaded, so the (expensive, full-record) batch load and the consent lookup only
+     * ever see the customers who can still be emailed.
+     */
+    public function testExecuteLoadsOnlyCustomersNotAlreadySent(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isLifecycleEmailsEnabled')->willReturn(true);
+
+        $tagManager = $this->createMock(CustomerTagManager::class);
+        $tagManager->method('getCustomerIdsWithTag')->willReturn([5, 7, 9]);
+        $tagManager->expects(self::once())->method('getCustomerIdsWithTagFromSet')
+            ->with([5, 7, 9], SendWinBackEmails::TAG_WIN_BACK_SENT)->willReturn([5]);
+        $tagManager->expects(self::exactly(2))->method('addTagIfAbsent')->willReturnCallback(
+            static function (int $customerId, string $tag): bool {
+                self::assertContains($customerId, [7, 9]);
+                self::assertSame(SendWinBackEmails::TAG_WIN_BACK_SENT, $tag);
+                return true;
+            }
+        );
+
+        $customers = [];
+        foreach ([7, 9] as $customerId) {
+            $customer = $this->createStub(CustomerInterface::class);
+            $customer->method('getFirstname')->willReturn('Jan');
+            $customer->method('getEmail')->willReturn('jan' . $customerId . '@example.com');
+            $customers[$customerId] = $customer;
+        }
+
+        $customerMapBuilder = $this->createMock(CustomerMapBuilder::class);
+        $customerMapBuilder->expects(self::once())->method('build')->with([7, 9])->willReturn($customers);
+
+        $consentManager = $this->createMock(ConsentManager::class);
+        $consentManager->expects(self::once())->method('hasTopicConsentForCustomers')
+            ->with([7, 9], ConsentChannel::Email, ConsentTopic::Promotional)
+            ->willReturn([7 => true, 9 => true]);
+
+        (new SendWinBackEmails(
+            $config,
+            $tagManager,
+            $customerMapBuilder,
+            $this->makeEmailSender($this->makeWorkingTransportBuilder()),
+            $consentManager,
+            $this->createStub(TriggerOutcomeLogger::class),
+            $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
+            $this->makeCustomerStoreResolver()
+        ))->execute();
+    }
+
     public function testExecuteSendsAndTagsCustomer(): void
     {
         $config = $this->createStub(Config::class);
