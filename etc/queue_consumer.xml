@@ -20,4 +20,14 @@
     <consumer name="ordo.automation.segment.audience_size" queue="ordo.automation.segment.audience_size"
               handler="Ordo\Automation\Model\Queue\SegmentAudienceSizeConsumer::execute"
               onlySpawnWhenMessageAvailable="true" maxIdleTime="120" sleep="5"/>
+    <!--
+        Store-wide jobs an admin asked to run now (Model\Queue\BackgroundJobPublisher), e.g. the
+        reorder cycle recalculation. Heavy, so ONE sequential process, same settings and reasoning
+        as ordo.automation.segment.audience_size above: do not list it under
+        cron_consumers_runner/multiple_processes. The per-job lock (Model\BackgroundJob\BackgroundJobState)
+        keeps a job from running twice at once either way.
+    -->
+    <consumer name="ordo.automation.background_job" queue="ordo.automation.background_job"
+              handler="Ordo\Automation\Model\Queue\BackgroundJobConsumer::execute"
+              onlySpawnWhenMessageAvailable="true" maxIdleTime="120" sleep="5"/>
 </config>

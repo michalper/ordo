@@ -818,6 +818,17 @@
         </constraint>
     </table>
 
+    <table name="ordo_background_job" resource="default" engine="innodb" comment="One row per store-wide job an admin can run now (reorder cycle recalculation, ...): its queue lock and last result - see Model BackgroundJob BackgroundJobState. Fixed size, one row per job code, never appended to.">
+        <column xsi:type="varchar" name="job_code" nullable="false" length="64" comment="Job code registered for Model\Queue\BackgroundJobConsumer in di.xml"/>
+        <column xsi:type="varchar" name="status" nullable="false" length="8" default="idle" comment="idle, queued (waiting in the ordo.automation.background_job queue) or running"/>
+        <column xsi:type="timestamp" name="requested_at" nullable="true" comment="When status last left idle - a queued/running status older than BackgroundJobState::STALE_AFTER_SECONDS counts as idle again (crashed consumer)"/>
+        <column xsi:type="timestamp" name="finished_at" nullable="true" comment="When the last queued run finished"/>
+        <column xsi:type="varchar" name="last_result" nullable="true" length="255" comment="Short result of the last queued run, shown to the admin"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="job_code"/>
+        </constraint>
+    </table>
+
     <table name="ordo_cron_run_log" resource="default" engine="innodb" comment="Persisted mirror of every Model\Cron\CronRunLogger::logFailure()/logSummary() call - previously only ever written to var/log (Psr\Log\LoggerInterface), so whether a given cron actually ran on a given day was invisible without log-tailing.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="varchar" name="level" nullable="false" length="16" comment="summary or failure - see CronRunLog::LEVEL_* constants"/>

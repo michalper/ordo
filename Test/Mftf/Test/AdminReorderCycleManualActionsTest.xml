@@ -6,7 +6,7 @@
             <features value="Ordo Automation"/>
             <stories value="Reorder cycles"/>
             <title value="The Reorder Cycles grid's three on-demand row actions - Recalculate Now, Send Reminder Now, and Build Cart - each really work against a genuinely-detected cycle"/>
-            <description value="Closes SCENARIOS.md §8's last three reorder-cycle gaps in one test, sharing the same expensive real three-order/backdate/cron setup AdminReorderCycleAndReminderTest/AdminReorderCycleMassDeleteTest already use (Cron\CalculateReorderCycle requires &gt;= 3 real orders with a real interval, OrderBackdateHelper produces it via 30/20/10-day spacing). Controller\Adminhtml\ReorderCycle\RecalculateNow is a plain GET (read-only, synchronous CalculateReorderCycle::execute() re-run) - its own real success message ('Reorder cycles recalculated: N pair(s)') is the proof. SendReminder and BuildCart are both HttpPostActionInterface row actions (Ui\Component\Listing\Column\ReorderCycleActions' own 'post: true' grid links), posted the same real form-submit-with-FORM_KEY way AdminDeleteOrdoEntityByFormPostActionGroup already does for every other ordo_* entity's own Delete controller - addressed by the row's own real entity_id (ReorderCycleTestHelper, since this grid is entirely cron-populated with no MFTF-reachable UI path to its id, unlike a campaign/segment's own post-save URL). SendReminder's own real output is a real MailHog-delivered email; BuildCart's is a real redirect into Magento's own Create New Order screen with the cycle's own SKU already added to the cart."/>
+            <description value="Closes SCENARIOS.md §8's last three reorder-cycle gaps in one test, sharing the same expensive real three-order/backdate/cron setup AdminReorderCycleAndReminderTest/AdminReorderCycleMassDeleteTest already use (Cron\CalculateReorderCycle requires &gt;= 3 real orders with a real interval, OrderBackdateHelper produces it via 30/20/10-day spacing). Controller\Adminhtml\ReorderCycle\RecalculateNow is a plain GET that queues the CalculateReorderCycle run for the background job consumer - its own real 'Reorder cycle recalculation queued.' message is the proof. SendReminder and BuildCart are both HttpPostActionInterface row actions (Ui\Component\Listing\Column\ReorderCycleActions' own 'post: true' grid links), posted the same real form-submit-with-FORM_KEY way AdminDeleteOrdoEntityByFormPostActionGroup already does for every other ordo_* entity's own Delete controller - addressed by the row's own real entity_id (ReorderCycleTestHelper, since this grid is entirely cron-populated with no MFTF-reachable UI path to its id, unlike a campaign/segment's own post-save URL). SendReminder's own real output is a real MailHog-delivered email; BuildCart's is a real redirect into Magento's own Create New Order screen with the cycle's own SKU already added to the cart."/>
             <severity value="MAJOR"/>
             <group value="ordo_automation"/>
             <group value="lifecycle"/>
@@ -73,12 +73,14 @@
             <argument name="customerId">$createCustomer.id$</argument>
         </helper>
 
-        <!-- Step 3: "Recalculate Now" - a plain GET, synchronous re-run of the same
-             CalculateReorderCycle logic the cron above already ran once - its own real success
-             message (with a real pair count) is the proof, not just "no error was thrown". -->
+        <!-- Step 3: "Recalculate Now" - a plain GET that only queues the same
+             CalculateReorderCycle run for the background job consumer (the recalculation walks
+             every customer's order history, too heavy for a request) - its real "queued" message
+             and the status line next to the button are the proof. -->
         <amOnPage url="admin/ordo/reordercycle/recalculatenow" stepKey="clickRecalculateNow"/>
         <waitForPageLoad stepKey="waitForRecalculateRedirect"/>
-        <see selector=".message-success" userInput="Reorder cycles recalculated:" stepKey="seeRecalculateSuccessMessage"/>
+        <see selector=".message-success" userInput="Reorder cycle recalculation queued." stepKey="seeRecalculateQueuedMessage"/>
+        <waitForElementVisible selector=".ordo-background-job [data-background-job-text]" stepKey="waitForRecalculateStatus"/>
 
         <!-- Step 4: "Send Reminder Now" - a real POST (same form-submit-with-FORM_KEY technique
              AdminDeleteOrdoEntityByFormPostActionGroup already uses for every other ordo_*
