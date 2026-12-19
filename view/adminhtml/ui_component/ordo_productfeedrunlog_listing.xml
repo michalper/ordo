@@ -40,6 +40,7 @@
     </dataSource>
 
     <listingToolbar name="listing_top">
+        <paging name="listing_paging"/>
         <exportButton name="export_button"/>
     </listingToolbar>
 
@@ -58,10 +59,11 @@
             </settings>
         </column>
         <!-- Magento's Store column renders website / store / store view as HTML lines, so the
-             cell needs the html template - the default text cell showed the raw markup. -->
+             cell needs the html template - the default text cell showed the raw markup. No column
+             filter: a select filter on this column gets no store options (the core grids declare a
+             separate filterSelect for that), so it could only ever show an empty dropdown. -->
         <column name="store_id" class="Magento\Store\Ui\Component\Listing\Column\Store">
             <settings>
-                <filter>select</filter>
                 <bodyTmpl>ui/grid/cells/html</bodyTmpl>
                 <label translate="true">Store</label>
             </settings>

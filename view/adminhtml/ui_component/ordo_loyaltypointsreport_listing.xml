@@ -39,6 +39,10 @@
         </argument>
     </dataSource>
 
+    <listingToolbar name="listing_top">
+        <paging name="listing_paging"/>
+    </listingToolbar>
+
     <!-- Read-only - no mass actions. One row per calendar month; see
          Model\ResourceModel\LoyaltyPointsReport\Grid\Collection's own docblock. -->
     <columns name="ordo_loyaltypointsreport_columns">

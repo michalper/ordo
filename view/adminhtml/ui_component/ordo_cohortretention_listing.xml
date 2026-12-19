@@ -39,6 +39,10 @@
         </argument>
     </dataSource>
 
+    <listingToolbar name="listing_top">
+        <paging name="listing_paging"/>
+    </listingToolbar>
+
     <!-- Read-only - no mass actions. One row per (cohort_month, months_since_first_purchase)
          pair; see Model\ResourceModel\CohortRetention\Grid\Collection's own docblock. -->
     <columns name="ordo_cohortretention_columns">

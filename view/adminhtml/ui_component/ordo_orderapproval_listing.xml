@@ -40,6 +40,7 @@
     </dataSource>
 
     <listingToolbar name="listing_top">
+        <paging name="listing_paging"/>
         <exportButton name="export_button"/>
     </listingToolbar>
 

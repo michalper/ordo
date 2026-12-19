@@ -51,6 +51,7 @@
         it actually clears (ordo_customer_rfm_score) and why that's the right equivalent here.
     -->
     <listingToolbar name="listing_top">
+        <paging name="listing_paging"/>
         <massaction name="listing_massaction">
             <action name="delete">
                 <settings>
