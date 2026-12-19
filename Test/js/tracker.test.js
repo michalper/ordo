@@ -265,6 +265,85 @@ QUnit.module('Ordo_Automation/js/tracker (polling)', function () {
         assert.true(env.fetchCalls[1].url.indexOf('/ordo/track/poll?visitor_id=') === 0);
     });
 
+    /**
+     * Fires `count` interval ticks one by one, letting each response settle, and returns the
+     * 1-based numbers of the ticks that actually fetched /ordo/track/poll.
+     */
+    async function ticksThatPolled(env, count) {
+        const polled = [];
+        for (let tick = 1; tick <= count; tick++) {
+            const before = env.fetchCalls.length;
+            env.intervals[0].fn();
+            await flush();
+            if (env.fetchCalls.length > before) {
+                polled.push(tick);
+            }
+        }
+        return polled;
+    }
+
+    QUnit.test('empty responses double the gap between polls, capped at 8x the interval', async function (assert) {
+        const env = loadTracker({ 'data-poll-enabled': '1' });
+
+        env.setPollResponse({ popup: null, notifications: [], survey: null });
+
+        // gaps of 2, 4, 8, 8, 8 ticks: 30s -> 60s -> 120s -> 120s at the default 15s interval
+        assert.deepEqual(await ticksThatPolled(env, 31), [1, 3, 7, 15, 23, 31]);
+    });
+
+    QUnit.test('a response with something in it resets polling to the configured interval', async function (assert) {
+        const env = loadTracker({ 'data-poll-enabled': '1' });
+
+        env.setPollResponse({ popup: null, notifications: [], survey: null });
+        assert.deepEqual(await ticksThatPolled(env, 7), [1, 3, 7], 'backed off to an 8-tick gap');
+
+        env.setPollResponse({ popup: { headline: 'Hi there' } });
+        assert.deepEqual(await ticksThatPolled(env, 8), [8], 'polled again after the current gap');
+
+        env.setPollResponse({ notifications: [{ id: 1, headline: 'Back in stock' }] });
+        assert.deepEqual(await ticksThatPolled(env, 3), [1, 2, 3], 'every tick while there is something to show');
+
+        env.setPollResponse({ survey: { id: 2, question: 'How likely?' } });
+        assert.deepEqual(await ticksThatPolled(env, 2), [1, 2]);
+
+        env.setPollResponse([]);
+        assert.deepEqual(await ticksThatPolled(env, 4), [1, 3], 'backs off again once responses are empty');
+    });
+
+    QUnit.test('the first poll after load also counts toward the back-off', async function (assert) {
+        const env = loadTracker({ 'data-poll-enabled': '1' });
+
+        env.timeouts[0].fn();
+        await flush();
+
+        assert.deepEqual(await ticksThatPolled(env, 4), [2], 'next poll one doubled gap after the load-time poll');
+    });
+
+    QUnit.test('a failed poll backs off the same as an empty one', async function (assert) {
+        const env = loadTracker({ 'data-poll-enabled': '1' });
+        global.fetch = function (url) {
+            env.fetchCalls.push({ url: url });
+            return Promise.reject(new Error('offline'));
+        };
+
+        assert.deepEqual(await ticksThatPolled(env, 8), [1, 3, 7]);
+    });
+
+    QUnit.test('an empty response still clears a notification card that is no longer listed', async function (assert) {
+        const env = loadTracker({ 'data-poll-enabled': '1' });
+        const document = env.dom.window.document;
+
+        env.setPollResponse({ notifications: [{ id: 5, headline: 'Back in stock' }] });
+        env.intervals[0].fn();
+        await flush();
+        assert.true(!!document.getElementById('ordo-notification-5'));
+
+        env.setPollResponse({ notifications: [] });
+        env.intervals[0].fn();
+        await flush();
+        assert.strictEqual(document.getElementById('ordo-notification-5'), null);
+    });
+
     QUnit.test('a tick still fetches when the browser has no Page Visibility API at all', async function (assert) {
         const env = loadTracker({ 'data-poll-enabled': '1' });
 
