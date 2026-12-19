@@ -162,12 +162,13 @@ class AttributionCalculator
     }
 
     /**
-     * Attributed revenue and touch count — one query for every campaign_id
-     * on the current grid page, instead of one query per row (see Ui\Component\Listing\Column\
-     * CampaignAttributedRevenue, this method's only caller today).
+     * Attributed revenue - one query for every campaign_id on the current grid page, instead of
+     * one query per row (see Ui\Component\Listing\Column\CampaignAttributedRevenue, this
+     * method's only caller today). Only SUM(attributed_revenue), so the query is answered from
+     * the (campaign_id, attributed_revenue) index alone, without reading each attribution row.
      *
      * @param int[] $campaignIds
-     * @return array<int, array{revenue: float, orders: int}> Keyed by campaign_id — a campaign_id
+     * @return array<int, array{revenue: float}> Keyed by campaign_id — a campaign_id
      *   with no attribution rows yet is simply absent, not present with zeros.
      */
     public function getAttributedRevenueForCampaigns(array $campaignIds): array
@@ -179,7 +180,7 @@ class AttributionCalculator
         $connection = $this->resourceConnection->getConnection();
 
         /**
-         * @var array<int, array{campaign_id: string|int, revenue: string|null, orders: string|int}> $rows
+         * @var array<int, array{campaign_id: string|int, revenue: string|null}> $rows
          */
         $rows = $connection->fetchAll(
             $connection->select()
@@ -188,7 +189,6 @@ class AttributionCalculator
                     [
                         'campaign_id',
                         'revenue' => 'SUM(attributed_revenue)',
-                        'orders' => 'COUNT(DISTINCT order_id)',
                     ]
                 )
                 ->where('campaign_id IN (?)', $campaignIds)
@@ -199,7 +199,6 @@ class AttributionCalculator
         foreach ($rows as $row) {
             $totals[(int) $row['campaign_id']] = [
                 'revenue' => $row['revenue'] !== null ? (float) $row['revenue'] : 0.0,
-                'orders' => (int) $row['orders'],
             ];
         }
 

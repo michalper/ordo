@@ -26,7 +26,7 @@ class CampaignAttributedRevenueTest extends TestCase
             ->method('getAttributedRevenueForCampaigns')
             ->with([5, 9])
             ->willReturn([
-                5 => ['revenue' => 149.9, 'orders' => 2],
+                5 => ['revenue' => 149.9],
             ]);
 
         $column = $this->makeColumn($attributionCalculator);

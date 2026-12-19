@@ -171,20 +171,36 @@ class AttributionCalculatorTest extends TestCase
         self::assertSame([], $calculator->getAttributedRevenueForCampaigns([]));
     }
 
-    #[AllowMockObjectsWithoutExpectations]
-    public function testGetAttributedRevenueForCampaignsKeysResultByCampaignId(): void
+    public function testGetAttributedRevenueForCampaignsSumsRevenueOnlyAndKeysByCampaignId(): void
     {
+        $calls = [];
+        $select = $this->createStub(Select::class);
+        foreach (['from', 'where', 'group'] as $method) {
+            $select->method($method)->willReturnCallback(
+                function (...$args) use (&$calls, $select, $method): Select {
+                    $calls[] = [$method, $args];
+
+                    return $select;
+                }
+            );
+        }
+
         $connection = $this->createMock(AdapterInterface::class);
-        $connection->method('select')->willReturnCallback(fn () => $this->makeSelect());
-        $connection->method('fetchAll')->willReturn([
-            ['campaign_id' => '5', 'revenue' => '150.0000', 'orders' => '3'],
+        $connection->method('select')->willReturn($select);
+        $connection->expects(self::once())->method('fetchAll')->with($select)->willReturn([
+            ['campaign_id' => '5', 'revenue' => '150.0000'],
+            ['campaign_id' => '7', 'revenue' => null],
         ]);
 
         $calculator = new AttributionCalculator($this->makeResourceConnection($connection), $this->makeConfig());
-        $totals = $calculator->getAttributedRevenueForCampaigns([5, 9]);
+        $totals = $calculator->getAttributedRevenueForCampaigns([5, 7, 9]);
 
-        self::assertSame(['revenue' => 150.0, 'orders' => 3], $totals[5]);
-        self::assertArrayNotHasKey(9, $totals);
+        self::assertSame([5 => ['revenue' => 150.0], 7 => ['revenue' => 0.0]], $totals);
+        // Revenue only - no COUNT(DISTINCT order_id), so the covering index answers the query.
+        self::assertSame([
+            ['from', ['ordo_campaign_attribution', ['campaign_id', 'revenue' => 'SUM(attributed_revenue)'], null]],
+            ['where', ['campaign_id IN (?)', [5, 7, 9], null]],
+            ['group', ['campaign_id']],
+        ], $calls);
     }
-
 }
