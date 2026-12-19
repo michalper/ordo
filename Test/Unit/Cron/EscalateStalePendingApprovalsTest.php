@@ -7,6 +7,7 @@ use Magento\Sales\Model\Order;
 use Magento\Sales\Model\ResourceModel\Order\Collection as OrderCollection;
 use Magento\Sales\Model\ResourceModel\Order\CollectionFactory as OrderCollectionFactory;
 use Magento\Store\Model\Store;
+use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Api\Data\OrderApprovalDecisionLinksInterface;
 use Ordo\Automation\Cron\EscalateStalePendingApprovals;
 use Ordo\Automation\Helper\Config;
@@ -33,6 +34,7 @@ class EscalateStalePendingApprovalsTest extends TestCase
     private OrderApprovalManagement $orderApprovalManagement;
     private TriggerOutcomeLogger $triggerOutcomeLogger;
     private LoggerInterface $logger;
+    private StoreManagerInterface $storeManager;
 
     protected function setUp(): void
     {
@@ -48,6 +50,26 @@ class EscalateStalePendingApprovalsTest extends TestCase
         $this->orderApprovalManagement = $this->createStub(OrderApprovalManagement::class);
         $this->triggerOutcomeLogger = $this->createStub(TriggerOutcomeLogger::class);
         $this->logger = $this->createMock(LoggerInterface::class);
+        $this->storeManager = $this->makeStoreManager([1]);
+    }
+
+    /**
+     * @param int[] $storeIds
+     */
+    private function makeStoreManager(array $storeIds): StoreManagerInterface
+    {
+        $stores = [];
+        foreach ($storeIds as $storeId) {
+            $store = $this->createStub(Store::class);
+            // A numeric string, as the real store model returns it - the cron must cast it.
+            $store->method('getId')->willReturn((string) $storeId);
+            $stores[] = $store;
+        }
+
+        $storeManager = $this->createStub(StoreManagerInterface::class);
+        $storeManager->method('getStores')->willReturn($stores);
+
+        return $storeManager;
     }
 
     /**
@@ -102,7 +124,8 @@ class EscalateStalePendingApprovalsTest extends TestCase
             $this->reminderEmailSender,
             $this->orderApprovalManagement,
             $this->triggerOutcomeLogger,
-            $this->makeCronRunLogger($this->logger)
+            $this->makeCronRunLogger($this->logger),
+            $this->storeManager
         );
     }
 
@@ -594,5 +617,83 @@ class EscalateStalePendingApprovalsTest extends TestCase
             [['reminders_sent', 1], ['reminders_sent', 0], ['escalation_tier', 0]],
             $setDataCalls
         );
+    }
+
+    /**
+     * Approval switched on for one store view only (default scope off) - the cron must still
+     * escalate that store's held orders, reading every setting for that store, and must only
+     * look at approvals whose order belongs to it.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteReadsSettingsPerStoreAndOnlyScansEnabledStores(): void
+    {
+        $this->storeManager = $this->makeStoreManager([1, 2]);
+        $config = $this->createMock(Config::class);
+        $config->method('isOrderApprovalEnabled')->willReturnCallback(
+            static fn (?int $storeId = null): bool => $storeId === 2
+        );
+        $config->method('getOrderApprovalEscalationDays')->willReturnCallback(
+            static fn (?int $storeId = null): int => $storeId === 2 ? 5 : 2
+        );
+        $config->expects(self::once())->method('getOrderApprovalEscalationMaxRemindersPerTier')
+            ->with(2)->willReturn(3);
+        $config->expects(self::once())->method('getOrderApprovalEscalationChainEmails')
+            ->with(2)->willReturn(['boss@example.com']);
+        $this->config = $config;
+
+        // At the tier-0 cap: only reaches anyone because store 2's own chain is used.
+        $approval = $this->createStub(OrderApproval::class);
+        $approval->method('getRemindersSent')->willReturn(3);
+
+        $expectedCutoff = strtotime('-5 days');
+        $collection = $this->createMock(ApprovalCollection::class);
+        $collection->expects(self::once())->method('addStalePendingFilter')->with(
+            self::callback(static fn (string $cutoff): bool => abs((int) strtotime($cutoff) - $expectedCutoff) < 60)
+        );
+        $collection->expects(self::once())->method('addOrderStoreFilter')->with(2);
+        $collection->method('getIterator')->willReturn(new \ArrayIterator([$approval]));
+        $this->approvalCollectionFactory->expects(self::once())->method('create')->willReturn($collection);
+
+        $orderCollection = $this->createStub(OrderCollection::class);
+        $orderCollection->method('addFieldToFilter')->willReturnSelf();
+        $orderCollection->method('getIterator')->willReturn(new \ArrayIterator([]));
+        $this->orderCollectionFactory->expects(self::once())->method('create')->willReturn($orderCollection);
+        $this->logger->expects(self::once())->method('info')->with(self::stringContains('sent 0 order approval escalations'));
+
+        $this->makeCron()->execute();
+    }
+
+    /**
+     * Escalations sent across several store views are summed in the one run summary.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteSumsEscalationsSentAcrossStores(): void
+    {
+        $this->storeManager = $this->makeStoreManager([1, 2]);
+
+        $this->approvalCollectionFactory->method('create')->willReturnCallback(function (): ApprovalCollection {
+            $approval = $this->createStub(OrderApproval::class);
+            $approval->method('getRemindersSent')->willReturn(0);
+            $approval->method('getOrderId')->willReturn(7);
+            $approval->method('getAdminEmail')->willReturn('admin@example.com');
+            $collection = $this->createStub(ApprovalCollection::class);
+            $collection->method('getIterator')->willReturn(new \ArrayIterator([$approval]));
+            return $collection;
+        });
+
+        $order = $this->createStub(Order::class);
+        $order->method('getEntityId')->willReturn(7);
+        $order->method('getStore')->willReturn($this->createStub(Store::class));
+        $orderCollection = $this->createStub(OrderCollection::class);
+        $orderCollection->method('addFieldToFilter')->willReturnSelf();
+        $orderCollection->method('getIterator')->willReturnCallback(static fn () => new \ArrayIterator([$order]));
+        $this->orderCollectionFactory->method('create')->willReturn($orderCollection);
+
+        $this->orderApprovalManagement->method('buildDecisionLinks')
+            ->willReturn($this->createStub(OrderApprovalDecisionLinksInterface::class));
+        $this->mockClaimEscalationSucceeds();
+        $this->logger->expects(self::once())->method('info')->with(self::stringContains('sent 2 order approval escalations'));
+
+        $this->makeCron()->execute();
     }
 }

@@ -23,4 +23,19 @@ class Collection extends AbstractCollection
         $this->addFieldToFilter('created_at', ['lteq' => $cutoff]);
         return $this;
     }
+
+    /**
+     * Only approvals whose held order belongs to the given store view - the escalation cron reads
+     * its settings per store view. A subquery rather than a join, because sales_order has its own
+     * status/created_at columns that would make addStalePendingFilter()'s unqualified ones
+     * ambiguous.
+     */
+    public function addOrderStoreFilter(int $storeId): self
+    {
+        $orderIds = $this->getConnection()->select()
+            ->from($this->getTable('sales_order'), ['entity_id'])
+            ->where('store_id = ?', $storeId);
+        $this->getSelect()->where('main_table.order_id IN (' . $orderIds->assemble() . ')');
+        return $this;
+    }
 }
