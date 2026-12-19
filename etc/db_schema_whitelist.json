@@ -873,6 +873,9 @@
             "recency_quintile": true,
             "frequency_quintile": true,
             "monetary_quintile": true,
+            "frequency": true,
+            "monetary": true,
+            "last_order_at": true,
             "computed_at": true
         },
         "constraint": {

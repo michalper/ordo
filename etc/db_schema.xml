@@ -1120,6 +1120,9 @@
         <column xsi:type="smallint" name="recency_quintile" unsigned="true" nullable="false" comment="1 (worst/stalest) - 5 (best/most recent)"/>
         <column xsi:type="smallint" name="frequency_quintile" unsigned="true" nullable="false" comment="1 (fewest orders) - 5 (most orders)"/>
         <column xsi:type="smallint" name="monetary_quintile" unsigned="true" nullable="false" comment="1 (lowest spend) - 5 (highest spend)"/>
+        <column xsi:type="int" name="frequency" padding="10" unsigned="true" nullable="false" default="0" comment="Non-canceled order count at the time of the last recompute, shown by the RFM report grid"/>
+        <column xsi:type="decimal" name="monetary" scale="4" precision="20" unsigned="false" nullable="false" default="0" comment="Sum of base_grand_total over non-canceled orders at the time of the last recompute, shown by the RFM report grid"/>
+        <column xsi:type="datetime" name="last_order_at" nullable="true" comment="Newest non-canceled order created_at at the time of the last recompute, null for a customer with no orders"/>
         <column xsi:type="timestamp" name="computed_at" nullable="false" default="CURRENT_TIMESTAMP" comment="When Cron\RecomputeRfmScores last wrote this row"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="customer_id"/>

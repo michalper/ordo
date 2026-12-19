@@ -1,0 +1,24 @@
+<?php
+/**
+ * "Scores as of <date>" / "not calculated yet" line above the RFM report grid - see
+ * Block\Adminhtml\Rfm\ScoresStatusViewModel.
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ * @var \Ordo\Automation\Block\Adminhtml\Rfm\ScoresStatusViewModel $viewModel
+ */
+$viewModel = $block->getData('view_model');
+$computedAt = $viewModel->getScoresComputedAt();
+?>
+<?php if ($computedAt === null): ?>
+    <div class="message message-notice notice">
+        <div><?= $escaper->escapeHtml(__(
+            'RFM scores have not been calculated yet. They are calculated every night, and this report fills in after the first run.'
+        )) ?></div>
+    </div>
+<?php else: ?>
+    <p class="ordo-listing-intro"><?= $escaper->escapeHtml(__(
+        'Scores as of %1.',
+        $block->formatDate($computedAt, \IntlDateFormatter::MEDIUM, true)
+    )) ?></p>
+<?php endif; ?>

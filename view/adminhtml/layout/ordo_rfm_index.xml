@@ -9,7 +9,13 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_rfm_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_rfm_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">Recency/Frequency/Monetary standing for every customer who has placed at least one order, refreshed live from order history — R/F/M Quintile columns rank customers 1 (lowest) to 5 (highest) against each other. Use the Qualifies For column to see which of your segments a customer's current standing puts them in.</argument>
+                    <argument name="intro_text" xsi:type="string">Recency/Frequency/Monetary standing for every customer who has placed at least one order, calculated every night from order history — R/F/M Quintile columns rank customers 1 (lowest) to 5 (highest) against each other. Use the Qualifies For column to see which of your segments a customer's current standing puts them in.</argument>
+                </arguments>
+            </block>
+            <block class="Magento\Framework\View\Element\Template" name="ordo_rfm_scores_status"
+                   template="Ordo_Automation::rfm/scores_status.phtml" after="ordo_rfm_listing_intro" before="ordo_rfm_listing">
+                <arguments>
+                    <argument name="view_model" xsi:type="object">Ordo\Automation\Block\Adminhtml\Rfm\ScoresStatusViewModel</argument>
                 </arguments>
             </block>
             <uiComponent name="ordo_rfm_listing"/>

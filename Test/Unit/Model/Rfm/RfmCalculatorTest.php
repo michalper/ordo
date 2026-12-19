@@ -8,6 +8,7 @@ use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
 use Magento\Framework\Stdlib\DateTime\DateTime;
 use Ordo\Automation\Model\Rfm\RfmCalculator;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 class RfmCalculatorTest extends TestCase
@@ -114,7 +115,7 @@ class RfmCalculatorTest extends TestCase
         $calculator = $this->makeCalculator($connection, $now);
 
         self::assertSame(
-            [42 => ['frequency' => 3, 'monetary' => 249.90, 'recency_days' => 10]],
+            [42 => ['frequency' => 3, 'monetary' => 249.90, 'recency_days' => 10, 'last_order_at' => $tenDaysAgo]],
             $calculator->getAggregatesForAllCustomers()
         );
     }
@@ -135,7 +136,7 @@ class RfmCalculatorTest extends TestCase
         $calculator = $this->makeCalculator($connection);
 
         self::assertSame(
-            [42 => ['frequency' => 0, 'monetary' => 0.0, 'recency_days' => null]],
+            [42 => ['frequency' => 0, 'monetary' => 0.0, 'recency_days' => null, 'last_order_at' => null]],
             $calculator->getAggregatesForAllCustomers()
         );
     }
@@ -526,7 +527,7 @@ class RfmCalculatorTest extends TestCase
         // 4 rows in one chunk (well under the 500-row batch size) — one insertMultiple() call.
         $connection->expects(self::once())->method('insertMultiple')->with(
             'ordo_customer_rfm_score',
-            self::callback(function (array $rows): bool {
+            self::callback(function (array $rows) use ($lastOrderAt): bool {
                 self::assertCount(4, $rows);
                 $byCustomer = [];
                 foreach ($rows as $row) {
@@ -539,6 +540,16 @@ class RfmCalculatorTest extends TestCase
                 self::assertSame(3, $byCustomer[1]['frequency_quintile']);
                 self::assertSame(5, $byCustomer[3]['monetary_quintile']);
                 self::assertSame(75.0, $byCustomer[2]['monetary_percentile']);
+                // The raw metrics the RFM report grid reads are stored next to the quintiles;
+                // a customer with no orders gets 0 / 0.0 / null.
+                self::assertSame(
+                    ['frequency' => 3, 'monetary' => 300.0, 'last_order_at' => $lastOrderAt],
+                    array_intersect_key($byCustomer[2], array_flip(['frequency', 'monetary', 'last_order_at']))
+                );
+                self::assertSame(
+                    ['frequency' => 0, 'monetary' => 0.0, 'last_order_at' => null],
+                    array_intersect_key($byCustomer[4], array_flip(['frequency', 'monetary', 'last_order_at']))
+                );
 
                 return true;
             })
@@ -546,6 +557,37 @@ class RfmCalculatorTest extends TestCase
 
         $calculator = $this->makeCalculator($connection, $now);
         $calculator->recomputeAndStoreScores();
+    }
+
+    public function testGetScoresComputedAtReadsTheNewestStoredRowTime(): void
+    {
+        $select = $this->createMock(Select::class);
+        $select->expects(self::once())->method('from')->with(
+            'ordo_customer_rfm_score',
+            self::callback(static fn (array $cols): bool => array_map('strval', $cols) === ['MAX(computed_at)'])
+        )->willReturnSelf();
+
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchOne')->willReturn('2026-12-19 01:00:05');
+
+        self::assertSame('2026-12-19 01:00:05', $this->makeCalculator($connection)->getScoresComputedAt());
+    }
+
+    /**
+     * MAX() over an empty table is NULL (fetchOne() gives null); false is what fetchOne() returns
+     * for no row at all, and '' guards an adapter that stringifies the NULL.
+     */
+    #[TestWith([null])]
+    #[TestWith([false])]
+    #[TestWith([''])]
+    public function testGetScoresComputedAtIsNullWhenNothingIsStored(mixed $fetched): void
+    {
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
+        $connection->method('fetchOne')->willReturn($fetched);
+
+        self::assertNull($this->makeCalculator($connection)->getScoresComputedAt());
     }
 
     public function testRecomputeAndStoreScoresRollsBackAndRethrowsWhenInsertFails(): void
@@ -577,6 +619,7 @@ class RfmCalculatorTest extends TestCase
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
         $connection->method('fetchCol')->willReturn([]);
+        $connection->method('fetchAll')->willReturn([]);
 
         $connection->expects(self::once())->method('delete')->with('ordo_customer_rfm_score');
         $connection->expects(self::never())->method('insertMultiple');

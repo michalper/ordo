@@ -6,7 +6,7 @@
             <features value="Ordo Automation"/>
             <stories value="RFM report"/>
             <title value="The standalone RFM report grid reflects a real customer's real order"/>
-            <description value="Covers Controller/Adminhtml/Rfm/Index.php and Model/ResourceModel/Rfm/Grid/Collection.php — unlike the campaign condition's own percentile lookups (which read the precomputed ordo_customer_rfm_score table Cron\RecomputeRfmScores populates), this grid's own docblock says it's built entirely live: customer_entity LEFT JOINed to a grouped sales_order aggregate, computed at request time with no cron dependency at all. A real customer places one real order through storefront checkout; the grid, filtered to that customer's email, must show frequency=1 (COUNT(*) over their one non-canceled order), a non-zero monetary total, and a well-formed 3-digit rfm_score (CONCAT of three NTILE(5) window functions) — proof the live JOIN/aggregate actually ran against this order, not a cached or precomputed snapshot."/>
+            <description value="Covers Controller/Adminhtml/Rfm/Index.php and Model/ResourceModel/Rfm/Grid/Collection.php - the grid shows the scores Cron\RecomputeRfmScores stores in ordo_customer_rfm_score (no live order aggregate in the admin request). A real customer places one real order through storefront checkout, the nightly recompute job is forced to run, and the grid, located by that customer email, must show frequency=1, a non-zero monetary total and a well-formed 3-digit rfm_score."/>
             <severity value="MAJOR"/>
             <group value="ordo_automation"/>
             <group value="dashboard"/>
@@ -51,13 +51,19 @@
             <argument name="topic">ordo.automation.campaign.dispatch</argument>
         </helper>
 
-        <!-- Step 2: the RFM report grid. -->
+        <!-- Step 2: the nightly RFM recompute the grid reads from - forced to run now. -->
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleRfmRecompute">
+            <argument name="jobCode">ordo_automation_recompute_rfm_scores</argument>
+        </helper>
+        <magentoCLI command="cron:run --group=default" stepKey="runRfmRecomputeCron"/>
+
+        <!-- Step 3: the RFM report grid. -->
         <amOnPage url="admin/ordo/rfm/index" stepKey="goToRfmReportGrid"/>
         <waitForPageLoad stepKey="waitForRfmReportGrid"/>
 
-        <!-- Step 3: the real, database-observable proof — this customer's row shows a real
+        <!-- Step 4: the real, database-observable proof — this customer's row shows a real
              frequency (1 non-canceled order), a real non-zero monetary total, and a well-formed
-             three-digit rfm_score, all computed live from the order just placed. Located by the
+             three-digit rfm_score, all stored by the recompute from the order just placed. Located by the
              row actually containing this customer's own email (AdminDataGridTableSection's own
              rowTemplate element), not row 1 or a fulltext-search filter — confirmed via a real
              CI run that this grid's own toolbar doesn't render the standard search box, and
