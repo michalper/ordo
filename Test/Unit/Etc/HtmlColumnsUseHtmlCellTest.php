@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Etc;
 
+use Magento\Store\Ui\Component\Listing\Column\Store;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -12,7 +13,7 @@ use PHPUnit\Framework\TestCase;
  */
 class HtmlColumnsUseHtmlCellTest extends TestCase
 {
-    private const array HTML_COLUMN_CLASSES = ['Magento\Store\Ui\Component\Listing\Column\Store'];
+    private const array HTML_COLUMN_CLASSES = [Store::class];
 
     public function testColumnsThatRenderHtmlUseTheHtmlCellTemplate(): void
     {
