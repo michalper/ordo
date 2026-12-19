@@ -5,6 +5,7 @@ namespace Ordo\Automation\Cron;
 
 use Magento\Sales\Model\Order;
 use Magento\Sales\Model\ResourceModel\Order\CollectionFactory as OrderCollectionFactory;
+use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
@@ -36,23 +37,42 @@ class EscalateStalePendingApprovals
         private readonly ReminderEmailSender $reminderEmailSender,
         private readonly OrderApprovalManagement $orderApprovalManagement,
         private readonly TriggerOutcomeLogger $triggerOutcomeLogger,
-        private readonly CronRunLogger $cronRunLogger
+        private readonly CronRunLogger $cronRunLogger,
+        private readonly StoreManagerInterface $storeManager
     ) {
     }
 
+    /**
+     * Store view by store view, by each held order's own store: every setting here can be set per
+     * store view (Observer\HoldOrderForApproval already holds orders by their own store's
+     * setting), and a cron run has no store of its own - reading them once applied the default
+     * store view's values to every store's approvals, so approval switched on for one store view
+     * only meant held orders there never escalated at all.
+     */
     public function execute(): void
     {
-        if (!$this->config->isOrderApprovalEnabled()) {
-            return;
+        $sent = 0;
+        foreach ($this->storeManager->getStores() as $store) {
+            $sent += $this->escalateForStore((int) $store->getId());
         }
 
-        $escalationDays = $this->config->getOrderApprovalEscalationDays();
+        $this->cronRunLogger->logSummary(sprintf('sent %d order approval escalations', $sent));
+    }
+
+    private function escalateForStore(int $storeId): int
+    {
+        if (!$this->config->isOrderApprovalEnabled($storeId)) {
+            return 0;
+        }
+
+        $escalationDays = $this->config->getOrderApprovalEscalationDays($storeId);
         $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$escalationDays} days"));
-        $maxRemindersPerTier = $this->config->getOrderApprovalEscalationMaxRemindersPerTier();
-        $chainEmails = $this->config->getOrderApprovalEscalationChainEmails();
+        $maxRemindersPerTier = $this->config->getOrderApprovalEscalationMaxRemindersPerTier($storeId);
+        $chainEmails = $this->config->getOrderApprovalEscalationChainEmails($storeId);
 
         $collection = $this->orderApprovalCollectionFactory->create();
         $collection->addStalePendingFilter($cutoff);
+        $collection->addOrderStoreFilter($storeId);
 
         // Unlike the single-level version, an approval already at its reminder cap is NOT
         // skipped outright anymore - it's still a candidate, just for a tier-advance instead of
@@ -133,7 +153,7 @@ class EscalateStalePendingApprovals
             }
         }
 
-        $this->cronRunLogger->logSummary(sprintf('sent %d order approval escalations', $sent));
+        return $sent;
     }
 
     /**
