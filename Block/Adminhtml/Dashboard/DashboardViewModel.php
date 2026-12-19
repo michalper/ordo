@@ -284,7 +284,10 @@ class DashboardViewModel implements ArgumentInterface
      */
     public function getLoyaltyTierDistribution(): array
     {
-        $distribution = $this->loyaltyTierCalculator->getTierDistribution();
+        $distribution = $this->cachedRows(
+            'loyalty_tier_distribution',
+            fn (): array => $this->loyaltyTierCalculator->getTierDistribution()
+        );
 
         $rows = [];
         foreach ($this->loyaltyTierCalculator->getAllTiers() as $tier) {
@@ -400,6 +403,32 @@ class DashboardViewModel implements ArgumentInterface
         return $count;
     }
 
+    /**
+     * Same short-TTL cache as cachedCount(), for this page's aggregate rows (outcome stats, tier
+     * distribution) - GROUP BY / COUNT queries over whole log tables that grow with every message
+     * sent, which a reload within COUNT_CACHE_LIFETIME seconds doesn't need to run again. Stored as
+     * JSON with zero fractions kept, so a 25.0 rate or revenue comes back as a float, not an int.
+     *
+     * @template T of array
+     * @param callable(): T $computeFn
+     * @return T
+     */
+    private function cachedRows(string $cacheKey, callable $computeFn): array
+    {
+        $fullCacheKey = self::COUNT_CACHE_KEY_PREFIX . $cacheKey;
+        // A miss (false) or an unreadable entry decodes to null and is recomputed.
+        $rows = json_decode((string) $this->cache->load($fullCacheKey), true);
+        if (is_array($rows)) {
+            /** @var T $rows what computeFn returned when it was stored */
+            return $rows;
+        }
+
+        $rows = $computeFn();
+        $this->cache->save((string) json_encode($rows, JSON_PRESERVE_ZERO_FRACTION), $fullCacheKey, [], self::COUNT_CACHE_LIFETIME);
+
+        return $rows;
+    }
+
     public function getTriggerOutcomeLabel(string $triggerType): string
     {
         return self::TRIGGER_OUTCOME_LABELS[$triggerType] ?? $triggerType;
@@ -421,7 +450,8 @@ class DashboardViewModel implements ArgumentInterface
         $converted = 0;
         $revenue = 0.0;
 
-        foreach ($this->campaignOutcomeLogger->getStats() as $row) {
+        $stats = $this->cachedRows('campaign_outcome_stats', fn (): array => $this->campaignOutcomeLogger->getStats());
+        foreach ($stats as $row) {
             $sent += $row['sent'];
             $converted += $row['converted'];
             $revenue += $row['revenue'];
@@ -451,7 +481,7 @@ class DashboardViewModel implements ArgumentInterface
      */
     public function getTriggerStats(): array
     {
-        $stats = $this->triggerOutcomeLogger->getStats();
+        $stats = $this->cachedRows('trigger_outcome_stats', fn (): array => $this->triggerOutcomeLogger->getStats());
 
         $result = [];
         foreach (TriggerOutcomeLogger::TRIGGER_TYPES as $triggerType) {
