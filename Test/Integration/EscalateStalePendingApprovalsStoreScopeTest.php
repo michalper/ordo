@@ -10,10 +10,13 @@ use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\App\State;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Framework\Registry;
+use Magento\Sales\Model\Order;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Cron\EscalateStalePendingApprovals;
+use Ordo\Automation\Model\Cron\ReminderEmailSender;
+use Ordo\Automation\Test\Integration\Fixture\RecordingTransportBuilder;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -95,8 +98,8 @@ class EscalateStalePendingApprovalsStoreScopeTest extends TestCase
 
         $connection->insert($resource->getTableName('sales_order'), [
             'grand_total' => 500.0,
-            'state' => 'holded',
-            'status' => 'holded',
+            'state' => Order::STATE_HOLDED,
+            'status' => Order::STATE_HOLDED,
             'store_id' => $this->storeId,
             'created_at' => date('Y-m-d H:i:s', time() - 3 * 86400),
             'increment_id' => 'ORDOTEST-' . uniqid('', true),
@@ -113,11 +116,21 @@ class EscalateStalePendingApprovalsStoreScopeTest extends TestCase
             'created_at' => date('Y-m-d H:i:s', time() - 3 * 86400),
         ]);
 
-        self::$objectManager->create(EscalateStalePendingApprovals::class)->execute();
+        // Recording transport instead of a real SMTP send: CI has no mail server, so a real send
+        // throws, the claim is rolled back and reminders_sent stays 0 - same pattern as
+        // CampaignSendEmailActionTest.
+        $recordingBuilder = self::$objectManager->create(RecordingTransportBuilder::class);
+        $emailSender = self::$objectManager->create(ReminderEmailSender::class, [
+            'transportBuilder' => $recordingBuilder,
+        ]);
+        self::$objectManager->create(EscalateStalePendingApprovals::class, [
+            'reminderEmailSender' => $emailSender,
+        ])->execute();
 
         $remindersSent = (int) $connection->fetchOne(
             $connection->select()->from($approvalTable, ['reminders_sent'])->where('order_id = ?', $this->orderId)
         );
         self::assertSame(1, $remindersSent);
+        self::assertSame([['approver@example.com', '']], $recordingBuilder->calls['to'] ?? []);
     }
 }
