@@ -6,6 +6,7 @@ namespace Ordo\Automation\Cron;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\FlagManager;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\ProductPerformance\PurchaseCountUpdater;
 
 /**
  * Keeps ordo_product_performance.view_count current by reading ordo_visitor_event
@@ -14,10 +15,9 @@ use Ordo\Automation\Model\Cron\CronRunLogger;
  * daily at 04:00, this cron every 30 minutes — see etc/crontab.xml), or a view could be deleted
  * from ordo_visitor_event before ever being counted.
  *
- * Purchase counts are deliberately NOT computed here — sales_order_item is never pruned, so
- * Model\ResourceModel\ProductPerformance\Grid\Collection joins it live at report-render time
- * instead (same reasoning Model\Recommendation\ProductRecommender's own best-seller query
- * already relies on). See docs/adr/0015.
+ * Also keeps ordo_product_performance.purchase_count current (Model\ProductPerformance\
+ * PurchaseCountUpdater), so the Product Performance report reads stored numbers instead of
+ * grouping the whole order item history on every load.
  */
 class CalculateProductPerformance
 {
@@ -28,7 +28,8 @@ class CalculateProductPerformance
     public function __construct(
         private readonly ResourceConnection $resourceConnection,
         private readonly FlagManager $flagManager,
-        private readonly CronRunLogger $cronRunLogger
+        private readonly CronRunLogger $cronRunLogger,
+        private readonly PurchaseCountUpdater $purchaseCountUpdater
     ) {
     }
 
@@ -71,7 +72,14 @@ class CalculateProductPerformance
             }
         }
 
-        $this->cronRunLogger->logSummary(sprintf('counted %d product view(s)', $processed));
+        $purchases = $this->purchaseCountUpdater->update();
+
+        $this->cronRunLogger->logSummary(sprintf(
+            'counted %d product view(s), %d new order(s), recounted %d SKU(s) after cancellations',
+            $processed,
+            $purchases['orders'],
+            $purchases['recounted_skus']
+        ));
     }
 
     /**

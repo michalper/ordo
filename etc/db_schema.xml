@@ -707,10 +707,11 @@
         </index>
     </table>
 
-    <table name="ordo_product_performance" resource="default" engine="innodb" comment="Running per-SKU view count, kept current by Cron\CalculateProductPerformance reading ordo_visitor_event incrementally before PruneVisitorEvents deletes it - purchase counts are joined live from sales_order_item at report time instead (that data is never pruned, so it needs no table of its own), see Model\ResourceModel\ProductPerformance\Grid\Collection.">
+    <table name="ordo_product_performance" resource="default" engine="innodb" comment="Running per-SKU view count and units ordered, kept current by Cron\CalculateProductPerformance - views from ordo_visitor_event before PruneVisitorEvents deletes it, purchases from new orders past a watermark with cancellations recounted, see Model\ProductPerformance\PurchaseCountUpdater. Read by Model\ResourceModel\ProductPerformance\Grid\Collection.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="varchar" name="sku" nullable="false" length="64" comment="Product SKU, matches ordo_visitor_event.event_key for a product_view row"/>
         <column xsi:type="int" name="view_count" padding="10" unsigned="true" nullable="false" default="0" comment="Running count of product_view events seen for this SKU"/>
+        <column xsi:type="decimal" name="purchase_count" scale="4" precision="20" unsigned="false" nullable="false" default="0" comment="Units ordered (sum of qty_ordered) over non-canceled orders for this SKU"/>
         <column xsi:type="timestamp" name="updated_at" on_update="true" nullable="false" default="CURRENT_TIMESTAMP" comment="Updated At"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="entity_id"/>

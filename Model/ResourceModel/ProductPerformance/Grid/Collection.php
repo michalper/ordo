@@ -19,12 +19,10 @@ use Psr\Log\LoggerInterface;
  * this one has no mass action, so there's no Magento\Ui\Component\MassAction\Filter call that
  * would need a real getResource()->getIdFieldName() to fall back on.
  *
- * view_count comes from the materialized ordo_product_performance table (Cron\
- * CalculateProductPerformance keeps it current - see that class's own docblock for why it can't
- * be computed live). purchase_count is joined live from sales_order_item instead, the same
- * sales_order/sales_order_item join Model\Recommendation\BestSellerRanking::refresh()
- * already uses, just unlimited/paginated here rather than capped at 200 -
- * that data is never pruned, so "live" and "all-time" mean the same thing for it.
+ * view_count and purchase_count both come from the materialized ordo_product_performance table,
+ * kept current by Cron\CalculateProductPerformance (purchases via
+ * Model\ProductPerformance\PurchaseCountUpdater) - the report used to group every order item
+ * of the store by SKU on each load (8 s page + 6 s count on 500k orders).
  */
 class Collection extends SearchResult
 {
@@ -61,33 +59,15 @@ class Collection extends SearchResult
     {
         parent::_initSelect();
 
-        $connection = $this->productPerformanceResourceConnection->getConnection();
         $performanceTable = $this->productPerformanceResourceConnection->getTableName('ordo_product_performance');
-        $orderTable = $this->productPerformanceResourceConnection->getTableName('sales_order');
-        $orderItemTable = $this->productPerformanceResourceConnection->getTableName('sales_order_item');
-
-        $purchases = $connection->select()
-            ->from(['o' => $orderTable], [])
-            ->joinInner(
-                ['oi' => $orderItemTable],
-                'oi.order_id = o.entity_id',
-                ['sku' => 'oi.sku', 'purchase_count' => 'SUM(oi.qty_ordered)']
-            )
-            ->where('o.state != ?', 'canceled')
-            ->group('oi.sku');
 
         $viewCount = 'COALESCE(ordo_pp.view_count, 0)';
-        $purchaseCount = 'COALESCE(purchases.purchase_count, 0)';
+        $purchaseCount = 'COALESCE(ordo_pp.purchase_count, 0)';
 
         $this->getSelect()
             ->joinLeft(
                 ['ordo_pp' => $performanceTable],
                 'ordo_pp.sku = main_table.sku',
-                []
-            )
-            ->joinLeft(
-                ['purchases' => new \Zend_Db_Expr('(' . $purchases->assemble() . ')')],
-                'purchases.sku = main_table.sku',
                 [
                     'view_count' => new \Zend_Db_Expr($viewCount),
                     'purchase_count' => new \Zend_Db_Expr($purchaseCount),
