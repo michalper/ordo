@@ -102,7 +102,9 @@ class SendBrowseAbandonmentReminders extends AbstractCappedTriggerDispatchCron
             ->joinLeft(
                 ['l' => $logTable],
                 'l.customer_id = e.customer_id AND l.event_key = e.event_key',
-                ['reminders_sent' => new \Zend_Db_Expr('COUNT(l.entity_id)')]
+                // DISTINCT: the log is joined onto every view of the product, so a plain COUNT
+                // counted each sent reminder once per view and stopped follow-ups too early.
+                ['reminders_sent' => new \Zend_Db_Expr('COUNT(DISTINCT l.entity_id)')]
             )
             ->where('e.event_type = ?', 'product_view')
             ->where('e.customer_id IS NOT NULL')
