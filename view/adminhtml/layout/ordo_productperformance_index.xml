@@ -9,7 +9,7 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_productperformance_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_productperformance_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">View and purchase counts per product, with a store-wide abandon rate (not a per-visitor funnel — a guest who never logs in can't be matched between a view and a purchase). Views only cover the last few days by design (see Stores → Configuration → Ordo Automation for the on-site tracking retention window) and are counted incrementally, so a brand-new view may take up to 30 minutes to appear here.</argument>
+                    <argument name="intro_text" xsi:type="string">View and purchase counts per product, with a store-wide abandon rate (not a per-visitor funnel — a guest who never logs in can't be matched between a view and a purchase). Views only cover the last few days by design (see Stores → Configuration → Ordo Automation for the on-site tracking retention window). Both views and purchases are counted in the background every 30 minutes, so a brand-new view or order may take up to 30 minutes to appear here.</argument>
                 </arguments>
             </block>
             <uiComponent name="ordo_productperformance_listing"/>

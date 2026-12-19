@@ -564,6 +564,7 @@
             "entity_id": true,
             "sku": true,
             "view_count": true,
+            "purchase_count": true,
             "updated_at": true
         },
         "constraint": {

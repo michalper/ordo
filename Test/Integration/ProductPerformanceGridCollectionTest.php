@@ -14,6 +14,7 @@ use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DataObject;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Store\Model\StoreManagerInterface;
+use Ordo\Automation\Model\ProductPerformance\PurchaseCountUpdater;
 use Ordo\Automation\Model\ResourceModel\ProductPerformance\Grid\Collection;
 use PHPUnit\Framework\TestCase;
 
@@ -22,8 +23,9 @@ use PHPUnit\Framework\TestCase;
  * (Model\ResourceModel\ProductPerformance\Grid\Collection) - found via the 2026-11-14 full-sweep
  * audit (Test/Mftf/SCENARIOS.md §42): only ever unit-tested against a mocked connection
  * (Test/Unit/Model/ResourceModel/ProductPerformance/Grid/CollectionTest.php), which proves the
- * SQL fragments get built, not that the real sales_order/sales_order_item subselect actually sums
- * qty_ordered per SKU, excludes canceled orders, or that the NULLIF-guarded abandon_rate reads as
+ * SQL fragments get built, not that the stored purchase counts (Model\ProductPerformance\
+ * PurchaseCountUpdater, run before each read) actually sum qty_ordered per SKU, exclude canceled
+ * orders - including orders canceled after they were counted - or that the NULLIF-guarded abandon_rate reads as
  * null (not a false 100%) for a never-viewed product. Same "no backing table of its own,
  * everything built in _initSelect()" shape RevenueAnalyticsGridCollectionTest/
  * CohortRetentionGridCollectionTest/CampaignComparisonGridCollectionTest already established a
@@ -122,10 +124,11 @@ class ProductPerformanceGridCollectionTest extends TestCase
         $resourceConnection = self::$objectManager->get(ResourceConnection::class);
         $connection = $resourceConnection->getConnection();
 
-        $connection->insert($resourceConnection->getTableName('ordo_product_performance'), [
-            'sku' => $sku,
-            'view_count' => $viewCount,
-        ]);
+        $connection->insertOnDuplicate(
+            $resourceConnection->getTableName('ordo_product_performance'),
+            ['sku' => $sku, 'view_count' => $viewCount],
+            ['view_count']
+        );
     }
 
     private function createOrderWithItem(string $sku, int $qtyOrdered, string $state = 'complete'): int
@@ -157,6 +160,22 @@ class ProductPerformanceGridCollectionTest extends TestCase
         return $orderId;
     }
 
+    /**
+     * The grid reads stored purchase counts, so the 30-minute cron's purchase pass runs first -
+     * exactly what happens on a store between an order and the next report view.
+     *
+     * @return DataObject[]
+     */
+    private function loadRows(): array
+    {
+        self::$objectManager->get(PurchaseCountUpdater::class)->update();
+
+        /** @var Collection $collection */
+        $collection = self::$objectManager->create(Collection::class);
+
+        return $collection->getItems();
+    }
+
     private function findRow(array $rows, string $sku): ?DataObject
     {
         foreach ($rows as $row) {
@@ -178,9 +197,7 @@ class ProductPerformanceGridCollectionTest extends TestCase
         $this->createSimpleProduct($neverViewedSku);
         $this->setViewCount($viewedSku, 42);
 
-        /** @var Collection $collection */
-        $collection = self::$objectManager->create(Collection::class);
-        $rows = $collection->getItems();
+        $rows = $this->loadRows();
 
         self::assertSame(42, (int) $this->findRow($rows, $viewedSku)->getData('view_count'));
         self::assertSame(
@@ -197,9 +214,7 @@ class ProductPerformanceGridCollectionTest extends TestCase
         $this->createOrderWithItem($sku, 2);
         $this->createOrderWithItem($sku, 3);
 
-        /** @var Collection $collection */
-        $collection = self::$objectManager->create(Collection::class);
-        $rows = $collection->getItems();
+        $rows = $this->loadRows();
 
         self::assertSame(
             5,
@@ -215,9 +230,7 @@ class ProductPerformanceGridCollectionTest extends TestCase
         $this->createOrderWithItem($sku, 4, 'complete');
         $this->createOrderWithItem($sku, 99, 'canceled');
 
-        /** @var Collection $collection */
-        $collection = self::$objectManager->create(Collection::class);
-        $rows = $collection->getItems();
+        $rows = $this->loadRows();
 
         self::assertSame(
             4,
@@ -231,9 +244,7 @@ class ProductPerformanceGridCollectionTest extends TestCase
         $sku = 'ordo-ppt-neverordered-' . uniqid('', true);
         $this->createSimpleProduct($sku);
 
-        /** @var Collection $collection */
-        $collection = self::$objectManager->create(Collection::class);
-        $rows = $collection->getItems();
+        $rows = $this->loadRows();
 
         self::assertSame(0, (int) $this->findRow($rows, $sku)->getData('purchase_count'));
     }
@@ -245,9 +256,7 @@ class ProductPerformanceGridCollectionTest extends TestCase
         $this->setViewCount($sku, 10);
         $this->createOrderWithItem($sku, 4);
 
-        /** @var Collection $collection */
-        $collection = self::$objectManager->create(Collection::class);
-        $rows = $collection->getItems();
+        $rows = $this->loadRows();
 
         // 1 - purchases/views = 1 - 4/10 = 0.6.
         self::assertEqualsWithDelta(
@@ -262,13 +271,47 @@ class ProductPerformanceGridCollectionTest extends TestCase
         $sku = 'ordo-ppt-neverviewed-' . uniqid('', true);
         $this->createSimpleProduct($sku);
 
-        /** @var Collection $collection */
-        $collection = self::$objectManager->create(Collection::class);
-        $rows = $collection->getItems();
+        $rows = $this->loadRows();
 
         self::assertNull(
             $this->findRow($rows, $sku)->getData('abandon_rate'),
             'With zero views the NULLIF guard must make abandon_rate null (no data), not a misleading 100% abandon rate.'
         );
+    }
+
+    public function testAnOrderCanceledAfterItWasCountedStopsCountingOnTheNextRun(): void
+    {
+        $sku = 'ordo-ppt-latecancel-' . uniqid('', true);
+        $this->createSimpleProduct($sku);
+        $keptOrderId = $this->createOrderWithItem($sku, 2);
+        $canceledLaterId = $this->createOrderWithItem($sku, 5);
+        // A first run on a fresh install only starts the cancellation clock; run once so this
+        // test does not depend on whether another test already did.
+        self::$objectManager->get(PurchaseCountUpdater::class)->update();
+        self::assertSame(7, (int) $this->findRow($this->loadRows(), $sku)->getData('purchase_count'));
+
+        $resourceConnection = self::$objectManager->get(ResourceConnection::class);
+        $resourceConnection->getConnection()->update(
+            $resourceConnection->getTableName('sales_order'),
+            ['state' => 'canceled', 'status' => 'canceled', 'updated_at' => new \Zend_Db_Expr('NOW()')],
+            ['entity_id = ?' => $canceledLaterId]
+        );
+
+        self::assertSame(2, (int) $this->findRow($this->loadRows(), $sku)->getData('purchase_count'));
+        self::assertGreaterThan(0, $keptOrderId);
+    }
+
+    public function testTheGridDoesNotCountOrdersLiveBetweenCronRuns(): void
+    {
+        $sku = 'ordo-ppt-notlive-' . uniqid('', true);
+        $this->createSimpleProduct($sku);
+        $this->createOrderWithItem($sku, 3);
+        self::$objectManager->get(PurchaseCountUpdater::class)->update();
+        $this->createOrderWithItem($sku, 4);
+
+        /** @var Collection $collection */
+        $collection = self::$objectManager->create(Collection::class);
+        self::assertSame(3, (int) $this->findRow($collection->getItems(), $sku)->getData('purchase_count'));
+        self::assertSame(7, (int) $this->findRow($this->loadRows(), $sku)->getData('purchase_count'));
     }
 }
