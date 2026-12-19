@@ -29,6 +29,13 @@ When a change picks one approach over a real alternative, deviates from an exist
 accepts a known trade-off, add an ADR under `docs/adr/` in the same PR — see "When to write an ADR"
 in `AGENTS.md`.
 
+## Performance
+
+Every change is judged against a big store (50k customers / 500k orders), not the sandbox — read
+"Performance rules" in `AGENTS.md` before writing or reviewing code. In short: nothing that grows
+with data runs inside an HTTP request (queue it), crons page and cap their runs, every new query has
+an index, every append-only table has a prune, and the PR carries before/after numbers.
+
 ## Commands
 
 See the `verify-ordo-changes` skill for the exact phpcs/PHPStan/rector/PHPUnit/mutation/JS-test
