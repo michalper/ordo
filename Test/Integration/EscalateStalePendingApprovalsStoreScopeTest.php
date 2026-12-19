@@ -16,6 +16,7 @@ use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Cron\EscalateStalePendingApprovals;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
+use Ordo\Automation\Setup\Patch\Data\AddPendingApprovalOrderStatus;
 use Ordo\Automation\Test\Integration\Fixture\RecordingTransportBuilder;
 use PHPUnit\Framework\TestCase;
 
@@ -98,8 +99,8 @@ class EscalateStalePendingApprovalsStoreScopeTest extends TestCase
 
         $connection->insert($resource->getTableName('sales_order'), [
             'grand_total' => 500.0,
-            'state' => Order::STATE_HOLDED,
-            'status' => Order::STATE_HOLDED,
+            'state' => Order::STATE_NEW,
+            'status' => AddPendingApprovalOrderStatus::STATUS_PENDING_APPROVAL,
             'store_id' => $this->storeId,
             'created_at' => date('Y-m-d H:i:s', time() - 3 * 86400),
             'increment_id' => 'ORDOTEST-' . uniqid('', true),
