@@ -83,6 +83,8 @@
     var COOKIE_DAYS = 365;
     var ENDPOINT = '/ordo/track/event';
     var POLL_ENDPOINT = '/ordo/track/poll';
+    // Longest gap between polls while responses stay empty, as a multiple of the configured interval.
+    var POLL_MAX_BACKOFF = 8;
     var POPUP_BANNER_ID = 'ordo-popup-banner';
     var DISMISS_NOTIFICATION_ENDPOINT = '/ordo/track/dismissnotification';
     var NOTIFICATION_LIST_ID = 'ordo-notification-list';
@@ -221,6 +223,12 @@
      * visible again (guarded for ancient browsers with no Page Visibility API, matching this
      * file's defensive style — those just keep polling unconditionally, the pre-existing behavior).
      *
+     * Backs off while there is nothing to show: each empty (or failed) response doubles the gap to
+     * the next real request, up to POLL_MAX_BACKOFF times the configured interval, and a response
+     * that carries something drops straight back to the configured interval. Done by skipping
+     * ticks of the one fixed-interval timer rather than rescheduling it, so the configured interval
+     * stays the base unit. A page load starts from the base again, so navigating resets it too.
+     *
      * @param {Number} defaultIntervalSeconds used when data-poll-interval is missing/invalid
      * @param {Function} render called with the whole parsed response body each tick that returns one
      */
@@ -234,7 +242,19 @@
             intervalSeconds = defaultIntervalSeconds;
         }
 
+        var backoff = 1;
+        var ticksToSkip = 0;
+
+        function backOff() {
+            backoff = Math.min(backoff * 2, POLL_MAX_BACKOFF);
+            ticksToSkip = backoff - 1;
+        }
+
         function poll() {
+            if (ticksToSkip > 0) {
+                ticksToSkip--;
+                return;
+            }
             if (document.hidden !== undefined && document.hidden) {
                 return;
             }
@@ -247,16 +267,32 @@
                 })
                 .then(function (data) {
                     if (data) {
+                        // Even an empty response is rendered: it clears notification cards that
+                        // were dismissed in another tab or expired server-side.
                         render(data);
                     }
+                    if (hasPollContent(data)) {
+                        backoff = 1;
+                    } else {
+                        backOff();
+                    }
                 })
-                .catch(function () {});
+                .catch(backOff);
         }
 
         // Poll once shortly after load (not instantly — let the page settle) rather than waiting
         // a full interval for the first check.
         setTimeout(poll, 2000);
         setInterval(poll, intervalSeconds * 1000);
+    }
+
+    /**
+     * Whether a poll response has anything to show - the server sends each enabled concern's key
+     * with null (popup/survey) or [] (notifications) when there is nothing, and [] when no concern
+     * is enabled at all.
+     */
+    function hasPollContent(data) {
+        return !!data && !!(data.popup || data.survey || data.notifications?.length);
     }
 
     /**
