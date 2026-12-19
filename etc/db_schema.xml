@@ -312,6 +312,10 @@
                 comment="Cached count of customers currently matching this segment, refreshed periodically by Cron\RecalculateSegmentAudienceSizes for the segment grid. Null means never computed yet (e.g. brand new segment) - see Model\Segment\SegmentMemberResolver for the live, on-demand equivalent used on the edit page and by BulkAction."/>
         <column xsi:type="timestamp" name="audience_size_computed_at" nullable="true"
                 comment="When estimated_audience_size was last refreshed - shown next to the grid count so it reads as a snapshot, not a live number"/>
+        <column xsi:type="varchar" name="audience_size_status" nullable="false" length="8" default="idle"
+                comment="idle, queued (an admin asked for a recount, waiting in the ordo.automation.segment.audience_size queue) or running (being counted by the queue consumer or the hourly cron). The per-segment lock for every recount path - see Model\Segment\AudienceSizeRecountState"/>
+        <column xsi:type="timestamp" name="audience_size_requested_at" nullable="true"
+                comment="When audience_size_status last left idle - a queued/running status older than AudienceSizeRecountState::STALE_AFTER_SECONDS counts as idle again (crashed consumer)"/>
         <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
         <column xsi:type="timestamp" name="updated_at" on_update="true" nullable="false" default="CURRENT_TIMESTAMP" comment="Updated At"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">

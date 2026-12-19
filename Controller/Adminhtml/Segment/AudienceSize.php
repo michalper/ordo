@@ -4,41 +4,48 @@ declare(strict_types=1);
 namespace Ordo\Automation\Controller\Adminhtml\Segment;
 
 use Magento\Backend\App\Action\Context;
-use Magento\Framework\App\Action\HttpGetActionInterface;
+use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\Controller\Result\JsonFactory;
-use Ordo\Automation\Model\Segment\SegmentMemberResolver;
+use Ordo\Automation\Model\Queue\SegmentAudienceSizePublisher;
+use Ordo\Automation\Model\Segment\AudienceSizeRecountState;
 
 /**
- * Backs the "Estimated audience size" counter on the segment edit page
- * (view/adminhtml/web/js/segment-audience-size.js) - re-resolves the segment's already-*saved*
- * conditions via SegmentMemberResolver (the same resolver BulkAction uses to build its own
- * target list) and returns just the count. Deliberately GET-triggered by an explicit refresh
- * click rather than on every keystroke while editing conditions: SegmentMemberResolver runs one
- * or more real DB aggregate queries per condition, so wiring it to fire on unsaved, in-progress
- * edits (which it structurally can't see anyway - conditions only exist in the DB once saved)
- * would be both meaningless and slow at scale.
+ * The segment edit page's "Refresh" button (view/adminhtml/web/js/segment-audience-size.js).
+ * Never counts inside the request - a count can take minutes on a big store. It only asks for a
+ * recount (SegmentAudienceSizePublisher: one conditional UPDATE, plus publishing the message when
+ * this click is the one that queued it) and answers straight away; the page then polls
+ * AudienceSizeStatus until the queue consumer has stored the new count.
+ *
+ * When nothing was queued (already queued/running, or counted within the cooldown) the answer is
+ * the segment's current stored status/size, one primary-key read. POST with the admin form key
+ * because it changes the segment's state.
  */
-class AudienceSize extends AbstractSegmentAction implements HttpGetActionInterface
+class AudienceSize extends AbstractSegmentAction implements HttpPostActionInterface
 {
     public function __construct(
         Context $context,
         private readonly JsonFactory $resultJsonFactory,
-        private readonly SegmentMemberResolver $segmentMemberResolver
+        private readonly SegmentAudienceSizePublisher $segmentAudienceSizePublisher,
+        private readonly AudienceSizeRecountState $recountState
     ) {
         parent::__construct($context);
     }
 
     public function execute()
     {
-        $segmentId = (int) $this->getRequest()->getParam('segment_id');
+        $param = $this->getRequest()->getParam('segment_id');
+        $segmentId = is_numeric($param) ? (int) $param : 0;
         $result = $this->resultJsonFactory->create();
 
-        if ($segmentId <= 0) {
-            return $result->setData(['count' => 0]);
+        if ($segmentId > 0 && $this->segmentAudienceSizePublisher->request($segmentId)) {
+            return $result->setData(['status' => AudienceSizeRecountState::STATUS_QUEUED]);
         }
 
-        $count = count($this->segmentMemberResolver->getMatchingCustomerIds($segmentId));
+        $status = $segmentId > 0 ? $this->recountState->getStatus($segmentId) : null;
+        if ($status === null) {
+            return $result->setHttpResponseCode(404)->setData(['error' => (string) __('This segment no longer exists.')]);
+        }
 
-        return $result->setData(['count' => $count]);
+        return $result->setData($status);
     }
 }

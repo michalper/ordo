@@ -10,6 +10,7 @@ use Magento\Framework\Registry;
 use Magento\Framework\UrlInterface;
 use Ordo\Automation\Block\Adminhtml\Segment\AudienceSize;
 use Ordo\Automation\Model\Segment;
+use Ordo\Automation\Model\Segment\AudienceSizeRecountState;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -25,6 +26,7 @@ class AudienceSizeTest extends TestCase
     private Registry $registry;
     private UrlInterface $urlBuilder;
     private AudienceSize $block;
+    private AudienceSizeRecountState $recountState;
 
     protected function setUp(): void
     {
@@ -38,7 +40,8 @@ class AudienceSizeTest extends TestCase
         $context = $this->createStub(Context::class);
         $context->method('getUrlBuilder')->willReturn($this->urlBuilder);
 
-        $this->block = new AudienceSize($context, $this->registry);
+        $this->recountState = $this->createStub(AudienceSizeRecountState::class);
+        $this->block = new AudienceSize($context, $this->registry, $this->recountState);
     }
 
     protected function tearDown(): void
@@ -85,6 +88,52 @@ class AudienceSizeTest extends TestCase
         self::assertSame(
             'https://example.com/admin/ordo/segment/audienceSize/',
             $this->block->getAudienceSizeUrl()
+        );
+    }
+
+    public function testGetAudienceSizeStatusUrlBuildsControllerUrl(): void
+    {
+        $this->registry->method('registry')->willReturn(null);
+        $this->urlBuilder->method('getUrl')->willReturnMap([
+            ['*/segment/audienceSizeStatus', [], 'https://example.com/admin/ordo/segment/audienceSizeStatus/'],
+        ]);
+
+        self::assertSame(
+            'https://example.com/admin/ordo/segment/audienceSizeStatus/',
+            $this->block->getAudienceSizeStatusUrl()
+        );
+    }
+
+    public function testGetStoredAudienceSizeReadsTheAlreadyLoadedSegment(): void
+    {
+        $segment = $this->createStub(Segment::class);
+        $segment->method('getData')->willReturnMap([
+            ['estimated_audience_size', null, '15'],
+            ['audience_size_status', null, 'queued'],
+            ['audience_size_requested_at', null, '2026-01-01 11:59:00'],
+            ['audience_size_computed_at', null, '2026-01-01 10:00:00'],
+        ]);
+        $this->registry->method('registry')->willReturn($segment);
+        $this->recountState->method('effectiveStatus')->willReturnMap([
+            ['queued', '2026-01-01 11:59:00', 'queued'],
+        ]);
+
+        self::assertSame(
+            ['status' => 'queued', 'size' => 15, 'computed_at' => '2026-01-01 10:00:00'],
+            $this->block->getStoredAudienceSize()
+        );
+    }
+
+    public function testGetStoredAudienceSizeForANeverComputedSegment(): void
+    {
+        $segment = $this->createStub(Segment::class);
+        $segment->method('getData')->willReturn(null);
+        $this->registry->method('registry')->willReturn($segment);
+        $this->recountState->method('effectiveStatus')->willReturnMap([['', null, 'idle']]);
+
+        self::assertSame(
+            ['status' => 'idle', 'size' => null, 'computed_at' => ''],
+            $this->block->getStoredAudienceSize()
         );
     }
 }

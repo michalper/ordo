@@ -8,5 +8,7 @@
                  destination="ordo.automation.visitor.aggregate"/>
         <binding id="OrdoAutomationSegmentBulkAction" topic="ordo.automation.segment.bulk_action"
                  destination="ordo.automation.segment.bulk_action"/>
+        <binding id="OrdoAutomationSegmentAudienceSize" topic="ordo.automation.segment.audience_size"
+                 destination="ordo.automation.segment.audience_size"/>
     </exchange>
 </config>

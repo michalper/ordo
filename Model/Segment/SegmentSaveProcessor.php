@@ -74,6 +74,10 @@ class SegmentSaveProcessor
         $segment->setEnabled(!empty($data['enabled']));
         $segment->setCustomerFacing(!empty($data['customer_facing']));
         $segment->setConditionLogic((string) ($data['condition_logic'] ?? 'all'));
+        // The stored audience size was counted for the previous definition: clearing its timestamp
+        // lets the next Refresh/mass action/cron pass recount it right away instead of treating it
+        // as fresh (AudienceSizeRecountState::COOLDOWN_SECONDS).
+        $segment->setData('audience_size_computed_at', null);
 
         /** @var array<int, array<string, mixed>> $conditionRows */
         $conditionRows = (array) ($data['conditions']['conditions'] ?? []);

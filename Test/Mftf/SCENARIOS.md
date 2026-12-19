@@ -151,6 +151,7 @@ cases separately from the type-by-type ones.
 | Segment export (`ordo/segment/export`) — "Export" grid row action downloads the condition graph (including nested groups) as JSON                                                                                      | ✅ `AdminCampaignAndSegmentExportTest`              |
 | Segment import (`ordo/segment/import`) — see §26                                                                                                                                                                       | ⬜ see §26                                          |
 | Live "Estimated audience size" AJAX preview while editing a segment's conditions (`Controller/Adminhtml/Segment/AudienceSize.php`), and `Cron\RecalculateSegmentAudienceSizes` refreshing the grid's own cached column | ✅ `AdminSegmentAudienceSizeReflectsRealDataTest`   |
+| Queuing a segment audience size recount on demand - the edit page's "Refresh" button and the grid's "Recalculate Audience Size" mass action (cooldown skip, consumer-stored result) - with no cron run                | ✅ `AdminSegmentRecalculateAudienceSizeOnDemandTest`|
 
 ## 3. RFM (`Model/Rfm/`, `Cron/RecomputeRfmScores.php`, `ordo/rfm/index`)
 

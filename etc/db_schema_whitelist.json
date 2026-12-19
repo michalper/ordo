@@ -253,6 +253,8 @@
             "condition_logic": true,
             "estimated_audience_size": true,
             "audience_size_computed_at": true,
+            "audience_size_status": true,
+            "audience_size_requested_at": true,
             "created_at": true,
             "updated_at": true
         },

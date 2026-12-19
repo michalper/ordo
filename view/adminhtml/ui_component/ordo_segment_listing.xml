@@ -69,6 +69,13 @@
                     <label translate="true">Disable</label>
                 </settings>
             </action>
+            <action name="recalculate_audience_size">
+                <settings>
+                    <url path="*/*/massRecalculateAudienceSize"/>
+                    <type>recalculate_audience_size</type>
+                    <label translate="true">Recalculate Audience Size</label>
+                </settings>
+            </action>
             <action name="delete">
                 <settings>
                     <confirm>
@@ -116,9 +123,10 @@
                 <label translate="true">Created</label>
             </settings>
         </column>
-        <!-- Refreshed by Cron\RecalculateSegmentAudienceSizes every hour - not
-             necessarily accurate to this exact moment. -->
-        <column name="estimated_audience_size">
+        <!-- Refreshed by Cron\RecalculateSegmentAudienceSizes every hour, or on request
+             (Recalculate Audience Size mass action / edit page Refresh, via the queue) - not
+             necessarily accurate to this exact moment. Marked while a recount is in progress. -->
+        <column name="estimated_audience_size" class="Ordo\Automation\Ui\Component\Listing\Column\SegmentAudienceSize">
             <settings>
                 <sorting>desc</sorting>
                 <dataType>text</dataType>

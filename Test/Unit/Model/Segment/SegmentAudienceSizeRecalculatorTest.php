@@ -4,263 +4,176 @@ declare(strict_types=1);
 namespace Ordo\Automation\Test\Unit\Model\Segment;
 
 use Magento\Framework\Stdlib\DateTime\DateTime;
-use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
 use Ordo\Automation\Model\ResourceModel\Segment\Collection as SegmentCollection;
 use Ordo\Automation\Model\ResourceModel\Segment\CollectionFactory as SegmentCollectionFactory;
 use Ordo\Automation\Model\ResourceModel\Segment\SegmentAudienceSizeHistory as SegmentAudienceSizeHistoryResource;
-use Ordo\Automation\Model\Segment;
+use Ordo\Automation\Model\Segment\AudienceSizeRecountState;
 use Ordo\Automation\Model\Segment\SegmentAudienceSizeHistory;
 use Ordo\Automation\Model\Segment\SegmentAudienceSizeHistoryFactory;
 use Ordo\Automation\Model\Segment\SegmentAudienceSizeRecalculator;
 use Ordo\Automation\Model\Segment\SegmentMemberResolver;
-use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
 
 class SegmentAudienceSizeRecalculatorTest extends TestCase
 {
-    #[AllowMockObjectsWithoutExpectations]
-    public function testRecalculateAllStoresCountAndTimestampPerSegmentAndReturnsTotal(): void
+    private const string NOW = '2026-01-01 00:00:00';
+
+    private AudienceSizeRecountState&MockObject $recountState;
+    private SegmentMemberResolver&MockObject $resolver;
+    private SegmentAudienceSizeHistoryResource&MockObject $historyResource;
+    private SegmentAudienceSizeHistory&MockObject $historyEntry;
+
+    /** @var string[] */
+    private array $calls = [];
+
+    protected function setUp(): void
     {
-        $segmentOne = $this->createMock(Segment::class);
-        $segmentOne->method('getEntityId')->willReturn(1);
-        $segmentOne->expects(self::exactly(2))->method('setData')->with(
-            self::logicalOr('estimated_audience_size', 'audience_size_computed_at'),
-            self::anything()
-        );
-
-        $segmentTwo = $this->createMock(Segment::class);
-        $segmentTwo->method('getEntityId')->willReturn(2);
-        $segmentTwo->expects(self::exactly(2))->method('setData')->with(
-            self::logicalOr('estimated_audience_size', 'audience_size_computed_at'),
-            self::anything()
-        );
-
-        $collection = $this->createStub(SegmentCollection::class);
-        $collection->method('getIterator')->willReturn(new \ArrayIterator([$segmentOne, $segmentTwo]));
-
-        $collectionFactory = $this->createStub(SegmentCollectionFactory::class);
-        $collectionFactory->method('create')->willReturn($collection);
-
-        $segmentResource = $this->createMock(SegmentResource::class);
-        $segmentResource->expects(self::exactly(2))->method('save');
-
-        $segmentMemberResolver = $this->createStub(SegmentMemberResolver::class);
-        $segmentMemberResolver->method('getMatchingCustomerIds')->willReturnMap([
-            [1, [10, 11, 12]],
-            [2, [20]],
-        ]);
-
-        $dateTime = $this->createStub(DateTime::class);
-        $dateTime->method('gmtDate')->willReturn('2026-01-01 00:00:00');
-
-        $historyFactory = $this->createStub(SegmentAudienceSizeHistoryFactory::class);
-        $historyFactory->method('create')->willReturn($this->createStub(SegmentAudienceSizeHistory::class));
-        $historyResource = $this->createMock(SegmentAudienceSizeHistoryResource::class);
-        $historyResource->expects(self::exactly(2))->method('save');
-
-        $recalculator = new SegmentAudienceSizeRecalculator(
-            $collectionFactory,
-            $segmentResource,
-            $segmentMemberResolver,
-            $dateTime,
-            $historyFactory,
-            $historyResource
-        );
-
-        self::assertSame(2, $recalculator->recalculateAll());
+        $this->recountState = $this->createMock(AudienceSizeRecountState::class);
+        $this->resolver = $this->createMock(SegmentMemberResolver::class);
+        $this->historyResource = $this->createMock(SegmentAudienceSizeHistoryResource::class);
+        $this->historyEntry = $this->createMock(SegmentAudienceSizeHistory::class);
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testRecalculateAllAppendsAHistoryRowWithTheMatchingSizeAndTimestampPerSegment(): void
+    public function testRecalculateAllCountsOnlyTheSegmentsItClaimsInsideOneResolverBatch(): void
     {
-        $segment = $this->createStub(Segment::class);
-        $segment->method('getEntityId')->willReturn(7);
+        $this->resolver->expects(self::once())->method('beginBatch')->willReturnCallback(function (): void {
+            $this->calls[] = 'begin';
+        });
+        $this->resolver->expects(self::once())->method('endBatch')->willReturnCallback(function (): void {
+            $this->calls[] = 'end';
+        });
+        $this->recountState->method('claimForCron')->willReturnMap([[1, true], [2, false], [3, true]]);
+        $this->recountState->method('getStatus')->willReturn(['status' => 'running', 'size' => null, 'computed_at' => null]);
+        $this->resolver->method('getMatchingCustomerIds')->willReturnCallback(function (int $segmentId): array {
+            $this->calls[] = 'resolve ' . $segmentId;
 
-        $collection = $this->createStub(SegmentCollection::class);
-        $collection->method('getIterator')->willReturn(new \ArrayIterator([$segment]));
-        $collectionFactory = $this->createStub(SegmentCollectionFactory::class);
-        $collectionFactory->method('create')->willReturn($collection);
-
-        $segmentMemberResolver = $this->createStub(SegmentMemberResolver::class);
-        $segmentMemberResolver->method('getMatchingCustomerIds')->willReturn([1, 2, 3]);
-
-        $dateTime = $this->createStub(DateTime::class);
-        $dateTime->method('gmtDate')->willReturn('2026-01-01 00:00:00');
-
-        $historyEntry = $this->createMock(SegmentAudienceSizeHistory::class);
-        $historyEntry->expects(self::once())->method('setSegmentId')->with(7);
-        $historyEntry->expects(self::once())->method('setAudienceSize')->with(3);
-        $historyEntry->expects(self::once())->method('setComputedAt')->with('2026-01-01 00:00:00');
-        $historyFactory = $this->createStub(SegmentAudienceSizeHistoryFactory::class);
-        $historyFactory->method('create')->willReturn($historyEntry);
-
-        $historyResource = $this->createMock(SegmentAudienceSizeHistoryResource::class);
-        $historyResource->expects(self::once())->method('save')->with($historyEntry);
-
-        $recalculator = new SegmentAudienceSizeRecalculator(
-            $collectionFactory,
-            $this->createStub(SegmentResource::class),
-            $segmentMemberResolver,
-            $dateTime,
-            $historyFactory,
-            $historyResource
+            return $segmentId === 1 ? [10, 11, 12] : [30];
+        });
+        $stored = [];
+        $this->recountState->expects(self::exactly(2))->method('storeAndRelease')->willReturnCallback(
+            static function (int $segmentId, int $size, string $now) use (&$stored): void {
+                $stored[] = [$segmentId, $size, $now];
+            }
         );
 
-        $recalculator->recalculateAll();
+        self::assertSame(2, $this->makeRecalculator(['1', '2', '3'])->recalculateAll());
+        self::assertSame([[1, 3, self::NOW], [3, 1, self::NOW]], $stored);
+        self::assertSame(['begin', 'resolve 1', 'resolve 3', 'end'], $this->calls);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRecalculateAllEndsTheResolverBatchEvenWhenACountThrows(): void
+    {
+        $this->recountState->method('claimForCron')->willReturn(true);
+        $this->resolver->method('getMatchingCustomerIds')->willThrowException(new \RuntimeException('db gone'));
+        $this->resolver->expects(self::once())->method('endBatch');
+        $this->recountState->expects(self::once())->method('release')->with(1);
+
+        $this->expectException(\RuntimeException::class);
+        $this->makeRecalculator([1])->recalculateAll();
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRecalculateQueuedDoesNothingWhenTheSegmentIsNotQueued(): void
+    {
+        $this->recountState->expects(self::once())->method('claimQueued')->with(8)->willReturn(false);
+        $this->resolver->expects(self::never())->method('getMatchingCustomerIds');
+        $this->recountState->expects(self::never())->method('storeAndRelease');
+
+        self::assertNull($this->makeRecalculator([])->recalculateQueued(8));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRecalculateQueuedCountsStoresAndReturnsTheSize(): void
+    {
+        $this->recountState->expects(self::once())->method('claimQueued')->with(8)->willReturn(true);
+        $this->recountState->method('getStatus')->with(8)->willReturn(['status' => 'running', 'size' => 1, 'computed_at' => 'x']);
+        $this->resolver->expects(self::once())->method('getMatchingCustomerIds')->with(8)->willReturn([4, 5]);
+        $this->recountState->expects(self::once())->method('storeAndRelease')->with(8, 2, self::NOW);
+        $this->recountState->expects(self::never())->method('release');
+
+        self::assertSame(2, $this->makeRecalculator([])->recalculateQueued(8));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRecalculateQueuedReleasesTheSegmentAndRethrowsWhenCountingFails(): void
+    {
+        $this->recountState->method('claimQueued')->willReturn(true);
+        $this->resolver->method('getMatchingCustomerIds')->willThrowException(new \RuntimeException('boom'));
+        $this->recountState->expects(self::never())->method('storeAndRelease');
+        $this->recountState->expects(self::once())->method('release')->with(8);
+        $this->historyResource->expects(self::never())->method('save');
+
+        $this->expectExceptionMessage('boom');
+        $this->makeRecalculator([])->recalculateQueued(8);
     }
 
     /**
-     * @return array<string, array{0: mixed, 1: int, 2: bool}>
+     * @return array<string, array{0: int|null, 1: bool}>
      */
     public static function previousSizeProvider(): array
     {
         return [
-            'never computed before' => [null, 3, true],
-            // The DB hands the cached column back as a string, so the comparison must cast.
-            'same size as a string from the DB' => ['3', 3, false],
-            'same size of zero' => ['0', 0, false],
-            'grown' => ['2', 3, true],
-            'shrunk' => ['5', 3, true],
-            'dropped to zero' => ['1', 0, true],
+            'never computed before' => [null, true],
+            'same size' => [3, false],
+            'size changed' => [2, true],
         ];
     }
 
     #[DataProvider('previousSizeProvider')]
     #[AllowMockObjectsWithoutExpectations]
-    public function testRecalculateAllWritesAHistoryRowOnlyWhenTheSizeChanged(
-        mixed $previousSize,
-        int $newSize,
-        bool $expectHistoryRow
-    ): void {
-        $segment = $this->createStub(Segment::class);
-        $segment->method('getEntityId')->willReturn(7);
-        $segment->method('getData')->willReturnCallback(
-            static fn (string $key = ''): mixed => $key === 'estimated_audience_size' ? $previousSize : null
-        );
+    public function testAHistoryRowIsWrittenOnlyWhenTheSizeChanged(?int $previousSize, bool $expectHistory): void
+    {
+        $this->recountState->method('claimQueued')->willReturn(true);
+        $this->recountState->method('getStatus')->willReturn(['status' => 'running', 'size' => $previousSize, 'computed_at' => null]);
+        $this->resolver->method('getMatchingCustomerIds')->willReturn([1, 2, 3]);
 
-        $collection = $this->createStub(SegmentCollection::class);
-        $collection->method('getIterator')->willReturn(new \ArrayIterator([$segment]));
-        $collectionFactory = $this->createStub(SegmentCollectionFactory::class);
-        $collectionFactory->method('create')->willReturn($collection);
+        $this->historyEntry->expects($expectHistory ? self::once() : self::never())->method('setSegmentId')->with(7);
+        $this->historyEntry->expects($expectHistory ? self::once() : self::never())->method('setAudienceSize')->with(3);
+        $this->historyEntry->expects($expectHistory ? self::once() : self::never())->method('setComputedAt')->with(self::NOW);
+        $this->historyResource->expects($expectHistory ? self::once() : self::never())->method('save')->with($this->historyEntry);
 
-        $segmentMemberResolver = $this->createStub(SegmentMemberResolver::class);
-        $segmentMemberResolver->method('getMatchingCustomerIds')->willReturn(
-            $newSize === 0 ? [] : range(1, $newSize)
-        );
-
-        $dateTime = $this->createStub(DateTime::class);
-        $dateTime->method('gmtDate')->willReturn('2026-01-01 00:00:00');
-
-        $historyFactory = $this->createStub(SegmentAudienceSizeHistoryFactory::class);
-        $historyFactory->method('create')->willReturn($this->createStub(SegmentAudienceSizeHistory::class));
-
-        // The segment's own cached size is refreshed on every pass regardless - only the history
-        // row is skipped when nothing changed.
-        $segmentResource = $this->createMock(SegmentResource::class);
-        $segmentResource->expects(self::once())->method('save')->with($segment);
-
-        $historyResource = $this->createMock(SegmentAudienceSizeHistoryResource::class);
-        $historyResource->expects($expectHistoryRow ? self::once() : self::never())->method('save');
-
-        $recalculator = new SegmentAudienceSizeRecalculator(
-            $collectionFactory,
-            $segmentResource,
-            $segmentMemberResolver,
-            $dateTime,
-            $historyFactory,
-            $historyResource
-        );
-
-        self::assertSame(1, $recalculator->recalculateAll());
+        self::assertSame(3, $this->makeRecalculator([])->recalculateQueued(7));
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testRecalculateAllResolvesEverySegmentInsideOneResolverBatch(): void
+    public function testAMissingStatusRowCountsAsNeverComputed(): void
     {
-        $segmentOne = $this->createStub(Segment::class);
-        $segmentOne->method('getEntityId')->willReturn(1);
-        $segmentTwo = $this->createStub(Segment::class);
-        $segmentTwo->method('getEntityId')->willReturn(2);
+        $this->recountState->method('claimQueued')->willReturn(true);
+        $this->recountState->method('getStatus')->willReturn(null);
+        $this->resolver->method('getMatchingCustomerIds')->willReturn([]);
+        $this->historyResource->expects(self::once())->method('save');
 
-        $collection = $this->createStub(SegmentCollection::class);
-        $collection->method('getIterator')->willReturn(new \ArrayIterator([$segmentOne, $segmentTwo]));
-        $collectionFactory = $this->createStub(SegmentCollectionFactory::class);
-        $collectionFactory->method('create')->willReturn($collection);
-
-        $sequence = [];
-        $resolver = $this->createMock(SegmentMemberResolver::class);
-        $resolver->expects(self::once())->method('beginBatch')->willReturnCallback(
-            function () use (&$sequence): void {
-                $sequence[] = 'beginBatch';
-            }
-        );
-        $resolver->expects(self::once())->method('endBatch')->willReturnCallback(
-            function () use (&$sequence): void {
-                $sequence[] = 'endBatch';
-            }
-        );
-        $resolver->method('getMatchingCustomerIds')->willReturnCallback(
-            function (int $segmentId) use (&$sequence): array {
-                $sequence[] = 'resolve:' . $segmentId;
-                return [];
-            }
-        );
-
-        $dateTime = $this->createStub(DateTime::class);
-        $dateTime->method('gmtDate')->willReturn('2026-01-01 00:00:00');
-        $historyFactory = $this->createStub(SegmentAudienceSizeHistoryFactory::class);
-        $historyFactory->method('create')->willReturn($this->createStub(SegmentAudienceSizeHistory::class));
-
-        $recalculator = new SegmentAudienceSizeRecalculator(
-            $collectionFactory,
-            $this->createStub(SegmentResource::class),
-            $resolver,
-            $dateTime,
-            $historyFactory,
-            $this->createStub(SegmentAudienceSizeHistoryResource::class)
-        );
-
-        $recalculator->recalculateAll();
-
-        // Every resolve inside one batch: this is what keeps N RFM segments at one whole-base
-        // aggregate scan per cron tick instead of N.
-        self::assertSame(['beginBatch', 'resolve:1', 'resolve:2', 'endBatch'], $sequence);
+        self::assertSame(0, $this->makeRecalculator([])->recalculateQueued(7));
     }
 
-    #[AllowMockObjectsWithoutExpectations]
-    public function testRecalculateAllEndsTheBatchEvenWhenAResolveThrows(): void
+    /**
+     * @param array<int, int|string> $segmentIds
+     */
+    private function makeRecalculator(array $segmentIds): SegmentAudienceSizeRecalculator
     {
-        $segment = $this->createStub(Segment::class);
-        $segment->method('getEntityId')->willReturn(1);
-
         $collection = $this->createStub(SegmentCollection::class);
-        $collection->method('getIterator')->willReturn(new \ArrayIterator([$segment]));
+        $collection->method('getAllIds')->willReturn($segmentIds);
         $collectionFactory = $this->createStub(SegmentCollectionFactory::class);
         $collectionFactory->method('create')->willReturn($collection);
 
-        $resolver = $this->createMock(SegmentMemberResolver::class);
-        $resolver->expects(self::once())->method('beginBatch');
-        // Without this, a thrown resolve would leave the resolver stuck in batch mode for the
-        // rest of the process's life — serving a stale snapshot to every later resolve.
-        $resolver->expects(self::once())->method('endBatch');
-        $resolver->method('getMatchingCustomerIds')->willThrowException(new \RuntimeException('boom'));
-
         $dateTime = $this->createStub(DateTime::class);
-        $dateTime->method('gmtDate')->willReturn('2026-01-01 00:00:00');
-        $historyFactory = $this->createStub(SegmentAudienceSizeHistoryFactory::class);
-        $historyFactory->method('create')->willReturn($this->createStub(SegmentAudienceSizeHistory::class));
+        $dateTime->method('gmtDate')->willReturn(self::NOW);
 
-        $recalculator = new SegmentAudienceSizeRecalculator(
+        $historyFactory = $this->createStub(SegmentAudienceSizeHistoryFactory::class);
+        $historyFactory->method('create')->willReturn($this->historyEntry);
+
+        return new SegmentAudienceSizeRecalculator(
             $collectionFactory,
-            $this->createStub(SegmentResource::class),
-            $resolver,
+            $this->resolver,
             $dateTime,
             $historyFactory,
-            $this->createStub(SegmentAudienceSizeHistoryResource::class)
+            $this->historyResource,
+            $this->recountState
         );
-
-        $this->expectException(\RuntimeException::class);
-        $recalculator->recalculateAll();
     }
 }
