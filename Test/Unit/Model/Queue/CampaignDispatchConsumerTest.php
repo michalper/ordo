@@ -3,12 +3,14 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Model\Queue;
 
+use Magento\Framework\MessageQueue\PublisherInterface;
 use Magento\Framework\Serialize\SerializerInterface;
 use Ordo\Automation\Model\CampaignDispatchDeadLetter;
 use Ordo\Automation\Model\CampaignDispatchDeadLetterFactory;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Queue\CampaignDispatchConsumer;
 use Ordo\Automation\Model\Queue\CampaignDispatchGuard;
+use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 use Ordo\Automation\Model\ResourceModel\CampaignDispatchDeadLetter as CampaignDispatchDeadLetterResource;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
@@ -30,7 +32,8 @@ class CampaignDispatchConsumerTest extends TestCase
         CampaignDispatcher $dispatcher,
         SerializerInterface $serializer,
         LoggerInterface $logger,
-        CampaignDispatchGuard $dispatchGuard
+        CampaignDispatchGuard $dispatchGuard,
+        ?CampaignDispatchPublisher $campaignDispatchPublisher = null
     ): CampaignDispatchConsumer {
         return new CampaignDispatchConsumer(
             $dispatcher,
@@ -38,7 +41,8 @@ class CampaignDispatchConsumerTest extends TestCase
             $logger,
             $dispatchGuard,
             $this->deadLetterFactory,
-            $this->deadLetterResource
+            $this->deadLetterResource,
+            $campaignDispatchPublisher ?? $this->createStub(CampaignDispatchPublisher::class)
         );
     }
 
@@ -188,5 +192,90 @@ class CampaignDispatchConsumerTest extends TestCase
         $this->makeConsumer($dispatcher, $serializer, $logger, $dispatchGuard)->execute('raw-message');
 
         self::assertFalse($dispatchGuard->isConsuming());
+    }
+
+    /**
+     * A trigger caused by this message's own actions (add_tag -> tag_added) is published as soon
+     * as the message is done - not held back until the long-lived consumer process exits.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testChainedPublishIsPublishedWhenTheMessageFinishes(): void
+    {
+        $dispatchGuard = new CampaignDispatchGuard();
+        $published = [];
+        $queuePublisher = $this->createStub(PublisherInterface::class);
+        $queuePublisher->method('publish')->willReturnCallback(
+            function (string $topic, string $body) use (&$published): void {
+                $published[] = $body;
+            }
+        );
+        $payloadSerializer = $this->createStub(SerializerInterface::class);
+        $payloadSerializer->method('serialize')->willReturn('{"trigger_event":"tag_added"}');
+        $campaignPublisher = new CampaignDispatchPublisher($queuePublisher, $payloadSerializer, $dispatchGuard);
+
+        $serializer = $this->createStub(SerializerInterface::class);
+        $serializer->method('unserialize')->willReturn(['trigger_event' => 'order_placed', 'context' => []]);
+
+        $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->expects(self::once())->method('dispatch')->willReturnCallback(
+            function () use ($campaignPublisher, &$published): void {
+                $campaignPublisher->publish('tag_added', ['customer_id' => 1, 'tag' => 'vip']);
+                self::assertSame([], $published, 'Not published while the message is still being consumed.');
+            }
+        );
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::never())->method('error');
+
+        $this->makeConsumer($dispatcher, $serializer, $logger, $dispatchGuard, $campaignPublisher)
+            ->execute('raw-message');
+
+        self::assertSame(['{"trigger_event":"tag_added"}'], $published);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testChainedPublishesAreFlushedWithTheGuardClearedEvenWhenDispatchThrows(): void
+    {
+        $dispatchGuard = new CampaignDispatchGuard();
+        $serializer = $this->createStub(SerializerInterface::class);
+        $serializer->method('unserialize')->willReturn(['trigger_event' => 'order_placed', 'context' => []]);
+        $dispatcher = $this->createStub(CampaignDispatcher::class);
+        $dispatcher->method('dispatch')->willThrowException(new \RuntimeException('boom'));
+
+        $campaignPublisher = $this->createMock(CampaignDispatchPublisher::class);
+        $campaignPublisher->expects(self::once())->method('flushDeferred')->willReturnCallback(
+            function () use ($dispatchGuard): void {
+                self::assertFalse($dispatchGuard->isConsuming(), 'Flush must run after the guard is cleared.');
+            }
+        );
+
+        $this->makeConsumer(
+            $dispatcher,
+            $serializer,
+            $this->createStub(LoggerInterface::class),
+            $dispatchGuard,
+            $campaignPublisher
+        )->execute('raw-message');
+    }
+
+    public function testFailedChainedPublishIsLoggedNotRethrown(): void
+    {
+        $serializer = $this->createStub(SerializerInterface::class);
+        $serializer->method('unserialize')->willReturn(['trigger_event' => 'order_placed', 'context' => []]);
+
+        $campaignPublisher = $this->createStub(CampaignDispatchPublisher::class);
+        $campaignPublisher->method('flushDeferred')->willThrowException(new \RuntimeException('db down'));
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('error')
+            ->with('Ordo_Automation: failed to publish chained campaign triggers: db down');
+
+        $this->makeConsumer(
+            $this->createStub(CampaignDispatcher::class),
+            $serializer,
+            $logger,
+            new CampaignDispatchGuard(),
+            $campaignPublisher
+        )->execute('raw-message');
     }
 }

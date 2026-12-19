@@ -30,7 +30,8 @@ class CampaignDispatchConsumer
         private readonly LoggerInterface $logger,
         private readonly CampaignDispatchGuard $dispatchGuard,
         private readonly CampaignDispatchDeadLetterFactory $deadLetterFactory,
-        private readonly CampaignDispatchDeadLetterResource $deadLetterResource
+        private readonly CampaignDispatchDeadLetterResource $deadLetterResource,
+        private readonly CampaignDispatchPublisher $campaignDispatchPublisher
     ) {
     }
 
@@ -52,8 +53,8 @@ class CampaignDispatchConsumer
 
         // See CampaignDispatchPublisher's class doc: a campaign action running inside this
         // dispatch() call (e.g. add_tag) can itself trigger a new publish() back onto this same
-        // topic/queue — flagging that window is what makes CampaignDispatchPublisher defer such
-        // a publish instead of re-entering it while this message is still being consumed.
+        // topic/queue — flagging that window is what makes CampaignDispatchPublisher buffer such
+        // a publish until this message's dispatch is done, instead of re-entering it.
         $this->dispatchGuard->setConsuming(true);
         try {
             $this->campaignDispatcher->dispatch($triggerEvent, (array) ($decoded['context'] ?? []));
@@ -61,6 +62,25 @@ class CampaignDispatchConsumer
             $this->deadLetter($message, $triggerEvent, $e);
         } finally {
             $this->dispatchGuard->setConsuming(false);
+            $this->flushChainedPublishes();
+        }
+    }
+
+    /**
+     * Publishes the triggers this message's actions caused (e.g. tag_added after add_tag) now
+     * that its dispatch has finished, instead of holding them until the long-lived consumer
+     * process exits. A failure is logged, not rethrown: this message's own actions already ran,
+     * and letting Magento reject and redeliver it would run them a second time.
+     */
+    private function flushChainedPublishes(): void
+    {
+        try {
+            $this->campaignDispatchPublisher->flushDeferred();
+        } catch (\Throwable $e) {
+            $this->logger->error(sprintf(
+                'Ordo_Automation: failed to publish chained campaign triggers: %s',
+                $e->getMessage()
+            ));
         }
     }
 

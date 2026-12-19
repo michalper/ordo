@@ -34,57 +34,75 @@ class CampaignDispatchPublisherTest extends TestCase
 
     /**
      * A campaign action (e.g. add_tag) can itself trigger a new publish() to this exact same
-     * topic/queue while CampaignDispatchConsumer is still consuming the message that ran it —
-     * confirmed via a real CI run to self-deadlock the DB queue driver otherwise (see the class
-     * doc). CampaignDispatchGuard::setConsuming(true) is what CampaignDispatchConsumer flags
-     * around its dispatch() call; publish() must not call the underlying publisher synchronously
-     * in that window — the scheduler (real register_shutdown_function() in production) is what
-     * defers it instead.
+     * topic/queue while CampaignDispatchConsumer is still consuming the message that ran it (see
+     * the class doc). In that window publish() buffers instead of publishing; flushDeferred(),
+     * which the consumer calls once the message is done, publishes the buffer in order.
      */
-    public function testPublishDefersInsteadOfPublishingImmediatelyWhileConsuming(): void
+    public function testPublishWhileConsumingIsBufferedUntilFlushed(): void
     {
-        $publisher = $this->createMock(PublisherInterface::class);
-        $serializer = $this->createMock(SerializerInterface::class);
+        $published = [];
+        $publisher = $this->createStub(PublisherInterface::class);
+        $publisher->method('publish')->willReturnCallback(
+            function (string $topic, string $body) use (&$published): void {
+                $published[] = [$topic, $body];
+            }
+        );
+        $serializer = $this->createStub(SerializerInterface::class);
+        $serializer->method('serialize')->willReturnCallback(
+            static fn (array $data): string => (string) json_encode($data)
+        );
         $dispatchGuard = new CampaignDispatchGuard();
-
-        $serializer->expects(self::once())->method('serialize')
-            ->willReturn('{"trigger_event":"tag_added","context":{"customer_id":1,"tag":"vip"}}');
-
-        $publisher->expects(self::never())->method('publish');
-
-        $scheduledCalls = [];
-        $scheduler = function (callable $deferred) use (&$scheduledCalls): void {
-            $scheduledCalls[] = $deferred;
-        };
+        $campaignPublisher = new CampaignDispatchPublisher($publisher, $serializer, $dispatchGuard);
 
         $dispatchGuard->setConsuming(true);
-        (new CampaignDispatchPublisher($publisher, $serializer, $dispatchGuard, $scheduler))
-            ->publish('tag_added', ['customer_id' => 1, 'tag' => 'vip']);
+        $campaignPublisher->publish('tag_added', ['customer_id' => 1, 'tag' => 'vip']);
+        $campaignPublisher->publish('tag_added', ['customer_id' => 1, 'tag' => 'loyal']);
+        $dispatchGuard->setConsuming(false);
 
-        self::assertCount(1, $scheduledCalls);
+        self::assertSame([], $published, 'Nothing may be published while the message is being consumed.');
+
+        $campaignPublisher->flushDeferred();
+
+        self::assertSame([
+            [
+                CampaignDispatchPublisher::TOPIC,
+                '{"trigger_event":"tag_added","context":{"customer_id":1,"tag":"vip"}}',
+            ],
+            [
+                CampaignDispatchPublisher::TOPIC,
+                '{"trigger_event":"tag_added","context":{"customer_id":1,"tag":"loyal"}}',
+            ],
+        ], $published);
+
+        $campaignPublisher->flushDeferred();
+        self::assertCount(2, $published, 'A second flush must not publish the same payloads again.');
     }
 
     /**
-     * Proves what the deferred closure actually does once it eventually runs (real
-     * register_shutdown_function() only fires at process shutdown, which a unit test can't
-     * observe directly) — substitutes an immediately-invoking scheduler so the closure body
-     * itself executes inside this test instead of being permanently unreachable from one.
+     * The buffer is emptied before publishing, so a publish that fails part-way does not resend
+     * the same payload with the next message's flush.
      */
-    public function testDeferredPublishActuallyPublishesOnceInvoked(): void
+    public function testFailedFlushDoesNotResendThePayloadOnTheNextFlush(): void
     {
         $publisher = $this->createMock(PublisherInterface::class);
-        $serializer = $this->createStub(SerializerInterface::class);
-        $dispatchGuard = new CampaignDispatchGuard();
-
-        $serializer->method('serialize')->willReturn('{"trigger_event":"tag_added"}');
-
         $publisher->expects(self::once())->method('publish')
-            ->with(CampaignDispatchPublisher::TOPIC, '{"trigger_event":"tag_added"}');
-
-        $immediateScheduler = static fn (callable $deferred) => $deferred();
+            ->willThrowException(new \RuntimeException('db down'));
+        $serializer = $this->createStub(SerializerInterface::class);
+        $serializer->method('serialize')->willReturn('{"trigger_event":"tag_added"}');
+        $dispatchGuard = new CampaignDispatchGuard();
+        $campaignPublisher = new CampaignDispatchPublisher($publisher, $serializer, $dispatchGuard);
 
         $dispatchGuard->setConsuming(true);
-        (new CampaignDispatchPublisher($publisher, $serializer, $dispatchGuard, $immediateScheduler))
-            ->publish('tag_added', ['customer_id' => 1, 'tag' => 'vip']);
+        $campaignPublisher->publish('tag_added', ['customer_id' => 1]);
+        $dispatchGuard->setConsuming(false);
+
+        try {
+            $campaignPublisher->flushDeferred();
+            self::fail('The publish failure must reach the caller.');
+        } catch (\RuntimeException $e) {
+            self::assertSame('db down', $e->getMessage());
+        }
+
+        $campaignPublisher->flushDeferred();
     }
 }

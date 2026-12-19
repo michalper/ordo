@@ -21,34 +21,31 @@ use Magento\Framework\Serialize\SerializerInterface;
  * investigation (queue_message_status ending at status 4 = COMPLETE, per
  * Magento\MysqlMq\Model\QueueManagement — not a deadlock) later showed the dispatch chain itself
  * completes fine either way. CampaignDispatchConsumer flags CampaignDispatchGuard around its
- * dispatch() call; a publish() that happens while that flag is set defers the actual insert to
- * register_shutdown_function, i.e. after the consumer's own transaction has already committed —
- * a normal (non-reentrant) publish from an HTTP request observer is completely unaffected and
- * stays immediate.
+ * dispatch() call; a publish() that happens while that flag is set is buffered here, and the
+ * consumer calls flushDeferred() once that message's dispatch has finished — a normal
+ * (non-reentrant) publish from an HTTP request observer is completely unaffected and stays
+ * immediate.
+ *
+ * The buffer is flushed per message, not at process shutdown: the consumer is a long-lived
+ * process (thousands of messages per run), so a shutdown-time publish held every chained trigger
+ * back until the process exited, lost them all on a crash or kill, and grew with every message.
  */
 class CampaignDispatchPublisher
 {
     public const TOPIC = 'ordo.automation.campaign.dispatch';
 
     /**
-     * @var callable(callable(): void): void
+     * Payloads published while a message was being consumed, waiting for flushDeferred().
+     *
+     * @var array<int, string|bool> SerializerInterface::serialize()'s own return type
      */
-    private $shutdownScheduler;
+    private array $deferredPayloads = [];
 
-    /**
-     * @param (callable(callable(): void): void)|null $shutdownScheduler Defaults to the real
-     *  register_shutdown_function() — overridable so a test can substitute an immediate
-     *  invocation and actually assert what the deferred publish does, instead of the deferred
-     *  branch being unreachable from a unit test entirely.
-     */
     public function __construct(
         private readonly PublisherInterface $publisher,
         private readonly SerializerInterface $serializer,
-        private readonly CampaignDispatchGuard $dispatchGuard,
-        ?callable $shutdownScheduler = null
+        private readonly CampaignDispatchGuard $dispatchGuard
     ) {
-        // phpcs:ignore Magento2.Functions.DiscouragedFunction
-        $this->shutdownScheduler = $shutdownScheduler ?? register_shutdown_function(...);
     }
 
     /**
@@ -62,12 +59,25 @@ class CampaignDispatchPublisher
         ]);
 
         if ($this->dispatchGuard->isConsuming()) {
-            ($this->shutdownScheduler)(function () use ($payload): void {
-                $this->publisher->publish(self::TOPIC, $payload);
-            });
+            $this->deferredPayloads[] = $payload;
             return;
         }
 
         $this->publisher->publish(self::TOPIC, $payload);
+    }
+
+    /**
+     * Publishes everything buffered while the current message was being consumed. The buffer is
+     * emptied before publishing, so a failure part-way never re-publishes the same payload with
+     * the next message.
+     */
+    public function flushDeferred(): void
+    {
+        $payloads = $this->deferredPayloads;
+        $this->deferredPayloads = [];
+
+        foreach ($payloads as $payload) {
+            $this->publisher->publish(self::TOPIC, $payload);
+        }
     }
 }
