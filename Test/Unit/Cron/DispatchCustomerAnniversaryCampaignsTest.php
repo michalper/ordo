@@ -364,7 +364,8 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
         $connection = $this->makeConnection([42]);
         $connection->expects(self::once())->method('insert')->with(
             'ordo_customer_anniversary_trigger_claim',
-            ['customer_id' => 42, 'campaign_id' => 5, 'fired_year' => $year]
+            // identicalTo: fired_year is written as an int, not the '2026' string format() returns.
+            self::identicalTo(['customer_id' => 42, 'campaign_id' => 5, 'fired_year' => $year])
         );
 
         $this->makeCron(

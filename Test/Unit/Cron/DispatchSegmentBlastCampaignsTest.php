@@ -460,6 +460,48 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
         self::assertSame([3], $chunkSizes);
         self::assertContains(['`customer_id` IN (?)', [41, 42, 43]], $whereCalls);
         self::assertContains(['campaign_id = ?', 5], $whereCalls);
+        // claim()'s own atomic re-check is scoped to this one customer, not the whole campaign.
+        self::assertContains(['customer_id = ?', 42], $whereCalls);
+    }
+
+    /**
+     * The run summary counts only the members actually dispatched: a member whose dispatch failed
+     * (claim rolled back) is not counted, every successful one is.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteSummaryCountsOnlySuccessfulDispatches(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isSegmentBlastTriggerEnabled')->willReturn(true);
+
+        $trigger = $this->makeTrigger(1, 5, '{"segment_id": "3"}');
+        $triggerCollectionFactory = $this->createMock(TriggerCollectionFactory::class);
+        $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
+
+        $resolver = $this->createMock(SegmentMemberResolver::class);
+        $resolver->method('getMatchingCustomerIds')->willReturn([41, 42, 43]);
+
+        $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('dispatchScheduledTrigger')->willReturnCallback(
+            function (int $campaignId, array $context): void {
+                if ($context['customer_id'] === 42) {
+                    throw new \RuntimeException('boom');
+                }
+            }
+        );
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')
+            ->with('Ordo_Automation: dispatched 2 segment_blast trigger(s).');
+
+        $this->makeCron(
+            $config,
+            $this->makeResourceConnection($this->makeConnection()),
+            $triggerCollectionFactory,
+            $resolver,
+            $dispatcher,
+            $logger
+        )->execute();
     }
 
     /**
