@@ -129,7 +129,6 @@ class Collection extends SearchResult
      * tables, the old version grouped the whole order history on every load. They are not
      * sortable in ordo_revenueanalytics_listing.xml for the same reason.
      *
-     * @param Select $select
      * @return array<int, array<string, string|null>>
      */
     protected function _fetchAll(Select $select)
