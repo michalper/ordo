@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * ClvCalculator::getAverageClvScore() (summed/counted by the database) must give the same number
  * the old "load every score, array_sum / count in PHP" path gives - against a real database,
- * both with the precomputed table populated and with it empty (live-compute fallback). The
+ * with the precomputed table populated, and null (no live compute) with it empty. The
  * precomputed table is shared state, so its rows are snapshotted in setUp() and restored in
  * tearDown().
  *
@@ -160,19 +160,17 @@ class ClvAverageScoreTest extends TestCase
         self::assertSame((1234.5678 + 0.0 + 99.9999) / 3, $average);
     }
 
-    public function testMatchesTheOldPhpAverageWhenThePrecomputedTableIsEmpty(): void
+    /**
+     * Customers with orders but no CLV cron run yet: "not calculated yet" (null), not a live
+     * compute of every customer's CLV inside the dashboard request.
+     */
+    public function testIsNullWhenThePrecomputedTableIsEmptyEvenWithOrders(): void
     {
         $bigSpender = $this->createCustomer();
         $this->createOrder($bigSpender, 900.0, 400);
-        $this->createOrder($bigSpender, 450.0, 20);
-        $occasional = $this->createCustomer();
-        $this->createOrder($occasional, 35.0, 200);
 
         $this->resourceConnection->getConnection()->delete($this->scoreTable());
 
-        $average = $this->newCalculator()->getAverageClvScore();
-
-        self::assertSame($this->oldAverage(), $average);
-        self::assertGreaterThan(0.0, $average);
+        self::assertNull($this->newCalculator()->getAverageClvScore());
     }
 }

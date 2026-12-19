@@ -99,12 +99,11 @@ class DashboardViewModel implements ArgumentInterface
 
     /**
      * Average projected CLV across the customer base — the dashboard's forward-looking
-     * counterpart to the funnel summary's already-happened revenue numbers. No extra caching
-     * layer here (unlike the count KPIs below): ClvCalculator::getClvScores() already carries its
-     * own short-TTL in-memory cache plus Cron\RecomputeClvScores's precomputed table, and this is
-     * called at most once per dashboard render.
+     * counterpart to the funnel summary's already-happened revenue numbers. One SUM/COUNT over
+     * Cron\RecomputeClvScores's precomputed table; null until that cron has run once (the
+     * template then says "not calculated yet").
      */
-    public function getAverageClvScore(): float
+    public function getAverageClvScore(): ?float
     {
         return $this->clvCalculator->getAverageClvScore();
     }

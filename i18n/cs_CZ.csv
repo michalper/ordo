@@ -510,6 +510,7 @@
 "Feed refreshed.","Kanál byl obnoven."
 "Feeds & Integrations","Kanály a integrace"
 "File","Soubor"
+"Filled in by the nightly CLV job after its first run.","Doplní se po prvním nočním výpočtu CLV."
 "Fills the template's {{1}}, {{2}}, ... placeholders in order, e.g. for a template body of ""Hi {{1}}, your order {{2}} shipped"": John,ORD-1234","Postupně vyplní zástupné symboly šablony {{1}}, {{2}}, ... např. pro text šablony „Hi {{1}}, your order {{2}} shipped“: John,ORD-1234"
 "Find a customer","Najít zákazníka"
 "Fires an ""Exit Intent"" campaign trigger the first time, per page load, a visitor's mouse leaves toward the top of the browser window - the usual ""about to close the tab"" signal. Lets a campaign show a last-chance popup via the existing ""Show Popup"" action. Requires tracking to be enabled above.","Spustí kampaň „Záměr ukončit“ při prvním spuštění při každém načtení stránky, kdy myš návštěvníka opustí horní část okna prohlížeče – obvyklý signál „chystá se zavřít kartu“. Umožňuje kampani zobrazit vyskakovací okno poslední šance prostřednictvím existující akce „Zobrazit vyskakovací okno“. Vyžaduje, aby bylo výše povoleno sledování."

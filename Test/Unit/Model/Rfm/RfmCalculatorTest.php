@@ -488,59 +488,24 @@ class RfmCalculatorTest extends TestCase
     }
 
     /**
-     * No row for this customer while the table holds rows for others: getPercentileRanks() would
-     * serve the stored table, which has no entry for them - so null, without the live fallback.
+     * No stored row for this customer - whether the table holds rows for others or none at all
+     * (the cron has not run yet): null from the one lookup, never the live whole-base ranking.
      */
-    public function testGetPercentileRanksForCustomerReturnsNullWhenOnlyOtherCustomersHaveStoredRows(): void
+    public function testGetPercentileRanksForCustomerReturnsNullWithoutAStoredRowAndNeverRanksLive(): void
     {
-        $select = $this->createMock(Select::class);
+        $select = $this->createStub(Select::class);
         $select->method('from')->willReturnSelf();
         $select->method('join')->willReturnSelf();
         $select->method('where')->willReturnSelf();
-        $select->expects(self::once())->method('limit')->with(1)->willReturnSelf();
 
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($select);
-        $connection->method('fetchRow')->willReturn(false);
-        $connection->expects(self::once())->method('fetchOne')->with($select)->willReturn('7');
+        $connection->expects(self::once())->method('fetchRow')->with($select)->willReturn(false);
+        $connection->expects(self::never())->method('fetchOne');
         $connection->expects(self::never())->method('fetchAll');
         $connection->expects(self::never())->method('fetchCol');
 
         self::assertNull($this->makeCalculator($connection)->getPercentileRanksForCustomer(42));
-    }
-
-    /**
-     * Empty stored table: same live whole-base ranking getPercentileRanks() computes (it is
-     * relative to every customer, so it can't be reduced to one row) - here 2 customers, the
-     * asked-for one being the only one who ordered.
-     */
-    public function testGetPercentileRanksForCustomerFallsBackToTheLiveRankingWhenTheTableIsEmpty(): void
-    {
-        $now = 1700000000;
-        $connection = $this->createStub(AdapterInterface::class);
-        $connection->method('select')->willReturn($this->makeSelect());
-        $connection->method('fetchRow')->willReturn(false);
-        $connection->method('fetchOne')->willReturn(false);
-        $connection->method('fetchCol')->willReturn(['1', '2']);
-        $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
-            [],
-            [
-                [
-                    'customer_id' => '1',
-                    'frequency' => '2',
-                    'monetary' => '100',
-                    'last_order_at' => date('Y-m-d H:i:s', $now - 3 * 86400),
-                ],
-            ]
-        );
-
-        $calculator = $this->makeCalculator($connection, $now);
-
-        self::assertSame(
-            ['recency_percentile' => 100.0, 'frequency_percentile' => 100.0, 'monetary_percentile' => 100.0],
-            $calculator->getPercentileRanksForCustomer(1)
-        );
-        self::assertNull($calculator->getPercentileRanksForCustomer(3));
     }
 
     public function testRecomputeAndStoreScoresReplacesTheTableWithFreshQuintilesAndPercentiles(): void

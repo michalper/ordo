@@ -3,23 +3,27 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Block\Adminhtml\Dashboard;
 
+use Magento\Framework\App\CacheInterface;
+use Magento\Framework\Pricing\Helper\Data as PricingHelper;
+use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Block\Adminhtml\Dashboard\DashboardViewModel;
-use Ordo\Automation\Model\ResourceModel\Anomaly\AnomalyAlert\Collection as AnomalyAlertCollection;
-use Ordo\Automation\Model\ResourceModel\Anomaly\AnomalyAlert\CollectionFactory as AnomalyAlertCollectionFactory;
+use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Campaign;
 use Ordo\Automation\Model\CampaignOutcomeLogger;
 use Ordo\Automation\Model\Clv\ClvCalculator;
+use Ordo\Automation\Model\Cron\CronRunLog;
+use Ordo\Automation\Model\LoyaltyTierCalculator;
+use Ordo\Automation\Model\ResourceModel\Anomaly\AnomalyAlert\Collection as AnomalyAlertCollection;
+use Ordo\Automation\Model\ResourceModel\Anomaly\AnomalyAlert\CollectionFactory as AnomalyAlertCollectionFactory;
 use Ordo\Automation\Model\ResourceModel\Campaign\Collection as CampaignCollection;
 use Ordo\Automation\Model\ResourceModel\Campaign\CollectionFactory as CampaignCollectionFactory;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\Collection as CampaignTriggerCollection;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as CampaignTriggerCollectionFactory;
-use Ordo\Automation\Model\Cron\CronRunLog;
 use Ordo\Automation\Model\ResourceModel\Cron\CronRunLog\Collection as CronRunLogCollection;
 use Ordo\Automation\Model\ResourceModel\Cron\CronRunLog\CollectionFactory as CronRunLogCollectionFactory;
 use Ordo\Automation\Model\ResourceModel\FreeGiftOffer\Collection as FreeGiftOfferCollection;
 use Ordo\Automation\Model\ResourceModel\FreeGiftOffer\CollectionFactory as FreeGiftOfferCollectionFactory;
-use Ordo\Automation\Model\LoyaltyTierCalculator;
 use Ordo\Automation\Model\ResourceModel\OrderApproval\Collection as OrderApprovalCollection;
 use Ordo\Automation\Model\ResourceModel\OrderApproval\CollectionFactory as OrderApprovalCollectionFactory;
 use Ordo\Automation\Model\ResourceModel\Referral\Collection as ReferralCollection;
@@ -27,12 +31,8 @@ use Ordo\Automation\Model\ResourceModel\Referral\CollectionFactory as ReferralCo
 use Ordo\Automation\Model\ResourceModel\ReorderCycle\Collection as ReorderCycleCollection;
 use Ordo\Automation\Model\ResourceModel\ReorderCycle\CollectionFactory as ReorderCycleCollectionFactory;
 use Ordo\Automation\Model\TriggerOutcomeLogger;
-use Ordo\Automation\Helper\Config;
-use Magento\Framework\App\CacheInterface;
-use Magento\Framework\Pricing\Helper\Data as PricingHelper;
-use Magento\Store\Model\StoreManagerInterface;
-use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\TestCase;
 
 class DashboardViewModelTest extends TestCase
 {
@@ -717,5 +717,13 @@ class DashboardViewModelTest extends TestCase
         $clvCalculator->expects(self::once())->method('getAverageClvScore')->willReturn(1234.5);
 
         self::assertSame(1234.5, $this->makeViewModel(clvCalculator: $clvCalculator)->getAverageClvScore());
+    }
+
+    public function testGetAverageClvScorePassesThroughNotCalculatedYet(): void
+    {
+        $clvCalculator = $this->createMock(ClvCalculator::class);
+        $clvCalculator->expects(self::once())->method('getAverageClvScore')->willReturn(null);
+
+        self::assertNull($this->makeViewModel(clvCalculator: $clvCalculator)->getAverageClvScore());
     }
 }

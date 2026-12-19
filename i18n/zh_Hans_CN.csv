@@ -510,6 +510,7 @@
 "Feed refreshed.","订阅源已刷新。"
 "Feeds & Integrations","信息流与集成"
 "File","文件"
+"Filled in by the nightly CLV job after its first run.","首次夜间 CLV 计算完成后显示。"
 "Fills the template's {{1}}, {{2}}, ... placeholders in order, e.g. for a template body of ""Hi {{1}}, your order {{2}} shipped"": John,ORD-1234","按顺序填充模板中的 {{1}}、{{2}}……占位符，例如对于模板正文""Hi {{1}}, your order {{2}} shipped""：John,ORD-1234"
 "Find a customer","查找客户"
 "Fires an ""Exit Intent"" campaign trigger the first time, per page load, a visitor's mouse leaves toward the top of the browser window - the usual ""about to close the tab"" signal. Lets a campaign show a last-chance popup via the existing ""Show Popup"" action. Requires tracking to be enabled above.","每次页面加载时，访问者的鼠标离开浏览器窗口顶部时，第一次触发“退出意图”活动触发器 - 通常的“即将关闭选项卡”信号。让营销活动通过现有的“显示弹出窗口”操作显示最后机会弹出窗口。需要在上面启用跟踪。"

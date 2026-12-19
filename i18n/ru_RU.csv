@@ -510,6 +510,7 @@
 "Feed refreshed.","Лента обновлена."
 "Feeds & Integrations","Фиды и интеграции"
 "File","Файл"
+"Filled in by the nightly CLV job after its first run.","Появится после первого ночного расчёта CLV."
 "Fills the template's {{1}}, {{2}}, ... placeholders in order, e.g. for a template body of ""Hi {{1}}, your order {{2}} shipped"": John,ORD-1234","Заполняет плейсхолдеры шаблона {{1}}, {{2}}, ... по порядку, например для тела шаблона «Hi {{1}}, your order {{2}} shipped»: John,ORD-1234"
 "Find a customer","Найти клиента"
 "Fires an ""Exit Intent"" campaign trigger the first time, per page load, a visitor's mouse leaves toward the top of the browser window - the usual ""about to close the tab"" signal. Lets a campaign show a last-chance popup via the existing ""Show Popup"" action. Requires tracking to be enabled above.","Запускает триггер кампании «Намерение выхода» при первой загрузке страницы, когда указатель мыши посетителя приближается к верхней части окна браузера — обычный сигнал «собираюсь закрыть вкладку». Позволяет кампании показывать всплывающее окно последней возможности с помощью существующего действия «Показать всплывающее окно». Требуется включить отслеживание выше."

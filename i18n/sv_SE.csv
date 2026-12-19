@@ -510,6 +510,7 @@
 "Feed refreshed.","Flödet uppdaterat."
 "Feeds & Integrations","Flöden och integrationer"
 "File","Arkiv"
+"Filled in by the nightly CLV job after its first run.","Fylls i efter den första nattliga CLV-beräkningen."
 "Fills the template's {{1}}, {{2}}, ... placeholders in order, e.g. for a template body of ""Hi {{1}}, your order {{2}} shipped"": John,ORD-1234","Fyller mallens {{1}}, {{2}}, ... platshållare i ordning, t.ex. för en malltext av ""Hej {{1}}, din beställning {{2}} har skickats"": John,ORD-1234"
 "Find a customer","Hitta en kund"
 "Fires an ""Exit Intent"" campaign trigger the first time, per page load, a visitor's mouse leaves toward the top of the browser window - the usual ""about to close the tab"" signal. Lets a campaign show a last-chance popup via the existing ""Show Popup"" action. Requires tracking to be enabled above.","Utlöser en ""Exit Intent""-kampanj första gången, per sidladdning, en besökares mus lämnar mot toppen av webbläsarfönstret - den vanliga ""på väg att stänga fliken""-signalen. Låter en kampanj visa en popup med sista chans via den befintliga ""Visa popup""-åtgärden. Kräver att spårning är aktiverat ovan."

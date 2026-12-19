@@ -286,17 +286,19 @@ class ClvCalculator
     }
 
     /**
-     * Average projected CLV across every customer with a stored/computed score — the dashboard
-     * KPI's aggregate number. 0.0 with no customers to average.
+     * Average projected CLV across every customer with a stored score - the dashboard KPI's
+     * aggregate number.
      *
      * Summed and counted by the database over the same rows readStoredClvScores() reads (stored
      * scores of customers that still exist) instead of loading every score into PHP first. SUM()
      * and COUNT() rather than AVG(): MySQL rounds AVG() of a DECIMAL to 8 decimal places, while
-     * dividing the exact SUM() here keeps the number identical to the old PHP sum / count. No
-     * rows is the "table never populated" case where getClvScores() falls back to a live
-     * compute, so that case still goes through it unchanged.
+     * dividing the exact SUM() keeps the number identical to a PHP sum / count.
+     *
+     * Null when the table has no rows yet (Cron\RecomputeClvScores has not run since install).
+     * This is read on an admin page load, so it never falls back to computing every customer's
+     * CLV live - that took 20+ seconds on a store with 500k orders.
      */
-    public function getAverageClvScore(): float
+    public function getAverageClvScore(): ?float
     {
         $connection = $this->resourceConnection->getConnection();
         $table = $this->resourceConnection->getTableName('ordo_customer_clv_score');
@@ -310,15 +312,10 @@ class ClvCalculator
         );
 
         // clv_score is NOT NULL, so SUM() is NULL exactly when there are no rows (count 0).
-        if ($totals['clv_sum'] !== null) {
-            return $totals['clv_sum'] / $totals['clv_count'];
+        if ($totals['clv_sum'] === null) {
+            return null;
         }
 
-        $scores = $this->getClvScores();
-        if ($scores === []) {
-            return 0.0;
-        }
-
-        return array_sum($scores) / count($scores);
+        return $totals['clv_sum'] / $totals['clv_count'];
     }
 }

@@ -61,11 +61,19 @@ $segmentNavDesc = __(
             ?></div>
             <div class="ordo-stat-label"><?= $escaper->escapeHtml(__('Possible duplicate referrals')) ?></div>
         </a>
+        <?php $averageClv = $viewModel->getAverageClvScore(); ?>
         <div class="ordo-stat-card">
             <div class="ordo-stat-value"><?=
-                $escaper->escapeHtml($viewModel->formatCurrency($viewModel->getAverageClvScore()))
+                $averageClv === null
+                    ? $escaper->escapeHtml(__('Not calculated yet'))
+                    : $escaper->escapeHtml($viewModel->formatCurrency($averageClv))
             ?></div>
             <div class="ordo-stat-label"><?= $escaper->escapeHtml(__('Average projected CLV')) ?></div>
+            <?php if ($averageClv === null): ?>
+                <div class="ordo-stat-note"><?=
+                    $escaper->escapeHtml(__('Filled in by the nightly CLV job after its first run.'))
+                ?></div>
+            <?php endif; ?>
         </div>
         <?php $funnelSummary = $viewModel->getCampaignFunnelSummary(); ?>
         <div class="ordo-stat-card">

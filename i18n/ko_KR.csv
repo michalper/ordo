@@ -510,6 +510,7 @@
 "Feed refreshed.","피드가 새로 고쳐졌습니다."
 "Feeds & Integrations","피드 및 통합"
 "File","파일"
+"Filled in by the nightly CLV job after its first run.","야간 CLV 계산이 처음 실행된 후 표시됩니다."
 "Fills the template's {{1}}, {{2}}, ... placeholders in order, e.g. for a template body of ""Hi {{1}}, your order {{2}} shipped"": John,ORD-1234","템플릿의 {{1}}, {{2}}, ... 자리 표시자를 순서대로 채웁니다. ""안녕하세요 {{1}}, 귀하의 주문 {{2}}이 배송되었습니다""라는 템플릿 본문의 경우: John,ORD-1234"
 "Find a customer","고객 찾기"
 "Fires an ""Exit Intent"" campaign trigger the first time, per page load, a visitor's mouse leaves toward the top of the browser window - the usual ""about to close the tab"" signal. Lets a campaign show a last-chance popup via the existing ""Show Popup"" action. Requires tracking to be enabled above.","페이지 로드 시 처음으로 방문자의 마우스가 브라우저 창 상단을 향해 떠날 때 ""종료 의도"" 캠페인 트리거를 실행합니다. 이는 일반적인 ""탭을 닫으려고 합니다"" 신호입니다. 캠페인에서 기존 ""팝업 표시"" 작업을 통해 마지막 기회 팝업을 표시할 수 있습니다. 위에서 추적을 활성화해야 합니다."
