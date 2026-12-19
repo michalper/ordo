@@ -360,8 +360,12 @@ class ScheduledTriggerScannerTest extends TestCase
     /**
      * @param array{config_hash: string, last_fired_at: string|null}|null $state
      */
-    private function scanRecurringAt(string $cronExpression, string $now, ?array $state = null): int
-    {
+    private function scanRecurringAt(
+        string $cronExpression,
+        string $now,
+        ?array $state = null,
+        string $storeTimezone = 'UTC'
+    ): int {
         $paramsJson = json_encode(['cron_expression' => $cronExpression], JSON_THROW_ON_ERROR);
         $trigger = $this->makeTrigger(1, 5, CampaignTriggerInterface::TRIGGER_RECURRING_SCHEDULE, $paramsJson);
         $this->triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
@@ -370,7 +374,57 @@ class ScheduledTriggerScannerTest extends TestCase
         ]);
         $this->useRealCronMatcher();
 
-        return $this->makeScanner()->scan(new \DateTimeImmutable($now, new \DateTimeZone('UTC')));
+        return $this->makeScanner($storeTimezone)->scan(new \DateTimeImmutable($now, new \DateTimeZone('UTC')));
+    }
+
+    /**
+     * The admin types the cron expression in the store's timezone: "every Monday at 08:00" in
+     * Warsaw (UTC+1 in winter) is 07:00 UTC. It used to be matched against UTC and fired at
+     * 09:00 Warsaw time instead.
+     *
+     * @param array{last_fired_at: string|null}|null $state
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    #[DataProvider('recurringStoreTimezoneProvider')]
+    public function testRecurringScheduleIsMatchedOnTheStoreClock(
+        string $cronExpression,
+        string $nowUtc,
+        string $storeTimezone,
+        ?array $state,
+        int $expectedFired
+    ): void {
+        $this->campaignDispatcher->expects(self::exactly($expectedFired))->method('dispatchScheduledTrigger');
+
+        self::assertSame($expectedFired, $this->scanRecurringAt($cronExpression, $nowUtc, $state, $storeTimezone));
+    }
+
+    /**
+     * @return array<string, array{string, string, string, array{last_fired_at: string|null}|null, int}>
+     */
+    public static function recurringStoreTimezoneProvider(): array
+    {
+        return [
+            'Warsaw winter: Monday 08:00 local is 07:00 UTC' =>
+                ['0 8 * * 1', '2026-12-14 07:00:00', 'Europe/Warsaw', null, 1],
+            'Warsaw winter: 08:00 UTC is already 09:00 local' =>
+                ['0 8 * * 1', '2026-12-14 08:00:00', 'Europe/Warsaw', null, 0],
+            'Warsaw summer: Monday 08:00 local is 06:00 UTC' =>
+                ['0 8 * * 1', '2026-06-15 06:00:00', 'Europe/Warsaw', null, 1],
+            'Warsaw: Monday 00:30 local is still Sunday in UTC' =>
+                ['30 0 * * 1', '2026-12-13 23:30:00', 'Europe/Warsaw', null, 1],
+            'New York: Monday 08:00 local is 13:00 UTC' =>
+                ['0 8 * * 1', '2026-12-14 13:00:00', 'America/New_York', null, 1],
+            // 2026-10-25: Warsaw goes from 03:00 CEST back to 02:00 CET (01:00 UTC), so 02:30
+            // local happens at 00:30 UTC and again at 01:30 UTC.
+            'clocks back: a 02:30 schedule fires at the first 02:30' =>
+                ['30 2 * * *', '2026-10-25 00:30:00', 'Europe/Warsaw', null, 1],
+            'clocks back: and not again at the repeated 02:30' =>
+                ['30 2 * * *', '2026-10-25 01:30:00', 'Europe/Warsaw', ['last_fired_at' => '2026-10-25 00:30:00'], 0],
+            'clocks back: an every-hour schedule keeps firing through the repeated hour' =>
+                ['30 * * * *', '2026-10-25 01:30:00', 'Europe/Warsaw', ['last_fired_at' => '2026-10-25 00:30:00'], 1],
+            'clocks back: the hour after the repeat is a normal 03:30' =>
+                ['30 3 * * *', '2026-10-25 02:30:00', 'Europe/Warsaw', null, 1],
+        ];
     }
 
     #[AllowMockObjectsWithoutExpectations]

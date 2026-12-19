@@ -52,12 +52,12 @@ interface CampaignTriggerInterface
     public const TRIGGER_SCHEDULED_AT = 'scheduled_at';
 
     /**
-     * Repeating: fires every time the current time matches this trigger's own params cron
-     * expression (key "cron_expression", e.g. "0 8 * * 1" for every Monday at 08:00) - matched
-     * the same way Magento's own cron scheduler matches a job's <schedule>, via
-     * Magento\Cron\Model\Schedule::matchCronExpression(). Precision is bounded by how often
-     * Cron\DispatchScheduledCampaignTriggers itself runs (every 5 minutes) - a cron_expression
-     * whose minute field isn't a multiple of 5 will never match a scan and so will never fire.
+     * Repeating: fires every time the current time, in the store's timezone, matches this
+     * trigger's own params cron expression (key "cron_expression", e.g. "0 8 * * 1" for every
+     * Monday at 08:00) - matched the same way Magento's own cron scheduler matches a job's
+     * <schedule>, via Magento\Cron\Model\Schedule::matchCronExpression(). Precision is bounded by
+     * how often Cron\DispatchScheduledCampaignTriggers itself runs (every 5 minutes): any minute
+     * fires at the first scan after it (see ScheduledTriggerScanner's catch-up window).
      */
     public const TRIGGER_RECURRING_SCHEDULE = 'recurring_schedule';
     public const TRIGGER_WEBHOOK_RECEIVED = 'webhook_received';

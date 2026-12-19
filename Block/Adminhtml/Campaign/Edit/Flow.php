@@ -193,11 +193,10 @@ class Flow extends Template
                 CampaignTriggerInterface::TRIGGER_RECURRING_SCHEDULE => [
                     [
                         'name' => 'cron_expression',
-                        'label' => (string) __('Cron expression'),
+                        'label' => (string) __('Cron expression (store timezone)'),
                         'notice' => (string) __(
-                            'Standard 5-field cron, e.g. "0 8 * * 1" for every Monday at 08:00. Precision is'
-                            . ' bounded by the 5-minute scan interval — a minute field that isn\'t a multiple'
-                            . ' of 5 will never match.'
+                            'Standard 5-field cron, e.g. "0 8 * * 1" for every Monday at 08:00. Checked every'
+                            . ' 5 minutes, so it fires up to 5 minutes after the matching time.'
                         ),
                     ],
                 ],
