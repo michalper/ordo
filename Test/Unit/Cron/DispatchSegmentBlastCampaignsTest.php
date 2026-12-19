@@ -42,6 +42,9 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
         $connection->method('fetchOne')->willReturnCallback(
             fn ($query) => is_string($query) && str_contains($query, 'GET_LOCK') ? 1 : $alreadyClaimedCount
         );
+        // The batched "already claimed" pre-filter - nobody pre-filtered out here, so every
+        // member reaches claim()'s own atomic re-check.
+        $connection->method('fetchCol')->willReturn([]);
 
         return $connection;
     }
@@ -359,5 +362,182 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
             $dispatcher,
             $logger
         )->execute();
+    }
+
+    /**
+     * Builds a connection whose fetchCol() (the batched "already claimed" pre-filter) answers from
+     * $claimedIds for whichever chunk of ids the pre-filter's own IN (?) condition asked about,
+     * and records every GET_LOCK (one per claim() call) and every pre-filter where() condition.
+     *
+     * @param int[] $claimedIds
+     * @param array<int, array{string, mixed}> $whereCalls
+     * @param int[] $prefilterChunkSizes
+     */
+    private function makePrefilterConnection(
+        array $claimedIds,
+        array &$whereCalls,
+        int &$lockCount,
+        array &$prefilterChunkSizes
+    ): AdapterInterface {
+        $lastInIds = [];
+        $select = $this->createStub(\Magento\Framework\DB\Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('where')->willReturnCallback(
+            function (string $condition, $value = null) use ($select, &$whereCalls, &$lastInIds) {
+                $whereCalls[] = [$condition, $value];
+                if (str_contains($condition, 'IN (?)')) {
+                    $lastInIds = $value;
+                }
+
+                return $select;
+            }
+        );
+
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('quoteIdentifier')->willReturnCallback(fn (string $s) => "`{$s}`");
+        $connection->method('fetchCol')->willReturnCallback(
+            function () use (&$lastInIds, &$prefilterChunkSizes, $claimedIds): array {
+                $prefilterChunkSizes[] = count($lastInIds);
+
+                // Strings, the way a real fetchCol() returns them.
+                return array_map('strval', array_values(array_intersect($lastInIds, $claimedIds)));
+            }
+        );
+        $connection->method('fetchOne')->willReturnCallback(
+            function ($query) use (&$lockCount) {
+                if (is_string($query) && str_contains($query, 'GET_LOCK')) {
+                    $lockCount++;
+
+                    return 1;
+                }
+
+                return 0;
+            }
+        );
+
+        return $connection;
+    }
+
+    /**
+     * Found via a performance audit: the blast stays enabled and is re-scanned every 5 minutes,
+     * so members who already got it must be skipped by one batched lookup, not by a lock + count
+     * per member on every scan. Only the not-yet-claimed member reaches claim().
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteSkipsAlreadyClaimedMembersWithoutClaimingThemAgain(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isSegmentBlastTriggerEnabled')->willReturn(true);
+
+        $trigger = $this->makeTrigger(1, 5, '{"segment_id": "3"}');
+        $triggerCollectionFactory = $this->createMock(TriggerCollectionFactory::class);
+        $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
+
+        $resolver = $this->createMock(SegmentMemberResolver::class);
+        $resolver->method('getMatchingCustomerIds')->willReturn([41, 42, 43]);
+
+        $whereCalls = [];
+        $lockCount = 0;
+        $chunkSizes = [];
+        $connection = $this->makePrefilterConnection([41, 43], $whereCalls, $lockCount, $chunkSizes);
+        $connection->expects(self::once())->method('insert')
+            ->with('ordo_segment_blast_trigger_claim', ['customer_id' => 42, 'campaign_id' => 5]);
+
+        $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->expects(self::once())->method('dispatchScheduledTrigger')
+            ->with(5, ['customer_id' => 42, 'trigger_event' => CampaignTriggerInterface::TRIGGER_SEGMENT_BLAST]);
+
+        $this->makeCron(
+            $config,
+            $this->makeResourceConnection($connection),
+            $triggerCollectionFactory,
+            $resolver,
+            $dispatcher
+        )->execute();
+
+        self::assertSame(1, $lockCount, 'Only the one not-yet-claimed member may take the claim lock.');
+        self::assertSame([3], $chunkSizes);
+        self::assertContains(['`customer_id` IN (?)', [41, 42, 43]], $whereCalls);
+        self::assertContains(['campaign_id = ?', 5], $whereCalls);
+        // claim()'s own atomic re-check is scoped to this one customer, not the whole campaign.
+        self::assertContains(['customer_id = ?', 42], $whereCalls);
+    }
+
+    /**
+     * The run summary counts only the members actually dispatched: a member whose dispatch failed
+     * (claim rolled back) is not counted, every successful one is.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteSummaryCountsOnlySuccessfulDispatches(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isSegmentBlastTriggerEnabled')->willReturn(true);
+
+        $trigger = $this->makeTrigger(1, 5, '{"segment_id": "3"}');
+        $triggerCollectionFactory = $this->createMock(TriggerCollectionFactory::class);
+        $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
+
+        $resolver = $this->createMock(SegmentMemberResolver::class);
+        $resolver->method('getMatchingCustomerIds')->willReturn([41, 42, 43]);
+
+        $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('dispatchScheduledTrigger')->willReturnCallback(
+            function (int $campaignId, array $context): void {
+                if ($context['customer_id'] === 42) {
+                    throw new \RuntimeException('boom');
+                }
+            }
+        );
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')
+            ->with('Ordo_Automation: dispatched 2 segment_blast trigger(s).');
+
+        $this->makeCron(
+            $config,
+            $this->makeResourceConnection($this->makeConnection()),
+            $triggerCollectionFactory,
+            $resolver,
+            $dispatcher,
+            $logger
+        )->execute();
+    }
+
+    /**
+     * A large segment is looked up in chunks of 1000 ids, never one huge IN () list.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteLooksUpExistingClaimsInChunksOfAThousand(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isSegmentBlastTriggerEnabled')->willReturn(true);
+
+        $trigger = $this->makeTrigger(1, 5, '{"segment_id": "3"}');
+        $triggerCollectionFactory = $this->createMock(TriggerCollectionFactory::class);
+        $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
+
+        $members = range(1, 2001);
+        $resolver = $this->createMock(SegmentMemberResolver::class);
+        $resolver->method('getMatchingCustomerIds')->willReturn($members);
+
+        $whereCalls = [];
+        $lockCount = 0;
+        $chunkSizes = [];
+        $connection = $this->makePrefilterConnection($members, $whereCalls, $lockCount, $chunkSizes);
+
+        $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatchScheduledTrigger');
+
+        $this->makeCron(
+            $config,
+            $this->makeResourceConnection($connection),
+            $triggerCollectionFactory,
+            $resolver,
+            $dispatcher
+        )->execute();
+
+        self::assertSame([1000, 1000, 1], $chunkSizes);
+        self::assertSame(0, $lockCount);
     }
 }

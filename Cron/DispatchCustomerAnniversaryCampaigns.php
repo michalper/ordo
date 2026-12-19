@@ -74,32 +74,27 @@ class DispatchCustomerAnniversaryCampaigns extends AbstractTriggerRowClaimedDisp
         return $this->findCustomersWithAnniversaryToday($dateSource);
     }
 
-    protected function buildClaimRow(CampaignTrigger $trigger, int $customerId): array
+    protected function claimMatchConditions(CampaignTrigger $trigger): array
     {
-        $campaignId = $trigger->getCampaignId();
-        $firedYear = (int) $this->today()->format('Y');
-
+        // Keys must be 'column = ?', not a bare column name - a bare name makes
+        // Zend_Db_Select::where()'s quoteInto() a no-op (str_replace('?', ..., $text) with
+        // nothing to replace), so the claim check silently degraded to a truthy-column test
+        // ("WHERE (campaign_id) AND (fired_year)") that is true for ANY existing row - once any
+        // row existed in this claim table, every other (customer, campaign) pair looked already
+        // claimed and every dispatch but the first was silently blocked (a real bug this class
+        // once had).
         return [
-            // Real pre-existing bug fixed here: a bare column name (no '?') makes
-            // Zend_Db_Select::where()'s quoteInto() a no-op (str_replace('?', ..., $text) with
-            // nothing to replace), so ReminderLogStore::countMatching() silently degraded this to
-            // a truthy-column check ("WHERE (customer_id) AND (campaign_id) AND (fired_year)") -
-            // true for ANY existing row with non-zero columns, not just a matching one. Once any
-            // row at all existed in this claim table, claim() falsely reported every OTHER
-            // (customer, campaign) pair as already claimed, silently blocking every dispatch but
-            // the first. See ReminderLogStore::countMatching()'s own docblock/test for the
-            // required 'column = ?' key format - DispatchCustomerInactiveCampaigns already uses
-            // it correctly; this class and DispatchSegmentBlastCampaigns did not.
-            'match' => [
-                'customer_id = ?' => $customerId,
-                'campaign_id = ?' => $campaignId,
-                'fired_year = ?' => $firedYear,
-            ],
-            'claim' => [
-                'customer_id' => $customerId,
-                'campaign_id' => $campaignId,
-                'fired_year' => $firedYear,
-            ],
+            'campaign_id = ?' => $trigger->getCampaignId(),
+            'fired_year = ?' => (int) $this->today()->format('Y'),
+        ];
+    }
+
+    protected function claimInsertRow(CampaignTrigger $trigger, int $customerId): array
+    {
+        return [
+            'customer_id' => $customerId,
+            'campaign_id' => $trigger->getCampaignId(),
+            'fired_year' => (int) $this->today()->format('Y'),
         ];
     }
 

@@ -373,8 +373,8 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
     }
 
     /**
-     * Regression test for a real bug: buildClaimRow()'s 'match' side used to key the claim
-     * conditions by a bare column name ('customer_id') instead of a Zend_Db_Select::where()
+     * Regression test for a real bug: the claim match conditions used to be keyed
+     * by a bare column name ('customer_id') instead of a Zend_Db_Select::where()
      * condition string ('customer_id = ?'), which silently degrades ReminderLogStore::
      * countMatching() to a truthy-column check true for ANY existing row - so once this table
      * held even one unrelated claim, every OTHER (customer, campaign) pair's claim() call falsely

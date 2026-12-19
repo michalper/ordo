@@ -22,11 +22,18 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
 
+    /** @var array<int, array{string, mixed}> every Select::where() call, in order */
+    private array $whereCalls = [];
+
     private function makeSelect(): Select
     {
         $select = $this->createStub(Select::class);
         $select->method('from')->willReturnSelf();
-        $select->method('where')->willReturnSelf();
+        $select->method('where')->willReturnCallback(function (string $condition, $value = null) use (&$select) {
+            $this->whereCalls[] = [$condition, $value];
+
+            return $select;
+        });
         $select->method('group')->willReturnSelf();
         $select->method('assemble')->willReturn('');
 
@@ -40,10 +47,18 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
     {
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
+        $connection->method('quoteIdentifier')->willReturnCallback(fn (string $s) => "`{$s}`");
         $connection->method('quoteInto')->willReturnCallback(
             fn (string $text, $value) => str_replace('?', "'{$value}'", $text)
         );
-        $connection->method('fetchCol')->willReturn($matchingCustomerIds);
+        // fetchCol() alternates: the candidate scan, then the batched "already claimed" pre-filter
+        // for those candidates (none already claimed, so every candidate reaches claim()).
+        $fetchColCalls = 0;
+        $connection->method('fetchCol')->willReturnCallback(
+            function () use (&$fetchColCalls, $matchingCustomerIds): array {
+                return $fetchColCalls++ % 2 === 0 ? $matchingCustomerIds : [];
+            }
+        );
         // ReminderLogStore::claim(): the GET_LOCK acquisition succeeds, and its re-check counts
         // $alreadyFiredCount matching claim rows (0 = free to claim/not yet fired this year).
         $connection->method('fetchOne')->willReturnCallback(
@@ -328,5 +343,39 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
             $dispatcher,
             $logger
         )->execute();
+    }
+
+    /**
+     * The batched "already claimed" pre-filter must use exactly the claim's own match: same
+     * campaign, same calendar year - otherwise it would skip customers claim() itself would let
+     * through.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteLooksUpExistingClaimsForThisYearOnly(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isCustomerAnniversaryTriggerEnabled')->willReturn(true);
+
+        $trigger = $this->makeTrigger(1, 5, '{"date_source": "dob"}');
+        $triggerCollectionFactory = $this->createMock(TriggerCollectionFactory::class);
+        $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
+
+        $year = (int) date('Y');
+        $connection = $this->makeConnection([42]);
+        $connection->expects(self::once())->method('insert')->with(
+            'ordo_customer_anniversary_trigger_claim',
+            // identicalTo: fired_year is written as an int, not the '2026' string format() returns.
+            self::identicalTo(['customer_id' => 42, 'campaign_id' => 5, 'fired_year' => $year])
+        );
+
+        $this->makeCron(
+            $config,
+            $this->makeResourceConnection($connection),
+            $triggerCollectionFactory
+        )->execute();
+
+        self::assertContains(['`customer_id` IN (?)', [42]], $this->whereCalls);
+        self::assertContains(['campaign_id = ?', 5], $this->whereCalls);
+        self::assertContains(['fired_year = ?', $year], $this->whereCalls);
     }
 }
