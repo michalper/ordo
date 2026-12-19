@@ -244,6 +244,7 @@ class ClvCalculatorTest extends TestCase
     {
         $connection = $this->createStub(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
+        $connection->method('fetchRow')->willReturn(['clv_sum' => null, 'clv_count' => '0']);
         $connection->method('fetchAll')->willReturn([]);
 
         $calculator = $this->makeCalculator($connection);
@@ -251,16 +252,52 @@ class ClvCalculatorTest extends TestCase
         self::assertSame(0.0, $calculator->getAverageClvScore());
     }
 
-    public function testGetAverageClvScoreAveragesStoredScores(): void
+    /**
+     * The database sums and counts the stored scores of customers that still exist - one query,
+     * never every score row pulled into PHP (fetchAll).
+     */
+    public function testGetAverageClvScoreAveragesStoredScoresInTheDatabase(): void
     {
+        $select = $this->createMock(Select::class);
+        $select->expects(self::once())->method('from')->with(
+            self::identicalTo(['s' => 'ordo_customer_clv_score']),
+            self::identicalTo(['clv_sum' => 'SUM(s.clv_score)', 'clv_count' => 'COUNT(*)'])
+        )->willReturnSelf();
+        $select->expects(self::once())->method('join')
+            ->with(['c' => 'customer_entity'], 's.customer_id = c.entity_id', [])
+            ->willReturnSelf();
+
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->expects(self::once())->method('fetchRow')->with($select)
+            ->willReturn(['clv_sum' => '401.0000', 'clv_count' => '2']);
+        $connection->expects(self::never())->method('fetchAll');
+
+        self::assertSame(200.5, $this->makeCalculator($connection)->getAverageClvScore());
+    }
+
+    /**
+     * Empty stored table (count 0): same live-compute fallback getClvScores() uses, averaged
+     * in PHP as before.
+     */
+    public function testGetAverageClvScoreFallsBackToTheLiveComputeWhenTheTableIsEmpty(): void
+    {
+        $now = 1700000000;
+        $oneYearAgo = date('Y-m-d H:i:s', $now - 365 * 86400);
+
         $connection = $this->createStub(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
-        $connection->method('fetchAll')->willReturn([
-            ['customer_id' => '1', 'clv_score' => '100.0'],
-            ['customer_id' => '2', 'clv_score' => '300.0'],
-        ]);
+        $connection->method('fetchRow')->willReturn(['clv_sum' => null, 'clv_count' => '0']);
+        $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [],
+            [
+                ['customer_id' => '1', 'frequency' => '1', 'monetary' => '100.00', 'first_order_at' => $oneYearAgo],
+                ['customer_id' => '2', 'frequency' => '1', 'monetary' => '300.00', 'first_order_at' => $oneYearAgo],
+            ]
+        );
 
-        $calculator = $this->makeCalculator($connection);
+        // projectionYears = 1, one order a year: each customer's CLV is their one order's value.
+        $calculator = $this->makeCalculator($connection, $now, 1);
 
         self::assertSame(200.0, $calculator->getAverageClvScore());
     }
