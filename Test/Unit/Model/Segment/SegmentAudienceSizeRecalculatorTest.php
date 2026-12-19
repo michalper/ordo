@@ -15,6 +15,7 @@ use Ordo\Automation\Model\Segment\SegmentAudienceSizeRecalculator;
 use Ordo\Automation\Model\Segment\SegmentMemberResolver;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class SegmentAudienceSizeRecalculatorTest extends TestCase
 {
@@ -107,6 +108,71 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
         );
 
         $recalculator->recalculateAll();
+    }
+
+    /**
+     * @return array<string, array{0: mixed, 1: int, 2: bool}>
+     */
+    public static function previousSizeProvider(): array
+    {
+        return [
+            'never computed before' => [null, 3, true],
+            // The DB hands the cached column back as a string, so the comparison must cast.
+            'same size as a string from the DB' => ['3', 3, false],
+            'same size of zero' => ['0', 0, false],
+            'grown' => ['2', 3, true],
+            'shrunk' => ['5', 3, true],
+            'dropped to zero' => ['1', 0, true],
+        ];
+    }
+
+    #[DataProvider('previousSizeProvider')]
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRecalculateAllWritesAHistoryRowOnlyWhenTheSizeChanged(
+        mixed $previousSize,
+        int $newSize,
+        bool $expectHistoryRow
+    ): void {
+        $segment = $this->createStub(Segment::class);
+        $segment->method('getEntityId')->willReturn(7);
+        $segment->method('getData')->willReturnCallback(
+            static fn (string $key = ''): mixed => $key === 'estimated_audience_size' ? $previousSize : null
+        );
+
+        $collection = $this->createStub(SegmentCollection::class);
+        $collection->method('getIterator')->willReturn(new \ArrayIterator([$segment]));
+        $collectionFactory = $this->createStub(SegmentCollectionFactory::class);
+        $collectionFactory->method('create')->willReturn($collection);
+
+        $segmentMemberResolver = $this->createStub(SegmentMemberResolver::class);
+        $segmentMemberResolver->method('getMatchingCustomerIds')->willReturn(
+            $newSize === 0 ? [] : range(1, $newSize)
+        );
+
+        $dateTime = $this->createStub(DateTime::class);
+        $dateTime->method('gmtDate')->willReturn('2026-01-01 00:00:00');
+
+        $historyFactory = $this->createStub(SegmentAudienceSizeHistoryFactory::class);
+        $historyFactory->method('create')->willReturn($this->createStub(SegmentAudienceSizeHistory::class));
+
+        // The segment's own cached size is refreshed on every pass regardless - only the history
+        // row is skipped when nothing changed.
+        $segmentResource = $this->createMock(SegmentResource::class);
+        $segmentResource->expects(self::once())->method('save')->with($segment);
+
+        $historyResource = $this->createMock(SegmentAudienceSizeHistoryResource::class);
+        $historyResource->expects($expectHistoryRow ? self::once() : self::never())->method('save');
+
+        $recalculator = new SegmentAudienceSizeRecalculator(
+            $collectionFactory,
+            $segmentResource,
+            $segmentMemberResolver,
+            $dateTime,
+            $historyFactory,
+            $historyResource
+        );
+
+        self::assertSame(1, $recalculator->recalculateAll());
     }
 
     #[AllowMockObjectsWithoutExpectations]

@@ -372,7 +372,7 @@
         </index>
     </table>
 
-    <table name="ordo_segment_audience_size_history" resource="default" engine="innodb" comment="Append-only snapshot history for ordo_segment.estimated_audience_size - one row per Model\Segment\SegmentAudienceSizeRecalculator pass, per segment. Closes the how-has-this-segment-grown-or-shrunk-over-the-last-3-months gap, where ordo_segment itself only ever holds the latest snapshot.">
+    <table name="ordo_segment_audience_size_history" resource="default" engine="innodb" comment="Append-only snapshot history for ordo_segment.estimated_audience_size - one row per segment each time a Model\Segment\SegmentAudienceSizeRecalculator pass finds its size changed. Closes the how-has-this-segment-grown-or-shrunk-over-the-last-3-months gap, where ordo_segment itself only ever holds the latest snapshot.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="segment_id" padding="10" unsigned="true" nullable="false" comment="ordo_segment.entity_id"/>
         <column xsi:type="int" name="audience_size" padding="10" unsigned="true" nullable="false" comment="Matching-customer count as of this snapshot"/>
