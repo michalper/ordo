@@ -30,9 +30,11 @@ use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as Ca
  *
  * ordo_customer_inactive_trigger_claim is a plain append-only log, not a one-dispatch-per-
  * customer-ever claim (unlike ordo_review_request_log) - a customer can leave and re-enter
- * inactivity more than once, so re-firing is allowed once Config::
- * getCustomerInactiveRefireCooldownDays() has passed since this same (customer_id, campaign_id)
- * pair last fired, the same cooldown-window shape Cron\SendCreditLimitAlerts already uses.
+ * inactivity more than once. A trigger fires once per inactivity spell: the candidate scan skips
+ * a customer whose last fire for this campaign is not older than their last activity (they have
+ * not ordered since). Once they order again and go inactive once more, it may re-fire, but only
+ * after Config::getCustomerInactiveRefireCooldownDays() has also passed since that pair last
+ * fired - that cooldown is the claim's own match, re-checked atomically by claim().
  */
 class DispatchCustomerInactiveCampaigns extends AbstractTriggerRowClaimedDispatchCron
 {
@@ -71,7 +73,7 @@ class DispatchCustomerInactiveCampaigns extends AbstractTriggerRowClaimedDispatc
             return null;
         }
 
-        return $this->findInactiveCustomerIds($days);
+        return $this->findInactiveCustomerIds($days, $trigger->getCampaignId());
     }
 
     protected function claimMatchConditions(CampaignTrigger $trigger): array
@@ -109,26 +111,36 @@ class DispatchCustomerInactiveCampaigns extends AbstractTriggerRowClaimedDispatc
      * since that cron's own cutoff is one fixed global config value, while this one needs a
      * different cutoff per trigger (each campaign's own `days` param).
      *
+     * Also drops customers this campaign already fired for during the current inactivity spell
+     * (last fire at or after their last order, or registration if they never ordered).
+     *
      * @return int[]
      */
-    private function findInactiveCustomerIds(int $days): array
+    private function findInactiveCustomerIds(int $days, int $campaignId): array
     {
         $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$days} days"));
 
         $connection = $this->resourceConnection->getConnection();
         $customerTable = $this->resourceConnection->getTableName('customer_entity');
         $orderTable = $this->resourceConnection->getTableName('sales_order');
+        $claimTable = $this->resourceConnection->getTableName(self::CLAIM_TABLE);
 
         $select = $connection->select()
-            ->from(['c' => $customerTable], ['entity_id'])
+            ->from(['c' => $customerTable], ['entity_id', 'registered_at' => 'created_at'])
             ->joinLeft(
                 ['o' => $orderTable],
                 'o.customer_id = c.entity_id AND o.state != \'canceled\'',
                 ['last_order_at' => new \Zend_Db_Expr('MAX(o.created_at)')]
             )
+            ->joinLeft(
+                ['cl' => $claimTable],
+                $connection->quoteInto('cl.customer_id = c.entity_id AND cl.campaign_id = ?', $campaignId),
+                ['last_fired_at' => new \Zend_Db_Expr('MAX(cl.fired_at)')]
+            )
             ->where('c.created_at <= ?', $cutoff)
             ->group('c.entity_id')
-            ->having('last_order_at IS NULL OR last_order_at <= ?', $cutoff);
+            ->having('last_order_at IS NULL OR last_order_at <= ?', $cutoff)
+            ->having('last_fired_at IS NULL OR last_fired_at < COALESCE(last_order_at, registered_at)');
 
         /** @var array<int, int|string> $customerIds */
         $customerIds = $connection->fetchCol($select);
