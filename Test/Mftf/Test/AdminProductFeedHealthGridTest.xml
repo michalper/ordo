@@ -24,10 +24,17 @@
 
         <!-- Step 1: the real, on-demand admin refresh - same real action
              AdminShoppingFeedRefreshAndServeTest already proves serves a real product afterward;
-             here the point is the run-log row it also writes. -->
+             here the point is the run-log row it also writes. Queued, then run by draining the
+             background job queue. -->
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\BackgroundJobTestHelper" method="resetJob" stepKey="resetProductFeedRefreshJob">
+            <argument name="jobCode">product_feed_refresh</argument>
+        </helper>
         <amOnPage url="admin/ordo/productfeed/refreshnow" stepKey="clickRefreshNow"/>
         <waitForPageLoad stepKey="waitForRefresh"/>
-        <see selector=".message-success" userInput="Product feeds refreshed for" stepKey="seeRefreshSuccessMessage"/>
+        <see selector=".message-success" userInput="Product feed refresh queued." stepKey="seeRefreshQueuedMessage"/>
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\QueueConsumerHelper" method="drainQueueWithRetry" stepKey="runBackgroundJobConsumer">
+            <argument name="topic">ordo.automation.background_job</argument>
+        </helper>
 
         <!-- Step 2: the Product Feed Health grid - the real, merchant-visible row only a
              genuine successful refresh could have produced. -->

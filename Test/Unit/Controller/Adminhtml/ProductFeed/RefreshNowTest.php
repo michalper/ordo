@@ -5,84 +5,71 @@ namespace Ordo\Automation\Test\Unit\Controller\Adminhtml\ProductFeed;
 
 use Magento\Backend\Model\View\Result\Redirect;
 use Ordo\Automation\Controller\Adminhtml\ProductFeed\RefreshNow;
-use Ordo\Automation\Model\ProductFeed\ProductFeedRefresher;
+use Ordo\Automation\Model\Queue\BackgroundJobPublisher;
 use Ordo\Automation\Test\Unit\Controller\AbstractAdminActionTestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 
 class RefreshNowTest extends AbstractAdminActionTestCase
 {
-    private function makeRedirect(): Redirect
+    private function expectRedirect(): Redirect
     {
         $redirect = $this->createMock(Redirect::class);
-        $redirect->method('setPath')->willReturnSelf();
+        $redirect->expects(self::once())->method('setPath')->with('ordo/productfeed/index')->willReturnSelf();
         $this->resultRedirectFactory->method('create')->willReturn($redirect);
 
         return $redirect;
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testExecuteRefreshesWritesSuccessMessageAndRedirects(): void
+    public function testQueuesTheRefreshInsteadOfRunningIt(): void
     {
         $context = $this->makeContext();
-        $redirect = $this->makeRedirect();
+        $redirect = $this->expectRedirect();
 
-        $refresher = $this->createMock(ProductFeedRefresher::class);
-        $refresher->expects(self::once())->method('refreshAll')->willReturn([
-            'generated' => 1,
-            'skipped' => 0,
-            'failed' => 0,
-            'totalProducts' => 7,
-            'errors' => [],
-        ]);
+        $publisher = $this->createMock(BackgroundJobPublisher::class);
+        $publisher->expects(self::once())->method('request')->with('product_feed_refresh')->willReturn(true);
 
-        $this->messageManager->expects(self::once())->method('addSuccessMessage');
-        $this->messageManager->expects(self::never())->method('addErrorMessage');
+        $this->messageManager->expects(self::once())->method('addSuccessMessage')->with(self::callback(
+            static fn ($message): bool => (string) $message
+                === 'Product feed refresh queued. It runs in the background; the status is shown next to the button.'
+        ));
+        $this->messageManager->expects(self::never())->method('addNoticeMessage');
 
-        $controller = new RefreshNow($context, $refresher);
-        self::assertSame($redirect, $controller->execute());
+        self::assertSame($redirect, (new RefreshNow($context, $publisher))->execute());
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testExecuteWritesErrorMessagesAndRedirectsWhenRefresherReportsFailures(): void
+    public function testSaysSoWhenARunIsAlreadyQueuedRunningOrJustFinished(): void
     {
         $context = $this->makeContext();
-        $redirect = $this->makeRedirect();
+        $redirect = $this->expectRedirect();
 
-        $refresher = $this->createMock(ProductFeedRefresher::class);
-        $refresher->expects(self::once())->method('refreshAll')->willReturn([
-            'generated' => 0,
-            'skipped' => 0,
-            'failed' => 1,
-            'totalProducts' => 0,
-            'errors' => ['Main Website Store (google_merchant): catalog error'],
-        ]);
+        $publisher = $this->createStub(BackgroundJobPublisher::class);
+        $publisher->method('request')->willReturn(false);
 
+        $this->messageManager->expects(self::once())->method('addNoticeMessage')->with(self::callback(
+            static fn ($message): bool => (string) $message
+                === 'A product feed refresh is already queued, running or just finished - see the status next to the button.'
+        ));
         $this->messageManager->expects(self::never())->method('addSuccessMessage');
-        $this->messageManager->expects(self::once())->method('addErrorMessage');
 
-        $controller = new RefreshNow($context, $refresher);
-        self::assertSame($redirect, $controller->execute());
+        self::assertSame($redirect, (new RefreshNow($context, $publisher))->execute());
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testExecuteRedirectsWithoutAnyMessageWhenEverythingWasSkipped(): void
+    public function testShowsAnErrorWhenQueueingFails(): void
     {
         $context = $this->makeContext();
-        $redirect = $this->makeRedirect();
+        $redirect = $this->expectRedirect();
 
-        $refresher = $this->createMock(ProductFeedRefresher::class);
-        $refresher->expects(self::once())->method('refreshAll')->willReturn([
-            'generated' => 0,
-            'skipped' => 1,
-            'failed' => 0,
-            'totalProducts' => 0,
-            'errors' => [],
-        ]);
+        $publisher = $this->createStub(BackgroundJobPublisher::class);
+        $publisher->method('request')->willThrowException(new \RuntimeException('queue down'));
 
+        $this->messageManager->expects(self::once())->method('addErrorMessage')->with(self::callback(
+            static fn ($message): bool => (string) $message === 'Could not queue the product feed refresh: queue down'
+        ));
         $this->messageManager->expects(self::never())->method('addSuccessMessage');
-        $this->messageManager->expects(self::never())->method('addErrorMessage');
 
-        $controller = new RefreshNow($context, $refresher);
-        self::assertSame($redirect, $controller->execute());
+        self::assertSame($redirect, (new RefreshNow($context, $publisher))->execute());
     }
 }
