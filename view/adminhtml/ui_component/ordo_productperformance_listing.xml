@@ -39,6 +39,10 @@
         </argument>
     </dataSource>
 
+    <listingToolbar name="listing_top">
+        <paging name="listing_paging"/>
+    </listingToolbar>
+
     <!--
         Read-only - no mass actions. view_count/purchase_count/abandon_rate are select-list
         aliases over joined aggregates (same reasoning as ordo_rfm_listing.xml's own comment),

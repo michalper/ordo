@@ -48,6 +48,7 @@
          is documented (SCENARIOS.md's own #23 Conversations-grid row) as filterable, so the
          panel that actually makes that true belongs here. -->
     <listingToolbar name="listing_top">
+        <paging name="listing_paging"/>
         <filters name="listing_filters"/>
     </listingToolbar>
     <columns name="ordo_conversationmessage_columns">

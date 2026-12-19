@@ -39,6 +39,10 @@
         </argument>
     </dataSource>
 
+    <listingToolbar name="listing_top">
+        <paging name="listing_paging"/>
+    </listingToolbar>
+
     <!-- Read-only - no mass actions. One row per campaign; see
          Model\ResourceModel\CampaignComparison\Grid\Collection's own docblock for the join shape. -->
     <columns name="ordo_campaigncomparison_columns">
