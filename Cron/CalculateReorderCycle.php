@@ -36,36 +36,118 @@ class CalculateReorderCycle
      */
     private const int MAX_LOOKBACK_DAYS = 730;
 
+    /**
+     * Customers read per page - see execute(). Bounds memory by the order history of this many
+     * customers instead of every order line of the whole lookback window at once.
+     */
+    private const int CUSTOMER_PAGE_SIZE = 1000;
+
     public function __construct(
         private readonly ResourceConnection $resourceConnection,
         private readonly ReorderCycleResource $reorderCycleResource,
         private readonly CronRunLogger $cronRunLogger,
-        private readonly Config $config
+        private readonly Config $config,
+        private readonly int $customerPageSize = self::CUSTOMER_PAGE_SIZE
     ) {
     }
 
     /**
+     * Reads order history one page of customers at a time (keyset on customer_id, same approach as
+     * Model\Rfm\RfmCalculator::getAggregatesForAllCustomers()) rather than one fetchAll over the
+     * whole lookback window - that held every order line of the last two years in PHP arrays at
+     * once and was the cron most likely to hit memory_limit on a growing store. A cycle only ever
+     * depends on one customer's own rows, so computing it per page gives the same result.
+     *
      * @return int Number of reorder cycles (customer_id, sku) recalculated — surfaced back to
      *     RecalculateNow's success message; the cron itself only logs it via CronRunLogger.
      */
     public function execute(): int
     {
-        $connection = $this->resourceConnection->getConnection();
-        $orderTable = $this->resourceConnection->getTableName('sales_order');
-        $orderItemTable = $this->resourceConnection->getTableName('sales_order_item');
+        // Admin-configurable (Stores → Configuration → Ordo Automation → Reorder, default 3) —
+        // this was a hardcoded constant for a while, leaving the admin field silently ignored.
+        $minOrders = max(2, $this->config->getReorderMinOrders());
+        $cutoff = $this->lookbackCutoff();
 
-        // One row per (customer_id, sku, order created_at) — only orders placed by
-        // registered customers (guest checkouts have no reliable identity to target).
+        $processed = 0;
+        $pendingRows = [];
+        $lastCustomerId = 0;
+
+        do {
+            $customerIds = $this->fetchCustomerPage($lastCustomerId, $cutoff);
+            if ($customerIds === []) {
+                break;
+            }
+
+            $pageLastCustomerId = (int) end($customerIds);
+            $ordersByCustomerSku = $this->fetchOrdersByCustomerSku($lastCustomerId, $pageLastCustomerId, $cutoff);
+            $lastCustomerId = $pageLastCustomerId;
+
+            foreach ($this->calculateCycles($ordersByCustomerSku, $minOrders) as $cycle) {
+                $pendingRows[] = $cycle;
+                $processed++;
+
+                if (count($pendingRows) >= self::UPSERT_BATCH_SIZE) {
+                    $this->flushCycles($pendingRows);
+                    $pendingRows = [];
+                }
+            }
+        } while (count($customerIds) === $this->customerPageSize);
+        $this->flushCycles($pendingRows);
+
+        $this->cronRunLogger->logSummary(sprintf('recalculated %d reorder cycles', $processed));
+
+        return $processed;
+    }
+
+    /**
+     * The next page of registered customers (guest checkouts have no reliable identity to target)
+     * with at least one order in the lookback window, by ascending customer_id.
+     *
+     * @return array<int, int|string>
+     */
+    private function fetchCustomerPage(int $afterCustomerId, string $cutoff): array
+    {
+        $connection = $this->resourceConnection->getConnection();
+
+        /** @var array<int, int|string> $customerIds */
+        $customerIds = $connection->fetchCol(
+            $connection->select()
+                ->distinct()
+                ->from(['o' => $this->resourceConnection->getTableName('sales_order')], ['customer_id'])
+                // Keyset cursor: also subsumes customer_id IS NOT NULL (NULL > n is never true).
+                ->where('o.customer_id > ?', $afterCustomerId)
+                ->where('o.state != ?', 'canceled')
+                ->where('o.created_at >= ?', $cutoff)
+                ->order('o.customer_id ASC')
+                ->limit($this->customerPageSize)
+        );
+
+        return $customerIds;
+    }
+
+    /**
+     * Order dates per "customer_id|sku" for the customers in (afterCustomerId, upToCustomerId] -
+     * exactly the customers fetchCustomerPage() just returned, since that page is every customer
+     * with a qualifying order in that range.
+     *
+     * @return array<string, array<int, string>>
+     */
+    private function fetchOrdersByCustomerSku(int $afterCustomerId, int $upToCustomerId, string $cutoff): array
+    {
+        $connection = $this->resourceConnection->getConnection();
+
+        // One row per (customer_id, sku, order created_at).
         $select = $connection->select()
-            ->from(['o' => $orderTable], ['customer_id'])
+            ->from(['o' => $this->resourceConnection->getTableName('sales_order')], ['customer_id'])
             ->joinInner(
-                ['oi' => $orderItemTable],
+                ['oi' => $this->resourceConnection->getTableName('sales_order_item')],
                 'oi.order_id = o.entity_id',
                 ['sku' => 'oi.sku', 'created_at' => 'o.created_at']
             )
-            ->where('o.customer_id IS NOT NULL')
+            ->where('o.customer_id > ?', $afterCustomerId)
+            ->where('o.customer_id <= ?', $upToCustomerId)
             ->where('o.state != ?', 'canceled')
-            ->where('o.created_at >= ?', $this->lookbackCutoff())
+            ->where('o.created_at >= ?', $cutoff)
             // One row per order and SKU: a configurable product's line is stored as a parent and
             // a child item with the same SKU, and two rows on the same date made every interval
             // median 0 - so a cycle was never calculated for a configurable product.
@@ -75,19 +157,22 @@ class CalculateReorderCycle
         /** @var array<int, array{customer_id: int|string, sku: string, created_at: string}> $rows */
         $rows = $connection->fetchAll($select);
 
-        /** @var array<string, array<int, string>> $ordersByCustomerSku */
         $ordersByCustomerSku = [];
         foreach ($rows as $row) {
             $key = $row['customer_id'] . '|' . $row['sku'];
             $ordersByCustomerSku[$key][] = $row['created_at'];
         }
 
-        // Admin-configurable (Stores → Configuration → Ordo Automation → Reorder, default 3) —
-        // this was a hardcoded constant for a while, leaving the admin field silently ignored.
-        $minOrders = max(2, $this->config->getReorderMinOrders());
+        return $ordersByCustomerSku;
+    }
 
-        $processed = 0;
-        $pendingRows = [];
+    /**
+     * @param array<string, array<int, string>> $ordersByCustomerSku
+     * @return array<int, array<string, int|string>>
+     */
+    private function calculateCycles(array $ordersByCustomerSku, int $minOrders): array
+    {
+        $cycles = [];
         foreach ($ordersByCustomerSku as $key => $dates) {
             if (count($dates) < $minOrders) {
                 continue;
@@ -127,7 +212,7 @@ class CalculateReorderCycle
             $lastOrderDate = (string) end($dates);
             $nextExpectedDate = date('Y-m-d', (int) strtotime($lastOrderDate . ' + ' . $avgIntervalDays . ' days'));
 
-            $pendingRows[] = [
+            $cycles[] = [
                 'customer_id' => (int) $customerId,
                 'sku' => $sku,
                 'avg_interval_days' => $avgIntervalDays,
@@ -135,18 +220,9 @@ class CalculateReorderCycle
                 'next_expected_date' => $nextExpectedDate,
                 'orders_considered' => count($dates),
             ];
-            $processed++;
-
-            if (count($pendingRows) >= self::UPSERT_BATCH_SIZE) {
-                $this->flushCycles($pendingRows);
-                $pendingRows = [];
-            }
         }
-        $this->flushCycles($pendingRows);
 
-        $this->cronRunLogger->logSummary(sprintf('recalculated %d reorder cycles', $processed));
-
-        return $processed;
+        return $cycles;
     }
 
     private function lookbackCutoff(): string
