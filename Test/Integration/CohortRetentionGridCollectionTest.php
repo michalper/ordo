@@ -13,20 +13,19 @@ use Magento\Sales\Model\Order\PaymentFactory;
 use Magento\Sales\Model\OrderFactory;
 use Magento\Sales\Model\ResourceModel\Order as OrderResource;
 use Magento\Store\Model\StoreManagerInterface;
+use Ordo\Automation\Model\CohortRetention\CohortRetentionTableBuilder;
 use Ordo\Automation\Model\ResourceModel\CohortRetention\Grid\Collection;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Real DI/DB coverage for ADR 0029's acquisition-campaign narrowing - Collection's own SQL
- * (a derived-table pipeline rebuilt entirely inside addFieldToFilter(), with a MySQL
- * ROW_NUMBER() window function picking one campaign per order) is exactly the kind of thing a
- * unit test with a mocked adapter can't meaningfully verify; this proves it against a real
- * database instead.
+ * Real DI/DB coverage for the cohort retention report: the nightly rebuild
+ * (Model\CohortRetention\CohortRetentionTableBuilder) and the grid that reads its table,
+ * including ADR 0029's acquisition-campaign narrowing (one campaign per first order, picked by a
+ * MySQL ROW_NUMBER() window function) - the kind of thing a unit test with a mocked adapter can't
+ * meaningfully verify.
  *
- * Orders are created directly via Order model + OrderResource (no real checkout) - this
- * collection only reads customer_id/created_at/state off sales_order, none of which need a real
- * cart/product/checkout flow, and this module's established OrderBackdateHelper (MFTF) already
- * treats a direct write to sales_order as safe for exactly this kind of test setup.
+ * Orders are created directly via Order model + OrderResource (no real checkout) - the rebuild
+ * only reads customer_id/created_at/state off sales_order.
  *
  * Run from the Magento root: vendor/bin/phpunit --bootstrap app/bootstrap.php
  * vendor/michalper/ordo/Test/Integration/CohortRetentionGridCollectionTest.php
@@ -170,6 +169,7 @@ class CohortRetentionGridCollectionTest extends TestCase
         $firstOrderId = $this->createOrder($customerId, monthsAgo: 2);
         $this->createOrder($customerId, monthsAgo: 0);
 
+        $this->rebuildCohortTable();
         /** @var Collection $collection */
         $collection = self::$objectManager->create(Collection::class);
         $rows = $collection->getItems();
@@ -197,6 +197,7 @@ class CohortRetentionGridCollectionTest extends TestCase
         // filter actually narrows (excludes this customer), not just "any row exists at all".
         $this->attributeOrderToCampaign($unattributedFirstOrderId, $unattributedCustomerId, $otherCampaignId, 30.0);
 
+        $this->rebuildCohortTable();
         /** @var Collection $collection */
         $collection = self::$objectManager->create(Collection::class);
         $collection->addFieldToFilter('acquisition_campaign_id', $campaignId);
@@ -228,6 +229,7 @@ class CohortRetentionGridCollectionTest extends TestCase
         $this->attributeOrderToCampaign($firstOrderId, $customerId, $secondaryCampaignId, 10.0);
         $this->attributeOrderToCampaign($firstOrderId, $customerId, $primaryCampaignId, 90.0);
 
+        $this->rebuildCohortTable();
         /** @var Collection $primaryCollection */
         $primaryCollection = self::$objectManager->create(Collection::class);
         $primaryCollection->addFieldToFilter('acquisition_campaign_id', $primaryCampaignId);
@@ -244,5 +246,37 @@ class CohortRetentionGridCollectionTest extends TestCase
 
         self::assertNotEmpty($primaryMatch, 'The higher-revenue campaign must get credit for this customer.');
         self::assertEmpty($secondaryMatch, 'The lower-revenue campaign must NOT also get credit for the same customer.');
+    }
+
+    public function testTheGridShowsTheLastNightlyRebuildNotLiveOrders(): void
+    {
+        $customerId = $this->createCustomer();
+        $this->createOrder($customerId, monthsAgo: 5);
+        $cohortMonth = date('Y-m-01', (int) strtotime('-5 months'));
+        $this->rebuildCohortTable();
+        $sizeBefore = $this->cohortSizeFor($cohortMonth);
+
+        // A second customer joins the same cohort after the rebuild: not visible until the next one.
+        $this->createOrder($this->createCustomer(), monthsAgo: 5);
+        self::assertSame($sizeBefore, $this->cohortSizeFor($cohortMonth));
+
+        $this->rebuildCohortTable();
+        self::assertSame($sizeBefore + 1, $this->cohortSizeFor($cohortMonth));
+    }
+
+    private function cohortSizeFor(string $cohortMonth): int
+    {
+        /** @var Collection $collection */
+        $collection = self::$objectManager->create(Collection::class);
+        $collection->addFieldToFilter('cohort_month', ['eq' => $cohortMonth]);
+        $collection->addFieldToFilter('months_since_first_purchase', ['eq' => 0]);
+        $rows = array_values($collection->getItems());
+
+        return $rows === [] ? 0 : (int) $rows[0]->getData('cohort_size');
+    }
+
+    private function rebuildCohortTable(): void
+    {
+        self::$objectManager->get(CohortRetentionTableBuilder::class)->rebuild();
     }
 }
