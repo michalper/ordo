@@ -281,7 +281,12 @@ class ScanBackInStockAlertsTest extends TestCase
         $connection->method('fetchAll')->willReturn([
             ['entity_id' => 1, 'customer_id' => 5, 'product_id' => 10, 'last_known_in_stock' => 0],
         ]);
-        $connection->expects(self::exactly(2))->method('update')->willReturn(1);
+        $updates = [];
+        $connection->expects(self::exactly(2))->method('update')
+            ->willReturnCallback(static function (string $table, array $data) use (&$updates): int {
+                $updates[] = $data;
+                return 1;
+            });
 
         $resourceConnection = $this->createMock(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
@@ -300,5 +305,9 @@ class ScanBackInStockAlertsTest extends TestCase
         $logger->expects(self::once())->method('error');
 
         $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher, $logger)->execute();
+
+        // The rollback restores the snapshot the claim overwrote, not only notified_at - otherwise
+        // the next scan compares the new value against itself and never retries the alert.
+        self::assertSame(['last_known_in_stock' => 0, 'notified_at' => null], $updates[1]);
     }
 }
