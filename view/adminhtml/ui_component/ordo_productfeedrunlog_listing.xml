@@ -57,9 +57,12 @@
                 <label translate="true">Feed</label>
             </settings>
         </column>
+        <!-- Magento's Store column renders website / store / store view as HTML lines, so the
+             cell needs the html template - the default text cell showed the raw markup. -->
         <column name="store_id" class="Magento\Store\Ui\Component\Listing\Column\Store">
             <settings>
                 <filter>select</filter>
+                <bodyTmpl>ui/grid/cells/html</bodyTmpl>
                 <label translate="true">Store</label>
             </settings>
         </column>
