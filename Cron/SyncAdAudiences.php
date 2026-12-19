@@ -10,7 +10,7 @@ use Ordo\Automation\Model\AdAudience\SyncClientPool;
 use Ordo\Automation\Model\ConsentChannel;
 use Ordo\Automation\Model\ConsentManager;
 use Ordo\Automation\Model\Cron\CronRunLogger;
-use Ordo\Automation\Model\CustomerMapBuilder;
+use Ordo\Automation\Model\CustomerEmailLookup;
 use Ordo\Automation\Model\ResourceModel\AdAudience as AdAudienceResource;
 use Ordo\Automation\Model\ResourceModel\AdAudience\CollectionFactory as AdAudienceCollectionFactory;
 use Ordo\Automation\Model\Segment\SegmentMemberResolver;
@@ -30,7 +30,7 @@ class SyncAdAudiences
         private readonly AdAudienceCollectionFactory $adAudienceCollectionFactory,
         private readonly AdAudienceResource $adAudienceResource,
         private readonly SegmentMemberResolver $segmentMemberResolver,
-        private readonly CustomerMapBuilder $customerMapBuilder,
+        private readonly CustomerEmailLookup $customerEmailLookup,
         private readonly PiiHasher $piiHasher,
         private readonly SyncClientPool $syncClientPool,
         private readonly ConsentManager $consentManager,
@@ -80,9 +80,10 @@ class SyncAdAudiences
         }
 
         $customerIds = $this->segmentMemberResolver->getMatchingCustomerIds($adAudience->getSegmentId());
-        // One batched customer_entity lookup for the whole segment instead of one EAV load per
-        // customer_id - found via a performance audit, real impact at a few thousand members.
-        $customerMap = $this->customerMapBuilder->build($customerIds);
+        // Only the email is needed, so it is read straight from customer_entity in chunks rather
+        // than building a full customer data model (with addresses) for every segment member -
+        // found via a performance audit, real impact at a few thousand members.
+        $emailByCustomer = $this->customerEmailLookup->getEmails($customerIds);
 
         // A customer who withdrew ad-sharing consent (ConsentChannel::Ads) must never
         // have their email uploaded to a third-party ad platform here, regardless of whether they
@@ -95,12 +96,11 @@ class SyncAdAudiences
         $consentByCustomer = $this->consentManager->hasConsentForCustomers($customerIds, ConsentChannel::Ads);
 
         $emails = [];
-        foreach ($customerMap as $customerId => $customer) {
+        foreach ($emailByCustomer as $customerId => $email) {
             if (!($consentByCustomer[$customerId] ?? true)) {
                 continue;
             }
 
-            $email = (string) $customer->getEmail();
             if ($email !== '') {
                 $emails[] = $email;
             }
