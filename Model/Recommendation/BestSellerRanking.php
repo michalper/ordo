@@ -64,7 +64,7 @@ class BestSellerRanking
             ->order(['total_qty DESC', 'most_recent_sale DESC'])
             ->limit(self::SIZE);
 
-        $skus = self::toStrings($connection->fetchCol($select));
+        $skus = $this->toStrings($connection->fetchCol($select));
         $this->flagManager->saveFlag(self::FLAG_CODE, $skus);
 
         return count($skus);
@@ -79,14 +79,14 @@ class BestSellerRanking
     {
         $skus = $this->flagManager->getFlagData(self::FLAG_CODE);
 
-        return is_array($skus) ? self::toStrings($skus) : [];
+        return is_array($skus) ? $this->toStrings($skus) : [];
     }
 
     /**
      * @param array<mixed> $values
      * @return string[]
      */
-    private static function toStrings(array $values): array
+    private function toStrings(array $values): array
     {
         $strings = [];
         foreach ($values as $value) {
