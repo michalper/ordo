@@ -288,9 +288,32 @@ class ClvCalculator
     /**
      * Average projected CLV across every customer with a stored/computed score — the dashboard
      * KPI's aggregate number. 0.0 with no customers to average.
+     *
+     * Summed and counted by the database over the same rows readStoredClvScores() reads (stored
+     * scores of customers that still exist) instead of loading every score into PHP first. SUM()
+     * and COUNT() rather than AVG(): MySQL rounds AVG() of a DECIMAL to 8 decimal places, while
+     * dividing the exact SUM() here keeps the number identical to the old PHP sum / count. No
+     * rows is the "table never populated" case where getClvScores() falls back to a live
+     * compute, so that case still goes through it unchanged.
      */
     public function getAverageClvScore(): float
     {
+        $connection = $this->resourceConnection->getConnection();
+        $table = $this->resourceConnection->getTableName('ordo_customer_clv_score');
+        $customerTable = $this->resourceConnection->getTableName('customer_entity');
+
+        /** @var array{clv_sum: numeric-string|null, clv_count: numeric-string} $totals */
+        $totals = $connection->fetchRow(
+            $connection->select()
+                ->from(['s' => $table], ['clv_sum' => 'SUM(s.clv_score)', 'clv_count' => 'COUNT(*)'])
+                ->join(['c' => $customerTable], 's.customer_id = c.entity_id', [])
+        );
+
+        // clv_score is NOT NULL, so SUM() is NULL exactly when there are no rows (count 0).
+        if ($totals['clv_sum'] !== null) {
+            return $totals['clv_sum'] / $totals['clv_count'];
+        }
+
         $scores = $this->getClvScores();
         if ($scores === []) {
             return 0.0;
