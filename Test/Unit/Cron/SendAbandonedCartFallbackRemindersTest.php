@@ -285,6 +285,37 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
         self::assertNull($updateCalls[1]['fallback_sent_at']);
     }
 
+    public function testDueRowsAreLimitedToCartsThatAreStillActive(): void
+    {
+        $whereConditions = [];
+        $select = $this->createStub(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('joinInner')->willReturnSelf();
+        $select->method('joinLeft')->willReturnSelf();
+        $select->method('where')->willReturnCallback(
+            function (string $condition) use (&$whereConditions, $select): Select {
+                $whereConditions[] = $condition;
+                return $select;
+            }
+        );
+
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchAll')->willReturn([]);
+
+        $cron = new SendAbandonedCartFallbackReminders(
+            $this->makeConfig(enabled: true),
+            $this->makeResourceConnection($connection),
+            $this->createStub(SendSms::class),
+            $this->createStub(SendWhatsApp::class),
+            $this->makeCronRunLogger($this->createStub(LoggerInterface::class))
+        );
+
+        $cron->execute();
+
+        self::assertContains('q.is_active = 1', $whereConditions);
+    }
+
     public function testExecuteLogsZeroAttemptsWhenNothingIsDue(): void
     {
         $connection = $this->createMock(AdapterInterface::class);

@@ -183,6 +183,24 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
         self::assertNull($this->loadFallbackSentAt($reminderLogId));
     }
 
+    public function testDoesNotFallBackOnceTheCartHasBeenOrdered(): void
+    {
+        $this->createCustomerWithSmsPhone();
+        $this->createCartForCustomer();
+        $messageLogId = $this->insertMessageLog();
+        $reminderLogId = $this->insertReminderLog($messageLogId, sentHoursAgo: 2);
+        $this->markCartAsOrdered();
+
+        $recordingSender = self::$objectManager->create(RecordingTwilioSmsSender::class);
+        $this->runCron($recordingSender);
+
+        self::assertSame([], $recordingSender->calls, 'A customer who already ordered must not get "complete your order".');
+        self::assertNull(
+            $this->loadFallbackSentAt($reminderLogId),
+            'An ordered cart was never due - never claimed.'
+        );
+    }
+
     // --- fixture builders ------------------------------------------------------------------
 
     private static function createSimpleProduct(): void
@@ -244,6 +262,18 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
         $cartRepository->save($quote);
 
         $this->quoteId = $quoteId;
+    }
+
+    /**
+     * Placing an order deactivates its quote (QuoteManagement::submit()), which is what tells an
+     * abandoned cart apart from a converted one.
+     */
+    private function markCartAsOrdered(): void
+    {
+        $cartRepository = self::$objectManager->get(CartRepositoryInterface::class);
+        $quote = $cartRepository->get((int) $this->quoteId);
+        $quote->setIsActive(false);
+        $cartRepository->save($quote);
     }
 
     private function insertMessageLog(): int
