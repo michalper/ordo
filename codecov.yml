@@ -30,8 +30,8 @@ coverage:
         threshold: 0%
         informational: false
 
-# Surfaces Codecov's own pass/fail as a native GitHub check on the commit/PR (in addition to the
-# dashboard-only comment already posted) — confirmed via the GitHub API that no such check-run
+# Surfaces Codecov's own pass/fail as a native GitHub check on the commit/PR (the PR comment
+# itself is off - see `comment: false` below) — confirmed via the GitHub API that no such check-run
 # exists today, so this was a real gap, not something codecov-action already did automatically.
 # annotations: true additionally puts inline "not covered" markers directly on changed lines in
 # the PR diff view. The project status above stays informational: true (visibility only); the
@@ -46,10 +46,10 @@ ignore:
   - "Test/**/*"
   - "vendor/**/*"
 
-comment:
-  layout: "reach, diff, flags, components, files"
-  behavior: default
-  require_changes: false
+# No PR comment: the codecov/patch and codecov/project checks above already show the result on
+# every PR (and block merging), so the comment only repeated them and sent the PR author a GitHub
+# notification email on every push. The full report stays on the Codecov dashboard.
+comment: false
 
 # Only one flag exists today (unittests, uploaded by coverage.yml) since MFTF/API functional
 # tests don't upload coverage yet — see ROADMAP.md's "CI/CD tooling backlog". Adding this now
