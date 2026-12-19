@@ -195,4 +195,23 @@ class CollectionTest extends TestCase
         self::assertSame($collection, $result);
         self::assertSame(["customer_email = 'a@example.com'", null, Select::TYPE_CONDITION], $whereArgs);
     }
+
+    public function testCountSqlDropsTheCustomerJoinWithoutACustomerFilter(): void
+    {
+        $select = $this->createMock(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('joinLeft')->willReturnSelf();
+        $select->method('getPart')->willReturnMap([
+            [Select::GROUP, []],
+            [Select::WHERE, []],
+            [Select::FROM, ['main_table' => ['joinType' => 'from'], 'customer' => ['joinType' => 'left join']]],
+        ]);
+        $select->expects(self::once())->method('setPart')
+            ->with(Select::FROM, ['main_table' => ['joinType' => 'from']]);
+
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+
+        $this->buildCollection($connection)->getSelectCountSql();
+    }
 }

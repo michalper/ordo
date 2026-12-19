@@ -9,6 +9,7 @@ use Magento\Framework\Data\Collection\EntityFactoryInterface;
 use Magento\Framework\Event\ManagerInterface;
 use Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult;
 use Ordo\Automation\Model\ResourceModel\ConversationMessage as ConversationMessageResource;
+use Ordo\Automation\Model\ResourceModel\GridCountWithoutUnusedJoinsTrait;
 use Psr\Log\LoggerInterface;
 use Zend_Db_Expr;
 
@@ -19,6 +20,16 @@ use Zend_Db_Expr;
  */
 class Collection extends SearchResult
 {
+    use GridCountWithoutUnusedJoinsTrait;
+
+    /**
+     * The customer join only adds the name/email columns (LEFT JOIN on the customer primary
+     * key), so the grid's COUNT skips it unless a customer filter is applied.
+     *
+     * @var string[]
+     */
+    private array $countDroppableJoinAliases = ['customer'];
+
     private const string CUSTOMER_NAME_EXPR = "CONCAT(customer.firstname, ' ', customer.lastname)";
 
     public function __construct(
