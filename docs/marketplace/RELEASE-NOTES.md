@@ -7,6 +7,34 @@ every future version submitted to the Marketplace (newest first), written in the
 
 ---
 
+## 1.20.0
+
+This release brings the Marketplace listing up to 1.20.0. It includes everything from 1.10 to 1.19.1 (condition groups with AND/OR logic, checkout and wishlist abandonment, holdout groups, Google Wallet loyalty card, preference center, RCS and two-way SMS/WhatsApp, and more), plus:
+
+New in 1.20.0:
+
+- "My Points" page in the customer account: points balance and history, one-click exchange of points for a coupon, and the customer's referral link
+- Time-limited campaign coupons, with a "Coupon Expiring Soon" reminder before an unused coupon runs out
+- Discounts for a segment: "Customer is in Ordo segment" condition in Magento's own cart price rules
+- Weekly summary email for the store owner: messages sent, orders and revenue that followed, best and weakest campaign, alerts
+- Admin warning when Ordo's scheduled jobs or queue stop, since then nothing is sent
+- Send test mode for staging copies: all emails go to one test address, other channels are only logged
+- Double opt-in for the newsletter signup popup (with Magento's "Need to Confirm" option on)
+- The abandoned cart email's "Return to cart" button works on any device
+- Read-only REST API for segments, segment members and the message log; GraphQL for the referral code and Google Wallet card
+- Reminder scans skip carts, wishlist items and orders older than 30 days by default, so switching a feature on doesn't contact customers about months-old activity
+
+Fixes and improvements:
+
+- Abandoned cart reminders, frequency cap and SMS/RCS/WhatsApp sender follow each store view's own settings
+- A disabled segment matches nobody, in campaigns and in cart price rules alike
+- Saving a campaign keeps its A/B split and condition groups; export/import keeps holdout and exit conditions
+- Reorder reminders work for products with variants, are sent once per expected date, and link to the product
+- One-off scheduled campaigns go out at the entered time in the store's own timezone
+- Tighter access checks for admin roles and for REST/GraphQL customer features
+
+---
+
 ## 1.19.1
 
 This release catches the Marketplace listing up from 1.9.0 to 1.19.1, bringing everything added since:
