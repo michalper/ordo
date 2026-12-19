@@ -510,6 +510,7 @@
 "Feed refreshed.","Feed reîmprospătat."
 "Feeds & Integrations","Fluxuri și integrări"
 "File","Fișier"
+"Filled in by the nightly CLV job after its first run.","Se completează după prima rulare nocturnă a calculului CLV."
 "Fills the template's {{1}}, {{2}}, ... placeholders in order, e.g. for a template body of ""Hi {{1}}, your order {{2}} shipped"": John,ORD-1234","Completează substituenții șablonului {{1}}, {{2}}, ... în ordine, de ex. pentru corpul șablonului „Bună {{1}}, comanda dvs. {{2}} a fost expediată”: John,ORD-1234"
 "Find a customer","Găsiți un client"
 "Fires an ""Exit Intent"" campaign trigger the first time, per page load, a visitor's mouse leaves toward the top of the browser window - the usual ""about to close the tab"" signal. Lets a campaign show a last-chance popup via the existing ""Show Popup"" action. Requires tracking to be enabled above.","Declanșează un declanșator de campanie „Intenție de ieșire” prima dată când, la fiecare încărcare a paginii, mouse-ul unui vizitator pleacă în partea de sus a ferestrei browserului - semnalul obișnuit „pe închiderea filei”. Permite unei campanii să afișeze o fereastră pop-up de ultimă șansă prin acțiunea existentă „Afișează popup”. Necesită ca urmărirea să fie activată mai sus."

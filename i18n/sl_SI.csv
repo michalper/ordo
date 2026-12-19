@@ -510,6 +510,7 @@
 "Feed refreshed.","Vir je osvežen."
 "Feeds & Integrations","Viri in integracije"
 "File","Datoteka"
+"Filled in by the nightly CLV job after its first run.","Izpolni se po prvem nočnem izračunu CLV."
 "Fills the template's {{1}}, {{2}}, ... placeholders in order, e.g. for a template body of ""Hi {{1}}, your order {{2}} shipped"": John,ORD-1234","Izpolni ogradne oznake predloge {{1}}, {{2}}, ... po vrstnem redu, npr. za telo predloge ""Pozdravljeni {{1}}, vaše naročilo {{2}} poslano"": John,ORD-1234"
 "Find a customer","Poiščite stranko"
 "Fires an ""Exit Intent"" campaign trigger the first time, per page load, a visitor's mouse leaves toward the top of the browser window - the usual ""about to close the tab"" signal. Lets a campaign show a last-chance popup via the existing ""Show Popup"" action. Requires tracking to be enabled above.","Sproži sprožilec oglaševalske akcije »Namera za izhod«, ko obiskovalec prvič, na nalaganje strani, zapusti miško proti vrhu okna brskalnika – običajen signal »za zapiranje zavihka«. Omogoča, da oglaševalska akcija prikaže pojavno okno zadnje priložnosti prek obstoječega dejanja »Prikaži pojavno okno«. Zahteva, da je zgoraj omogočeno sledenje."

@@ -510,6 +510,7 @@
 "Feed refreshed.","A takarmány frissítve."
 "Feeds & Integrations","Hírcsatornák és integrációk"
 "File","Fájl"
+"Filled in by the nightly CLV job after its first run.","Az első éjszakai CLV-számítás után jelenik meg."
 "Fills the template's {{1}}, {{2}}, ... placeholders in order, e.g. for a template body of ""Hi {{1}}, your order {{2}} shipped"": John,ORD-1234","Sorrendben kitölti a sablon {{1}}, {{2}}, ... helyőrzőit, pl. a ""Szia, {{1}}, rendelése {{2}} kiszállítva"" sablontörzséhez: John,ORD-1234"
 "Find a customer","Find a customer"
 "Fires an ""Exit Intent"" campaign trigger the first time, per page load, a visitor's mouse leaves toward the top of the browser window - the usual ""about to close the tab"" signal. Lets a campaign show a last-chance popup via the existing ""Show Popup"" action. Requires tracking to be enabled above.","„Kilépési szándék” kampányindítót indít el az első alkalommal, amikor oldalbetöltésenként a látogató egerét a böngészőablak teteje felé hagyja – ez a szokásos „a lap bezárása előtt” jel. Lehetővé teszi, hogy egy kampány egy utolsó esély előugró ablakot jelenítsen meg a meglévő „Előugró ablak megjelenítése” műveleten keresztül. A követést fent engedélyezni kell."

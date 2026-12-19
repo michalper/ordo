@@ -290,16 +290,15 @@ class RfmCalculator
     }
 
     /**
-     * One customer's percentile ranks, or null when they have none - the same answer as
-     * `getPercentileRanks()[$customerId] ?? null`, without reading every stored row into PHP for
-     * a single-customer check (a percentile campaign condition, the Customer 360 RFM label).
+     * One customer's percentile ranks from Cron\RecomputeRfmScores's precomputed table, or null
+     * when they have no stored row - one indexed lookup instead of reading every stored row into
+     * PHP for a single-customer check (a percentile campaign/segment condition, the Customer 360
+     * RFM label).
      *
-     * Equivalent because the stored percentiles are written by recomputeAndStoreScores(), not
-     * derived at read time: once the precomputed table has any row, getPercentileRanks() serves
-     * it verbatim, so this customer's own row (or its absence) is the whole answer. Only when the
-     * table has no row at all does getPercentileRanks() rank the whole customer base live - and
-     * that ranking is relative to every other customer, so that case still goes through it (and
-     * its 60-second cache) unchanged.
+     * Also null when the table has no rows at all (the cron has not run since install). This
+     * path runs inside requests (Customer 360, cart price rules, GraphQL, personalised content),
+     * so it never falls back to ranking the whole customer base live the way the set-level
+     * getPercentileRanks() does for crons and queue consumers.
      *
      * @return array{recency_percentile: float, frequency_percentile: float, monetary_percentile: float}|null
      */
@@ -309,16 +308,8 @@ class RfmCalculator
 
         /** @var array<string, mixed>|false $row */
         $row = $connection->fetchRow($this->storedRanksSelect()->where('s.customer_id = ?', $customerId));
-        if ($row) {
-            return $this->storedRowToRanks($row);
-        }
 
-        // Any customer_id back (never '0' - ids start at 1) means the table is populated.
-        if ($connection->fetchOne($this->storedRanksSelect()->limit(1))) {
-            return null;
-        }
-
-        return $this->getPercentileRanks()[$customerId] ?? null;
+        return $row ? $this->storedRowToRanks($row) : null;
     }
 
     /**
@@ -434,8 +425,8 @@ class RfmCalculator
     /**
      * "555" (best on all three) down to "111" (worst) — the standard RFM-notation score, read
      * from the same precomputed table getPercentileRanks() falls back to live computation for.
-     * Returns null for a customer with no stored (or, if the table's empty, no computable) row —
-     * e.g. Cron\RecomputeRfmScores hasn't run yet, or the store has zero customers.
+     * Returns null for a customer with no stored row - e.g. Cron\RecomputeRfmScores hasn't run
+     * yet, or the customer registered after its last run.
      */
     public function getRfmScoreLabel(int $customerId): ?string
     {

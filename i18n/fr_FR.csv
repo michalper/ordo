@@ -510,6 +510,7 @@
 "Feed refreshed.","Flux actualisé."
 "Feeds & Integrations","Flux et Intégrations"
 "File","Fichier"
+"Filled in by the nightly CLV job after its first run.","Renseigné après la première exécution nocturne du calcul de la CLV."
 "Fills the template's {{1}}, {{2}}, ... placeholders in order, e.g. for a template body of ""Hi {{1}}, your order {{2}} shipped"": John,ORD-1234","Remplit dans l'ordre les paramètres {{1}}, {{2}}, ... du modèle, par ex. pour un corps de modèle « Bonjour {{1}}, votre commande {{2}} a été expédiée » : John,ORD-1234"
 "Find a customer","Rechercher un client"
 "Fires an ""Exit Intent"" campaign trigger the first time, per page load, a visitor's mouse leaves toward the top of the browser window - the usual ""about to close the tab"" signal. Lets a campaign show a last-chance popup via the existing ""Show Popup"" action. Requires tracking to be enabled above.","Déclenche un déclencheur de campagne « Intention de sortie » la première fois, par chargement de page, la souris d'un visiteur quitte vers le haut de la fenêtre du navigateur - le signal habituel « sur le point de fermer l'onglet ». Permet à une campagne d'afficher une fenêtre contextuelle de dernière chance via l'action existante ""Afficher la fenêtre contextuelle"". Nécessite que le suivi soit activé ci-dessus."

@@ -11,8 +11,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * RfmCalculator::getPercentileRanksForCustomer() (one customer's row) must give exactly what the
- * whole-table getPercentileRanks() gives for that customer - against a real database, both with
- * the precomputed table populated and with it empty (live whole-base fallback). The precomputed
+ * whole-table getPercentileRanks() gives for that customer when the precomputed table is
+ * populated, and null (no live whole-base ranking) when it is empty. The precomputed
  * table is shared state, so its rows are snapshotted in setUp() and restored in tearDown().
  *
  * Run from the Magento root: vendor/bin/phpunit --bootstrap app/bootstrap.php
@@ -180,19 +180,20 @@ class RfmSingleCustomerLookupTest extends TestCase
         self::assertNull($this->newCalculator()->getPercentileRanksForCustomer($withoutRow));
     }
 
-    public function testMatchesTheLiveWholeBaseRankingWhenThePrecomputedTableIsEmpty(): void
+    /**
+     * The RFM cron has not run yet: the single-customer lookup (used inside requests) answers
+     * null instead of ranking the whole customer base live, and so does the RFM label.
+     */
+    public function testIsNullWhenThePrecomputedTableIsEmptyEvenWithOrders(): void
     {
         $bigSpender = $this->createCustomer();
         $this->createOrder($bigSpender, 900.0, 2);
         $this->createOrder($bigSpender, 450.0, 20);
-        $occasional = $this->createCustomer();
-        $this->createOrder($occasional, 35.0, 200);
-        $neverOrdered = $this->createCustomer();
 
         $this->resourceConnection->getConnection()->delete($this->scoreTable());
 
-        $this->assertSingleLookupMatchesWholeTable([$bigSpender, $occasional, $neverOrdered]);
-        self::assertNotNull($this->newCalculator()->getPercentileRanksForCustomer($bigSpender));
+        self::assertNull($this->newCalculator()->getPercentileRanksForCustomer($bigSpender));
+        self::assertNull($this->newCalculator()->getRfmScoreLabel($bigSpender));
     }
 
     /**
