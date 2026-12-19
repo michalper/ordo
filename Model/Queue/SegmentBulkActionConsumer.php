@@ -26,6 +26,12 @@ class SegmentBulkActionConsumer
     public const ACTION_ADD_TAG = 'add_tag';
     public const ACTION_ADD_POINTS = 'add_points';
 
+    /**
+     * How many customers are claimed at once before their actions run - the most a hard worker
+     * crash can leave claimed-but-never-applied (see docs/adr/0111).
+     */
+    public const CLAIM_SUB_BATCH_SIZE = 50;
+
     public function __construct(
         private readonly ActionPool $actionPool,
         private readonly SerializerInterface $serializer,
@@ -74,37 +80,41 @@ class SegmentBulkActionConsumer
 
         $customerIds = array_map(static fn (mixed $customerId): int => (int) $customerId, $customerIds);
 
-        // Batched - found during a full-repo /simplify sweep: one claim() INSERT attempt per
-        // customer meant up to one query per row for a batch that can run into the thousands.
-        // See SegmentBulkActionClaimStore::claimBatch()'s own docblock for how it still gives
-        // each customer the exact same claim-or-skip outcome as before.
-        $claimedCustomerIds = array_flip($this->claimStore->claimBatch($batchId, $customerIds));
-
         $applied = 0;
 
-        foreach ($customerIds as $customerId) {
-            if (!isset($claimedCustomerIds[$customerId])) {
-                // Already applied on an earlier (now-redelivered) attempt at this exact message -
-                // must not run the action again.
-                continue;
-            }
+        // Claimed in small sub-batches right before each one runs, not the whole chunk up front:
+        // a hard crash (OOM, kill -9, deploy) leaves every claimed row in place with no chance to
+        // unclaim, so claiming all of a 500-customer chunk first meant a redelivery found everyone
+        // claimed and silently skipped every customer the crashed attempt never reached. Now at
+        // most one sub-batch can be lost that way, while still costing one SELECT + one bulk
+        // INSERT per sub-batch instead of one query per customer. See docs/adr/0111.
+        foreach (array_chunk($customerIds, self::CLAIM_SUB_BATCH_SIZE) as $subBatch) {
+            $claimedCustomerIds = array_flip($this->claimStore->claimBatch($batchId, $subBatch));
 
-            try {
-                $context = ['customer_id' => $customerId];
-                $action->execute($context, $params);
-                $applied++;
-            } catch (\Throwable $e) {
-                // Roll back the claim just made above - otherwise a redelivery of this exact
-                // message (the real scenario this claim store exists for) would see this
-                // customer as already claimed and skip them forever, even though the action
-                // never actually ran for them.
-                $this->claimStore->unclaim($batchId, $customerId);
-                $this->logger->error(sprintf(
-                    'Ordo_Automation: failed to apply bulk action "%s" to customer #%d: %s',
-                    $actionType,
-                    $customerId,
-                    $e->getMessage()
-                ));
+            foreach ($subBatch as $customerId) {
+                if (!isset($claimedCustomerIds[$customerId])) {
+                    // Already applied on an earlier (now-redelivered) attempt at this exact message -
+                    // must not run the action again.
+                    continue;
+                }
+
+                try {
+                    $context = ['customer_id' => $customerId];
+                    $action->execute($context, $params);
+                    $applied++;
+                } catch (\Throwable $e) {
+                    // Roll back the claim just made above - otherwise a redelivery of this exact
+                    // message (the real scenario this claim store exists for) would see this
+                    // customer as already claimed and skip them forever, even though the action
+                    // never actually ran for them.
+                    $this->claimStore->unclaim($batchId, $customerId);
+                    $this->logger->error(sprintf(
+                        'Ordo_Automation: failed to apply bulk action "%s" to customer #%d: %s',
+                        $actionType,
+                        $customerId,
+                        $e->getMessage()
+                    ));
+                }
             }
         }
 

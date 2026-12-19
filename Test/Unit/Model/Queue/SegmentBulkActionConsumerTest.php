@@ -160,6 +160,87 @@ class SegmentBulkActionConsumerTest extends TestCase
     }
 
     /**
+     * Regression: the whole 500-customer chunk used to be claimed before any action ran, so a hard
+     * worker crash (OOM, kill -9) left every customer claimed and a redelivery skipped all those
+     * never reached. Claims must happen in sub-batches of exactly CLAIM_SUB_BATCH_SIZE, each one
+     * right before its own customers are processed - never ahead of them.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteClaimsInSubBatchesOfFiftyEachRightBeforeProcessingIt(): void
+    {
+        $customerIds = range(1, 101);
+        $this->serializer->method('unserialize')->willReturn([
+            'action_type' => 'add_points',
+            'params' => ['points' => 5],
+            'customer_ids' => $customerIds,
+            'batch_id' => 'batch-uuid',
+        ]);
+
+        $events = [];
+        $this->claimStore = $this->createStub(SegmentBulkActionClaimStore::class);
+        $this->claimStore->method('claimBatch')->willReturnCallback(
+            static function (string $batchId, array $ids) use (&$events): array {
+                $events[] = 'claim ' . $batchId . ' ' . implode(',', $ids);
+                return $ids;
+            }
+        );
+
+        $action = $this->makeRecordingAction(static function (int $customerId) use (&$events): void {
+            $events[] = 'run ' . $customerId;
+        });
+
+        $this->logger->expects(self::once())->method('info')->with(
+            'Ordo_Automation: applied bulk action "add_points" to 101/101 segment members.'
+        );
+
+        $this->makeConsumer(['add_points' => $action])->execute('raw-message');
+
+        $expected = ['claim batch-uuid ' . implode(',', range(1, 50))];
+        foreach (range(1, 50) as $id) {
+            $expected[] = 'run ' . $id;
+        }
+        $expected[] = 'claim batch-uuid ' . implode(',', range(51, 100));
+        foreach (range(51, 100) as $id) {
+            $expected[] = 'run ' . $id;
+        }
+        $expected[] = 'claim batch-uuid 101';
+        $expected[] = 'run 101';
+
+        self::assertSame(50, SegmentBulkActionConsumer::CLAIM_SUB_BATCH_SIZE);
+        self::assertSame($expected, $events);
+    }
+
+    /**
+     * Redelivery after a hard crash: sub-batches already claimed by the crashed attempt come back
+     * empty from claimBatch() and are skipped, while every later sub-batch still runs.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteStillProcessesLaterSubBatchesWhenEarlierOnesWereClaimedBeforeACrash(): void
+    {
+        $this->serializer->method('unserialize')->willReturn([
+            'action_type' => 'add_points',
+            'params' => ['points' => 5],
+            'customer_ids' => range(1, 120),
+            'batch_id' => 'batch-uuid',
+        ]);
+
+        $this->claimStore = $this->createStub(SegmentBulkActionClaimStore::class);
+        $this->claimStore->method('claimBatch')->willReturnCallback(
+            static fn (string $batchId, array $ids): array => array_values(
+                array_filter($ids, static fn (int $id): bool => $id > 100)
+            )
+        );
+
+        $this->logger->expects(self::once())->method('info')->with(
+            'Ordo_Automation: applied bulk action "add_points" to 20/120 segment members.'
+        );
+
+        $this->makeConsumer(['add_points' => $this->makeRecordingAction()])->execute('raw-message');
+
+        self::assertSame(range(101, 120), array_column($this->executedWith, 'customerId'));
+    }
+
+    /**
      * An action type the pool doesn't know drops the whole message with one logged error —
      * nothing runs, no per-customer loop, mirroring CampaignDispatcher's fail-closed stance
      * on unknown types.
