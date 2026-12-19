@@ -28,14 +28,8 @@ class CollectionTest extends TestCase
         ObjectManager::setInstance($this->createStub(ObjectManagerInterface::class));
     }
 
-    public function testInitSelectLeftJoinsTheSalesOrderAggregateWithQuintileColumns(): void
+    public function testInitSelectLeftJoinsTheStoredScoresInsteadOfAggregatingOrders(): void
     {
-        $aggregateSelect = $this->createStub(Select::class);
-        $aggregateSelect->method('from')->willReturnSelf();
-        $aggregateSelect->method('where')->willReturnSelf();
-        $aggregateSelect->method('group')->willReturnSelf();
-        $aggregateSelect->method('assemble')->willReturn('SELECT ... FROM sales_order');
-
         $mainSelect = $this->createMock(Select::class);
         $mainSelect->method('from')->willReturnSelf();
 
@@ -47,38 +41,17 @@ class CollectionTest extends TestCase
             }
         );
 
-        $wrapperSelect = $this->createMock(Select::class);
-        $wrapperArgs = null;
-        $wrapperSelect->expects(self::once())->method('from')->willReturnCallback(
-            function ($name, $cols) use (&$wrapperArgs, $wrapperSelect) {
-                $wrapperArgs = [$name, $cols];
-                return $wrapperSelect;
-            }
-        );
-
-        // setConnection() builds a fresh main select each time it's called, and the construction
-        // path calls it twice (once from Data\Collection\AbstractDb, once from
-        // Model\ResourceModel\Db\Collection\AbstractCollection) before _initSelect() runs. Then
-        // _initSelect() itself calls select() twice more: once for the sales_order aggregate
-        // subselect, once for the outer wrapper select rfm_score is computed in.
-        $selectCalls = 0;
+        // Every select() call returns the main select: the grid builds no subselect or wrapper
+        // any more - nothing over sales_order runs in the request.
         $connection = $this->createStub(AdapterInterface::class);
-        $connection->method('select')->willReturnCallback(
-            static function () use (&$selectCalls, $mainSelect, $aggregateSelect, $wrapperSelect) {
-                $selectCalls++;
-                if ($selectCalls <= 2) {
-                    return $mainSelect;
-                }
-                return $selectCalls === 3 ? $aggregateSelect : $wrapperSelect;
-            }
-        );
+        $connection->method('select')->willReturn($mainSelect);
 
         $resourceConnection = $this->createStub(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
         // SearchResult::__construct() calls setMainTable(true) once before the real table name,
         // so this stub must tolerate a non-string first call.
         $resourceConnection->method('getTableName')->willReturnCallback(
-            static fn ($table) => is_string($table) ? $table : 'customer_entity'
+            static fn ($table) => is_string($table) ? 'prefix_' . $table : 'customer_entity'
         );
 
         $objectManager = $this->createStub(ObjectManagerInterface::class);
@@ -93,47 +66,26 @@ class CollectionTest extends TestCase
             $resourceConnection
         );
         // _initSelect() runs lazily on first getSelect().
-        $collection->getSelect();
+        self::assertSame($mainSelect, $collection->getSelect());
 
         self::assertNotNull($joinArgs);
-        self::assertSame(['rfm_agg'], array_keys($joinArgs[0]));
-        self::assertSame('rfm_agg.customer_id = main_table.entity_id', $joinArgs[1]);
-
-        $columns = array_map('strval', $joinArgs[2]);
+        self::assertSame(['rfm_score' => 'prefix_ordo_customer_rfm_score'], $joinArgs[0]);
+        self::assertSame('rfm_score.customer_id = main_table.entity_id', $joinArgs[1]);
         self::assertSame(
             [
-                'frequency',
-                'monetary',
-                'last_order_at',
-                'recency_days',
-                'monetary_quintile',
-                'frequency_quintile',
-                'recency_quintile',
+                'frequency' => 'rfm_score.frequency',
+                'monetary' => 'rfm_score.monetary',
+                'last_order_at' => 'rfm_score.last_order_at',
+                'recency_days' => 'DATEDIFF(NOW(), rfm_score.last_order_at)',
+                'recency_quintile' => 'rfm_score.recency_quintile',
+                'frequency_quintile' => 'rfm_score.frequency_quintile',
+                'monetary_quintile' => 'rfm_score.monetary_quintile',
+                'rfm_score' => 'CONCAT(rfm_score.recency_quintile, rfm_score.frequency_quintile, '
+                    . 'rfm_score.monetary_quintile)',
             ],
-            array_keys($columns)
+            array_map('strval', $joinArgs[2])
         );
-        self::assertStringContainsString('DATEDIFF(NOW(), rfm_agg.last_order_at)', $columns['recency_days']);
-        // Quintile 5 must always be the best fifth: highest monetary/frequency, lowest recency.
-        self::assertStringContainsString('NTILE(5) OVER (ORDER BY COALESCE(rfm_agg.monetary, 0) ASC)', $columns['monetary_quintile']);
-        self::assertStringContainsString('NTILE(5) OVER (ORDER BY COALESCE(rfm_agg.frequency, 0) ASC)', $columns['frequency_quintile']);
-        self::assertStringContainsString('DESC)', $columns['recency_quintile']);
-        self::assertStringContainsString('999999', $columns['recency_quintile']);
-
-        // rfm_score is computed in an outer wrapper select instead of repeating the three NTILE
-        // specs inline - found during a full-repo /simplify sweep, so it can cheaply reference
-        // the already-computed *_quintile columns from the inner select, now wrapped as a
-        // derived table ("rfm_base"), instead of re-evaluating all three window functions again.
-        self::assertNotNull($wrapperArgs);
-        self::assertSame(['rfm_base'], array_keys($wrapperArgs[0]));
-        self::assertSame($mainSelect, $wrapperArgs[0]['rfm_base']);
-
-        $wrapperColumns = $wrapperArgs[1];
-        self::assertSame('*', $wrapperColumns[0]);
-        self::assertSame(
-            'CONCAT(recency_quintile, frequency_quintile, monetary_quintile)',
-            (string) $wrapperColumns['rfm_score']
-        );
-
-        self::assertSame($wrapperSelect, $collection->getSelect());
+        self::assertInstanceOf(\Zend_Db_Expr::class, $joinArgs[2]['recency_days']);
+        self::assertInstanceOf(\Zend_Db_Expr::class, $joinArgs[2]['rfm_score']);
     }
 }

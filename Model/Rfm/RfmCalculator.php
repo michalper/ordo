@@ -46,7 +46,7 @@ class RfmCalculator
      * segment in one SegmentMemberResolver::beginBatch()/endBatch() batch (which now calls
      * resetSnapshotCache() instead of managing the snapshot itself).
      *
-     * @var array<int, array{frequency: int, monetary: float, recency_days: int|null}>|null
+     * @var array<int, array{frequency: int, monetary: float, recency_days: int|null, last_order_at: string|null}>|null
      */
     private ?array $aggregatesSnapshot = null;
 
@@ -154,7 +154,7 @@ class RfmCalculator
      * customer. Recency math is identical to getRecencyDays() so results never drift between the
      * single-customer and set-level paths.
      *
-     * @return array<int, array{frequency: int, monetary: float, recency_days: int|null}>
+     * @return array<int, array{frequency: int, monetary: float, recency_days: int|null, last_order_at: string|null}>
      */
     public function getAggregatesForAllCustomers(): array
     {
@@ -193,10 +193,13 @@ class RfmCalculator
                 $lastCustomerId = $customerId;
                 $lastOrderAt = $row['last_order_at'] ?? null;
 
+                $lastOrderAt = $lastOrderAt ? (string) $lastOrderAt : null;
+
                 $aggregates[$customerId] = [
                     'frequency' => (int) $row['frequency'],
                     'monetary' => (float) $row['monetary'],
-                    'recency_days' => $this->recencyDaysFromOrderDate($lastOrderAt ? (string) $lastOrderAt : null),
+                    'recency_days' => $this->recencyDaysFromOrderDate($lastOrderAt),
+                    'last_order_at' => $lastOrderAt,
                 ];
             }
         } while (count($rows) === self::SCAN_PAGE_SIZE);
@@ -365,12 +368,16 @@ class RfmCalculator
     public function recomputeAndStoreScores(): void
     {
         $ranks = $this->computePercentileRanks();
+        // Same snapshot computePercentileRanks() just ranked, so the stored raw metrics and the
+        // stored quintiles always describe the same moment.
+        $aggregates = $this->getAggregatesForAllCustomers();
 
         $connection = $this->resourceConnection->getConnection();
         $table = $this->resourceConnection->getTableName('ordo_customer_rfm_score');
 
         $rows = [];
         foreach ($ranks as $customerId => $rank) {
+            $aggregate = $aggregates[$customerId] ?? null;
             $rows[] = [
                 'customer_id' => $customerId,
                 'recency_percentile' => $rank['recency_percentile'],
@@ -379,6 +386,11 @@ class RfmCalculator
                 'recency_quintile' => $this->quintileFromPercentile($rank['recency_percentile']),
                 'frequency_quintile' => $this->quintileFromPercentile($rank['frequency_percentile']),
                 'monetary_quintile' => $this->quintileFromPercentile($rank['monetary_percentile']),
+                // The raw metrics the RFM report grid shows next to the quintiles - stored so the
+                // grid never aggregates the whole order history inside an admin request.
+                'frequency' => $aggregate['frequency'] ?? 0,
+                'monetary' => $aggregate['monetary'] ?? 0.0,
+                'last_order_at' => $aggregate['last_order_at'] ?? null,
             ];
         }
 
@@ -400,10 +412,29 @@ class RfmCalculator
     }
 
     /**
+     * When Cron\RecomputeRfmScores last wrote ordo_customer_rfm_score (its newest row), or null
+     * when the table is empty - the RFM report shows this as "scores as of", or that the scores
+     * have not been calculated yet.
+     */
+    public function getScoresComputedAt(): ?string
+    {
+        $connection = $this->resourceConnection->getConnection();
+        // MAX() over an empty table is NULL - fetchOne() gives null, and (string) makes that ''.
+        $computedAt = (string) $connection->fetchOne(
+            $connection->select()->from(
+                $this->resourceConnection->getTableName('ordo_customer_rfm_score'),
+                [new \Zend_Db_Expr('MAX(computed_at)')]
+            )
+        );
+
+        return $computedAt !== '' ? $computedAt : null;
+    }
+
+    /**
      * Drops the precomputed rows for the given customers from ordo_customer_rfm_score —
-     * Controller\Adminhtml\Rfm\MassDelete's "mass action" for a grid whose own rows (customer
-     * plus a live sales_order aggregate, see Model\ResourceModel\Rfm\Grid\Collection's docblock)
-     * have no stored primary entity to delete. Deleting the cached row for a customer is this
+     * Controller\Adminhtml\Rfm\MassDelete's "mass action" for a grid whose own rows (a customer
+     * plus their stored scores, see Model\ResourceModel\Rfm\Grid\Collection's docblock) have no
+     * stored primary entity to delete. Deleting the cached row for a customer is this
      * grid's real equivalent of a mass-delete: getPercentileRanks() falls back to computing that
      * customer live (same as before Cron\RecomputeRfmScores first ran), and the next scheduled
      * recompute repopulates it — nothing that was actually storing state gets removed.
