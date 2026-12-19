@@ -44,7 +44,13 @@
         checkboxes that did nothing (ROADMAP.md admin-platform audit finding). This grid has no
         per-row actions column - see Controller\Adminhtml\MessageLog\MassDelete's own docblock.
     -->
+    <!--
+        The paging component is what tells the data provider to load one page of rows. Without it
+        the grid loaded the whole message log in one request, which ran out of memory on a store
+        with a few hundred thousand sent messages.
+    -->
     <listingToolbar name="listing_top">
+        <paging name="listing_paging"/>
         <massaction name="listing_massaction">
             <action name="delete">
                 <settings>

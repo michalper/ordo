@@ -14,6 +14,7 @@ use Magento\Framework\Model\ResourceModel\Db\AbstractDb;
 use Magento\Framework\ObjectManagerInterface;
 use Ordo\Automation\Model\ResourceModel\MessageLog\Grid\Collection;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -194,5 +195,56 @@ class CollectionTest extends TestCase
 
         self::assertSame($collection, $result);
         self::assertSame(["customer_email = 'a@example.com'", null, Select::TYPE_CONDITION], $whereArgs);
+    }
+
+    /**
+     * @return array<string, array{0: string[], 1: string[]}>
+     */
+    public static function countWhereProvider(): array
+    {
+        return [
+            'no filter' => [[], ['main_table']],
+            'filter on a main table column' => [["(`main_table`.`status` = 'failed')"], ['main_table']],
+            'column named like the alias' => [
+                ['(`main_table`.`customer_id` = 5)', 'AND (main_table.customer_id > 1)'],
+                ['main_table'],
+            ],
+            'customer name filter (unquoted alias)' => [
+                ["(CONCAT(customer.firstname, ' ', customer.lastname) LIKE '%Jane%')"],
+                ['main_table', 'customer'],
+            ],
+            'customer email filter (quoted alias)' => [
+                ["(`customer`.`email` LIKE '%jane%')"],
+                ['main_table', 'customer'],
+            ],
+        ];
+    }
+
+    /**
+     * @param string[] $where
+     * @param string[] $expectedAliases
+     */
+    #[DataProvider('countWhereProvider')]
+    public function testCountSqlKeepsTheCustomerJoinOnlyWhenAFilterUsesIt(array $where, array $expectedAliases): void
+    {
+        $from = ['main_table' => ['joinType' => 'from'], 'customer' => ['joinType' => 'left join']];
+
+        $select = $this->createMock(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('joinLeft')->willReturnSelf();
+        $select->method('getPart')->willReturnMap([
+            [Select::GROUP, []],
+            [Select::WHERE, $where],
+            [Select::FROM, $from],
+        ]);
+        $select->expects(self::once())->method('setPart')
+            ->with(Select::FROM, array_intersect_key($from, array_flip($expectedAliases)));
+
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+
+        $countSelect = $this->buildCollection($connection)->getSelectCountSql();
+
+        self::assertInstanceOf(Select::class, $countSelect);
     }
 }
