@@ -45,7 +45,7 @@ use Psr\Log\LoggerInterface;
  * "use_optimal_send_time" (bool, default false) in `params` opts this specific action into
  * SendTimeOptimizationGate — deferring to the customer's own historically-best email open/click
  * hour instead of sending right now. Checked before QuietHoursGate (see that gate's own docblock
- * for why no extra coordination is needed between the two).
+ * for how a resumed attempt avoids deferring toward the optimal hour a second time).
  *
  * Writes to the same channel-generic ordo_message_log SendSms already writes to (see that
  * table's own db_schema.xml comment) — a per-send Message-ID header is queued via

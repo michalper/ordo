@@ -96,7 +96,7 @@ class SendTimeOptimizationGateTest extends TestCase
         );
 
         $this->campaignDispatcher->expects(self::once())->method('deferActionUntil')
-            ->with(7, 20, '2026-01-15 18:00:00', ['customer_id' => 42]);
+            ->with(7, 20, '2026-01-15 18:00:00', ['customer_id' => 42, SendTimeOptimizationGate::WAITED_CONTEXT_KEY => 20]);
 
         $context = ['customer_id' => 42];
         self::assertFalse($this->gate->allows(42, 7, 20, $context, true));
@@ -113,7 +113,7 @@ class SendTimeOptimizationGateTest extends TestCase
         );
 
         $this->campaignDispatcher->expects(self::once())->method('deferActionUntil')
-            ->with(7, 20, '2026-01-16 08:00:00', ['customer_id' => 42]);
+            ->with(7, 20, '2026-01-16 08:00:00', ['customer_id' => 42, SendTimeOptimizationGate::WAITED_CONTEXT_KEY => 20]);
 
         $context = ['customer_id' => 42];
         self::assertFalse($this->gate->allows(42, 7, 20, $context, true));
@@ -132,9 +132,55 @@ class SendTimeOptimizationGateTest extends TestCase
         );
 
         $this->campaignDispatcher->expects(self::once())->method('deferActionUntil')
-            ->with(7, 20, '2026-01-16 07:00:00', ['customer_id' => 42]);
+            ->with(7, 20, '2026-01-16 07:00:00', ['customer_id' => 42, SendTimeOptimizationGate::WAITED_CONTEXT_KEY => 20]);
 
         $context = ['customer_id' => 42];
         self::assertFalse($this->gate->allows(42, 7, 20, $context, true));
+    }
+
+    /**
+     * Quiet hours 21-08, best hour 22: at 10:00 this gate defers to 22:00; at 22:00 quiet hours
+     * defers again to 08:00; at 08:00 the resumed attempt (carrying the context that was persisted
+     * with the scheduled row) must pass this gate instead of deferring back to 22:00 forever.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAResumedAttemptOfAnAlreadyDeferredActionIsNotDeferredTowardTheOptimalHourAgain(): void
+    {
+        $this->sendTimeOptimizer->method('getBestHour')->willReturn(22);
+        $this->customerTimezoneResolver->method('resolve')->willReturn(new \DateTimeZone('UTC'));
+        $this->dateTime->method('gmtTimestamp')->willReturnOnConsecutiveCalls(
+            (new \DateTimeImmutable('2026-01-15 10:00:00', new \DateTimeZone('UTC')))->getTimestamp(),
+            (new \DateTimeImmutable('2026-01-16 08:00:00', new \DateTimeZone('UTC')))->getTimestamp()
+        );
+
+        $persistedContext = null;
+        $this->campaignDispatcher->expects(self::once())->method('deferActionUntil')
+            ->with(7, 20, '2026-01-15 22:00:00')
+            ->willReturnCallback(static function (int $c, int $a, string $r, array $ctx) use (&$persistedContext): void {
+                $persistedContext = $ctx;
+            });
+
+        $context = ['customer_id' => 42];
+        self::assertFalse($this->gate->allows(42, 7, 20, $context, true));
+
+        // Quiet hours re-persists the same context at 22:00; the 08:00 resume runs with it.
+        self::assertIsArray($persistedContext);
+        self::assertTrue($this->gate->allows(42, 7, 20, $persistedContext, true));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAMarkerFromADifferentActionInTheChainDoesNotSkipThisActionsOwnWait(): void
+    {
+        $this->sendTimeOptimizer->method('getBestHour')->willReturn(18);
+        $this->customerTimezoneResolver->method('resolve')->willReturn(new \DateTimeZone('UTC'));
+        $this->dateTime->method('gmtTimestamp')->willReturn(
+            (new \DateTimeImmutable('2026-01-15 09:00:00', new \DateTimeZone('UTC')))->getTimestamp()
+        );
+
+        $this->campaignDispatcher->expects(self::once())->method('deferActionUntil')
+            ->with(7, 21, '2026-01-15 18:00:00', ['customer_id' => 42, SendTimeOptimizationGate::WAITED_CONTEXT_KEY => 21]);
+
+        $context = ['customer_id' => 42, SendTimeOptimizationGate::WAITED_CONTEXT_KEY => 20];
+        self::assertFalse($this->gate->allows(42, 7, 21, $context, true));
     }
 }
