@@ -1126,7 +1126,7 @@
     <table name="ordo_product_feed_cache" resource="default" engine="innodb" comment="Last successfully generated shopping feed XML, refreshed by Cron\RefreshProductFeed - Controller\ProductFeed\Index serves this cached row on every public request, never generating on demand. One row per (feed_code, store_id) - only google_merchant today, kept per-code rather than a singleton row so a second feed format can be added without a schema change; store_id lets each stores own price/currency/base-URL scope get its own cached feed instead of one stores generation silently overwriting another one.">
         <column xsi:type="varchar" name="feed_code" nullable="false" length="32" comment="google_merchant today"/>
         <column xsi:type="int" name="store_id" padding="5" unsigned="true" nullable="false" comment="core_store.store_id"/>
-        <column xsi:type="text" name="xml" nullable="false" comment="The full, ready-to-serve feed XML"/>
+        <column xsi:type="longtext" name="xml" nullable="false" comment="The full, ready-to-serve feed XML"/>
         <column xsi:type="int" name="product_count" padding="10" unsigned="true" nullable="false" default="0" comment="How many items the last successful generation produced"/>
         <column xsi:type="timestamp" name="generated_at" nullable="false" default="CURRENT_TIMESTAMP" comment="When this feed was last successfully generated"/>
         <column xsi:type="varchar" name="generation_error" nullable="true" length="255" comment="Last generation error message, kept for admin diagnostics even though stale xml is still served"/>
