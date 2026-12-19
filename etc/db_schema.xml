@@ -1296,6 +1296,11 @@
             <column name="customer_id"/>
             <column name="acted_at"/>
         </index>
+        <!-- Revenue Analytics grid: lowest campaign_id per order, looked up per listed order. -->
+        <index referenceId="ORDO_CAMPAIGN_OUTCOME_LOG_ORDER_ID_CAMPAIGN_ID" indexType="btree">
+            <column name="order_id"/>
+            <column name="campaign_id"/>
+        </index>
     </table>
 
     <table name="ordo_campaign_attribution" resource="default" engine="innodb" comment="Multi-touch revenue attribution split for a placed order across every campaign click-through (ordo_message_log_event TYPE_CLICKED row) recorded for that customer within the configurable attribution window (Helper\Config::getAttributionWindowDays()). Additive to, not a replacement for, the existing first-plausible-match single-touch conversion tracking in ordo_campaign_outcome_log (see that tables own comment) - this table answers a different question, how much of the order total each touched campaign should be credited with, using equal-weight linear attribution across every distinct campaign touched (Model\Campaign\AttributionCalculator - see its own docblock for why linear was chosen over first/last-touch/time-decay). Recomputed idempotently by Cron\ComputeCampaignAttribution, one row per order_id+campaign_id pair.">

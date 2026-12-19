@@ -6,8 +6,10 @@ namespace Ordo\Automation\Model\ResourceModel\RevenueAnalytics\Grid;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Data\Collection\Db\FetchStrategyInterface;
 use Magento\Framework\Data\Collection\EntityFactoryInterface;
+use Magento\Framework\DB\Select;
 use Magento\Framework\Event\ManagerInterface;
 use Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult;
+use Ordo\Automation\Model\ResourceModel\GridCountWithoutUnusedJoinsTrait;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -45,13 +47,32 @@ use Psr\Log\LoggerInterface;
  * CampaignOutcomeLogger::markActed()'s own docblock says it can credit "the most recent un-acted
  * outcome row(s) ... across any campaign" to one order - i.e. ordo_campaign_outcome_log.order_id
  * is not unique, so a naive join would fan one order into several report rows and double-count
- * its revenue. $primaryOutcome below picks one campaign_id per order_id (the lowest, a stable if
+ * its revenue. The campaign_name lookup (perOrderColumns()) picks one campaign_id per order_id (the lowest, a stable if
  * arbitrary tie-break - this report shows "was a campaign involved and roughly which one", not a
  * claim of exact multi-touch attribution, same spirit as the first-plausible-match heuristic
  * markActed() itself already uses) before joining, so main_table stays one row per order.
  */
 class Collection extends SearchResult
 {
+    use GridCountWithoutUnusedJoinsTrait;
+
+    /**
+     * The billing address join only adds the country/city columns (one billing address per
+     * order), so the grid's COUNT over every order skips it unless a country/city filter is
+     * applied - those filters are qualified with the join alias below so the trait sees them.
+     *
+     * @var string[]
+     */
+    private array $countDroppableJoinAliases = ['billing_address'];
+
+    /**
+     * @var array<string, array<string, string>>
+     */
+    protected $_map = ['fields' => [
+        'country_id' => 'billing_address.country_id',
+        'city' => 'billing_address.city',
+    ]];
+
     /**
      * @param string $mainTable
      * @param string|null $resourceModel
@@ -85,75 +106,107 @@ class Collection extends SearchResult
     {
         parent::_initSelect();
 
-        $connection = $this->revenueAnalyticsResourceConnection->getConnection();
-        $orderTable = $this->revenueAnalyticsResourceConnection->getTableName('sales_order');
-        $addressTable = $this->revenueAnalyticsResourceConnection->getTableName('sales_order_address');
-        $outcomeLogTable = $this->revenueAnalyticsResourceConnection->getTableName('ordo_campaign_outcome_log');
-        $campaignTable = $this->revenueAnalyticsResourceConnection->getTableName('ordo_campaign');
-        $couponTable = $this->revenueAnalyticsResourceConnection->getTableName('salesrule_coupon');
-        $couponCampaignLogTable = $this->revenueAnalyticsResourceConnection->getTableName('ordo_coupon_campaign_log');
-
-        // One row per customer_id: their own earliest non-canceled order. Guest orders
-        // (customer_id IS NULL) have no identity to compare repeats against, so they fall
-        // through this join entirely and are bucketed as "new" below - the simplest honest
-        // reading, not a claim that email-matching would make them a real returning customer.
-        $firstOrders = $connection->select()
-            ->from($orderTable, ['customer_id', 'first_order_id' => new \Zend_Db_Expr('MIN(entity_id)')])
-            ->where('state != ?', 'canceled')
-            ->where('customer_id IS NOT NULL')
-            ->group('customer_id');
-
-        $primaryOutcome = $connection->select()
-            ->from($outcomeLogTable, ['order_id', 'campaign_id' => new \Zend_Db_Expr('MIN(campaign_id)')])
-            ->where('order_id IS NOT NULL')
-            ->group('order_id');
-
         $this->getSelect()
             ->where('main_table.state != ?', 'canceled')
             ->joinLeft(
-                ['billing_address' => $addressTable],
+                ['billing_address' => $this->revenueAnalyticsResourceConnection->getTableName('sales_order_address')],
                 'billing_address.parent_id = main_table.entity_id AND billing_address.address_type = \'billing\'',
                 [
                     'country_id' => 'billing_address.country_id',
                     'city' => 'billing_address.city',
                 ]
             )
-            ->joinLeft(
-                ['outcome' => new \Zend_Db_Expr('(' . $primaryOutcome->assemble() . ')')],
-                'outcome.order_id = main_table.entity_id',
-                []
-            )
-            ->joinLeft(
-                ['campaign' => $campaignTable],
-                'campaign.entity_id = outcome.campaign_id',
-                ['campaign_name' => 'campaign.name']
-            )
-            ->joinLeft(
-                ['generated_coupon' => $couponTable],
-                'generated_coupon.code = main_table.coupon_code',
-                []
-            )
-            ->joinLeft(
-                ['coupon_campaign_log' => $couponCampaignLogTable],
-                'coupon_campaign_log.coupon_id = generated_coupon.coupon_id',
-                []
-            )
-            ->joinLeft(
-                ['coupon_campaign' => $campaignTable],
-                'coupon_campaign.entity_id = coupon_campaign_log.campaign_id',
-                ['coupon_campaign_name' => 'coupon_campaign.name']
-            )
-            ->joinLeft(
-                ['first_orders' => new \Zend_Db_Expr('(' . $firstOrders->assemble() . ')')],
-                'first_orders.customer_id = main_table.customer_id',
-                [
-                    'is_new_customer' => new \Zend_Db_Expr(
-                        'main_table.customer_id IS NULL OR first_orders.first_order_id = main_table.entity_id'
-                    ),
-                ]
-            )
             ->columns([
                 'revenue' => 'main_table.base_grand_total',
             ]);
+    }
+
+    /**
+     * Fills the per-order facts (perOrderColumns()) in for the loaded page only: one batched
+     * query for the page's order ids. In the main select, a filter or a sort the created_at
+     * index cannot serve (country, revenue, ...) made MySQL compute them for every order it
+     * looked at before it could sort and cut the page (4-7 s on 500k orders) - and as derived
+     * tables, the old version grouped the whole order history on every load. They are not
+     * sortable in ordo_revenueanalytics_listing.xml for the same reason.
+     *
+     * @param Select $select
+     * @return array<int, array<string, string|null>>
+     */
+    protected function _fetchAll(Select $select)
+    {
+        /** @var array<int, array<string, string|null>> $rows rows as PDO returns them */
+        $rows = parent::_fetchAll($select);
+        if ($rows === []) {
+            return $rows;
+        }
+
+        $connection = $this->revenueAnalyticsResourceConnection->getConnection();
+        /** @var array<string, array<string, string|null>> $facts */
+        $facts = $connection->fetchAssoc(
+            $connection->select()
+                ->from(
+                    ['main_table' => $this->revenueAnalyticsResourceConnection->getTableName('sales_order')],
+                    ['entity_id']
+                )
+                ->columns($this->perOrderColumns())
+                ->where('main_table.entity_id IN (?)', array_column($rows, 'entity_id'))
+        );
+
+        foreach ($rows as &$row) {
+            // += keeps the row's own entity_id; an order deleted in between just gets no facts.
+            $row += $facts[(string) $row['entity_id']] ?? [];
+        }
+        unset($row);
+
+        return $rows;
+    }
+
+    /**
+     * The per-order facts, as correlated subqueries over main_table (sales_order) - the same
+     * rules the old derived tables grouped over the whole order history on every load:
+     *
+     * - campaign_name: the lowest campaign_id among the order's outcome log rows (order_id is not
+     *   unique there, see the class docblock), via the (order_id, campaign_id) index.
+     * - coupon_campaign_name: the campaign whose generate_coupon action minted the order's coupon
+     *   code (salesrule_coupon.code and ordo_coupon_campaign_log.coupon_id are both unique, so at
+     *   most one row).
+     * - is_new_customer: no earlier non-canceled order of the same customer exists (the same as
+     *   "MIN(entity_id) of their non-canceled orders is this order", since the grid only lists
+     *   non-canceled orders), via the customer_id index. Guest orders have no identity to compare
+     *   repeats against, so they count as new - the simplest honest reading.
+     *
+     * @return array<string, \Zend_Db_Expr>
+     */
+    private function perOrderColumns(): array
+    {
+        $connection = $this->revenueAnalyticsResourceConnection->getConnection();
+        $table = fn (string $name): string => $connection->quoteIdentifier(
+            $this->revenueAnalyticsResourceConnection->getTableName($name)
+        );
+
+        return [
+            'campaign_name' => new \Zend_Db_Expr(sprintf(
+                '(SELECT campaign.name FROM %s AS campaign WHERE campaign.entity_id ='
+                . ' (SELECT MIN(outcome.campaign_id) FROM %s AS outcome WHERE outcome.order_id = main_table.entity_id))',
+                $table('ordo_campaign'),
+                $table('ordo_campaign_outcome_log')
+            )),
+            'coupon_campaign_name' => new \Zend_Db_Expr(sprintf(
+                '(SELECT coupon_campaign.name FROM %s AS generated_coupon'
+                . ' INNER JOIN %s AS coupon_campaign_log ON coupon_campaign_log.coupon_id = generated_coupon.coupon_id'
+                . ' INNER JOIN %s AS coupon_campaign ON coupon_campaign.entity_id = coupon_campaign_log.campaign_id'
+                . ' WHERE generated_coupon.code = main_table.coupon_code)',
+                $table('salesrule_coupon'),
+                $table('ordo_coupon_campaign_log'),
+                $table('ordo_campaign')
+            )),
+            'is_new_customer' => new \Zend_Db_Expr(sprintf(
+                'main_table.customer_id IS NULL OR NOT EXISTS (SELECT 1 FROM %s AS prior_order'
+                . ' WHERE prior_order.customer_id = main_table.customer_id'
+                . " AND prior_order.state != 'canceled'"
+                . ' AND prior_order.entity_id < main_table.entity_id)',
+                $table('sales_order')
+            )),
+        ];
     }
 }

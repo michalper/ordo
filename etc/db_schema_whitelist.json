@@ -1040,7 +1040,8 @@
         },
         "index": {
             "ORDO_CAMPAIGN_OUTCOME_LOG_CAMPAIGN_ID_VARIANT": true,
-            "ORDO_CAMPAIGN_OUTCOME_LOG_CUSTOMER_ID_ACTED_AT": true
+            "ORDO_CAMPAIGN_OUTCOME_LOG_CUSTOMER_ID_ACTED_AT": true,
+            "ORDO_CAMPAIGN_OUTCOME_LOG_ORDER_ID_CAMPAIGN_ID": true
         },
         "constraint": {
             "PRIMARY": true
