@@ -189,6 +189,7 @@ so that doesn't come back with the next feature. A PR that breaks one needs a wr
 description (and an ADR if it's a deliberate trade-off).
 
 **HTTP requests (admin, storefront, REST, GraphQL, AJAX, observers on the request path)**
+
 - No work whose cost grows with store data inside a request — not even behind a "single item"
   button. Resolving a segment, recalculating anything for all customers, regenerating a feed,
   deleting "all selected" rows, calling a slow external API in a loop: all of it goes to the Magento
@@ -205,6 +206,7 @@ description (and an ADR if it's a deliberate trade-off).
   them, and every AJAX call fired on page load is justified — count them per pageview in the PR.
 
 **Crons and queue consumers**
+
 - Never load an unbounded set into PHP: page by primary key / keyset (`id > last ORDER BY id
   LIMIT n`), never `fetchAll()` / `getList()` over a whole table, never full EAV models in a loop
   when only a few columns are needed (read those columns straight from the table).
@@ -215,6 +217,7 @@ description (and an ADR if it's a deliberate trade-off).
   deferred to process shutdown.
 
 **Database**
+
 - Every new query's WHERE / JOIN / ORDER BY columns are covered by an index (leftmost prefix) —
   name the index in the PR. That includes queries on Magento core tables (see ADR 0112 for how this
   module adds an index to a core table).
@@ -223,6 +226,7 @@ description (and an ADR if it's a deliberate trade-off).
 - Don't add an index that is a prefix of another index on the same table.
 
 **Prove it**
+
 - Measure before/after on seeded data of the size above (query count, peak memory, run time —
   `memory_get_peak_usage()`, the DB profiler, EXPLAIN) and put the numbers in the PR. "Works on the
   sandbox's 15 orders" is not a measurement.
