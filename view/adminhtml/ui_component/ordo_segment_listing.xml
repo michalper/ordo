@@ -116,7 +116,7 @@
                 <label translate="true">Created</label>
             </settings>
         </column>
-        <!-- Refreshed by Cron\RecalculateSegmentAudienceSizes every 15 minutes - not
+        <!-- Refreshed by Cron\RecalculateSegmentAudienceSizes every hour - not
              necessarily accurate to this exact moment. -->
         <column name="estimated_audience_size">
             <settings>

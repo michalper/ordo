@@ -18,10 +18,14 @@ use Ordo\Automation\Model\ResourceModel\Segment\SegmentAudienceSizeHistory as Se
  * is the live, on-demand equivalent for a single segment (Controller\Adminhtml\Segment\
  * AudienceSize), used there instead of this cache because only one segment is in view.
  *
- * Also appends one ordo_segment_audience_size_history row per segment on every pass
- * (Model\Segment\SegmentAudienceSizeHistory) - unlike ordo_segment's own columns (overwritten in
- * place), this never updates a previous row, closing the "how has this segment grown/shrunk over
- * the last 3 months" ROADMAP.md gap.
+ * Also appends an ordo_segment_audience_size_history row (Model\Segment\SegmentAudienceSizeHistory)
+ * - unlike ordo_segment's own columns (overwritten in place), this never updates a previous row,
+ * closing the "how has this segment grown/shrunk over the last 3 months" ROADMAP.md gap. A row is
+ * written only when the size differs from the segment's previous estimated_audience_size (or it was
+ * never computed), so the history is a change log rather than one row per segment per cron run:
+ * the size as of any moment is the latest row at or before it. The previous cached value is the
+ * comparison point because it is always written together with the latest history row, so it costs
+ * no extra query per segment.
  */
 class SegmentAudienceSizeRecalculator
 {
@@ -54,16 +58,19 @@ class SegmentAudienceSizeRecalculator
             foreach ($collection as $segment) {
                 $segmentId = (int) $segment->getEntityId();
                 $size = count($this->segmentMemberResolver->getMatchingCustomerIds($segmentId));
+                $previousSize = $segment->getData('estimated_audience_size');
 
                 $segment->setData('estimated_audience_size', $size);
                 $segment->setData('audience_size_computed_at', $now);
                 $this->segmentResource->save($segment);
 
-                $historyEntry = $this->segmentAudienceSizeHistoryFactory->create();
-                $historyEntry->setSegmentId($segmentId);
-                $historyEntry->setAudienceSize($size);
-                $historyEntry->setComputedAt($now);
-                $this->segmentAudienceSizeHistoryResource->save($historyEntry);
+                if (!is_numeric($previousSize) || (int) $previousSize !== $size) {
+                    $historyEntry = $this->segmentAudienceSizeHistoryFactory->create();
+                    $historyEntry->setSegmentId($segmentId);
+                    $historyEntry->setAudienceSize($size);
+                    $historyEntry->setComputedAt($now);
+                    $this->segmentAudienceSizeHistoryResource->save($historyEntry);
+                }
 
                 $count++;
             }

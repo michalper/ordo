@@ -9,7 +9,7 @@ namespace Ordo\Automation\Block\Adminhtml\Segment;
  * Model\Segment\SegmentAudienceSizeRecalculator/Cron\RecalculateSegmentAudienceSizes for that
  * one). One segment in view here, so re-resolving live via SegmentMemberResolver on a button
  * click (Controller\Adminhtml\Segment\AudienceSize) is cheap enough not to need caching, and
- * gives an exact answer instead of a snapshot that might be up to 15 minutes stale.
+ * gives an exact answer instead of a snapshot that might be up to an hour stale.
  */
 class AudienceSize extends AbstractSegmentEditBlock
 {
