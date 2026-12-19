@@ -31,9 +31,16 @@ class ChurnRiskCalculator
      */
     private ?array $churnRiskRatiosSnapshot = null;
 
+    /**
+     * Customers read per page by getChurnRiskRatiosForAllCustomers() - bounds memory by the order
+     * history of this many customers instead of every non-canceled order of the whole store.
+     */
+    private const int CUSTOMER_PAGE_SIZE = 1000;
+
     public function __construct(
         private readonly ResourceConnection $resourceConnection,
-        private readonly DateTime $dateTime
+        private readonly DateTime $dateTime,
+        private readonly int $customerPageSize = self::CUSTOMER_PAGE_SIZE
     ) {
     }
 
@@ -61,7 +68,7 @@ class ChurnRiskCalculator
     /**
      * Every customer with at least 2 non-canceled orders, mapped to their own churn-risk ratio —
      * the set-level counterpart Segment\SegmentMemberResolver's resolveChurnRiskAtLeast() filters
-     * in PHP, same "one grouped query, filter in memory" shape as
+     * in PHP, same "read every customer, filter in memory" shape as
      * RfmCalculator::getAggregatesForAllCustomers()/ReorderCycleDriftCalculator::
      * getDriftRatiosForAllCustomers().
      *
@@ -73,32 +80,27 @@ class ChurnRiskCalculator
             return $this->churnRiskRatiosSnapshot;
         }
 
-        $connection = $this->resourceConnection->getConnection();
-        $orderTable = $this->resourceConnection->getTableName('sales_order');
-
-        /** @var array<int, array{customer_id: int|string, created_at: string}> $rows */
-        $rows = $connection->fetchAll(
-            $connection->select()
-                ->from($orderTable, ['customer_id', 'created_at'])
-                ->where('customer_id IS NOT NULL')
-                ->where('state != ?', 'canceled')
-                ->order(['customer_id ASC', 'created_at ASC'])
-        );
-
-        /** @var array<int, array<int, string>> $datesByCustomer */
-        $datesByCustomer = [];
-        foreach ($rows as $row) {
-            $datesByCustomer[(int) $row['customer_id']][] = (string) $row['created_at'];
-        }
-
+        // Read one page of customers at a time (keyset on customer_id, same approach as
+        // RfmCalculator::getAggregatesForAllCustomers()) instead of one fetchAll over every
+        // non-canceled order of the store. A ratio only depends on one customer's own orders, so
+        // computing it per page gives the same result.
         $ratios = [];
-        foreach ($datesByCustomer as $customerId => $dates) {
-            /** @var string[] $dates */
-            $ratio = $this->ratioFromOrderDates($dates);
-            if ($ratio !== null) {
-                $ratios[$customerId] = $ratio;
+        $lastCustomerId = 0;
+        do {
+            $customerIds = $this->fetchCustomerPage($lastCustomerId);
+            if ($customerIds === []) {
+                break;
             }
-        }
+
+            $pageLastCustomerId = (int) end($customerIds);
+            foreach ($this->fetchOrderDatesByCustomer($lastCustomerId, $pageLastCustomerId) as $customerId => $dates) {
+                $ratio = $this->ratioFromOrderDates($dates);
+                if ($ratio !== null) {
+                    $ratios[$customerId] = $ratio;
+                }
+            }
+            $lastCustomerId = $pageLastCustomerId;
+        } while (count($customerIds) === $this->customerPageSize);
 
         $this->churnRiskRatiosSnapshot = $ratios;
 
@@ -112,6 +114,59 @@ class ChurnRiskCalculator
     public function resetSnapshotCache(): void
     {
         $this->churnRiskRatiosSnapshot = null;
+    }
+
+    /**
+     * The next page of registered customers with at least one non-canceled order, by ascending
+     * customer_id.
+     *
+     * @return array<int, int|string>
+     */
+    private function fetchCustomerPage(int $afterCustomerId): array
+    {
+        $connection = $this->resourceConnection->getConnection();
+
+        /** @var array<int, int|string> $customerIds */
+        $customerIds = $connection->fetchCol(
+            $connection->select()
+                ->distinct()
+                ->from($this->resourceConnection->getTableName('sales_order'), ['customer_id'])
+                // Keyset cursor: also subsumes customer_id IS NOT NULL (NULL > n is never true).
+                ->where('customer_id > ?', $afterCustomerId)
+                ->where('state != ?', 'canceled')
+                ->order('customer_id ASC')
+                ->limit($this->customerPageSize)
+        );
+
+        return $customerIds;
+    }
+
+    /**
+     * Non-canceled order dates, ascending, per customer in (afterCustomerId, upToCustomerId] -
+     * exactly the customers fetchCustomerPage() just returned.
+     *
+     * @return array<int, string[]>
+     */
+    private function fetchOrderDatesByCustomer(int $afterCustomerId, int $upToCustomerId): array
+    {
+        $connection = $this->resourceConnection->getConnection();
+
+        /** @var array<int, array{customer_id: int|string, created_at: string}> $rows */
+        $rows = $connection->fetchAll(
+            $connection->select()
+                ->from($this->resourceConnection->getTableName('sales_order'), ['customer_id', 'created_at'])
+                ->where('customer_id > ?', $afterCustomerId)
+                ->where('customer_id <= ?', $upToCustomerId)
+                ->where('state != ?', 'canceled')
+                ->order(['customer_id ASC', 'created_at ASC'])
+        );
+
+        $datesByCustomer = [];
+        foreach ($rows as $row) {
+            $datesByCustomer[(int) $row['customer_id']][] = $row['created_at'];
+        }
+
+        return $datesByCustomer;
     }
 
     /**
