@@ -6,12 +6,11 @@ namespace Ordo\Automation\Controller\Adminhtml\PriceWatch;
 use Magento\Backend\App\Action;
 use Magento\Backend\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
+use Magento\Framework\Model\ResourceModel\Db\AbstractDb;
 use Magento\Framework\Phrase;
-use Magento\Ui\Component\MassAction\Filter;
-use Ordo\Automation\Controller\Adminhtml\Shared\RunsMassActionTrait;
-use Ordo\Automation\Model\PriceWatch\PriceWatchSubscription;
+use Ordo\Automation\Controller\Adminhtml\Shared\DeletesSelectedGridRowsTrait;
+use Ordo\Automation\Model\MassAction\SelectedGridRowsDeleter;
 use Ordo\Automation\Model\ResourceModel\PriceWatch\PriceWatchSubscription as PriceWatchSubscriptionResource;
-use Ordo\Automation\Model\ResourceModel\PriceWatch\PriceWatchSubscription\CollectionFactory as WatchCollectionFactory;
 
 /**
  * Grid mass-delete for the "ids" selectionsColumn — lets an admin remove a stale/unwanted
@@ -20,28 +19,21 @@ use Ordo\Automation\Model\ResourceModel\PriceWatch\PriceWatchSubscription\Collec
  */
 class MassDelete extends Action implements HttpPostActionInterface
 {
-    use RunsMassActionTrait;
+    use DeletesSelectedGridRowsTrait;
 
     public const ADMIN_RESOURCE = 'Ordo_Automation::price_watch_subscriptions';
 
     public function __construct(
         Context $context,
-        private readonly Filter $filter,
-        private readonly WatchCollectionFactory $priceWatchSubscriptionCollectionFactory,
+        private readonly SelectedGridRowsDeleter $selectedGridRowsDeleter,
         private readonly PriceWatchSubscriptionResource $priceWatchSubscriptionResource
     ) {
         parent::__construct($context);
     }
 
-    protected function getMassActionCollection(): iterable
+    protected function getMassDeleteResource(): AbstractDb
     {
-        return $this->filter->getCollection($this->priceWatchSubscriptionCollectionFactory->create());
-    }
-
-    protected function applyToEntity(object $entity): void
-    {
-        /** @var PriceWatchSubscription $entity */
-        $this->priceWatchSubscriptionResource->delete($entity);
+        return $this->priceWatchSubscriptionResource;
     }
 
     protected function getMassActionSuccessMessage(int $count): Phrase

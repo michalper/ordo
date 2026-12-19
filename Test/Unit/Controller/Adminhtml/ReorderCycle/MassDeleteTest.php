@@ -4,48 +4,58 @@ declare(strict_types=1);
 namespace Ordo\Automation\Test\Unit\Controller\Adminhtml\ReorderCycle;
 
 use Magento\Backend\Model\View\Result\Redirect;
-use Magento\Ui\Component\MassAction\Filter;
 use Ordo\Automation\Controller\Adminhtml\ReorderCycle\MassDelete;
-use Ordo\Automation\Model\ReorderCycle;
+use Ordo\Automation\Model\MassAction\SelectedGridRowsDeleter;
 use Ordo\Automation\Model\ResourceModel\ReorderCycle as ReorderCycleResource;
-use Ordo\Automation\Model\ResourceModel\ReorderCycle\Collection as ReorderCycleCollection;
-use Ordo\Automation\Model\ResourceModel\ReorderCycle\CollectionFactory as ReorderCycleCollectionFactory;
 use Ordo\Automation\Test\Unit\Controller\AbstractAdminActionTestCase;
-use Ordo\Automation\Test\Unit\Controller\MakesRealCollectionTrait;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 
 class MassDeleteTest extends AbstractAdminActionTestCase
 {
-    use MakesRealCollectionTrait;
-
-    #[AllowMockObjectsWithoutExpectations]
-    public function testExecuteDeletesEverySelectedReorderCycle(): void
+    private function expectRedirectToGrid(): Redirect
     {
-        $context = $this->makeContext();
         $redirect = $this->createMock(Redirect::class);
-        $redirect->method('setPath')->willReturnSelf();
+        $redirect->expects(self::once())->method('setPath')->with('*/*/')->willReturnSelf();
         $this->resultRedirectFactory->method('create')->willReturn($redirect);
 
-        $cycleA = $this->createStub(ReorderCycle::class);
-        $cycleB = $this->createStub(ReorderCycle::class);
+        return $redirect;
+    }
 
-        $collection = $this->makeRealCollection(ReorderCycleCollection::class, 'ordo_reorder_cycle');
-        $collection->addItem($cycleA);
-        $collection->addItem($cycleB);
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDeletesTheSelectedRowsByIdAndReportsHowMany(): void
+    {
+        $context = $this->makeContext();
+        $redirect = $this->expectRedirectToGrid();
+        $resource = $this->createStub(ReorderCycleResource::class);
 
-        $filter = $this->createMock(Filter::class);
-        $filter->expects(self::once())->method('getCollection')->willReturn($collection);
+        $deleter = $this->createMock(SelectedGridRowsDeleter::class);
+        $deleter->expects(self::once())->method('delete')->with($resource)->willReturn(7);
 
-        $reorderCycleCollectionFactory = $this->createStub(ReorderCycleCollectionFactory::class);
-        $reorderCycleCollectionFactory->method('create')->willReturn($this->createStub(ReorderCycleCollection::class));
+        $this->messageManager->expects(self::once())->method('addSuccessMessage')->with(self::callback(
+            static fn ($message): bool => (string) $message === 'A total of 7 reorder cycle(s) have been deleted.'
+        ));
+        $this->messageManager->expects(self::never())->method('addErrorMessage');
 
-        $reorderCycleResource = $this->createMock(ReorderCycleResource::class);
-        $reorderCycleResource->expects(self::exactly(2))->method('delete');
+        self::assertSame($redirect, (new MassDelete($context, $deleter, $resource))->execute());
+    }
 
-        $this->messageManager->expects(self::once())->method('addSuccessMessage')
-            ->with(__('A total of %1 reorder cycle(s) have been deleted.', 2));
+    #[AllowMockObjectsWithoutExpectations]
+    public function testShowsWhyNothingWasDeleted(): void
+    {
+        $context = $this->makeContext();
+        $redirect = $this->expectRedirectToGrid();
 
-        $controller = new MassDelete($context, $filter, $reorderCycleCollectionFactory, $reorderCycleResource);
-        $controller->execute();
+        $deleter = $this->createStub(SelectedGridRowsDeleter::class);
+        $deleter->method('delete')->willThrowException(new \RuntimeException('An item needs to be selected.'));
+
+        $this->messageManager->expects(self::once())->method('addErrorMessage')->with(self::callback(
+            static fn ($message): bool => (string) $message === 'Could not delete the selected rows: An item needs to be selected.'
+        ));
+        $this->messageManager->expects(self::never())->method('addSuccessMessage');
+
+        self::assertSame(
+            $redirect,
+            (new MassDelete($context, $deleter, $this->createStub(ReorderCycleResource::class)))->execute()
+        );
     }
 }

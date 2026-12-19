@@ -4,48 +4,58 @@ declare(strict_types=1);
 namespace Ordo\Automation\Test\Unit\Controller\Adminhtml\MessageLog;
 
 use Magento\Backend\Model\View\Result\Redirect;
-use Magento\Ui\Component\MassAction\Filter;
 use Ordo\Automation\Controller\Adminhtml\MessageLog\MassDelete;
-use Ordo\Automation\Model\MessageLog;
+use Ordo\Automation\Model\MassAction\SelectedGridRowsDeleter;
 use Ordo\Automation\Model\ResourceModel\MessageLog as MessageLogResource;
-use Ordo\Automation\Model\ResourceModel\MessageLog\Collection as MessageLogCollection;
-use Ordo\Automation\Model\ResourceModel\MessageLog\CollectionFactory as MessageLogCollectionFactory;
 use Ordo\Automation\Test\Unit\Controller\AbstractAdminActionTestCase;
-use Ordo\Automation\Test\Unit\Controller\MakesRealCollectionTrait;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 
 class MassDeleteTest extends AbstractAdminActionTestCase
 {
-    use MakesRealCollectionTrait;
-
-    #[AllowMockObjectsWithoutExpectations]
-    public function testExecuteDeletesEverySelectedMessageLogEntry(): void
+    private function expectRedirectToGrid(): Redirect
     {
-        $context = $this->makeContext();
         $redirect = $this->createMock(Redirect::class);
-        $redirect->method('setPath')->willReturnSelf();
+        $redirect->expects(self::once())->method('setPath')->with('*/*/')->willReturnSelf();
         $this->resultRedirectFactory->method('create')->willReturn($redirect);
 
-        $entryA = $this->createStub(MessageLog::class);
-        $entryB = $this->createStub(MessageLog::class);
+        return $redirect;
+    }
 
-        $collection = $this->makeRealCollection(MessageLogCollection::class, 'ordo_message_log');
-        $collection->addItem($entryA);
-        $collection->addItem($entryB);
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDeletesTheSelectedRowsByIdAndReportsHowMany(): void
+    {
+        $context = $this->makeContext();
+        $redirect = $this->expectRedirectToGrid();
+        $resource = $this->createStub(MessageLogResource::class);
 
-        $filter = $this->createMock(Filter::class);
-        $filter->expects(self::once())->method('getCollection')->willReturn($collection);
+        $deleter = $this->createMock(SelectedGridRowsDeleter::class);
+        $deleter->expects(self::once())->method('delete')->with($resource)->willReturn(7);
 
-        $messageLogCollectionFactory = $this->createStub(MessageLogCollectionFactory::class);
-        $messageLogCollectionFactory->method('create')->willReturn($this->createStub(MessageLogCollection::class));
+        $this->messageManager->expects(self::once())->method('addSuccessMessage')->with(self::callback(
+            static fn ($message): bool => (string) $message === 'A total of 7 message log entry(s) have been deleted.'
+        ));
+        $this->messageManager->expects(self::never())->method('addErrorMessage');
 
-        $messageLogResource = $this->createMock(MessageLogResource::class);
-        $messageLogResource->expects(self::exactly(2))->method('delete');
+        self::assertSame($redirect, (new MassDelete($context, $deleter, $resource))->execute());
+    }
 
-        $this->messageManager->expects(self::once())->method('addSuccessMessage')
-            ->with(__('A total of %1 message log entry(s) have been deleted.', 2));
+    #[AllowMockObjectsWithoutExpectations]
+    public function testShowsWhyNothingWasDeleted(): void
+    {
+        $context = $this->makeContext();
+        $redirect = $this->expectRedirectToGrid();
 
-        $controller = new MassDelete($context, $filter, $messageLogCollectionFactory, $messageLogResource);
-        $controller->execute();
+        $deleter = $this->createStub(SelectedGridRowsDeleter::class);
+        $deleter->method('delete')->willThrowException(new \RuntimeException('An item needs to be selected.'));
+
+        $this->messageManager->expects(self::once())->method('addErrorMessage')->with(self::callback(
+            static fn ($message): bool => (string) $message === 'Could not delete the selected rows: An item needs to be selected.'
+        ));
+        $this->messageManager->expects(self::never())->method('addSuccessMessage');
+
+        self::assertSame(
+            $redirect,
+            (new MassDelete($context, $deleter, $this->createStub(MessageLogResource::class)))->execute()
+        );
     }
 }

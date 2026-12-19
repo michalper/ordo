@@ -6,12 +6,11 @@ namespace Ordo\Automation\Controller\Adminhtml\MessageLog;
 use Magento\Backend\App\Action;
 use Magento\Backend\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
+use Magento\Framework\Model\ResourceModel\Db\AbstractDb;
 use Magento\Framework\Phrase;
-use Magento\Ui\Component\MassAction\Filter;
-use Ordo\Automation\Controller\Adminhtml\Shared\RunsMassActionTrait;
-use Ordo\Automation\Model\MessageLog;
+use Ordo\Automation\Controller\Adminhtml\Shared\DeletesSelectedGridRowsTrait;
+use Ordo\Automation\Model\MassAction\SelectedGridRowsDeleter;
 use Ordo\Automation\Model\ResourceModel\MessageLog as MessageLogResource;
-use Ordo\Automation\Model\ResourceModel\MessageLog\CollectionFactory as MessageLogCollectionFactory;
 
 /**
  * Mass-delete for the "ids" selectionsColumn this grid's checkboxes render — closes the
@@ -19,34 +18,27 @@ use Ordo\Automation\Model\ResourceModel\MessageLog\CollectionFactory as MessageL
  * Controller\Adminhtml\WhatsAppTemplate\MassDelete, this grid has no per-row actions column to
  * begin with (it's a read-only delivery log — Model\Sms\MessageLogWriter and friends are the
  * only writers, there was never a single-row delete to wire a mass counterpart onto), so
- * mass-delete is the entirety of what this pass adds here. Same
- * Ui\Component\MassAction\Filter + CollectionFactory + resource-delete-per-row pattern as every
- * other MassDelete in this module.
+ * mass-delete is the entirety of what this pass adds here. Deletes by id in chunks
+ * (DeletesSelectedGridRowsTrait) - a delivery log row has no delete side effects beyond its
+ * ON DELETE CASCADE ordo_message_log_event rows, and "select all" can mean hundreds of thousands.
  */
 class MassDelete extends Action implements HttpPostActionInterface
 {
-    use RunsMassActionTrait;
+    use DeletesSelectedGridRowsTrait;
 
     public const ADMIN_RESOURCE = 'Ordo_Automation::message_log';
 
     public function __construct(
         Context $context,
-        private readonly Filter $filter,
-        private readonly MessageLogCollectionFactory $messageLogCollectionFactory,
+        private readonly SelectedGridRowsDeleter $selectedGridRowsDeleter,
         private readonly MessageLogResource $messageLogResource
     ) {
         parent::__construct($context);
     }
 
-    protected function getMassActionCollection(): iterable
+    protected function getMassDeleteResource(): AbstractDb
     {
-        return $this->filter->getCollection($this->messageLogCollectionFactory->create());
-    }
-
-    protected function applyToEntity(object $entity): void
-    {
-        /** @var MessageLog $entity */
-        $this->messageLogResource->delete($entity);
+        return $this->messageLogResource;
     }
 
     protected function getMassActionSuccessMessage(int $count): Phrase
