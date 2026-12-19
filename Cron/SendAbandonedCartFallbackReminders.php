@@ -130,6 +130,9 @@ class SendAbandonedCartFallbackReminders
             ->where('l.message_log_id IS NOT NULL')
             ->where('l.sent_at <= ?', $cutoff)
             ->where('q.customer_id IS NOT NULL')
+            // Placing the order deactivates the quote - a customer who already ordered must not
+            // be told to "complete your order", same filter as the reminder email itself.
+            ->where('q.is_active = 1')
             // No matching 'opened' event row - the whole point of this join (the condition
             // itself already filters to event_type='opened', see $openedJoinCondition above), so
             // a NULL here means genuinely never opened, not "opened 0 times" via a COUNT/HAVING
