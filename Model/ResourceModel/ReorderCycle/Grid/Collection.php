@@ -8,6 +8,7 @@ use Magento\Framework\Data\Collection\Db\FetchStrategyInterface;
 use Magento\Framework\Data\Collection\EntityFactoryInterface;
 use Magento\Framework\Event\ManagerInterface;
 use Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult;
+use Ordo\Automation\Model\ResourceModel\GridCountWithoutUnusedJoinsTrait;
 use Ordo\Automation\Model\ResourceModel\ReorderCycle as ReorderCycleResource;
 use Psr\Log\LoggerInterface;
 use Zend_Db_Expr;
@@ -25,6 +26,16 @@ use Zend_Db_Expr;
  */
 class Collection extends SearchResult
 {
+    use GridCountWithoutUnusedJoinsTrait;
+
+    /**
+     * The customer join only adds the name/email columns (LEFT JOIN on the customer primary
+     * key), so the grid's COUNT skips it unless a customer filter is applied.
+     *
+     * @var string[]
+     */
+    private array $countDroppableJoinAliases = ['customer'];
+
     /**
      * Disambiguates "entity_id" for addFieldToFilter()/addFieldToSelect() callers - both
      * main_table (ordo_reorder_cycle) and the customer_entity join below have their own
@@ -65,8 +76,6 @@ class Collection extends SearchResult
     {
         parent::_initSelect();
 
-        $connection = $this->resourceConnection->getConnection();
-
         $this->getSelect()->joinLeft(
             ['customer' => $this->resourceConnection->getTableName('customer_entity')],
             'customer.entity_id = main_table.customer_id',
@@ -75,42 +84,99 @@ class Collection extends SearchResult
                 'customer_email' => 'customer.email',
             ]
         );
+    }
 
-        $itemNames = $connection->select()
-            ->from(
-                $this->resourceConnection->getTableName('sales_order_item'),
-                ['sku' => 'sku', 'product_name' => 'MAX(name)']
-            )
-            ->group('sku');
+    /**
+     * Product name and reminder outcome only for the rows on the page being shown. Both used to
+     * be joined as subqueries that grouped the whole sales_order_item table and the whole
+     * reminder log on every grid load (and again in its COUNT) - about 27 seconds per page on a
+     * store with 1.5M order items. Two small queries for the page's SKUs and ids instead.
+     */
+    protected function _afterLoad()
+    {
+        parent::_afterLoad();
 
-        $this->getSelect()->joinLeft(
-            ['item' => new Zend_Db_Expr('(' . $itemNames->assemble() . ')')],
-            'item.sku = main_table.sku',
-            ['product_name' => 'item.product_name']
+        /** @var array<int, array{entity_id: numeric-string, sku: string}> $rows */
+        $rows = [];
+        foreach ($this->_items as $key => $item) {
+            /** @var array{entity_id: numeric-string, sku: string} $row */
+            $row = $item->getData();
+            $rows[$key] = $row;
+        }
+
+        if ($rows === []) {
+            return $this;
+        }
+
+        $productNames = $this->fetchProductNames(array_values(array_unique(array_column($rows, 'sku'))));
+        $reminderStats = $this->fetchReminderStats(
+            array_map(static fn (array $row): int => (int) $row['entity_id'], array_values($rows))
         );
 
-        $reminderOutcome = $connection->select()
-            ->from(
-                $this->resourceConnection->getTableName('ordo_reorder_reminder_log'),
-                [
-                    'reorder_cycle_id' => 'reorder_cycle_id',
-                    'reminders_sent' => 'COUNT(*)',
-                    'last_reminder_sent_at' => 'MAX(sent_at)',
-                    'reordered' => 'MAX(reacted)',
-                ]
-            )
-            ->group('reorder_cycle_id');
+        foreach ($this->_items as $key => $item) {
+            $stats = $reminderStats[(int) $rows[$key]['entity_id']] ?? null;
+            $item->addData([
+                'product_name' => $productNames[$rows[$key]['sku']] ?? null,
+                'reminders_sent' => $stats['reminders_sent'] ?? '0',
+                'last_reminder_sent_at' => $stats['last_reminder_sent_at'] ?? null,
+                'reordered' => ($stats['reordered'] ?? '0') === '1' ? 'Yes' : 'No',
+            ]);
+        }
 
-        $this->getSelect()->joinLeft(
-            ['reminder' => new Zend_Db_Expr('(' . $reminderOutcome->assemble() . ')')],
-            'reminder.reorder_cycle_id = main_table.entity_id',
-            [
-                'reminders_sent' => new Zend_Db_Expr('COALESCE(reminder.reminders_sent, 0)'),
-                'last_reminder_sent_at' => 'reminder.last_reminder_sent_at',
-                'reordered' => new Zend_Db_Expr(
-                    "CASE WHEN COALESCE(reminder.reordered, 0) = 1 THEN 'Yes' ELSE 'No' END"
-                ),
-            ]
+        return $this;
+    }
+
+    /**
+     * The item name actually recorded on past orders (sales_order_item.name), not an EAV lookup,
+     * so a product deleted since still shows its name. Served by the SALES_ORDER_ITEM_SKU index.
+     *
+     * @param string[] $skus
+     * @return array<string, string>
+     */
+    private function fetchProductNames(array $skus): array
+    {
+        $connection = $this->resourceConnection->getConnection();
+
+        /** @var array<string, string> $names */
+        $names = $connection->fetchPairs(
+            $connection->select()
+                ->from(
+                    $this->resourceConnection->getTableName('sales_order_item'),
+                    ['sku', 'product_name' => new Zend_Db_Expr('MAX(name)')]
+                )
+                ->where('sku IN (?)', $skus)
+                ->group('sku')
         );
+
+        return $names;
+    }
+
+    /**
+     * Served by the index behind the reminder log's reorder_cycle_id foreign key.
+     *
+     * @param int[] $cycleIds
+     * @return array<int, array{reminders_sent: string, last_reminder_sent_at: string|null, reordered: string}>
+     */
+    private function fetchReminderStats(array $cycleIds): array
+    {
+        $connection = $this->resourceConnection->getConnection();
+
+        /** @var array<int, array{reminders_sent: string, last_reminder_sent_at: string|null, reordered: string}> $stats */
+        $stats = $connection->fetchAssoc(
+            $connection->select()
+                ->from(
+                    $this->resourceConnection->getTableName('ordo_reorder_reminder_log'),
+                    [
+                        'reorder_cycle_id',
+                        'reminders_sent' => new Zend_Db_Expr('COUNT(*)'),
+                        'last_reminder_sent_at' => new Zend_Db_Expr('MAX(sent_at)'),
+                        'reordered' => new Zend_Db_Expr('MAX(reacted)'),
+                    ]
+                )
+                ->where('reorder_cycle_id IN (?)', $cycleIds)
+                ->group('reorder_cycle_id')
+        );
+
+        return $stats;
     }
 }

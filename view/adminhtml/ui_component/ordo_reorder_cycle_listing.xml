@@ -44,7 +44,10 @@
         checkboxes that did nothing (ROADMAP.md admin-platform audit finding). No per-row delete
         column change here - see Controller\Adminhtml\ReorderCycle\MassDelete's own docblock.
     -->
+    <!-- The paging component is what makes the data provider load one page of rows instead of
+         the whole table. -->
     <listingToolbar name="listing_top">
+        <paging name="listing_paging"/>
         <massaction name="listing_massaction">
             <action name="delete">
                 <settings>
@@ -84,9 +87,12 @@
                 <label translate="true">Email</label>
             </settings>
         </column>
+        <!-- Product, Reminders Sent, Last Reminder Sent and Reordered? are filled in for the rows on
+             the current page only (see the grid collection's _afterLoad()), so the database cannot
+             sort or filter the whole table by them. -->
         <column name="product_name">
             <settings>
-                <filter>text</filter>
+                <sortable>false</sortable>
                 <label translate="true">Product</label>
             </settings>
         </column>
@@ -125,20 +131,20 @@
         </column>
         <column name="reminders_sent">
             <settings>
-                <filter>textRange</filter>
+                <sortable>false</sortable>
                 <label translate="true">Reminders Sent</label>
             </settings>
         </column>
         <column name="last_reminder_sent_at" class="Magento\Ui\Component\Listing\Columns\Date">
             <settings>
-                <filter>dateRange</filter>
+                <sortable>false</sortable>
                 <dataType>date</dataType>
                 <label translate="true">Last Reminder Sent</label>
             </settings>
         </column>
         <column name="reordered">
             <settings>
-                <filter>text</filter>
+                <sortable>false</sortable>
                 <label translate="true">Reordered?</label>
             </settings>
         </column>
