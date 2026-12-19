@@ -1130,6 +1130,24 @@
         </constraint>
     </table>
 
+    <table name="ordo_cohort_retention" resource="default" engine="innodb" comment="Cohort retention report rows, rebuilt nightly by Cron\RecomputeCohortRetention so the report grid never groups the whole order history in an admin request. One row per acquisition campaign (0 = all customers), cohort month and months since first purchase.">
+        <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
+        <column xsi:type="int" name="acquisition_campaign_id" padding="10" unsigned="true" nullable="false" default="0" comment="Campaign credited with the customers first order (highest attributed revenue), 0 = every customer"/>
+        <column xsi:type="date" name="cohort_month" nullable="false" comment="First day of the calendar month of the customers first non-canceled order"/>
+        <column xsi:type="smallint" name="months_since_first_purchase" unsigned="true" nullable="false" comment="Whole calendar months between the cohort month and the order month"/>
+        <column xsi:type="int" name="cohort_size" padding="10" unsigned="true" nullable="false" comment="Customers in this cohort"/>
+        <column xsi:type="int" name="active_customers" padding="10" unsigned="true" nullable="false" comment="Customers of this cohort with a non-canceled order in this month"/>
+        <column xsi:type="decimal" name="retention_rate" scale="1" precision="5" unsigned="false" nullable="false" default="0" comment="active_customers / cohort_size in percent, rounded to one decimal"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="entity_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="ORDO_COHORT_RETENTION_CAMPAIGN_MONTH_MONTHS_SINCE">
+            <column name="acquisition_campaign_id"/>
+            <column name="cohort_month"/>
+            <column name="months_since_first_purchase"/>
+        </constraint>
+    </table>
+
     <table name="ordo_customer_clv_score" resource="default" engine="innodb" comment="Precomputed projected Customer Lifetime Value per customer, refreshed by Cron\RecomputeClvScores instead of ClvCalculator::getClvScores() scanning the whole customer base on every campaign dispatch or segment resolve">
         <column xsi:type="int" name="customer_id" padding="10" unsigned="true" nullable="false" comment="Customer ID"/>
         <column xsi:type="decimal" name="clv_score" scale="4" precision="20" unsigned="false" nullable="false" comment="Projected lifetime value: average order value times annualized purchase frequency times the configured projection window"/>

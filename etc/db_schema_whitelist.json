@@ -883,6 +883,21 @@
             "PRIMARY": true
         }
     },
+    "ordo_cohort_retention": {
+        "column": {
+            "entity_id": true,
+            "acquisition_campaign_id": true,
+            "cohort_month": true,
+            "months_since_first_purchase": true,
+            "cohort_size": true,
+            "active_customers": true,
+            "retention_rate": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "ORDO_COHORT_RETENTION_CAMPAIGN_MONTH_MONTHS_SINCE": true
+        }
+    },
     "ordo_customer_clv_score": {
         "column": {
             "customer_id": true,

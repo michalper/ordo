@@ -224,6 +224,13 @@
         </arguments>
     </virtualType>
 
+    <type name="Ordo\Automation\Model\ResourceModel\CohortRetention\Grid\Collection">
+        <arguments>
+            <argument name="mainTable" xsi:type="string">ordo_cohort_retention</argument>
+            <argument name="identifierName" xsi:type="string">entity_id</argument>
+        </arguments>
+    </type>
+
     <type name="Ordo\Automation\Model\ResourceModel\ConversationMessage\Grid\Collection">
         <arguments>
             <argument name="mainTable" xsi:type="string">ordo_conversation_message</argument>

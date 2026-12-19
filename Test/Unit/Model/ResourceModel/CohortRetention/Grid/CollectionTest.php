@@ -13,49 +13,53 @@ use Magento\Framework\Event\ManagerInterface;
 use Magento\Framework\Model\ResourceModel\Db\AbstractDb;
 use Magento\Framework\ObjectManagerInterface;
 use Ordo\Automation\Model\ResourceModel\CohortRetention\Grid\Collection;
-use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 /**
  * Same ObjectManager-singleton-stubbing technique Campaign\Grid\CollectionTest/MessageLog\Grid\
- * CollectionTest already establish for a SearchResult-based grid collection (see either test's
- * own docblock for why) - here every select()/from()/where()/group()/joinInner()/columns()/
- * distinct() call shares one generic chainable Select mock, since this Collection's own SQL
- * (nested derived-table subqueries, a MySQL window function) is only meaningfully verified
- * against a real database - CohortRetentionGridCollectionTest (Test/Integration) does that.
- * What a unit test CAN usefully prove without a real connection is addFieldToFilter()'s own
- * branching: does the acquisition-campaign-narrowing path actually run (traced here via
- * quoteIdentifier(), the one call unique to narrowToAcquisitionCampaign()) for a real campaign
- * id and NOT for a zero/negative one, and does every other field name still delegate to the
- * parent's own generic filter handling.
+ * CollectionTest already establish for a SearchResult-based grid collection. The rows themselves
+ * come from ordo_cohort_retention (CohortRetentionTableBuilderTest, and
+ * CohortRetentionGridCollectionTest in Test/Integration against a real database); what this
+ * proves is which customer set the grid shows: every customer (acquisition_campaign_id 0) unless
+ * the acquisition-campaign filter picks one campaign.
  */
 class CollectionTest extends TestCase
 {
+    /** @var list<array{0: string, 1: mixed}> */
+    private array $whereCalls = [];
+
+    /** @var list<string> */
+    private array $orderCalls = [];
+
     protected function tearDown(): void
     {
         ObjectManager::setInstance($this->createStub(ObjectManagerInterface::class));
     }
 
-    private function buildCollection(AdapterInterface $connection): Collection
+    private function buildCollection(): Collection
     {
         $select = $this->createStub(Select::class);
         $select->method('from')->willReturnSelf();
-        $select->method('where')->willReturnSelf();
-        $select->method('group')->willReturnSelf();
-        $select->method('joinInner')->willReturnSelf();
-        $select->method('columns')->willReturnSelf();
-        $select->method('distinct')->willReturnSelf();
-        $select->method('assemble')->willReturn('SELECT 1');
+        $select->method('order')->willReturnCallback(function ($order) use ($select) {
+            $this->orderCalls[] = (string) $order;
+            return $select;
+        });
+        $select->method('where')->willReturnCallback(function (string $cond, $value = null) use ($select) {
+            // The generic filter passes the already-built condition with no value.
+            $this->whereCalls[] = [$cond, $value];
+            return $select;
+        });
 
+        $connection = $this->createStub(AdapterInterface::class);
         $connection->method('select')->willReturn($select);
         $connection->method('quoteIdentifier')->willReturnArgument(0);
+        $connection->method('prepareSqlCondition')->willReturn("cohort_month = '2026-01-01'");
 
         $resourceConnection = $this->createStub(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
-        $resourceConnection->method('getTableName')->willReturnCallback(
-            static fn ($table) => is_string($table) ? $table : 'sales_order'
-        );
+        $resourceConnection->method('getTableName')->willReturnArgument(0);
 
         $resourceModel = $this->createStub(AbstractDb::class);
         $resourceModel->method('getConnection')->willReturn($connection);
@@ -71,110 +75,99 @@ class CollectionTest extends TestCase
             $this->createStub(LoggerInterface::class),
             $this->createStub(FetchStrategyInterface::class),
             $this->createStub(ManagerInterface::class),
-            $resourceConnection
+            'ordo_cohort_retention',
+            null,
+            'entity_id'
         );
-        // _initSelect() runs lazily on first getSelect(), same as every other SearchResult-based
-        // Collection test in this module.
         $collection->getSelect();
+        $this->whereCalls = [];
 
         return $collection;
     }
 
-    #[AllowMockObjectsWithoutExpectations]
-    public function testUnfilteredConstructionNeverQueriesCampaignAttribution(): void
+    /**
+     * @return list<array{0: string, 1: mixed}>
+     */
+    private function renderFilters(Collection $collection): array
     {
-        $connection = $this->createMock(AdapterInterface::class);
-        $connection->expects(self::never())->method('quoteIdentifier');
+        (new \ReflectionMethod($collection, '_renderFilters'))->invoke($collection);
 
-        $this->buildCollection($connection);
+        return $this->whereCalls;
     }
 
-    #[AllowMockObjectsWithoutExpectations]
-    public function testAddFieldToFilterAcquisitionCampaignIdNarrowsViaCampaignAttributionTable(): void
+    public function testWithoutTheCampaignFilterTheGridShowsEveryCustomer(): void
     {
-        $connection = $this->createMock(AdapterInterface::class);
-        $connection->expects(self::once())->method('quoteIdentifier')->with('ordo_campaign_attribution');
-
-        $collection = $this->buildCollection($connection);
-        $result = $collection->addFieldToFilter('acquisition_campaign_id', 42);
-
-        self::assertSame($collection, $result);
-    }
-
-    #[AllowMockObjectsWithoutExpectations]
-    public function testAddFieldToFilterAcquisitionCampaignIdReadsEqConditionFromArray(): void
-    {
-        $connection = $this->createMock(AdapterInterface::class);
-        $connection->expects(self::once())->method('quoteIdentifier')->with('ordo_campaign_attribution');
-
-        $collection = $this->buildCollection($connection);
-        $collection->addFieldToFilter('acquisition_campaign_id', ['eq' => 42]);
+        self::assertSame(
+            [['main_table.acquisition_campaign_id = ?', 0]],
+            $this->renderFilters($this->buildCollection())
+        );
     }
 
     /**
-     * A zero/negative campaign id (e.g. an unset UI filter resolving to 0) must behave exactly
-     * like no filter at all, not attempt to narrow by a nonexistent campaign - this is the same
-     * "no filter = unchanged" guarantee buildCohortSelect()'s own docblock promises.
+     * @param int|string|array<string, string> $condition
      */
-    #[AllowMockObjectsWithoutExpectations]
-    public function testAddFieldToFilterAcquisitionCampaignIdZeroDoesNotNarrow(): void
+    #[DataProvider('campaignConditions')]
+    public function testTheCampaignFilterPicksThatCampaignsCustomerSet(mixed $condition, int $expected): void
     {
-        $connection = $this->createMock(AdapterInterface::class);
-        $connection->expects(self::never())->method('quoteIdentifier');
+        $collection = $this->buildCollection();
 
-        $collection = $this->buildCollection($connection);
-        $collection->addFieldToFilter('acquisition_campaign_id', 0);
+        self::assertSame($collection, $collection->addFieldToFilter('acquisition_campaign_id', $condition));
+        // Replaces the default set (one condition), not added next to it.
+        self::assertSame(
+            [['main_table.acquisition_campaign_id = ?', $expected]],
+            $this->renderFilters($collection)
+        );
     }
 
-    #[AllowMockObjectsWithoutExpectations]
-    public function testAddFieldToFilterOtherFieldDelegatesToParentWithoutNarrowing(): void
+    /**
+     * @return array<string, array{0: mixed, 1: int}>
+     */
+    public static function campaignConditions(): array
     {
-        $connection = $this->createMock(AdapterInterface::class);
-        // The parent's own generic filter handling quotes the plain field name itself - this
-        // only needs to prove narrowToAcquisitionCampaign() specifically never ran, i.e. the
-        // attribution table name is never the thing quoted.
-        $connection->method('quoteIdentifier')->willReturnCallback(function (string $identifier) {
-            self::assertNotSame('ordo_campaign_attribution', $identifier);
-            return $identifier;
-        });
+        return [
+            'plain id' => [42, 42],
+            'eq condition from the grid' => [['eq' => '42'], 42],
+            'other condition key' => [['in' => '7'], 7],
+            // An unset/invalid filter value behaves like no filter.
+            'zero' => [0, 0],
+            'negative' => [-3, 0],
+        ];
+    }
 
-        $select = $this->createStub(Select::class);
-        $select->method('from')->willReturnSelf();
-        $select->method('where')->willReturnSelf();
-        $select->method('group')->willReturnSelf();
-        $select->method('joinInner')->willReturnSelf();
-        $select->method('columns')->willReturnSelf();
-        $select->method('distinct')->willReturnSelf();
-        $select->method('assemble')->willReturn('SELECT 1');
-        $connection->method('select')->willReturn($select);
-        $connection->method('prepareSqlCondition')->willReturn('cohort_month = \'2026-01-01\'');
+    public function testANullCampaignConditionIsAnOrdinaryFilterCall(): void
+    {
+        $collection = $this->buildCollection();
+        $collection->addFieldToFilter('acquisition_campaign_id', null);
 
-        $resourceConnection = $this->createStub(ResourceConnection::class);
-        $resourceConnection->method('getConnection')->willReturn($connection);
-        $resourceConnection->method('getTableName')->willReturnCallback(
-            static fn ($table) => is_string($table) ? $table : 'sales_order'
+        self::assertSame(
+            [["cohort_month = '2026-01-01'", null], ['main_table.acquisition_campaign_id = ?', 0]],
+            $this->renderFilters($collection)
         );
+    }
 
-        $resourceModel = $this->createStub(AbstractDb::class);
-        $resourceModel->method('getConnection')->willReturn($connection);
-        $resourceModel->method('getIdFieldName')->willReturn('entity_id');
+    public function testOtherFieldsUseTheGenericFilter(): void
+    {
+        $collection = $this->buildCollection();
 
-        $objectManager = $this->createStub(ObjectManagerInterface::class);
-        $objectManager->method('get')->willReturn($resourceConnection);
-        $objectManager->method('create')->willReturn($resourceModel);
-        ObjectManager::setInstance($objectManager);
-
-        $collection = new Collection(
-            $this->createStub(EntityFactoryInterface::class),
-            $this->createStub(LoggerInterface::class),
-            $this->createStub(FetchStrategyInterface::class),
-            $this->createStub(ManagerInterface::class),
-            $resourceConnection
+        self::assertSame($collection, $collection->addFieldToFilter('cohort_month', ['eq' => '2026-01-01']));
+        self::assertSame(
+            [["cohort_month = '2026-01-01'", null], ['main_table.acquisition_campaign_id = ?', 0]],
+            $this->renderFilters($collection)
         );
-        $collection->getSelect();
+    }
 
-        $result = $collection->addFieldToFilter('cohort_month', ['eq' => '2026-01-01']);
+    public function testRowsWithTheSameSortValueReadInMonthOrderOnce(): void
+    {
+        $collection = $this->buildCollection();
+        $collection->setOrder('cohort_month', 'DESC');
+        $render = new \ReflectionMethod($collection, '_renderOrders');
 
-        self::assertSame($collection, $result);
+        self::assertSame($collection, $render->invoke($collection));
+        $render->invoke($collection);
+
+        self::assertSame(
+            ['cohort_month DESC', 'main_table.months_since_first_purchase ASC'],
+            $this->orderCalls
+        );
     }
 }
