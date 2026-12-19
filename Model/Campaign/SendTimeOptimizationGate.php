@@ -26,14 +26,15 @@ use Psr\Log\LoggerInterface;
  *
  * Ordering with QuietHoursGate: this gate is meant to be checked BEFORE QuietHoursGate in the send
  * action (see SendEmail::execute()) so an optimal-hour defer takes priority over an immediate
- * quiet-hours defer when both would otherwise fire on the same attempt. This does not need to
- * avoid deferring INTO quiet hours itself - Cron\RunScheduledCampaignActions::resumeScheduledAction
- * re-runs the exact same action row (see CampaignDispatcher::resumeScheduledAction()'s docblock),
- * which means SendEmail::execute() - and therefore QuietHoursGate::allows() - is evaluated again
- * on that resumed attempt, exactly the same as any other attempt. If the computed optimal hour
- * happens to land inside quiet hours, QuietHoursGate simply defers a second time (to quiet hours'
- * end), the same self-correcting behavior its own docblock already documents for clock skew/config
- * changes. No coordination code between the two gates is needed for this to be correct.
+ * quiet-hours defer when both would otherwise fire on the same attempt. The computed optimal hour
+ * can itself land inside quiet hours (e.g. quiet hours 21-08, best hour 22): the resumed attempt
+ * then passes this gate but QuietHoursGate defers it again, to quiet hours' end. That later
+ * attempt is no longer at the optimal hour, so re-checking it here would defer back to the
+ * optimal hour, which quiet hours would block again - forever. To break that cycle, a deferral
+ * records the action id in the context (WAITED_CONTEXT_KEY) before deferActionUntil() persists
+ * it with the scheduled row, and any later attempt of that same action skips this gate: the
+ * optimal-time wait has already happened once, and only the other gates still apply. Keyed by
+ * action id (not a bare flag) so a later send_email in the same chain still gets its own wait.
  */
 class SendTimeOptimizationGate
 {
@@ -44,6 +45,12 @@ class SendTimeOptimizationGate
      * scheduled-action row and cron pass. Any bigger gap is treated as meaningful.
      */
     private const int MIN_MEANINGFUL_HOUR_DIFFERENCE = 1;
+
+    /**
+     * Context key holding the id of the action this gate has already deferred once - see the class
+     * docblock's "Ordering with QuietHoursGate" paragraph for why a second deferral must not happen.
+     */
+    public const string WAITED_CONTEXT_KEY = 'ordo_sto_waited_action_id';
 
     public function __construct(
         private readonly SendTimeOptimizer $sendTimeOptimizer,
@@ -84,6 +91,12 @@ class SendTimeOptimizationGate
             return true;
         }
 
+        if (($context[self::WAITED_CONTEXT_KEY] ?? null) === $actionId) {
+            // This action already waited for its optimal hour once and is now being resumed (maybe
+            // after a further quiet-hours deferral) - don't defer it toward the optimal hour again.
+            return true;
+        }
+
         $bestHour = $this->sendTimeOptimizer->getBestHour($customerId, $storeId);
         if ($bestHour === null) {
             // Not enough history to be confident - the safe default is to never delay a send for
@@ -116,6 +129,7 @@ class SendTimeOptimizationGate
             $bestHour
         ));
 
+        $context[self::WAITED_CONTEXT_KEY] = $actionId;
         $this->campaignDispatcher->deferActionUntil($campaignId, $actionId, $runAtUtc->format('Y-m-d H:i:s'), $context);
 
         return false;
