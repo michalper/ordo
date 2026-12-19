@@ -25,18 +25,39 @@ class DispatchCustomerInactiveCampaignsTest extends TestCase
     /** @var array<int, array{string, mixed}> every Select::where() call, in order */
     private array $whereCalls = [];
 
+    /** @var array<int, array<int, mixed>> every Select::from() call's arguments, in order */
+    private array $fromCalls = [];
+
+    /** @var array<int, array<int, mixed>> every Select::joinLeft() call's arguments, in order */
+    private array $joinLeftCalls = [];
+
+    /** @var array<int, array{string, mixed}> every Select::having() call, in order */
+    private array $havingCalls = [];
+
     private function makeSelect(): Select
     {
         $select = $this->createStub(Select::class);
-        $select->method('from')->willReturnSelf();
-        $select->method('joinLeft')->willReturnSelf();
+        $select->method('from')->willReturnCallback(function (...$args) use (&$select) {
+            $this->fromCalls[] = $args;
+
+            return $select;
+        });
+        $select->method('joinLeft')->willReturnCallback(function (...$args) use (&$select) {
+            $this->joinLeftCalls[] = $args;
+
+            return $select;
+        });
         $select->method('where')->willReturnCallback(function (string $condition, $value = null) use (&$select) {
             $this->whereCalls[] = [$condition, $value];
 
             return $select;
         });
         $select->method('group')->willReturnSelf();
-        $select->method('having')->willReturnSelf();
+        $select->method('having')->willReturnCallback(function (string $condition, $value = null) use (&$select) {
+            $this->havingCalls[] = [$condition, $value];
+
+            return $select;
+        });
 
         return $select;
     }
@@ -332,5 +353,43 @@ class DispatchCustomerInactiveCampaignsTest extends TestCase
         $cutoffs = array_values(array_filter($this->whereCalls, fn (array $c): bool => $c[0] === 'fired_at >= ?'));
         self::assertNotEmpty($cutoffs);
         self::assertLessThan(60, abs(strtotime($cutoffs[0][1]) - strtotime('-30 days')));
+    }
+
+    /**
+     * Regression: a customer who never came back must get the campaign once per inactivity
+     * spell, not again every time the refire cooldown passes - the candidate scan drops anyone
+     * this campaign already fired for since their last order (or registration).
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testCandidateScanSkipsCustomersAlreadyFiredForSinceTheirLastActivity(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isCustomerInactiveTriggerEnabled')->willReturn(true);
+        $config->method('getCustomerInactiveRefireCooldownDays')->willReturn(30);
+
+        $trigger = $this->makeTrigger(1, 5, '{"days": "60"}');
+        $triggerCollectionFactory = $this->createMock(TriggerCollectionFactory::class);
+        $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
+
+        $this->makeCron(
+            $config,
+            $this->makeResourceConnection($this->makeConnection([])),
+            $triggerCollectionFactory
+        )->execute();
+
+        self::assertSame(
+            [['c' => 'customer_entity'], ['entity_id', 'registered_at' => 'created_at']],
+            array_slice($this->fromCalls[0], 0, 2)
+        );
+        self::assertCount(2, $this->joinLeftCalls);
+        [$claimJoinTable, $claimJoinCondition, $claimJoinColumns] = $this->joinLeftCalls[1];
+        self::assertSame(['cl' => 'ordo_customer_inactive_trigger_claim'], $claimJoinTable);
+        self::assertSame("cl.customer_id = c.entity_id AND cl.campaign_id = '5'", $claimJoinCondition);
+        self::assertSame(['last_fired_at'], array_keys($claimJoinColumns));
+        self::assertSame('MAX(cl.fired_at)', (string) $claimJoinColumns['last_fired_at']);
+        self::assertSame(
+            ['last_fired_at IS NULL OR last_fired_at < COALESCE(last_order_at, registered_at)', null],
+            $this->havingCalls[1]
+        );
     }
 }

@@ -48,6 +48,9 @@ class DispatchCustomerInactiveCampaignsTest extends TestCase
     /** @var int[] */
     private array $customerIds = [];
 
+    /** @var int[] */
+    private array $orderIds = [];
+
     public static function setUpBeforeClass(): void
     {
         require_once BP . '/app/bootstrap.php';
@@ -98,6 +101,14 @@ class DispatchCustomerInactiveCampaignsTest extends TestCase
             self::$objectManager->get(ResourceConnection::class)->getTableName('ordo_customer_inactive_trigger_claim'),
             ['customer_id IN (?)' => $this->customerIds ?: [0]]
         );
+
+        if ($this->orderIds !== []) {
+            $connection->delete(
+                self::$objectManager->get(ResourceConnection::class)->getTableName('sales_order'),
+                ['entity_id IN (?)' => $this->orderIds]
+            );
+            $this->orderIds = [];
+        }
 
         $campaignResource = self::$objectManager->get(CampaignResource::class);
         $campaignFactory = self::$objectManager->get(CampaignFactory::class);
@@ -188,6 +199,112 @@ class DispatchCustomerInactiveCampaignsTest extends TestCase
         );
 
         return $customerId;
+    }
+
+    private function claimTable(): string
+    {
+        return self::$objectManager->get(ResourceConnection::class)
+            ->getTableName('ordo_customer_inactive_trigger_claim');
+    }
+
+    private function claimCount(int $customerId, int $campaignId): int
+    {
+        $connection = self::$objectManager->get(ResourceConnection::class)->getConnection();
+
+        return (int) $connection->fetchOne(
+            $connection->select()->from($this->claimTable(), 'COUNT(*)')
+                ->where('customer_id = ?', $customerId)
+                ->where('campaign_id = ?', $campaignId)
+        );
+    }
+
+    /**
+     * Moves every existing claim for this pair back in time, as if it had fired $daysAgo days ago.
+     */
+    private function backdateClaims(int $customerId, int $campaignId, int $daysAgo): void
+    {
+        self::$objectManager->get(ResourceConnection::class)->getConnection()->update(
+            $this->claimTable(),
+            ['fired_at' => date('Y-m-d H:i:s', (int) strtotime("-{$daysAgo} days"))],
+            ['customer_id = ?' => $customerId, 'campaign_id = ?' => $campaignId]
+        );
+    }
+
+    private function createOrderPlacedDaysAgo(int $customerId, int $daysAgo): void
+    {
+        $resource = self::$objectManager->get(ResourceConnection::class);
+        $connection = $resource->getConnection();
+        $connection->insert($resource->getTableName('sales_order'), [
+            'customer_id' => $customerId,
+            'state' => 'complete',
+            'status' => 'complete',
+            'grand_total' => 10.0,
+            'created_at' => date('Y-m-d H:i:s', (int) strtotime("-{$daysAgo} days")),
+            'increment_id' => 'ORDOINACTIVE-' . uniqid('', true),
+        ]);
+        $this->orderIds[] = (int) $connection->lastInsertId($resource->getTableName('sales_order'));
+    }
+
+    /**
+     * Regression: a customer who never came back used to get the same win-back again every time
+     * the refire cooldown passed - one inactivity spell must fire only once.
+     */
+    public function testDoesNotRefireAfterTheCooldownForACustomerWhoNeverCameBack(): void
+    {
+        $campaignId = $this->createCampaignWithInactiveTrigger(days: 30);
+        $this->flushCampaignCache();
+        $customerId = $this->createCustomerRegisteredDaysAgo(daysAgo: 200);
+
+        $cron = $this->makeCron();
+        $cron->execute();
+        self::assertSame(1, $this->claimCount($customerId, $campaignId));
+
+        // Well past the 30-day cooldown, still no order since.
+        $this->backdateClaims($customerId, $campaignId, daysAgo: 100);
+        $cron->execute();
+
+        self::assertSame(
+            1,
+            $this->claimCount($customerId, $campaignId),
+            'A customer still in the same inactivity spell must not get the campaign again.'
+        );
+    }
+
+    public function testRefiresOnceTheCustomerOrderedAgainAndWentInactiveOnceMore(): void
+    {
+        $campaignId = $this->createCampaignWithInactiveTrigger(days: 30);
+        $this->flushCampaignCache();
+        $customerId = $this->createCustomerRegisteredDaysAgo(daysAgo: 200);
+
+        $cron = $this->makeCron();
+        $cron->execute();
+        $this->backdateClaims($customerId, $campaignId, daysAgo: 150);
+
+        // Came back 100 days ago (after the first fire), then went quiet again for 100 days.
+        $this->createOrderPlacedDaysAgo($customerId, daysAgo: 100);
+        $cron->execute();
+
+        self::assertSame(2, $this->claimCount($customerId, $campaignId));
+    }
+
+    /**
+     * The refire cooldown still applies as a minimum gap on top: a new inactivity spell that
+     * starts sooner than the cooldown after the last fire waits for the cooldown to pass.
+     */
+    public function testDoesNotRefireWithinTheCooldownEvenAfterANewInactivitySpell(): void
+    {
+        $campaignId = $this->createCampaignWithInactiveTrigger(days: 10);
+        $this->flushCampaignCache();
+        $customerId = $this->createCustomerRegisteredDaysAgo(daysAgo: 200);
+
+        $cron = $this->makeCron();
+        $cron->execute();
+        // Fired 25 days ago (cooldown is 30), ordered again 20 days ago, inactive again since.
+        $this->backdateClaims($customerId, $campaignId, daysAgo: 25);
+        $this->createOrderPlacedDaysAgo($customerId, daysAgo: 20);
+        $cron->execute();
+
+        self::assertSame(1, $this->claimCount($customerId, $campaignId));
     }
 
     private function flushCampaignCache(): void
