@@ -279,7 +279,12 @@ class ScanPriceDropAlertsTest extends TestCase
             ],
         ]);
         // Claim (1) then rollback (1) - never the "no-drop/guest" update path.
-        $connection->expects(self::exactly(2))->method('update')->willReturn(1);
+        $updates = [];
+        $connection->expects(self::exactly(2))->method('update')
+            ->willReturnCallback(static function (string $table, array $data) use (&$updates): int {
+                $updates[] = $data;
+                return 1;
+            });
 
         $resourceConnection = $this->createMock(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
@@ -305,6 +310,10 @@ class ScanPriceDropAlertsTest extends TestCase
             $logger,
             $guestNotifier
         )->execute();
+
+        // The rollback restores the snapshot the claim overwrote, not only notified_at - otherwise
+        // the next scan compares the new value against itself and never retries the alert.
+        self::assertSame(['last_known_price' => '100.0000', 'notified_at' => null], $updates[1]);
     }
 
     #[AllowMockObjectsWithoutExpectations]
@@ -380,7 +389,12 @@ class ScanPriceDropAlertsTest extends TestCase
             ['entity_id' => 1, 'customer_id' => 5, 'product_id' => 10, 'last_known_price' => '100.0000'],
         ]);
         // Claim (1) then rollback (1) - never the "no-drop/guest" update path.
-        $connection->expects(self::exactly(2))->method('update')->willReturn(1);
+        $updates = [];
+        $connection->expects(self::exactly(2))->method('update')
+            ->willReturnCallback(static function (string $table, array $data) use (&$updates): int {
+                $updates[] = $data;
+                return 1;
+            });
 
         $resourceConnection = $this->createMock(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
@@ -399,6 +413,10 @@ class ScanPriceDropAlertsTest extends TestCase
         $logger->expects(self::once())->method('error');
 
         $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher, $logger)->execute();
+
+        // The rollback restores the snapshot the claim overwrote, not only notified_at - otherwise
+        // the next scan compares the new value against itself and never retries the alert.
+        self::assertSame(['last_known_price' => '100.0000', 'notified_at' => null], $updates[1]);
     }
 
     /**

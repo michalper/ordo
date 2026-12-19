@@ -202,7 +202,7 @@ abstract class AbstractPriceWatchScanCron
         $guestEmail = !empty($row['guest_email']) ? (string) $row['guest_email'] : null;
 
         if ($isNotifiable && $customerId !== null) {
-            return $this->claimAndRun($entityId, $newValue, function () use (
+            return $this->claimAndRun($entityId, $oldValue, $newValue, function () use (
                 $customerId,
                 $productId,
                 $oldValue,
@@ -221,7 +221,7 @@ abstract class AbstractPriceWatchScanCron
         if ($isNotifiable && $guestEmail !== null) {
             // Only reachable when customer_id was null - the branch above already claims/returns
             // for every notifiable row with a known customer.
-            return $this->claimAndRun($entityId, $newValue, function () use (
+            return $this->claimAndRun($entityId, $oldValue, $newValue, function () use (
                 $guestEmail,
                 $product,
                 $oldValue,
@@ -253,11 +253,13 @@ abstract class AbstractPriceWatchScanCron
      * dispatch/notify and the claim write must never cause a duplicate trigger on the next tick.
      * The claim is conditional (claim(), affected rows checked): of two overlapping runs that
      * both selected this row, only the one whose UPDATE actually matched may run $action. If
-     * $action itself then throws, the claim is rolled back so this row is retried next run.
+     * $action itself then throws, the claim is rolled back - notified_at AND the snapshot the claim
+     * overwrote - so this row is retried next run: restoring only notified_at would leave the new
+     * value as the snapshot, the next scan would see no change, and the alert would be lost for good.
      * Shared by both processRow() branches (known customer vs. guest email), which otherwise
      * differed only in which action they ran.
      */
-    private function claimAndRun(int $entityId, mixed $newValue, callable $action): bool
+    private function claimAndRun(int $entityId, mixed $oldValue, mixed $newValue, callable $action): bool
     {
         if (!$this->claim($entityId, $newValue)) {
             return false;
@@ -266,7 +268,7 @@ abstract class AbstractPriceWatchScanCron
         try {
             $action();
         } catch (\Throwable $e) {
-            $this->unclaim($entityId);
+            $this->unclaim($entityId, $oldValue);
             throw $e;
         }
 
@@ -294,9 +296,9 @@ abstract class AbstractPriceWatchScanCron
         return $affectedRows === 1;
     }
 
-    private function unclaim(int $entityId): void
+    private function unclaim(int $entityId, mixed $oldValue): void
     {
-        $this->updateRow($entityId, ['notified_at' => null]);
+        $this->updateRow($entityId, [$this->snapshotColumn() => $oldValue, 'notified_at' => null]);
     }
 
     /**
