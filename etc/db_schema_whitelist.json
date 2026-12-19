@@ -1043,7 +1043,8 @@
         },
         "index": {
             "ORDO_CAMPAIGN_ATTRIBUTION_CAMPAIGN_ID": true,
-            "ORDO_CAMPAIGN_ATTRIBUTION_CUSTOMER_ID": true
+            "ORDO_CAMPAIGN_ATTRIBUTION_CUSTOMER_ID": true,
+            "ORDO_CAMPAIGN_ATTRIBUTION_CAMPAIGN_ID_ATTRIBUTED_REVENUE": true
         },
         "constraint": {
             "PRIMARY": true,

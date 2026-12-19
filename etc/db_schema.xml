@@ -1291,8 +1291,12 @@
             <column name="order_id"/>
             <column name="campaign_id"/>
         </constraint>
-        <index referenceId="ORDO_CAMPAIGN_ATTRIBUTION_CAMPAIGN_ID" indexType="btree">
+        <!-- Covering index for the Campaign grid's attributed revenue column (SUM per campaign_id
+             on the page): the revenue is read from the index, without a row lookup per
+             attribution row. Replaces the plain campaign_id index, which is its prefix. -->
+        <index referenceId="ORDO_CAMPAIGN_ATTRIBUTION_CAMPAIGN_ID_ATTRIBUTED_REVENUE" indexType="btree">
             <column name="campaign_id"/>
+            <column name="attributed_revenue"/>
         </index>
         <index referenceId="ORDO_CAMPAIGN_ATTRIBUTION_CUSTOMER_ID" indexType="btree">
             <column name="customer_id"/>
