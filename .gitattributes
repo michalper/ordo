@@ -16,6 +16,7 @@
 /.php-cs-fixer.cache export-ignore
 /.phpunit.result.cache export-ignore
 /.playwright-mcp/ export-ignore
+/Test/Perf/ export-ignore
 /clover.xml export-ignore
 /junit.xml export-ignore
 /node_modules/ export-ignore

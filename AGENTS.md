@@ -230,6 +230,10 @@ description (and an ADR if it's a deliberate trade-off).
 - Measure before/after on seeded data of the size above (query count, peak memory, run time —
   `memory_get_peak_usage()`, the DB profiler, EXPLAIN) and put the numbers in the PR. "Works on the
   sandbox's 15 orders" is not a measurement.
+- Seed that data with `Test/Perf/perf-seed.sh seed` (3-4 minutes, removed again exactly by
+  `Test/Perf/perf-seed.sh cleanup`), not with your own ad-hoc SQL, so every PR measures on the
+  same dataset. `Test/Perf/README.md` has what it covers and a measuring recipe (EXPLAIN, query
+  count, peak memory, the config cache).
 
 ## Campaign dispatch is asynchronous (Magento queue)
 
