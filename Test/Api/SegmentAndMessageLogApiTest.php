@@ -23,9 +23,20 @@ class SegmentAndMessageLogApiTest extends AbstractApiTestCase
         self::assertSame(200, $status);
         self::assertSame($first['name'], $fetched['name']);
 
-        [$status, $members] = $this->asAdmin('GET', "/rest/V1/ordo/segments/{$first['entity_id']}/customers");
+        [$status, $members] = $this->asAdmin(
+            'GET',
+            "/rest/V1/ordo/segments/{$first['entity_id']}/customers?pageSize=10&currentPage=1"
+        );
+        // Members come from the stored membership: a segment never counted yet answers 400 and
+        // queues its first count (docs/adr/0117).
+        if ($status === 400) {
+            self::assertStringContainsString('have not been calculated yet', (string) ($members['message'] ?? ''));
+
+            return;
+        }
         self::assertSame(200, $status, json_encode($members));
         self::assertIsArray($members);
+        self::assertLessThanOrEqual(10, count($members));
         if (!$first['enabled']) {
             self::assertSame([], $members);
         }

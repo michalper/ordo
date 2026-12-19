@@ -428,18 +428,27 @@ class SegmentSaveProcessorTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testProcessClearsTheAudienceSizeTimestampSoTheNextRecountIsNotSkippedAsFresh(): void
+    public function testProcessClearsTheAudienceSizeAndMembershipTimestampsSoTheNextRecountIsNotSkippedAsFresh(): void
     {
         $processor = $this->makeProcessor();
 
+        $cleared = [];
         $segment = $this->createMock(Segment::class);
         $segment->method('getEntityId')->willReturn(1);
-        $segment->expects(self::once())->method('setData')->with('audience_size_computed_at', null);
+        $segment->expects(self::exactly(2))->method('setData')->willReturnCallback(
+            function (string $key, $value) use (&$cleared, $segment): Segment {
+                $cleared[$key] = $value;
+
+                return $segment;
+            }
+        );
         $this->segmentFactory->method('create')->willReturn($segment);
 
         $this->segmentConditionCollectionFactory->method('create')->willReturn($this->emptyConditionCollection());
 
         $processor->process(['name' => 'Edited']);
+
+        self::assertSame(['audience_size_computed_at' => null, 'members_computed_at' => null], $cleared);
     }
 
     #[AllowMockObjectsWithoutExpectations]

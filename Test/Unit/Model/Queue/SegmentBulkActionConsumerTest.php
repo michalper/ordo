@@ -8,15 +8,20 @@ use Ordo\Automation\Api\Campaign\ActionInterface;
 use Ordo\Automation\Model\Campaign\ActionPool;
 use Ordo\Automation\Model\Queue\SegmentBulkActionClaimStore;
 use Ordo\Automation\Model\Queue\SegmentBulkActionConsumer;
-use Psr\Log\LoggerInterface;
-use PHPUnit\Framework\TestCase;
+use Ordo\Automation\Model\Queue\SegmentBulkActionPublisher;
+use Ordo\Automation\Model\Segment\SegmentMemberResolver;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 class SegmentBulkActionConsumerTest extends TestCase
 {
     private SerializerInterface $serializer;
     private LoggerInterface $logger;
     private SegmentBulkActionClaimStore $claimStore;
+    private SegmentMemberResolver&MockObject $resolver;
+    private SegmentBulkActionPublisher&MockObject $publisher;
 
     /** @var array<int, array{customerId: int, params: array<string, mixed>}> */
     private array $executedWith = [];
@@ -30,13 +35,15 @@ class SegmentBulkActionConsumerTest extends TestCase
             static fn (string $batchId, array $customerIds): array => $customerIds
         );
         $this->executedWith = [];
+        $this->resolver = $this->createMock(SegmentMemberResolver::class);
+        $this->publisher = $this->createMock(SegmentBulkActionPublisher::class);
     }
 
     private function makeRecordingAction(?callable $onExecute = null): ActionInterface
     {
         $executedWith = &$this->executedWith;
 
-        return new class($executedWith, $onExecute) implements ActionInterface {
+        return new class ($executedWith, $onExecute) implements ActionInterface {
             /**
              * @param array<int, array{customerId: int, params: array<string, mixed>}> $executedWith
              */
@@ -70,7 +77,9 @@ class SegmentBulkActionConsumerTest extends TestCase
             new ActionPool($actions),
             $this->serializer,
             $this->logger,
-            $this->claimStore
+            $this->claimStore,
+            $this->resolver,
+            $this->publisher
         );
     }
 
@@ -332,5 +341,74 @@ class SegmentBulkActionConsumerTest extends TestCase
         $this->makeConsumer(['add_tag' => $this->makeRecordingAction()])->execute('raw-message');
 
         self::assertSame([], $this->executedWith);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteResolvesASegmentRequestAndFansItOutUnderTheSameBatchId(): void
+    {
+        $this->serializer->method('unserialize')->willReturn([
+            'segment_id' => '5',
+            'action_type' => 'add_tag',
+            'params' => ['tags' => ['vip']],
+            'batch_id' => 'batch-uuid',
+        ]);
+        $this->resolver->expects(self::once())->method('getMatchingCustomerIds')->with(5)->willReturn([4, 8, 15]);
+        $this->publisher->expects(self::once())->method('publish')
+            ->with(5, 'add_tag', ['tags' => ['vip']], [4, 8, 15], 'batch-uuid');
+        $this->logger->expects(self::never())->method('error');
+        $this->logger->expects(self::once())->method('info')
+            ->with('Ordo_Automation: queued bulk action "add_tag" for 3 member(s) of segment #5.');
+
+        $this->makeConsumer(['add_tag' => $this->makeRecordingAction()])->execute('raw-message');
+
+        self::assertSame([], $this->executedWith);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteDropsASegmentRequestForAnUnknownActionWithoutResolving(): void
+    {
+        $this->serializer->method('unserialize')->willReturn([
+            'segment_id' => 5,
+            'action_type' => 'delete_everything',
+            'batch_id' => 'batch-uuid',
+        ]);
+        $this->resolver->expects(self::never())->method('getMatchingCustomerIds');
+        $this->publisher->expects(self::never())->method('publish');
+        $this->logger->expects(self::once())->method('error');
+
+        $this->makeConsumer(['add_tag' => $this->makeRecordingAction()])->execute('raw-message');
+    }
+
+    /**
+     * @return array<string, array{0: array<string, mixed>}>
+     */
+    public static function invalidSegmentRequestProvider(): array
+    {
+        return [
+            'no segment id' => [['action_type' => 'add_tag', 'batch_id' => 'b']],
+            'segment id zero' => [['segment_id' => 0, 'action_type' => 'add_tag', 'batch_id' => 'b']],
+            'empty customer list is a chunk, not a segment request' => [
+                ['segment_id' => 5, 'customer_ids' => [], 'action_type' => 'add_tag', 'batch_id' => 'b'],
+            ],
+            'no batch id' => [['segment_id' => 5, 'action_type' => 'add_tag']],
+            'no action type' => [['segment_id' => 5, 'batch_id' => 'b']],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $message
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidSegmentRequestProvider')]
+    public function testExecuteDropsAnInvalidMessageWithoutResolving(array $message): void
+    {
+        $this->serializer->method('unserialize')->willReturn($message);
+        $this->resolver->expects(self::never())->method('getMatchingCustomerIds');
+        $this->publisher->expects(self::never())->method('publish');
+        $this->logger->expects(self::once())->method('error')->with(
+            'Ordo_Automation: dropped a segment bulk action message with no action_type, customer_ids, or batch_id.'
+        );
+
+        $this->makeConsumer(['add_tag' => $this->makeRecordingAction()])->execute('raw-message');
     }
 }

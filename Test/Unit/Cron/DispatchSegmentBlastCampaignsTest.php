@@ -3,9 +3,9 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Cron;
 
-use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
+use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Cron\DispatchSegmentBlastCampaigns;
 use Ordo\Automation\Helper\Config;
@@ -14,11 +14,12 @@ use Ordo\Automation\Model\CampaignTrigger;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\Collection as TriggerCollection;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as TriggerCollectionFactory;
-use Ordo\Automation\Model\Segment\SegmentMemberResolver;
-use Psr\Log\LoggerInterface;
+use Ordo\Automation\Model\Segment\SegmentAudienceSizeRecalculator;
+use Ordo\Automation\Model\Segment\SegmentMemberStore;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 class DispatchSegmentBlastCampaignsTest extends TestCase
 {
@@ -85,18 +86,25 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
         Config $config,
         ResourceConnection $resourceConnection,
         TriggerCollectionFactory $triggerCollectionFactory,
-        ?SegmentMemberResolver $segmentMemberResolver = null,
+        ?SegmentMemberStore $segmentMemberResolver = null,
         ?CampaignDispatcher $dispatcher = null,
         ?LoggerInterface $logger = null,
-        string $storeTimezone = 'UTC'
+        string $storeTimezone = 'UTC',
+        ?SegmentAudienceSizeRecalculator $recalculator = null
     ): DispatchSegmentBlastCampaigns {
+        if (!$recalculator instanceof \Ordo\Automation\Model\Segment\SegmentAudienceSizeRecalculator) {
+            $recalculator = $this->createStub(SegmentAudienceSizeRecalculator::class);
+            $recalculator->method('refreshMembershipIfOlderThan')->willReturn(true);
+        }
+
         $timezone = $this->createStub(TimezoneInterface::class);
         $timezone->method('getConfigTimezone')->willReturn($storeTimezone);
 
         return new DispatchSegmentBlastCampaigns(
             $config,
             $triggerCollectionFactory,
-            $segmentMemberResolver ?? $this->createStub(SegmentMemberResolver::class),
+            $recalculator,
+            $segmentMemberResolver ?? $this->createStub(SegmentMemberStore::class),
             $dispatcher ?? $this->createStub(CampaignDispatcher::class),
             new ReminderLogStore($resourceConnection),
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
@@ -129,8 +137,8 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
         $triggerCollectionFactory = $this->createMock(TriggerCollectionFactory::class);
         $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
 
-        $resolver = $this->createMock(SegmentMemberResolver::class);
-        $resolver->expects(self::once())->method('getMatchingCustomerIds')->with(3)->willReturn([42]);
+        $resolver = $this->createMock(SegmentMemberStore::class);
+        $resolver->expects(self::once())->method('fetchCustomerIds')->with(3)->willReturn([42]);
 
         $connection = $this->makeConnection();
         $connection->expects(self::once())->method('insert');
@@ -169,8 +177,8 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
         $triggerCollectionFactory = $this->createMock(TriggerCollectionFactory::class);
         $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
 
-        $resolver = $this->createMock(SegmentMemberResolver::class);
-        $resolver->expects(self::never())->method('getMatchingCustomerIds');
+        $resolver = $this->createMock(SegmentMemberStore::class);
+        $resolver->expects(self::never())->method('fetchCustomerIds');
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
         $dispatcher->expects(self::never())->method('dispatchScheduledTrigger');
@@ -199,8 +207,8 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
         $triggerCollectionFactory = $this->createMock(TriggerCollectionFactory::class);
         $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
 
-        $resolver = $this->createMock(SegmentMemberResolver::class);
-        $resolver->expects(self::never())->method('getMatchingCustomerIds');
+        $resolver = $this->createMock(SegmentMemberStore::class);
+        $resolver->expects(self::never())->method('fetchCustomerIds');
 
         $this->makeCron(
             $config,
@@ -226,9 +234,9 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
         $triggerCollectionFactory = $this->createMock(TriggerCollectionFactory::class);
         $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
 
-        $resolver = $this->createMock(SegmentMemberResolver::class);
+        $resolver = $this->createMock(SegmentMemberStore::class);
         $resolver->expects($expectedDue ? self::once() : self::never())
-            ->method('getMatchingCustomerIds')->willReturn([]);
+            ->method('fetchCustomerIds')->willReturn([]);
 
         $this->makeCron(
             $config,
@@ -269,8 +277,8 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
         $triggerCollectionFactory = $this->createMock(TriggerCollectionFactory::class);
         $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
 
-        $resolver = $this->createMock(SegmentMemberResolver::class);
-        $resolver->method('getMatchingCustomerIds')->willReturn([42]);
+        $resolver = $this->createMock(SegmentMemberStore::class);
+        $resolver->method('fetchCustomerIds')->willReturn([42]);
 
         $connection = $this->makeConnection(alreadyClaimedCount: 1);
         $connection->expects(self::never())->method('insert');
@@ -301,8 +309,8 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
         $triggerCollectionFactory = $this->createMock(TriggerCollectionFactory::class);
         $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
 
-        $resolver = $this->createMock(SegmentMemberResolver::class);
-        $resolver->method('getMatchingCustomerIds')->willReturn([42]);
+        $resolver = $this->createMock(SegmentMemberStore::class);
+        $resolver->method('fetchCustomerIds')->willReturn([42]);
 
         $connection = $this->makeConnection();
         $connection->expects(self::once())->method('insert');
@@ -342,8 +350,8 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
             $this->makeTriggerCollection([$brokenTrigger, $goodTrigger])
         );
 
-        $resolver = $this->createMock(SegmentMemberResolver::class);
-        $resolver->method('getMatchingCustomerIds')->willReturn([42]);
+        $resolver = $this->createMock(SegmentMemberStore::class);
+        $resolver->method('fetchCustomerIds')->willReturn([42]);
 
         $connection = $this->makeConnection();
 
@@ -434,8 +442,8 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
         $triggerCollectionFactory = $this->createMock(TriggerCollectionFactory::class);
         $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
 
-        $resolver = $this->createMock(SegmentMemberResolver::class);
-        $resolver->method('getMatchingCustomerIds')->willReturn([41, 42, 43]);
+        $resolver = $this->createMock(SegmentMemberStore::class);
+        $resolver->method('fetchCustomerIds')->willReturn([41, 42, 43]);
 
         $whereCalls = [];
         $lockCount = 0;
@@ -478,8 +486,8 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
         $triggerCollectionFactory = $this->createMock(TriggerCollectionFactory::class);
         $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
 
-        $resolver = $this->createMock(SegmentMemberResolver::class);
-        $resolver->method('getMatchingCustomerIds')->willReturn([41, 42, 43]);
+        $resolver = $this->createMock(SegmentMemberStore::class);
+        $resolver->method('fetchCustomerIds')->willReturn([41, 42, 43]);
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
         $dispatcher->method('dispatchScheduledTrigger')->willReturnCallback(
@@ -518,8 +526,8 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
         $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
 
         $members = range(1, 2001);
-        $resolver = $this->createMock(SegmentMemberResolver::class);
-        $resolver->method('getMatchingCustomerIds')->willReturn($members);
+        $resolver = $this->createMock(SegmentMemberStore::class);
+        $resolver->method('fetchCustomerIds')->willReturn($members);
 
         $whereCalls = [];
         $lockCount = 0;
@@ -539,5 +547,75 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
 
         self::assertSame([1000, 1000, 1], $chunkSizes);
         self::assertSame(0, $lockCount);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteRefreshesMembershipOlderThanAnHourBeforeReadingIt(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isSegmentBlastTriggerEnabled')->willReturn(true);
+        $triggerCollectionFactory = $this->createStub(TriggerCollectionFactory::class);
+        $triggerCollectionFactory->method('create')->willReturn(
+            $this->makeTriggerCollection([$this->makeTrigger(1, 5, '{"segment_id": "3"}')])
+        );
+
+        $calls = [];
+        $recalculator = $this->createMock(SegmentAudienceSizeRecalculator::class);
+        $recalculator->expects(self::once())->method('refreshMembershipIfOlderThan')->with(3, 3600)
+            ->willReturnCallback(static function () use (&$calls): bool {
+                $calls[] = 'refresh';
+
+                return true;
+            });
+        $store = $this->createMock(SegmentMemberStore::class);
+        $store->expects(self::once())->method('fetchCustomerIds')->with(3)
+            ->willReturnCallback(static function () use (&$calls): array {
+                $calls[] = 'read';
+
+                return [];
+            });
+
+        $this->makeCron(
+            $config,
+            $this->makeResourceConnection($this->makeConnection()),
+            $triggerCollectionFactory,
+            $store,
+            null,
+            null,
+            'UTC',
+            $recalculator
+        )->execute();
+
+        self::assertSame(3600, DispatchSegmentBlastCampaigns::MEMBERSHIP_MAX_AGE_SECONDS);
+        self::assertSame(['refresh', 'read'], $calls);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteSkipsATriggerWhoseStaleSegmentIsBeingRecountedElsewhere(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isSegmentBlastTriggerEnabled')->willReturn(true);
+        $triggerCollectionFactory = $this->createStub(TriggerCollectionFactory::class);
+        $triggerCollectionFactory->method('create')->willReturn(
+            $this->makeTriggerCollection([$this->makeTrigger(1, 5, '{"segment_id": "3"}')])
+        );
+
+        $recalculator = $this->createStub(SegmentAudienceSizeRecalculator::class);
+        $recalculator->method('refreshMembershipIfOlderThan')->willReturn(false);
+        $store = $this->createMock(SegmentMemberStore::class);
+        $store->expects(self::never())->method('fetchCustomerIds');
+        $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatchScheduledTrigger');
+
+        $this->makeCron(
+            $config,
+            $this->makeResourceConnection($this->makeConnection()),
+            $triggerCollectionFactory,
+            $store,
+            $dispatcher,
+            null,
+            'UTC',
+            $recalculator
+        )->execute();
     }
 }

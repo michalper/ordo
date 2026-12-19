@@ -87,7 +87,7 @@
         <click selector="//button[contains(., 'Run Bulk Action')]" stepKey="clickRunBulkAction"/>
         <waitForPageLoad stepKey="waitForBulkActionRedirect"/>
 
-        <see selector=".message-success" userInput="Queued &quot;Add Points&quot; for 1 matching customer(s)." stepKey="seeQueuedMessage"/>
+        <see selector=".message-success" userInput="Queued &quot;Add Points&quot; for everyone in this segment" stepKey="seeQueuedMessage"/>
 
         <!-- Step 5: same DB-queue-driver drain as AdminSegmentBulkActionAddTagTest.xml's identical
              step, over-asking max-messages for the same reason. -->

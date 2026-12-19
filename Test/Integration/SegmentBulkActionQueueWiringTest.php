@@ -81,7 +81,7 @@ class SegmentBulkActionQueueWiringTest extends TestCase
             try {
                 self::$objectManager->get(\Magento\Customer\Api\CustomerRepositoryInterface::class)
                     ->deleteById($this->customerId);
-            } catch (\Throwable $e) {
+            } catch (\Throwable) {
                 // Best-effort cleanup only.
             }
             $this->customerId = null;
@@ -133,14 +133,17 @@ class SegmentBulkActionQueueWiringTest extends TestCase
         self::assertSame([$this->customerId], $customerIds, 'sanity check: resolver must find exactly our tagged customer');
         self::assertSame(0, $this->scoreManager->getScore($this->customerId), 'sanity check: score must be 0 before the bulk action runs');
 
-        // Publish onto the real (DB-driver) queue — nothing has consumed it yet.
+        // Publish what the admin's Bulk action request publishes: the segment, not its members.
         self::$objectManager->get(SegmentBulkActionPublisher::class)
-            ->publish($this->segmentId, 'add_points', ['points' => 15], $customerIds);
+            ->publishForSegment($this->segmentId, 'add_points', ['points' => 15]);
 
         // Run Magento's actual consumer runner as a subprocess, exactly like the
         // cron_consumers_runner config would in production (see AGENTS.md), to prove
         // queue.xml/queue_consumer.xml/queue_topology.xml/communication.xml actually resolve to
-        // SegmentBulkActionConsumer::execute().
+        // SegmentBulkActionConsumer::execute(). The first run resolves the segment and fans the
+        // members out as chunk messages on the same topic; the second run applies them.
+        $this->drainPendingMessages();
+        self::assertSame(0, $this->scoreManager->getScore($this->customerId), 'the segment message only fans out');
         $this->drainPendingMessages();
 
         self::assertSame(

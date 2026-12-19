@@ -13,7 +13,9 @@
         <p>
             <?= $escaper->escapeHtml(
                 __('Pick two segments to see how many customers currently match both — useful for'
-                    . ' avoiding message fatigue from campaigns that unknowingly target the same people.')
+                    . ' avoiding message fatigue from campaigns that unknowingly target the same people.'
+                    . ' Counts are as of each segment\'s last audience size count (hourly, or'
+                    . ' when you click Refresh next to the audience size on the segment page).')
             ) ?>
         </p>
         <div class="admin__field">

@@ -27,6 +27,10 @@ use Ordo\Automation\Model\ResourceModel\Segment\SegmentAudienceSizeHistory as Se
  * written only when the size differs from the segment's previous estimated_audience_size (or it was
  * never computed), so the history is a change log rather than one row per segment per cron run:
  * the size as of any moment is the latest row at or before it.
+ *
+ * The same pass also rewrites the segment's stored membership (Model\Segment\SegmentMemberStore,
+ * docs/adr/0117) from the ids it just resolved, so the readers of that table are exactly as fresh
+ * as the audience size the grid shows.
  */
 class SegmentAudienceSizeRecalculator
 {
@@ -36,7 +40,8 @@ class SegmentAudienceSizeRecalculator
         private readonly DateTime $dateTime,
         private readonly SegmentAudienceSizeHistoryFactory $segmentAudienceSizeHistoryFactory,
         private readonly SegmentAudienceSizeHistoryResource $segmentAudienceSizeHistoryResource,
-        private readonly AudienceSizeRecountState $recountState
+        private readonly AudienceSizeRecountState $recountState,
+        private readonly SegmentMemberStore $memberStore
     ) {
     }
 
@@ -89,11 +94,38 @@ class SegmentAudienceSizeRecalculator
         return $this->recountClaimed($segmentId, $this->dateTime->gmtDate());
     }
 
+    /**
+     * Recounts the segment (and so rewrites its stored membership) unless that membership is
+     * younger than $maxAgeSeconds - for a background caller that needs the membership no older
+     * than that (segment_blast). Goes through the same lock as the cron.
+     *
+     * @return bool true if the stored membership is now fresh enough to read; false if it is
+     *   stale but another recount of this segment is queued/running, or the segment is gone.
+     */
+    public function refreshMembershipIfOlderThan(int $segmentId, int $maxAgeSeconds): bool
+    {
+        $computedAt = $this->memberStore->getComputedAt($segmentId);
+        $freshAfter = $this->dateTime->gmtDate(null, $this->dateTime->gmtTimestamp() - $maxAgeSeconds);
+        if ($computedAt !== null && $computedAt >= $freshAfter) {
+            return true;
+        }
+
+        if (!$this->recountState->claimForCron($segmentId)) {
+            return false;
+        }
+
+        $this->recountClaimed($segmentId, $this->dateTime->gmtDate());
+
+        return true;
+    }
+
     private function recountClaimed(int $segmentId, string $now): int
     {
         try {
             $previousSize = $this->recountState->getStatus($segmentId)['size'] ?? null;
-            $size = count($this->segmentMemberResolver->getMatchingCustomerIds($segmentId));
+            $customerIds = $this->segmentMemberResolver->getMatchingCustomerIds($segmentId);
+            $size = count($customerIds);
+            $this->memberStore->replace($segmentId, $customerIds, $now);
             $this->recountState->storeAndRelease($segmentId, $size, $now);
         } catch (\Throwable $e) {
             $this->recountState->release($segmentId);

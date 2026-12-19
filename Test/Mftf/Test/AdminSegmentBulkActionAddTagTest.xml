@@ -100,11 +100,11 @@
         <click selector="//button[contains(., 'Run Bulk Action')]" stepKey="clickRunBulkAction"/>
         <waitForPageLoad stepKey="waitForBulkActionRedirect"/>
 
-        <!-- BulkAction.php resolves membership and reports the queued count synchronously, on
-             the same request — this message only appears if SegmentMemberResolver actually
-             found our real customer as a match (an empty result shows the "No customers
-             currently match" warning instead, see BulkAction::execute()). -->
-        <see selector=".message-success" userInput="Queued &quot;Add Tag&quot; for 1 matching customer(s)." stepKey="seeQueuedMessage"/>
+        <!-- The request only queues the segment (docs/adr/0117): the consumer resolves the
+             members and fans them out as chunk messages on the same topic, which the drain
+             below also processes. Whether our real customer was matched is proven by the tag
+             assertion at the end, not by this message. -->
+        <see selector=".message-success" userInput="Queued &quot;Add Tag&quot; for everyone in this segment" stepKey="seeQueuedMessage"/>
 
         <!-- Step 5: this install has no RabbitMQ (DB queue driver only — see AGENTS.md), so
              nothing consumes the message SegmentBulkActionPublisher just published until a

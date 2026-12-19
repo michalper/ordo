@@ -5,6 +5,7 @@ namespace Ordo\Automation\Model\Queue;
 
 use Magento\Framework\Serialize\SerializerInterface;
 use Ordo\Automation\Model\Campaign\ActionPool;
+use Ordo\Automation\Model\Segment\SegmentMemberResolver;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -20,6 +21,10 @@ use Psr\Log\LoggerInterface;
  * checkpoint, so a redelivered chunk would otherwise re-apply the action (e.g. add_points, purely
  * additive) to every customer already processed on the crashed attempt, not just the ones never
  * reached.
+ *
+ * A message without customer_ids is the admin's request for the whole segment
+ * (SegmentBulkActionPublisher::publishForSegment()): it is resolved here, off the request
+ * thread, and fanned out as chunk messages that keep the same batch_id (docs/adr/0117).
  */
 class SegmentBulkActionConsumer
 {
@@ -36,7 +41,9 @@ class SegmentBulkActionConsumer
         private readonly ActionPool $actionPool,
         private readonly SerializerInterface $serializer,
         private readonly LoggerInterface $logger,
-        private readonly SegmentBulkActionClaimStore $claimStore
+        private readonly SegmentBulkActionClaimStore $claimStore,
+        private readonly SegmentMemberResolver $segmentMemberResolver,
+        private readonly SegmentBulkActionPublisher $publisher
     ) {
     }
 
@@ -60,8 +67,11 @@ class SegmentBulkActionConsumer
         $params = (array) ($decoded['params'] ?? []);
         $customerIds = (array) ($decoded['customer_ids'] ?? []);
         $batchId = (string) ($decoded['batch_id'] ?? '');
+        $rawSegmentId = $decoded['segment_id'] ?? null;
+        $segmentId = is_numeric($rawSegmentId) ? (int) $rawSegmentId : 0;
+        $isSegmentRequest = !isset($decoded['customer_ids']) && $segmentId > 0;
 
-        if ($actionType === '' || $customerIds === [] || $batchId === '') {
+        if ($actionType === '' || ($customerIds === [] && !$isSegmentRequest) || $batchId === '') {
             $this->logger->error(
                 'Ordo_Automation: dropped a segment bulk action message with no action_type, '
                 . 'customer_ids, or batch_id.'
@@ -74,6 +84,18 @@ class SegmentBulkActionConsumer
             $this->logger->error(sprintf(
                 'Ordo_Automation: dropped a segment bulk action message with unknown action type "%s".',
                 $actionType
+            ));
+            return;
+        }
+
+        if ($isSegmentRequest) {
+            $memberIds = $this->segmentMemberResolver->getMatchingCustomerIds($segmentId);
+            $this->publisher->publish($segmentId, $actionType, $params, $memberIds, $batchId);
+            $this->logger->info(sprintf(
+                'Ordo_Automation: queued bulk action "%s" for %d member(s) of segment #%d.',
+                $actionType,
+                count($memberIds),
+                $segmentId
             ));
             return;
         }

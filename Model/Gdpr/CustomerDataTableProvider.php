@@ -82,6 +82,7 @@ class CustomerDataTableProvider
         'ordo_customer_anniversary_trigger_claim' => 'customer_anniversary_trigger_claim',
         'ordo_segment_blast_trigger_claim' => 'segment_blast_trigger_claim',
         'ordo_segment_bulk_action_claim' => 'segment_bulk_action_claim',
+        'ordo_segment_member' => 'segment_membership',
         'ordo_wishlist_abandoned_reminder_log' => 'wishlist_abandoned_reminder_log',
         'ordo_stalled_payment_reminder_log' => 'stalled_payment_reminder_log',
         'ordo_loyalty_points_ledger' => 'loyalty_points_ledger',
