@@ -7,6 +7,7 @@ use Magento\Framework\App\ObjectManager;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Data\Collection\Db\FetchStrategyInterface;
 use Magento\Framework\Data\Collection\EntityFactoryInterface;
+use Magento\Framework\DataObject;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
 use Magento\Framework\Event\ManagerInterface;
@@ -20,11 +21,6 @@ use Psr\Log\LoggerInterface;
 /**
  * Same ObjectManager-singleton-stubbing technique Campaign\Grid\CollectionTest already
  * establishes for a SearchResult-based grid collection - see that test's own docblock for why.
- * _initSelect() here does three joinLeft() calls (customer name/email, a sales_order_item-derived
- * product name subquery, a reminder-outcome subquery) - each subquery calls $connection->select()
- * again, so the same mocked Select stub is asked to build/assemble a second and third time; a
- * bare stub with from()/group() all returning self and a real (empty-but-callable) assemble()
- * covers all three without needing to distinguish which call is which.
  */
 class CollectionTest extends TestCase
 {
@@ -34,7 +30,7 @@ class CollectionTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testInitSelectJoinsCustomerProductAndReminderOutcomeData(): void
+    public function testInitSelectJoinsOnlyTheCustomer(): void
     {
         $select = $this->createMock(Select::class);
         $select->method('from')->willReturnSelf();
@@ -75,19 +71,154 @@ class CollectionTest extends TestCase
             $resourceConnection
         );
 
-        self::assertCount(3, $joins, 'customer, product-name, and reminder-outcome joins');
+        self::assertCount(1, $joins, 'only the customer join - product name and reminders are per page');
 
         self::assertSame(['customer' => 'customer_entity'], $joins[0]['name']);
         self::assertSame('customer.entity_id = main_table.customer_id', $joins[0]['cond']);
-        self::assertArrayHasKey('customer_name', $joins[0]['cols']);
-        self::assertArrayHasKey('customer_email', $joins[0]['cols']);
+        self::assertSame(
+            "CONCAT(customer.firstname, ' ', customer.lastname)",
+            (string) $joins[0]['cols']['customer_name']
+        );
+        self::assertSame('customer.email', $joins[0]['cols']['customer_email']);
+    }
 
-        self::assertSame('item.sku = main_table.sku', $joins[1]['cond']);
-        self::assertArrayHasKey('product_name', $joins[1]['cols']);
+    /**
+     * Same ObjectManager stubbing as the test above, for tests that need a fully built collection.
+     */
+    private function buildCollection(AdapterInterface $connection): Collection
+    {
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(
+            static fn ($table) => is_string($table) ? $table : 'ordo_reorder_cycle'
+        );
 
-        self::assertSame('reminder.reorder_cycle_id = main_table.entity_id', $joins[2]['cond']);
-        self::assertArrayHasKey('reminders_sent', $joins[2]['cols']);
-        self::assertArrayHasKey('last_reminder_sent_at', $joins[2]['cols']);
-        self::assertArrayHasKey('reordered', $joins[2]['cols']);
+        $resourceModel = $this->createStub(AbstractDb::class);
+        $resourceModel->method('getConnection')->willReturn($connection);
+        $resourceModel->method('getIdFieldName')->willReturn('entity_id');
+
+        $objectManager = $this->createStub(ObjectManagerInterface::class);
+        $objectManager->method('get')->willReturn($resourceConnection);
+        $objectManager->method('create')->willReturn($resourceModel);
+        ObjectManager::setInstance($objectManager);
+
+        $collection = new Collection(
+            $this->createStub(EntityFactoryInterface::class),
+            $this->createStub(LoggerInterface::class),
+            $this->createStub(FetchStrategyInterface::class),
+            $this->createStub(ManagerInterface::class),
+            $resourceConnection
+        );
+        $collection->getSelect();
+
+        return $collection;
+    }
+
+    private function runAfterLoad(Collection $collection): void
+    {
+        $method = new \ReflectionMethod($collection, '_afterLoad');
+        self::assertSame($collection, $method->invoke($collection));
+    }
+
+    public function testAfterLoadFillsProductNameAndReminderOutcomeForThePageOnly(): void
+    {
+        $calls = [];
+        $select = $this->createStub(Select::class);
+        foreach (['from', 'where', 'group'] as $method) {
+            $select->method($method)->willReturnCallback(
+                function (...$args) use (&$calls, $select, $method): Select {
+                    $calls[] = [$method, $args];
+
+                    return $select;
+                }
+            );
+        }
+        $select->method('joinLeft')->willReturnSelf();
+
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->expects(self::once())->method('fetchPairs')->with($select)
+            ->willReturn(['SKU-A' => 'Coffee beans']);
+        $connection->expects(self::once())->method('fetchAssoc')->with($select)->willReturn([
+            11 => ['reorder_cycle_id' => '11', 'reminders_sent' => '3', 'last_reminder_sent_at' => '2026-12-01 10:00:00', 'reordered' => '1'],
+            12 => ['reorder_cycle_id' => '12', 'reminders_sent' => '1', 'last_reminder_sent_at' => '2026-11-01 10:00:00', 'reordered' => '0'],
+        ]);
+
+        $collection = $this->buildCollection($connection);
+        $calls = [];
+        $items = [
+            new DataObject(['id' => 11, 'entity_id' => '11', 'sku' => 'SKU-A']),
+            new DataObject(['id' => 12, 'entity_id' => '12', 'sku' => 'SKU-A']),
+            new DataObject(['id' => 13, 'entity_id' => '13', 'sku' => 'SKU-B']),
+        ];
+        foreach ($items as $item) {
+            $collection->addItem($item);
+        }
+
+        $this->runAfterLoad($collection);
+
+        $rows = array_map(
+            static fn (DataObject $item): array => [
+                $item->getData('product_name'),
+                $item->getData('reminders_sent'),
+                $item->getData('last_reminder_sent_at'),
+                $item->getData('reordered'),
+            ],
+            $items
+        );
+        self::assertSame([
+            ['Coffee beans', '3', '2026-12-01 10:00:00', 'Yes'],
+            ['Coffee beans', '1', '2026-11-01 10:00:00', 'No'],
+            [null, '0', null, 'No'],
+        ], $rows);
+
+        self::assertSame('from', $calls[0][0]);
+        self::assertSame('sales_order_item', $calls[0][1][0]);
+        self::assertSame('sku', $calls[0][1][1][0]);
+        self::assertSame('MAX(name)', (string) $calls[0][1][1]['product_name']);
+        self::assertSame(['where', ['sku IN (?)', ['SKU-A', 'SKU-B'], null]], $calls[1]);
+        self::assertSame(['group', ['sku']], $calls[2]);
+
+        self::assertSame('ordo_reorder_reminder_log', $calls[3][1][0]);
+        $columns = $calls[3][1][1];
+        self::assertSame('reorder_cycle_id', $columns[0]);
+        self::assertSame('COUNT(*)', (string) $columns['reminders_sent']);
+        self::assertSame('MAX(sent_at)', (string) $columns['last_reminder_sent_at']);
+        self::assertSame('MAX(reacted)', (string) $columns['reordered']);
+        self::assertSame(['where', ['reorder_cycle_id IN (?)', [11, 12, 13], null]], $calls[4]);
+        self::assertSame(['group', ['reorder_cycle_id']], $calls[5]);
+    }
+
+    public function testAfterLoadOnAnEmptyPageRunsNoQueries(): void
+    {
+        $select = $this->createStub(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('joinLeft')->willReturnSelf();
+
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->expects(self::never())->method('fetchPairs');
+        $connection->expects(self::never())->method('fetchAssoc');
+
+        $this->runAfterLoad($this->buildCollection($connection));
+    }
+
+    public function testCountSqlDropsTheCustomerJoinWithoutACustomerFilter(): void
+    {
+        $select = $this->createMock(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('joinLeft')->willReturnSelf();
+        $select->method('getPart')->willReturnMap([
+            [Select::GROUP, []],
+            [Select::WHERE, []],
+            [Select::FROM, ['main_table' => ['joinType' => 'from'], 'customer' => ['joinType' => 'left join']]],
+        ]);
+        $select->expects(self::once())->method('setPart')
+            ->with(Select::FROM, ['main_table' => ['joinType' => 'from']]);
+
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+
+        $this->buildCollection($connection)->getSelectCountSql();
     }
 }
