@@ -20,9 +20,16 @@ use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as Ca
  * for a given trigger row (or null to skip that trigger entirely - its own params didn't
  * validate), and what does the claim row for one (trigger, customer) pair look like - the claim-
  * before-dispatch-with-rollback-on-failure shell itself is identical everywhere.
+ *
+ * A claim always matches on customer_id plus whatever claimMatchConditions() returns for the
+ * trigger (never per customer), so customers who already hold a matching claim are found in one
+ * batched query per chunk and skipped before the per-customer claim() lock - otherwise a segment
+ * blast that stays enabled re-claims (lock + count + unlock) every member on every 5-minute scan.
  */
 abstract class AbstractTriggerRowClaimedDispatchCron
 {
+    private const int PREFILTER_CHUNK_SIZE = 1000;
+
     public function __construct(
         private readonly CampaignTriggerCollectionFactory $campaignTriggerCollectionFactory,
         private readonly CampaignDispatcher $campaignDispatcher,
@@ -43,9 +50,18 @@ abstract class AbstractTriggerRowClaimedDispatchCron
     abstract protected function candidateCustomerIds(CampaignTrigger $trigger): ?array;
 
     /**
-     * @return array{match: array<string, int|string>, claim: array<string, mixed>}
+     * What "already claimed" means for this trigger, besides the customer itself (e.g. same
+     * campaign, within a cooldown window, in the same year). Must not filter on customer_id - the
+     * same conditions back both the batched pre-filter and each per-customer claim() re-check.
+     *
+     * @return array<string, int|string> Zend_Db_Select::where() condition => bind value
      */
-    abstract protected function buildClaimRow(CampaignTrigger $trigger, int $customerId): array;
+    abstract protected function claimMatchConditions(CampaignTrigger $trigger): array;
+
+    /**
+     * @return array<string, mixed> the claim row to insert for this (trigger, customer) pair
+     */
+    abstract protected function claimInsertRow(CampaignTrigger $trigger, int $customerId): array;
 
     public function execute(): void
     {
@@ -82,41 +98,73 @@ abstract class AbstractTriggerRowClaimedDispatchCron
             return 0;
         }
 
-        $campaignId = $trigger->getCampaignId();
         $claimTable = $this->claimTable();
-        $triggerEvent = $this->triggerEventCode();
+        $matchConditions = $this->claimMatchConditions($trigger);
 
         $dispatched = 0;
-        foreach ($candidateIds as $customerId) {
-            $rows = $this->buildClaimRow($trigger, $customerId);
+        foreach (array_chunk($candidateIds, self::PREFILTER_CHUNK_SIZE) as $chunk) {
+            $alreadyClaimed = $this->reminderLogStore->fetchExistingIds(
+                $claimTable,
+                'customer_id',
+                $chunk,
+                $matchConditions
+            );
 
-            // Claim BEFORE dispatching, not after - a crash between a successful dispatch and
-            // the claim write must never cause a duplicate dispatch on the next tick. claim()
-            // re-checks this trigger's own claim condition atomically under its own lock.
-            if (!$this->reminderLogStore->claim($claimTable, $rows['match'], $rows['claim'])) {
-                continue;
-            }
+            foreach ($chunk as $customerId) {
+                if (isset($alreadyClaimed[$customerId])) {
+                    continue;
+                }
 
-            try {
-                $this->campaignDispatcher->dispatchScheduledTrigger($campaignId, [
-                    'customer_id' => $customerId,
-                    'trigger_event' => $triggerEvent,
-                ]);
-                $dispatched++;
-            } catch (\Throwable $e) {
-                $this->reminderLogStore->deleteMatching($claimTable, $rows['claim']);
-                $this->cronRunLogger->logFailure(
-                    sprintf(
-                        'dispatch %s trigger for campaign #%d, customer #%d',
-                        $triggerEvent,
-                        $campaignId,
-                        $customerId
-                    ),
-                    $e
-                );
+                $dispatched += $this->claimAndDispatch($trigger, $customerId, $matchConditions);
             }
         }
 
         return $dispatched;
+    }
+
+    /**
+     * @param array<string, int|string> $matchConditions
+     * @return int 1 if this call claimed and dispatched the trigger for the customer, else 0
+     */
+    private function claimAndDispatch(CampaignTrigger $trigger, int $customerId, array $matchConditions): int
+    {
+        $campaignId = $trigger->getCampaignId();
+        $claimTable = $this->claimTable();
+        $triggerEvent = $this->triggerEventCode();
+        $claimRow = $this->claimInsertRow($trigger, $customerId);
+
+        // Claim BEFORE dispatching, not after - a crash between a successful dispatch and the
+        // claim write must never cause a duplicate dispatch on the next tick. claim() re-checks
+        // this trigger's own claim condition atomically under its own lock - the batched
+        // pre-filter above only skips the obvious repeats, it is not the guard.
+        if (!$this->reminderLogStore->claim(
+            $claimTable,
+            ['customer_id = ?' => $customerId] + $matchConditions,
+            $claimRow
+        )) {
+            return 0;
+        }
+
+        try {
+            $this->campaignDispatcher->dispatchScheduledTrigger($campaignId, [
+                'customer_id' => $customerId,
+                'trigger_event' => $triggerEvent,
+            ]);
+        } catch (\Throwable $e) {
+            $this->reminderLogStore->deleteMatching($claimTable, $claimRow);
+            $this->cronRunLogger->logFailure(
+                sprintf(
+                    'dispatch %s trigger for campaign #%d, customer #%d',
+                    $triggerEvent,
+                    $campaignId,
+                    $customerId
+                ),
+                $e
+            );
+
+            return 0;
+        }
+
+        return 1;
     }
 }

@@ -74,18 +74,19 @@ class DispatchCustomerInactiveCampaigns extends AbstractTriggerRowClaimedDispatc
         return $this->findInactiveCustomerIds($days);
     }
 
-    protected function buildClaimRow(CampaignTrigger $trigger, int $customerId): array
+    protected function claimMatchConditions(CampaignTrigger $trigger): array
     {
-        $campaignId = $trigger->getCampaignId();
         $cooldownDays = $this->config->getCustomerInactiveRefireCooldownDays();
         $cooldownCutoff = date('Y-m-d H:i:s', (int) strtotime("-{$cooldownDays} days"));
 
-        $match = [
-            'customer_id = ?' => $customerId,
-            'campaign_id = ?' => $campaignId,
+        return [
+            'campaign_id = ?' => $trigger->getCampaignId(),
             'fired_at >= ?' => $cooldownCutoff,
         ];
+    }
 
+    protected function claimInsertRow(CampaignTrigger $trigger, int $customerId): array
+    {
         // fired_at is set explicitly here (rather than left to the column's own
         // CURRENT_TIMESTAMP default) so it's part of the claim row - this table is a plain
         // append-only log, not a one-row-ever claim (a customer can leave and re-enter
@@ -95,9 +96,11 @@ class DispatchCustomerInactiveCampaigns extends AbstractTriggerRowClaimedDispatc
         // campaign_id) pair - which an omitted fired_at would do, silently wiping this
         // customer's whole cooldown history on a single transient failure. Same explicit-value
         // pattern DispatchCustomerAnniversaryCampaigns already uses for its own fired_year.
-        $claim = ['customer_id' => $customerId, 'campaign_id' => $campaignId, 'fired_at' => date('Y-m-d H:i:s')];
-
-        return ['match' => $match, 'claim' => $claim];
+        return [
+            'customer_id' => $customerId,
+            'campaign_id' => $trigger->getCampaignId(),
+            'fired_at' => date('Y-m-d H:i:s'),
+        ];
     }
 
     /**

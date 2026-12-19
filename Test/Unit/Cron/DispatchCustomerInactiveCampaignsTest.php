@@ -22,12 +22,19 @@ class DispatchCustomerInactiveCampaignsTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
 
+    /** @var array<int, array{string, mixed}> every Select::where() call, in order */
+    private array $whereCalls = [];
+
     private function makeSelect(): Select
     {
         $select = $this->createStub(Select::class);
         $select->method('from')->willReturnSelf();
         $select->method('joinLeft')->willReturnSelf();
-        $select->method('where')->willReturnSelf();
+        $select->method('where')->willReturnCallback(function (string $condition, $value = null) use (&$select) {
+            $this->whereCalls[] = [$condition, $value];
+
+            return $select;
+        });
         $select->method('group')->willReturnSelf();
         $select->method('having')->willReturnSelf();
 
@@ -45,7 +52,14 @@ class DispatchCustomerInactiveCampaignsTest extends TestCase
         $connection->method('quoteInto')->willReturnCallback(
             fn (string $text, $value) => str_replace('?', "'{$value}'", $text)
         );
-        $connection->method('fetchCol')->willReturn($inactiveCustomerIds);
+        // fetchCol() alternates: the candidate scan, then the batched "already claimed" pre-filter
+        // for those candidates (none already claimed, so every candidate reaches claim()).
+        $fetchColCalls = 0;
+        $connection->method('fetchCol')->willReturnCallback(
+            function () use (&$fetchColCalls, $inactiveCustomerIds): array {
+                return $fetchColCalls++ % 2 === 0 ? $inactiveCustomerIds : [];
+            }
+        );
         // ReminderLogStore::claim(): the GET_LOCK acquisition succeeds, and its re-check counts
         // $alreadyFiredCount matching claim rows (0 = free to claim/still outside the cooldown).
         $connection->method('fetchOne')->willReturnCallback(
@@ -280,5 +294,43 @@ class DispatchCustomerInactiveCampaignsTest extends TestCase
             $dispatcher,
             $logger
         )->execute();
+    }
+
+    /**
+     * The batched "already claimed" pre-filter must use exactly the claim's own match: same
+     * campaign, fired within the re-fire cooldown window - otherwise it would skip customers
+     * claim() itself would let through.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteLooksUpExistingClaimsWithinTheCooldownWindow(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isCustomerInactiveTriggerEnabled')->willReturn(true);
+        $config->method('getCustomerInactiveRefireCooldownDays')->willReturn(30);
+
+        $trigger = $this->makeTrigger(1, 5, '{"days": "60"}');
+        $triggerCollectionFactory = $this->createMock(TriggerCollectionFactory::class);
+        $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
+
+        $connection = $this->makeConnection([42]);
+        $connection->expects(self::once())->method('insert')->with(
+            'ordo_customer_inactive_trigger_claim',
+            self::callback(
+                fn (array $row): bool => $row['customer_id'] === 42 && $row['campaign_id'] === 5
+                    && abs(strtotime($row['fired_at']) - time()) < 60
+            )
+        );
+
+        $this->makeCron(
+            $config,
+            $this->makeResourceConnection($connection),
+            $triggerCollectionFactory
+        )->execute();
+
+        self::assertContains(['`customer_id` IN (?)', [42]], $this->whereCalls);
+        self::assertContains(['campaign_id = ?', 5], $this->whereCalls);
+        $cutoffs = array_values(array_filter($this->whereCalls, fn (array $c): bool => $c[0] === 'fired_at >= ?'));
+        self::assertNotEmpty($cutoffs);
+        self::assertLessThan(60, abs(strtotime($cutoffs[0][1]) - strtotime('-30 days')));
     }
 }

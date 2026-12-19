@@ -82,24 +82,21 @@ class DispatchSegmentBlastCampaigns extends AbstractTriggerRowClaimedDispatchCro
         return $this->segmentMemberResolver->getMatchingCustomerIds((int) $segmentId);
     }
 
-    protected function buildClaimRow(CampaignTrigger $trigger, int $customerId): array
+    protected function claimMatchConditions(CampaignTrigger $trigger): array
     {
-        $campaignId = $trigger->getCampaignId();
-
         // No date window here, unlike customer_inactive's cooldown claim - once claimed, this
         // (customer, campaign) pair never fires again.
         //
-        // Real pre-existing bug fixed here: 'match' must use 'column = ?' keys, same as
-        // DispatchCustomerInactiveCampaigns already does - a bare column name makes
-        // Zend_Db_Select::where()'s quoteInto() a no-op, degrading ReminderLogStore::
-        // countMatching() to a truthy-column check that falsely reports every OTHER (customer,
-        // campaign) pair as already claimed once any row at all exists in this table. See
-        // DispatchCustomerAnniversaryCampaigns::buildClaimRow()'s own docblock for the full
-        // mechanism - this class had the identical bug.
-        return [
-            'match' => ['customer_id = ?' => $customerId, 'campaign_id = ?' => $campaignId],
-            'claim' => ['customer_id' => $customerId, 'campaign_id' => $campaignId],
-        ];
+        // Keys must be 'column = ?', not a bare column name - a bare name makes
+        // Zend_Db_Select::where()'s quoteInto() a no-op, degrading the claim check to a
+        // truthy-column test that falsely reports every other (customer, campaign) pair as
+        // already claimed once any row exists in this table (a real bug this class once had).
+        return ['campaign_id = ?' => $trigger->getCampaignId()];
+    }
+
+    protected function claimInsertRow(CampaignTrigger $trigger, int $customerId): array
+    {
+        return ['customer_id' => $customerId, 'campaign_id' => $trigger->getCampaignId()];
     }
 
     /**

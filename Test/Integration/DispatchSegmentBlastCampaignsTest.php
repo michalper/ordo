@@ -29,6 +29,7 @@ use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
 use Ordo\Automation\Model\ResourceModel\Segment\Condition as SegmentConditionResource;
 use Ordo\Automation\Model\SegmentConditionFactory;
 use Ordo\Automation\Model\SegmentFactory;
+use Ordo\Automation\Test\Integration\Fixture\CountingReminderLogStore;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -293,8 +294,50 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
     }
 
     /**
-     * Regression test for a real bug: buildClaimRow()'s 'match' side used to key the claim
-     * conditions by a bare column name instead of a Zend_Db_Select::where() condition string
+     * Found via a performance audit: the blast is re-scanned every 5 minutes for as long as the
+     * campaign stays enabled, and every scan used to take a claim lock + count for every member,
+     * even ones claimed long ago. A second run must skip an already-claimed member without
+     * calling claim() for them at all.
+     */
+    public function testASecondRunSkipsAnAlreadyClaimedMemberWithoutClaimingAgain(): void
+    {
+        $tag = 'segment-blast-prefilter-' . uniqid('', true);
+        $customerId = $this->createCustomer();
+        self::$objectManager->get(CustomerTagManager::class)->addTag($customerId, $tag);
+
+        $segmentId = $this->createTagSegment($tag);
+        $campaignId = $this->createCampaignWithSegmentBlastTrigger($segmentId);
+        $this->flushCampaignCache();
+
+        $store = self::$objectManager->create(CountingReminderLogStore::class);
+        $cron = self::$objectManager->create(DispatchSegmentBlastCampaigns::class, [
+            'config' => $this->makeEnabledConfig(),
+            'reminderLogStore' => $store,
+        ]);
+        $isThisMember = fn (array $match): bool => ($match['customer_id = ?'] ?? null) === $customerId
+            && ($match['campaign_id = ?'] ?? null) === $campaignId;
+
+        $cron->execute();
+        self::assertCount(1, array_filter($store->claimCalls, $isThisMember), 'The first run claims the member.');
+
+        $store->claimCalls = [];
+        $cron->execute();
+        self::assertSame(
+            [],
+            array_values(array_filter($store->claimCalls, $isThisMember)),
+            'The second run must not take the claim lock again for an already-claimed member.'
+        );
+
+        $tagManager = self::$objectManager->get(CustomerTagManager::class);
+        self::assertSame(
+            [$customerId],
+            $tagManager->getCustomerIdsWithTagFromSet([$customerId], 'segment_blast_received')
+        );
+    }
+
+    /**
+     * Regression test for a real bug: the claim match conditions used to be keyed
+     * by a bare column name instead of a Zend_Db_Select::where() condition string
      * ('customer_id = ?'), which silently degrades ReminderLogStore::countMatching() to a
      * truthy-column check true for ANY existing row - so once this table held even one unrelated
      * claim, every OTHER (customer, campaign) pair's claim() call falsely reported "already
