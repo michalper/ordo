@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\Recommendation;
 
 use Magento\Framework\App\ResourceConnection;
-use Magento\Framework\Stdlib\DateTime\DateTime;
 
 /**
  * "Customers who bought X also bought Y" — classic co-purchase affinity, computed live via raw
@@ -17,7 +16,8 @@ use Magento\Framework\Stdlib\DateTime\DateTime;
  *     also bought (excluding the target's own SKUs), ranked by how many distinct other
  *     customers bought each one.
  *  4. If step 3 doesn't produce enough SKUs, pad the result with the store's overall
- *     best-sellers (by total qty ordered), excluding SKUs already picked or already owned.
+ *     best-sellers (by total qty ordered), excluding SKUs already picked or already owned. The
+ *     ranking is precomputed by a cron (see BestSellerRanking), never scanned in this call.
  *
  * The "other customers" set in step 3 is deliberately capped at self::MAX_OTHER_CUSTOMERS —
  * without a bound, a customer who bought a very popular SKU (e.g. a common accessory) could pull
@@ -32,20 +32,9 @@ class ProductRecommender
 {
     private const int MAX_OTHER_CUSTOMERS = 500;
 
-    /** Best-sellers are store-wide (not customer-specific), so one cache serves every dispatch. */
-    private const int BEST_SELLERS_CACHE_TTL_SECONDS = 60;
-
-    /** Cache enough ranked best-sellers that per-customer exclusions rarely exhaust the list. */
-    private const int BEST_SELLERS_CACHE_SIZE = 200;
-
-    /** @var string[]|null */
-    private ?array $bestSellerCache = null;
-
-    private ?int $bestSellerCachedAt = null;
-
     public function __construct(
         private readonly ResourceConnection $resourceConnection,
-        private readonly DateTime $dateTime
+        private readonly BestSellerRanking $bestSellerRanking
     ) {
     }
 
@@ -158,67 +147,10 @@ class ProductRecommender
         // block, so it's always positive by the time it gets here.
         $excludeSet = array_flip($exclude);
         $ranked = array_filter(
-            $this->rankedBestSellerSkus(),
+            $this->bestSellerRanking->getRankedSkus(),
             static fn (string $sku): bool => !isset($excludeSet[$sku])
         );
 
         return array_slice(array_values($ranked), 0, $limit);
-    }
-
-    /**
-     * Store-wide best-sellers, independent of any single customer — cached in-instance for
-     * self::BEST_SELLERS_CACHE_TTL_SECONDS since the underlying query is an uncached, full
-     * `GROUP BY oi.sku`/`SUM(oi.qty_ordered)` scan over sales_order_item, and this is the common
-     * fallback path hit whenever co-purchase affinity alone doesn't fill $limit (mirrors
-     * RfmCalculator::percentileRanksCache).
-     *
-     * Ties on `total_qty` (the common case for a low-volume store, or right after a fresh
-     * install - every SKU tied at 1) are broken by the SKU's own most recent sale, newest first.
-     * Without this, MySQL's tie order for two equal `SUM()` groups is whatever GROUP BY happened
-     * to produce (observed as oldest-inserted-row-wins in practice) - a real bug, not just a test
-     * nicety: a store's actual best-seller fallback could stay pinned to old, barely-selling
-     * SKUs that happened to be entered first, while a genuinely surging-right-now product never
-     * displaces them because it hasn't yet out-SOLD the old ones, only out-paced them in recency.
-     * Reported directly against a real MFTF run: `StorefrontCrossSellWidgetTest`'s own seed
-     * purchase (the store's only sale at the time) still lost this tie against older leftover
-     * qty=1 rows from earlier tests in the same CI run, keeping it out of the top
-     * self::BEST_SELLERS_CACHE_SIZE/the widget's own small $limit slice.
-     *
-     * @return string[]
-     */
-    private function rankedBestSellerSkus(): array
-    {
-        $now = $this->dateTime->gmtTimestamp();
-        if ($this->bestSellerCache !== null
-            && $this->bestSellerCachedAt !== null
-            && $now - $this->bestSellerCachedAt < self::BEST_SELLERS_CACHE_TTL_SECONDS
-        ) {
-            return $this->bestSellerCache;
-        }
-
-        $connection = $this->resourceConnection->getConnection();
-        $orderTable = $this->resourceConnection->getTableName('sales_order');
-        $orderItemTable = $this->resourceConnection->getTableName('sales_order_item');
-
-        $select = $connection->select()
-            ->from(['o' => $orderTable], [])
-            ->joinInner(
-                ['oi' => $orderItemTable],
-                'oi.order_id = o.entity_id',
-                [
-                    'sku' => 'oi.sku',
-                    'total_qty' => 'SUM(oi.qty_ordered)',
-                    'most_recent_sale' => 'MAX(o.created_at)',
-                ]
-            )
-            ->where('o.state != ?', 'canceled')
-            ->group('oi.sku')
-            ->order(['total_qty DESC', 'most_recent_sale DESC'])
-            ->limit(self::BEST_SELLERS_CACHE_SIZE);
-
-        $this->bestSellerCache = array_map('strval', $connection->fetchCol($select));
-        $this->bestSellerCachedAt = $now;
-
-        return $this->bestSellerCache;
     }
 }

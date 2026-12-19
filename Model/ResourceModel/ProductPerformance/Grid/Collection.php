@@ -22,8 +22,8 @@ use Psr\Log\LoggerInterface;
  * view_count comes from the materialized ordo_product_performance table (Cron\
  * CalculateProductPerformance keeps it current - see that class's own docblock for why it can't
  * be computed live). purchase_count is joined live from sales_order_item instead, the same
- * sales_order/sales_order_item join Model\Recommendation\ProductRecommender's own
- * rankedBestSellerSkus() already uses, just unlimited/paginated here rather than capped at 200 -
+ * sales_order/sales_order_item join Model\Recommendation\BestSellerRanking::refresh()
+ * already uses, just unlimited/paginated here rather than capped at 200 -
  * that data is never pruned, so "live" and "all-time" mean the same thing for it.
  */
 class Collection extends SearchResult

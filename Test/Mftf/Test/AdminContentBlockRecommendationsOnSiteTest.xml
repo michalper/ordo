@@ -50,7 +50,7 @@
 
         <!-- Step 3: a REAL order, through REAL storefront checkout, by a throwaway seed
              customer - this is what makes SimpleProduct2 rank among the store's best-sellers
-             (ProductRecommender::rankedBestSellerSkus(), a plain SUM(qty_ordered) GROUP BY sku
+             (BestSellerRanking::refresh(), a plain SUM(qty_ordered) GROUP BY sku
              over the WHOLE store, not scoped to this test or even this MFTF run in any way).
              Quantity is deliberately bumped to 50 here, not left at the storefront default of 1
              - found via a real, repeatable failure running this test as part of the full
@@ -76,6 +76,13 @@
         <!-- Step 4: log back out - the actual proof this test is after is that the on-site
              block works for a completely anonymous visitor, not just a logged-in one. -->
         <actionGroup ref="StorefrontCustomerLogoutActionGroup" stepKey="logoutSeedCustomer"/>
+        <!-- The best-seller ranking recommendations fall back on is precomputed by a cron
+             (ordo_automation_refresh_best_seller_ranking, hourly), not read live from orders -
+             run it now so the order just placed is counted. -->
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleBestSellerRankingJob">
+            <argument name="jobCode">ordo_automation_refresh_best_seller_ranking</argument>
+        </helper>
+        <magentoCLI command="cron:run --group=default" stepKey="runBestSellerRankingCron"/>
 
         <!-- Step 5: the actual proof - the real best-selling product's own name, rendered by
              Block\Frontend\ContentBlock\Render on a real CMS page, for a visitor who never

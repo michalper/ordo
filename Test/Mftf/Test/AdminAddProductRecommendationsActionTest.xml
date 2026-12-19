@@ -72,6 +72,13 @@
         <waitForPageLoad stepKey="waitForSeedCartPage"/>
         <actionGroup ref="PlaceOrderWithLoggedUserActionGroup" stepKey="placeSeedOrder"/>
         <actionGroup ref="StorefrontCustomerLogoutActionGroup" stepKey="logoutSeedCustomer"/>
+        <!-- The best-seller ranking recommendations fall back on is precomputed by a cron
+             (ordo_automation_refresh_best_seller_ranking, hourly), not read live from orders -
+             run it now so the order just placed is counted. -->
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleBestSellerRankingJob">
+            <argument name="jobCode">ordo_automation_refresh_best_seller_ranking</argument>
+        </helper>
+        <magentoCLI command="cron:run --group=default" stepKey="runBestSellerRankingCron"/>
 
         <!-- Step 3: the REAL order under test - a different customer buys a DIFFERENT product
              (productMain). ProductRecommender::ownSkus() for this customer is just productMain's

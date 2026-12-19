@@ -160,5 +160,10 @@
         <job name="ordo_automation_send_coupon_expiring_reminders" instance="Ordo\Automation\Cron\SendCouponExpiringReminders" method="execute">
             <schedule>15 * * * *</schedule>
         </job>
+        <!-- Store-wide best-seller ranking for product recommendations (Model\Recommendation\BestSellerRanking).
+             A full order-history aggregate (about 11 s on 500k orders), so hourly, never per request. -->
+        <job name="ordo_automation_refresh_best_seller_ranking" instance="Ordo\Automation\Cron\RefreshBestSellerRanking" method="execute">
+            <schedule>40 * * * *</schedule>
+        </job>
     </group>
 </config>
