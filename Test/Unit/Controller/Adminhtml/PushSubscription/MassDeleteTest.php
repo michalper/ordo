@@ -4,49 +4,58 @@ declare(strict_types=1);
 namespace Ordo\Automation\Test\Unit\Controller\Adminhtml\PushSubscription;
 
 use Magento\Backend\Model\View\Result\Redirect;
-use Magento\Ui\Component\MassAction\Filter;
 use Ordo\Automation\Controller\Adminhtml\PushSubscription\MassDelete;
-use Ordo\Automation\Model\PushSubscription;
+use Ordo\Automation\Model\MassAction\SelectedGridRowsDeleter;
 use Ordo\Automation\Model\ResourceModel\PushSubscription as PushSubscriptionResource;
-use Ordo\Automation\Model\ResourceModel\PushSubscription\Collection as PushSubscriptionCollection;
-use Ordo\Automation\Model\ResourceModel\PushSubscription\CollectionFactory as PushSubscriptionCollectionFactory;
 use Ordo\Automation\Test\Unit\Controller\AbstractAdminActionTestCase;
-use Ordo\Automation\Test\Unit\Controller\MakesRealCollectionTrait;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 
 class MassDeleteTest extends AbstractAdminActionTestCase
 {
-    use MakesRealCollectionTrait;
-
-    #[AllowMockObjectsWithoutExpectations]
-    public function testExecuteDeletesEverySelectedSubscription(): void
+    private function expectRedirectToGrid(): Redirect
     {
-        $context = $this->makeContext();
         $redirect = $this->createMock(Redirect::class);
-        $redirect->method('setPath')->willReturnSelf();
+        $redirect->expects(self::once())->method('setPath')->with('*/*/')->willReturnSelf();
         $this->resultRedirectFactory->method('create')->willReturn($redirect);
 
-        $entryA = $this->createStub(PushSubscription::class);
-        $entryB = $this->createStub(PushSubscription::class);
+        return $redirect;
+    }
 
-        $collection = $this->makeRealCollection(PushSubscriptionCollection::class, 'ordo_push_subscription');
-        $collection->addItem($entryA);
-        $collection->addItem($entryB);
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDeletesTheSelectedRowsByIdAndReportsHowMany(): void
+    {
+        $context = $this->makeContext();
+        $redirect = $this->expectRedirectToGrid();
+        $resource = $this->createStub(PushSubscriptionResource::class);
 
-        $filter = $this->createMock(Filter::class);
-        $filter->expects(self::once())->method('getCollection')->willReturn($collection);
+        $deleter = $this->createMock(SelectedGridRowsDeleter::class);
+        $deleter->expects(self::once())->method('delete')->with($resource)->willReturn(7);
 
-        $pushSubscriptionCollectionFactory = $this->createStub(PushSubscriptionCollectionFactory::class);
-        $pushSubscriptionCollectionFactory->method('create')
-            ->willReturn($this->createStub(PushSubscriptionCollection::class));
+        $this->messageManager->expects(self::once())->method('addSuccessMessage')->with(self::callback(
+            static fn ($message): bool => (string) $message === 'A total of 7 push subscription(s) have been deleted.'
+        ));
+        $this->messageManager->expects(self::never())->method('addErrorMessage');
 
-        $pushSubscriptionResource = $this->createMock(PushSubscriptionResource::class);
-        $pushSubscriptionResource->expects(self::exactly(2))->method('delete');
+        self::assertSame($redirect, (new MassDelete($context, $deleter, $resource))->execute());
+    }
 
-        $this->messageManager->expects(self::once())->method('addSuccessMessage')
-            ->with(__('A total of %1 push subscription(s) have been deleted.', 2));
+    #[AllowMockObjectsWithoutExpectations]
+    public function testShowsWhyNothingWasDeleted(): void
+    {
+        $context = $this->makeContext();
+        $redirect = $this->expectRedirectToGrid();
 
-        $controller = new MassDelete($context, $filter, $pushSubscriptionCollectionFactory, $pushSubscriptionResource);
-        $controller->execute();
+        $deleter = $this->createStub(SelectedGridRowsDeleter::class);
+        $deleter->method('delete')->willThrowException(new \RuntimeException('An item needs to be selected.'));
+
+        $this->messageManager->expects(self::once())->method('addErrorMessage')->with(self::callback(
+            static fn ($message): bool => (string) $message === 'Could not delete the selected rows: An item needs to be selected.'
+        ));
+        $this->messageManager->expects(self::never())->method('addSuccessMessage');
+
+        self::assertSame(
+            $redirect,
+            (new MassDelete($context, $deleter, $this->createStub(PushSubscriptionResource::class)))->execute()
+        );
     }
 }
