@@ -19,23 +19,14 @@ class MonetaryPercentileAtLeastTest extends TestCase
         $this->condition = new MonetaryPercentileAtLeast($this->rfmCalculator);
     }
 
-    /**
-     * @param array<string, float> $ranks
-     * @return array<int, array<string, float>>
-     */
-    private function ranksFor(int $customerId, array $ranks): array
-    {
-        return [$customerId => $ranks];
-    }
-
     #[AllowMockObjectsWithoutExpectations]
     public function testSatisfiedWhenMonetaryPercentileMeetsThreshold(): void
     {
-        $this->rfmCalculator->method('getPercentileRanks')->willReturn($this->ranksFor(42, [
+        $this->rfmCalculator->method('getPercentileRanksForCustomer')->with(42)->willReturn([
             'recency_percentile' => 10.0,
             'frequency_percentile' => 10.0,
             'monetary_percentile' => 80.0,
-        ]));
+        ]);
 
         self::assertTrue($this->condition->isSatisfied(['customer_id' => 42], ['percentile' => '80']));
     }
@@ -43,11 +34,11 @@ class MonetaryPercentileAtLeastTest extends TestCase
     #[AllowMockObjectsWithoutExpectations]
     public function testNotSatisfiedWhenMonetaryPercentileIsBelowThreshold(): void
     {
-        $this->rfmCalculator->method('getPercentileRanks')->willReturn($this->ranksFor(42, [
+        $this->rfmCalculator->method('getPercentileRanksForCustomer')->with(42)->willReturn([
             'recency_percentile' => 99.0,
             'frequency_percentile' => 99.0,
             'monetary_percentile' => 79.9,
-        ]));
+        ]);
 
         self::assertFalse($this->condition->isSatisfied(['customer_id' => 42], ['percentile' => '80']));
     }
@@ -55,28 +46,28 @@ class MonetaryPercentileAtLeastTest extends TestCase
     #[AllowMockObjectsWithoutExpectations]
     public function testNotSatisfiedWhenCustomerIsNotInTheRanking(): void
     {
-        $this->rfmCalculator->method('getPercentileRanks')->willReturn([]);
+        $this->rfmCalculator->method('getPercentileRanksForCustomer')->with(42)->willReturn(null);
 
         self::assertFalse($this->condition->isSatisfied(['customer_id' => 42], ['percentile' => '80']));
     }
 
     public function testNotSatisfiedWhenContextIsMissingCustomerId(): void
     {
-        $this->rfmCalculator->expects(self::never())->method('getPercentileRanks');
+        $this->rfmCalculator->expects(self::never())->method('getPercentileRanksForCustomer');
 
         self::assertFalse($this->condition->isSatisfied([], ['percentile' => '80']));
     }
 
     public function testNotSatisfiedWhenPercentileIsMissing(): void
     {
-        $this->rfmCalculator->expects(self::never())->method('getPercentileRanks');
+        $this->rfmCalculator->expects(self::never())->method('getPercentileRanksForCustomer');
 
         self::assertFalse($this->condition->isSatisfied(['customer_id' => 42], []));
     }
 
     public function testNotSatisfiedWhenPercentileIsNotNumeric(): void
     {
-        $this->rfmCalculator->expects(self::never())->method('getPercentileRanks');
+        $this->rfmCalculator->expects(self::never())->method('getPercentileRanksForCustomer');
 
         self::assertFalse($this->condition->isSatisfied(['customer_id' => 42], ['percentile' => 'top']));
     }

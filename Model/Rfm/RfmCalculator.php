@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\Rfm;
 
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\DB\Select;
 use Magento\Framework\Stdlib\DateTime\DateTime;
 
 /**
@@ -273,6 +274,59 @@ class RfmCalculator
      */
     private function readStoredPercentileRanks(): ?array
     {
+        $rows = $this->resourceConnection->getConnection()->fetchAll($this->storedRanksSelect());
+
+        if ($rows === []) {
+            return null;
+        }
+
+        $ranks = [];
+        /** @var array<string, mixed> $row */
+        foreach ($rows as $row) {
+            $ranks[(int) $row['customer_id']] = $this->storedRowToRanks($row);
+        }
+
+        return $ranks;
+    }
+
+    /**
+     * One customer's percentile ranks, or null when they have none - the same answer as
+     * `getPercentileRanks()[$customerId] ?? null`, without reading every stored row into PHP for
+     * a single-customer check (a percentile campaign condition, the Customer 360 RFM label).
+     *
+     * Equivalent because the stored percentiles are written by recomputeAndStoreScores(), not
+     * derived at read time: once the precomputed table has any row, getPercentileRanks() serves
+     * it verbatim, so this customer's own row (or its absence) is the whole answer. Only when the
+     * table has no row at all does getPercentileRanks() rank the whole customer base live - and
+     * that ranking is relative to every other customer, so that case still goes through it (and
+     * its 60-second cache) unchanged.
+     *
+     * @return array{recency_percentile: float, frequency_percentile: float, monetary_percentile: float}|null
+     */
+    public function getPercentileRanksForCustomer(int $customerId): ?array
+    {
+        $connection = $this->resourceConnection->getConnection();
+
+        /** @var array<string, mixed>|false $row */
+        $row = $connection->fetchRow($this->storedRanksSelect()->where('s.customer_id = ?', $customerId));
+        if ($row) {
+            return $this->storedRowToRanks($row);
+        }
+
+        // Any customer_id back (never '0' - ids start at 1) means the table is populated.
+        if ($connection->fetchOne($this->storedRanksSelect()->limit(1))) {
+            return null;
+        }
+
+        return $this->getPercentileRanks()[$customerId] ?? null;
+    }
+
+    /**
+     * The stored-table read shared by readStoredPercentileRanks() and
+     * getPercentileRanksForCustomer(), so "the table is populated" means the same thing on both.
+     */
+    private function storedRanksSelect(): Select
+    {
         $connection = $this->resourceConnection->getConnection();
         $table = $this->resourceConnection->getTableName('ordo_customer_rfm_score');
         $customerTable = $this->resourceConnection->getTableName('customer_entity');
@@ -287,32 +341,27 @@ class RfmCalculator
         // recompute. Found via a code audit: the live computation path (computePercentileRanks())
         // already derives its customer universe from customer_entity via getAllCustomerIds(), so
         // this join just makes the cached/stored path consistent with it.
-        $rows = $connection->fetchAll(
-            $connection->select()
-                ->from(['s' => $table], [
-                    'customer_id',
-                    'recency_percentile',
-                    'frequency_percentile',
-                    'monetary_percentile',
-                ])
-                ->join(['c' => $customerTable], 's.customer_id = c.entity_id', [])
-        );
+        return $connection->select()
+            ->from(['s' => $table], [
+                'customer_id',
+                'recency_percentile',
+                'frequency_percentile',
+                'monetary_percentile',
+            ])
+            ->join(['c' => $customerTable], 's.customer_id = c.entity_id', []);
+    }
 
-        if ($rows === []) {
-            return null;
-        }
-
-        $ranks = [];
-        /** @var array<string, mixed> $row */
-        foreach ($rows as $row) {
-            $ranks[(int) $row['customer_id']] = [
-                'recency_percentile' => (float) $row['recency_percentile'],
-                'frequency_percentile' => (float) $row['frequency_percentile'],
-                'monetary_percentile' => (float) $row['monetary_percentile'],
-            ];
-        }
-
-        return $ranks;
+    /**
+     * @param array<string, mixed> $row
+     * @return array{recency_percentile: float, frequency_percentile: float, monetary_percentile: float}
+     */
+    private function storedRowToRanks(array $row): array
+    {
+        return [
+            'recency_percentile' => (float) $row['recency_percentile'],
+            'frequency_percentile' => (float) $row['frequency_percentile'],
+            'monetary_percentile' => (float) $row['monetary_percentile'],
+        ];
     }
 
     /**
@@ -390,12 +439,10 @@ class RfmCalculator
      */
     public function getRfmScoreLabel(int $customerId): ?string
     {
-        $ranks = $this->getPercentileRanks();
-        if (!isset($ranks[$customerId])) {
+        $rank = $this->getPercentileRanksForCustomer($customerId);
+        if ($rank === null) {
             return null;
         }
-
-        $rank = $ranks[$customerId];
 
         return sprintf(
             '%d%d%d',
