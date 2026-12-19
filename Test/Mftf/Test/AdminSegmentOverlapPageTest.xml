@@ -6,7 +6,7 @@
             <features value="Ordo Automation"/>
             <stories value="Saved segments"/>
             <title value="The Segment Overlap page computes real size/intersection/unique counts for two real segments"/>
-            <description value="Closes SCENARIOS.md §2's Segment Overlap gap. Controller\Adminhtml\Segment\OverlapCompute runs SegmentMemberResolver::getMatchingCustomerIds() per segment and intersects the results - there's no admin-reachable way to tag a customer directly (tags are only ever set by a real trigger/action chain, same reasoning AdminCampaignCustomerRegisteredTriggerTest's own storefront-registration approach establishes), so two small customer_registered campaigns build the real overlap: Campaign 'Shared' (add_tag overlap_shared) is enabled alone for the first real registration, then Campaign 'B' (add_tag overlap_b) is also enabled for the second - both campaigns fire unconditionally on customer_registered, so the second customer genuinely ends up with BOTH tags while the first has only one. Segment A (tag=overlap_shared) then really matches both customers; Segment B (tag=overlap_b) really matches only the second - size_a=2, size_b=1, intersection=1, unique_a=1, unique_b=0 is the one, real combination only a genuine two-segment overlap computation against this exact real membership could have produced."/>
+            <description value="Closes SCENARIOS.md §2's Segment Overlap gap. Controller\Adminhtml\Segment\OverlapCompute counts and intersects the stored membership of both segments (queued for its first count by the first Compare, see docs/adr/0117) - there's no admin-reachable way to tag a customer directly (tags are only ever set by a real trigger/action chain, same reasoning AdminCampaignCustomerRegisteredTriggerTest's own storefront-registration approach establishes), so two small customer_registered campaigns build the real overlap: Campaign 'Shared' (add_tag overlap_shared) is enabled alone for the first real registration, then Campaign 'B' (add_tag overlap_b) is also enabled for the second - both campaigns fire unconditionally on customer_registered, so the second customer genuinely ends up with BOTH tags while the first has only one. Segment A (tag=overlap_shared) then really matches both customers; Segment B (tag=overlap_b) really matches only the second - size_a=2, size_b=1, intersection=1, unique_a=1, unique_b=0 is the one, real combination only a genuine two-segment overlap computation against this exact real membership could have produced."/>
             <severity value="MAJOR"/>
             <group value="ordo_automation"/>
             <group value="segment"/>
@@ -139,6 +139,16 @@
         <selectOption selector="[data-overlap-segment='a']" userInput="Overlap Segment A" stepKey="selectOverlapSegmentA"/>
         <selectOption selector="[data-overlap-segment='b']" userInput="Overlap Segment B" stepKey="selectOverlapSegmentB"/>
         <click selector="[data-overlap-compute]" stepKey="clickCompare"/>
+
+        <!-- Overlap reads the stored membership (docs/adr/0117). Two segments saved moments ago
+             have none yet, so the first Compare says so and queues their first count; draining
+             that queue stores the members and the second Compare shows the counts. -->
+        <waitForElementVisible selector="[data-overlap-error]" stepKey="waitForNotCalculatedYet"/>
+        <see selector="[data-overlap-error]" userInput="have not been calculated yet" stepKey="seeNotCalculatedYet"/>
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\QueueConsumerHelper" method="drainQueueWithRetry" stepKey="runAudienceSizeConsumer">
+            <argument name="topic">ordo.automation.segment.audience_size</argument>
+        </helper>
+        <click selector="[data-overlap-compute]" stepKey="clickCompareAgain"/>
         <waitForElementVisible selector="[data-overlap-result]" stepKey="waitForOverlapResult"/>
 
         <!-- Step 8: the real, merchant-visible counts only a genuine two-segment overlap

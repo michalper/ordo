@@ -1,5 +1,7 @@
 # ADR 0108: Read-only REST for segments and the message log
 
+> Update: `/segments/:id/customers` is now paged and served from stored membership - see ADR 0117.
+
 ## Status
 
 Accepted.

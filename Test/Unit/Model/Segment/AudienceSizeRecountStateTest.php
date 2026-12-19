@@ -43,7 +43,7 @@ class AudienceSizeRecountStateTest extends TestCase
             [
                 "entity_id = '7'",
                 "(audience_size_status = 'idle' OR audience_size_requested_at < '" . self::STALE_BEFORE . "')",
-                "(audience_size_computed_at IS NULL OR audience_size_computed_at < '" . self::FRESH_AFTER . "')",
+                "(audience_size_computed_at IS NULL OR members_computed_at IS NULL OR audience_size_computed_at < '" . self::FRESH_AFTER . "')",
             ],
         ]], $this->updates);
     }
@@ -65,7 +65,7 @@ class AudienceSizeRecountStateTest extends TestCase
             [
                 "entity_id = '3'",
                 "(audience_size_status = 'idle' OR audience_size_requested_at < '" . self::STALE_BEFORE . "')",
-                "(audience_size_computed_at IS NULL OR audience_size_computed_at < '" . self::FRESH_AFTER . "')",
+                "(audience_size_computed_at IS NULL OR members_computed_at IS NULL OR audience_size_computed_at < '" . self::FRESH_AFTER . "')",
             ],
         ]], $this->updates);
     }

@@ -10,6 +10,8 @@ use Magento\Framework\Serialize\SerializerInterface;
 use Ordo\Automation\Model\Campaign\ActionPool;
 use Ordo\Automation\Model\Queue\SegmentBulkActionClaimStore;
 use Ordo\Automation\Model\Queue\SegmentBulkActionConsumer;
+use Ordo\Automation\Model\Queue\SegmentBulkActionPublisher;
+use Ordo\Automation\Model\Segment\SegmentMemberResolver;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -98,7 +100,9 @@ class SegmentBulkActionCrashRedeliveryTest extends TestCase
             new ActionPool([SegmentBulkActionConsumer::ACTION_ADD_POINTS => $crashingAction]),
             self::$objectManager->get(SerializerInterface::class),
             self::$objectManager->get(LoggerInterface::class),
-            $crashingClaimStore
+            $crashingClaimStore,
+            self::$objectManager->get(SegmentMemberResolver::class),
+            self::$objectManager->get(SegmentBulkActionPublisher::class)
         );
 
         try {

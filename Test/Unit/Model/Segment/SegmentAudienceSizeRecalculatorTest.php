@@ -12,6 +12,7 @@ use Ordo\Automation\Model\Segment\SegmentAudienceSizeHistory;
 use Ordo\Automation\Model\Segment\SegmentAudienceSizeHistoryFactory;
 use Ordo\Automation\Model\Segment\SegmentAudienceSizeRecalculator;
 use Ordo\Automation\Model\Segment\SegmentMemberResolver;
+use Ordo\Automation\Model\Segment\SegmentMemberStore;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -25,6 +26,7 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
     private SegmentMemberResolver&MockObject $resolver;
     private SegmentAudienceSizeHistoryResource&MockObject $historyResource;
     private SegmentAudienceSizeHistory&MockObject $historyEntry;
+    private SegmentMemberStore&MockObject $memberStore;
 
     /** @var string[] */
     private array $calls = [];
@@ -35,6 +37,7 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
         $this->resolver = $this->createMock(SegmentMemberResolver::class);
         $this->historyResource = $this->createMock(SegmentAudienceSizeHistoryResource::class);
         $this->historyEntry = $this->createMock(SegmentAudienceSizeHistory::class);
+        $this->memberStore = $this->createMock(SegmentMemberStore::class);
     }
 
     #[AllowMockObjectsWithoutExpectations]
@@ -151,6 +154,96 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
         self::assertSame(0, $this->makeRecalculator([])->recalculateQueued(7));
     }
 
+    #[AllowMockObjectsWithoutExpectations]
+    public function testARecountWritesTheResolvedMembersBeforeReleasingTheSegment(): void
+    {
+        $calls = [];
+        $this->recountState->method('claimQueued')->willReturn(true);
+        $this->resolver->method('getMatchingCustomerIds')->willReturn([4, 5]);
+        $this->memberStore->expects(self::once())->method('replace')->with(8, [4, 5], self::NOW)
+            ->willReturnCallback(static function () use (&$calls): void {
+                $calls[] = 'members';
+            });
+        $this->recountState->method('storeAndRelease')->willReturnCallback(static function () use (&$calls): void {
+            $calls[] = 'release';
+        });
+
+        self::assertSame(2, $this->makeRecalculator([])->recalculateQueued(8));
+        self::assertSame(['members', 'release'], $calls);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAFailedMembershipWriteReleasesTheSegmentWithoutStoringTheCount(): void
+    {
+        $this->recountState->method('claimQueued')->willReturn(true);
+        $this->resolver->method('getMatchingCustomerIds')->willReturn([4]);
+        $this->memberStore->method('replace')->willThrowException(new \RuntimeException('deadlock'));
+        $this->recountState->expects(self::never())->method('storeAndRelease');
+        $this->recountState->expects(self::once())->method('release')->with(8);
+
+        $this->expectExceptionMessage('deadlock');
+        $this->makeRecalculator([])->recalculateQueued(8);
+    }
+
+    /**
+     * NOW is 2026-01-01 00:00:00, so with a one-hour limit anything at or after 23:00:00 the day
+     * before is fresh.
+     *
+     * @return array<string, array{0: string}>
+     */
+    public static function freshMembershipProvider(): array
+    {
+        return [
+            'exactly an hour old' => ['2025-12-31 23:00:00'],
+            'a minute old' => ['2025-12-31 23:59:00'],
+        ];
+    }
+
+    #[DataProvider('freshMembershipProvider')]
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRefreshMembershipLeavesFreshMembershipAlone(string $computedAt): void
+    {
+        $this->memberStore->method('getComputedAt')->with(3)->willReturn($computedAt);
+        $this->recountState->expects(self::never())->method('claimForCron');
+        $this->resolver->expects(self::never())->method('getMatchingCustomerIds');
+
+        self::assertTrue($this->makeRecalculator([])->refreshMembershipIfOlderThan(3, 3600));
+    }
+
+    /**
+     * @return array<string, array{0: string|null}>
+     */
+    public static function staleMembershipProvider(): array
+    {
+        return [
+            'a second over an hour old' => ['2025-12-31 22:59:59'],
+            'never computed' => [null],
+        ];
+    }
+
+    #[DataProvider('staleMembershipProvider')]
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRefreshMembershipRecountsStaleMembershipUnderTheCronLock(?string $computedAt): void
+    {
+        $this->memberStore->method('getComputedAt')->willReturn($computedAt);
+        $this->recountState->expects(self::once())->method('claimForCron')->with(3)->willReturn(true);
+        $this->resolver->expects(self::once())->method('getMatchingCustomerIds')->with(3)->willReturn([9]);
+        $this->memberStore->expects(self::once())->method('replace')->with(3, [9], self::NOW);
+        $this->recountState->expects(self::once())->method('storeAndRelease')->with(3, 1, self::NOW);
+
+        self::assertTrue($this->makeRecalculator([])->refreshMembershipIfOlderThan(3, 3600));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRefreshMembershipReportsStaleWhenAnotherRecountHoldsTheSegment(): void
+    {
+        $this->memberStore->method('getComputedAt')->willReturn(null);
+        $this->recountState->method('claimForCron')->willReturn(false);
+        $this->resolver->expects(self::never())->method('getMatchingCustomerIds');
+
+        self::assertFalse($this->makeRecalculator([])->refreshMembershipIfOlderThan(3, 3600));
+    }
+
     /**
      * @param array<int, int|string> $segmentIds
      */
@@ -162,7 +255,12 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
         $collectionFactory->method('create')->willReturn($collection);
 
         $dateTime = $this->createStub(DateTime::class);
-        $dateTime->method('gmtDate')->willReturn(self::NOW);
+        $dateTime->method('gmtTimestamp')->willReturn(strtotime(self::NOW . ' UTC'));
+        $dateTime->method('gmtDate')->willReturnCallback(
+            static fn ($format = null, $input = null): string => $input === null
+                ? self::NOW
+                : gmdate('Y-m-d H:i:s', (int) $input)
+        );
 
         $historyFactory = $this->createStub(SegmentAudienceSizeHistoryFactory::class);
         $historyFactory->method('create')->willReturn($this->historyEntry);
@@ -173,7 +271,8 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
             $dateTime,
             $historyFactory,
             $this->historyResource,
-            $this->recountState
+            $this->recountState,
+            $this->memberStore
         );
     }
 }

@@ -7,14 +7,18 @@ use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\CustomerInterfaceFactory;
 use Magento\Framework\Api\SearchCriteriaBuilder;
 use Magento\Framework\App\Bootstrap;
+use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\App\State;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Framework\Registry;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Api\SegmentMembershipInterface;
 use Ordo\Automation\Api\SegmentRepositoryInterface;
+use Ordo\Automation\Model\Queue\SegmentAudienceSizePublisher;
 use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
 use Ordo\Automation\Model\ResourceModel\Segment\Condition as SegmentConditionResource;
+use Ordo\Automation\Model\Segment\SegmentAudienceSizeRecalculator;
 use Ordo\Automation\Model\SegmentConditionFactory;
 use Ordo\Automation\Model\SegmentFactory;
 use PHPUnit\Framework\TestCase;
@@ -42,6 +46,13 @@ class SegmentRestServicesTest extends TestCase
 
     protected function tearDown(): void
     {
+        if ($this->segmentId !== null) {
+            $resourceConnection = self::$objectManager->get(ResourceConnection::class);
+            $resourceConnection->getConnection()->delete($resourceConnection->getTableName('queue_message'), [
+                'topic_name = ?' => SegmentAudienceSizePublisher::TOPIC,
+                'body = ?' => json_encode((string) $this->segmentId),
+            ]);
+        }
         foreach ($this->customerIds as $customerId) {
             self::$objectManager->get(CustomerRepositoryInterface::class)->deleteById($customerId);
         }
@@ -60,7 +71,21 @@ class SegmentRestServicesTest extends TestCase
         $outsider = $this->createCustomer(1);
         $membership = self::$objectManager->get(SegmentMembershipInterface::class);
 
-        $members = $membership->getCustomerIds($this->segmentId);
+        // Members are served from the stored membership: before the first recount the call asks
+        // to retry and queues that recount.
+        try {
+            $membership->getCustomerIds($this->segmentId);
+            self::fail('Expected a LocalizedException before the first recount');
+        } catch (LocalizedException) {
+            // expected
+        }
+        self::assertNotNull(
+            self::$objectManager->get(SegmentAudienceSizeRecalculator::class)->recalculateQueued($this->segmentId),
+            'the REST call queued a recount for the consumer'
+        );
+
+        $members = $membership->getCustomerIds($this->segmentId, 5000, 1);
+        self::assertSame(array_slice($members, 1, 1), $membership->getCustomerIds($this->segmentId, 1, 2), 'paged');
         self::assertContains($member, $members);
         self::assertNotContains($outsider, $members);
         self::assertContains($this->segmentId, $membership->getSegmentIds($member));

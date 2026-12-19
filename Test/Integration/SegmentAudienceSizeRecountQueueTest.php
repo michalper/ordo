@@ -113,12 +113,25 @@ class SegmentAudienceSizeRecountQueueTest extends TestCase
     {
         $publisher = self::$objectManager->get(SegmentAudienceSizePublisher::class);
 
-        $this->setColumns(['audience_size_computed_at' => gmdate('Y-m-d H:i:s', time() - 60)]);
+        $this->setColumns([
+            'audience_size_computed_at' => gmdate('Y-m-d H:i:s', time() - 60),
+            'members_computed_at' => gmdate('Y-m-d H:i:s', time() - 60),
+        ]);
         self::assertFalse($publisher->request((int) $this->segmentId));
         self::assertSame('idle', $this->row()['audience_size_status']);
 
         $this->setColumns(['audience_size_computed_at' => gmdate('Y-m-d H:i:s', time() - 360)]);
         self::assertTrue($publisher->request((int) $this->segmentId));
+    }
+
+    public function testASegmentWithoutStoredMembersIsRecountedEvenInsideTheCooldown(): void
+    {
+        $this->setColumns([
+            'audience_size_computed_at' => gmdate('Y-m-d H:i:s', time() - 60),
+            'members_computed_at' => null,
+        ]);
+
+        self::assertTrue(self::$objectManager->get(SegmentAudienceSizePublisher::class)->request((int) $this->segmentId));
     }
 
     public function testAStuckQueuedOrRunningStatusRecoversAfterTheStaleTimeout(): void

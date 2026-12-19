@@ -12,24 +12,21 @@ use PHPUnit\Framework\TestCase;
 
 class SegmentBulkActionPublisherTest extends TestCase
 {
-    public function testPublishSerializesSegmentActionAndCustomerIdsOntoTheTopic(): void
+    public function testPublishForSegmentQueuesOneMessageWithAFreshBatchIdAndNoCustomerIds(): void
     {
         $publisher = $this->createMock(PublisherInterface::class);
         $serializer = $this->createMock(SerializerInterface::class);
-        $identityGenerator = $this->createStub(IdentityGeneratorInterface::class);
-        $identityGenerator->method('generateId')->willReturn('batch-uuid-1');
-
-        $expectedPayload = [
-            'segment_id' => 5,
-            'action_type' => 'add_tag',
-            'params' => ['tag' => 'vip'],
-            'customer_ids' => [1, 2, 3],
-            'batch_id' => 'batch-uuid-1',
-        ];
+        $identityGenerator = $this->createMock(IdentityGeneratorInterface::class);
+        $identityGenerator->expects(self::once())->method('generateId')->willReturn('batch-uuid-1');
 
         $serializer->expects(self::once())
             ->method('serialize')
-            ->with($expectedPayload)
+            ->with([
+                'segment_id' => 5,
+                'action_type' => 'add_tag',
+                'params' => ['tags' => ['vip']],
+                'batch_id' => 'batch-uuid-1',
+            ])
             ->willReturn('{"encoded":true}');
 
         $publisher->expects(self::once())
@@ -37,65 +34,75 @@ class SegmentBulkActionPublisherTest extends TestCase
             ->with(SegmentBulkActionPublisher::TOPIC, '{"encoded":true}');
 
         (new SegmentBulkActionPublisher($publisher, $serializer, $identityGenerator))
-            ->publish(5, 'add_tag', ['tag' => 'vip'], [1, 2, 3]);
+            ->publishForSegment(5, 'add_tag', ['tags' => ['vip']]);
     }
 
+    public function testPublishSerializesSegmentActionCustomerIdsAndTheGivenBatchId(): void
+    {
+        $publisher = $this->createMock(PublisherInterface::class);
+        $serializer = $this->createMock(SerializerInterface::class);
+        $identityGenerator = $this->createMock(IdentityGeneratorInterface::class);
+        $identityGenerator->expects(self::never())->method('generateId');
+
+        $serializer->expects(self::once())
+            ->method('serialize')
+            ->with([
+                'segment_id' => 5,
+                'action_type' => 'add_tag',
+                'params' => ['tag' => 'vip'],
+                'customer_ids' => [1, 2, 3],
+                'batch_id' => 'batch-uuid-1',
+            ])
+            ->willReturn('{"encoded":true}');
+
+        $publisher->expects(self::once())
+            ->method('publish')
+            ->with(SegmentBulkActionPublisher::TOPIC, '{"encoded":true}');
+
+        (new SegmentBulkActionPublisher($publisher, $serializer, $identityGenerator))
+            ->publish(5, 'add_tag', ['tag' => 'vip'], [7 => 1, 8 => 2, 9 => 3], 'batch-uuid-1');
+    }
+
+    /**
+     * Every chunk of one bulk action shares its batch_id, so the (batch_id, customer_id) claims
+     * cover the whole action: a redelivered segment message fans out again, and a customer who
+     * lands in a different chunk that time is still recognised as already done.
+     */
     #[AllowMockObjectsWithoutExpectations]
-    public function testPublishSplitsLargeCustomerListsIntoChunkSizedMessages(): void
+    public function testPublishSplitsLargeCustomerListsIntoChunksThatShareTheBatchId(): void
     {
         $publisherInterface = $this->createMock(PublisherInterface::class);
         $serializer = $this->createStub(SerializerInterface::class);
         $identityGenerator = $this->createStub(IdentityGeneratorInterface::class);
-        $identityGenerator->method('generateId')->willReturn('batch-uuid');
 
         $customerIds = range(1, SegmentBulkActionPublisher::CHUNK_SIZE + 1);
 
-        $seenChunkSizes = [];
+        $seen = [];
         $serializer->method('serialize')->willReturnCallback(
-            function (array $payload) use (&$seenChunkSizes): string {
-                $seenChunkSizes[] = count($payload['customer_ids']);
-                return 'encoded-' . count($seenChunkSizes);
+            function (array $payload) use (&$seen): string {
+                $seen[] = [count($payload['customer_ids']), $payload['batch_id']];
+                return 'encoded-' . count($seen);
             }
         );
-
         $publisherInterface->expects(self::exactly(2))->method('publish')
             ->with(SegmentBulkActionPublisher::TOPIC, self::isString());
 
         (new SegmentBulkActionPublisher($publisherInterface, $serializer, $identityGenerator))
-            ->publish(5, 'add_tag', ['tag' => 'vip'], $customerIds);
+            ->publish(5, 'add_tag', ['tag' => 'vip'], $customerIds, 'batch-x');
 
-        self::assertSame([SegmentBulkActionPublisher::CHUNK_SIZE, 1], $seenChunkSizes);
+        self::assertSame(500, SegmentBulkActionPublisher::CHUNK_SIZE);
+        self::assertSame([[SegmentBulkActionPublisher::CHUNK_SIZE, 'batch-x'], [1, 'batch-x']], $seen);
     }
 
-    /**
-     * Regression: each chunk must get its own, distinct batch_id - a shared id across chunks
-     * would let SegmentBulkActionClaimStore's (batch_id, customer_id) claim collide between two
-     * different chunks that happen to both contain the same customer_id (impossible here since
-     * chunks partition array_chunk()'s own input, but the id must still be fresh per chunk, not
-     * reused, so a future change to how chunks are built can't silently reintroduce that).
-     */
-    #[AllowMockObjectsWithoutExpectations]
-    public function testPublishGeneratesADistinctBatchIdPerChunk(): void
+    public function testPublishWithNoCustomersPublishesNothing(): void
     {
-        $publisherInterface = $this->createStub(PublisherInterface::class);
-        $serializer = $this->createStub(SerializerInterface::class);
-        $identityGenerator = $this->createMock(IdentityGeneratorInterface::class);
-        $identityGenerator->expects(self::exactly(2))->method('generateId')
-            ->willReturnOnConsecutiveCalls('batch-uuid-1', 'batch-uuid-2');
+        $publisherInterface = $this->createMock(PublisherInterface::class);
+        $publisherInterface->expects(self::never())->method('publish');
 
-        $seenBatchIds = [];
-        $serializer->method('serialize')->willReturnCallback(
-            function (array $payload) use (&$seenBatchIds): string {
-                $seenBatchIds[] = $payload['batch_id'];
-                return 'encoded';
-            }
-        );
-
-        $customerIds = range(1, SegmentBulkActionPublisher::CHUNK_SIZE + 1);
-
-        (new SegmentBulkActionPublisher($publisherInterface, $serializer, $identityGenerator))
-            ->publish(5, 'add_tag', ['tag' => 'vip'], $customerIds);
-
-        self::assertSame(['batch-uuid-1', 'batch-uuid-2'], $seenBatchIds);
+        (new SegmentBulkActionPublisher(
+            $publisherInterface,
+            $this->createStub(SerializerInterface::class),
+            $this->createStub(IdentityGeneratorInterface::class)
+        ))->publish(5, 'add_tag', [], [], 'batch-x');
     }
 }

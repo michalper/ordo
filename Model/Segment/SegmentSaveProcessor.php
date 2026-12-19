@@ -78,6 +78,9 @@ class SegmentSaveProcessor
         // lets the next Refresh/mass action/cron pass recount it right away instead of treating it
         // as fresh (AudienceSizeRecountState::COOLDOWN_SECONDS).
         $segment->setData('audience_size_computed_at', null);
+        // Same for the stored membership (Model\Segment\SegmentMemberStore): its rows belong to the
+        // old definition, so readers treat the segment as not computed until the next recount.
+        $segment->setData('members_computed_at', null);
 
         /** @var array<int, array<string, mixed>> $conditionRows */
         $conditionRows = (array) ($data['conditions']['conditions'] ?? []);

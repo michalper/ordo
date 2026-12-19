@@ -195,7 +195,9 @@ class AudienceSizeRecountState
     {
         $connection = $this->resourceConnection->getConnection();
 
-        return 'audience_size_computed_at IS NULL OR '
+        // No stored membership (docs/adr/0117) counts as not fresh either - e.g. right after the
+        // upgrade that added it, when the audience size itself was counted minutes ago.
+        return 'audience_size_computed_at IS NULL OR members_computed_at IS NULL OR '
             . $connection->quoteInto(
                 'audience_size_computed_at < ?',
                 $this->dateTime->gmtDate(null, $this->dateTime->gmtTimestamp() - self::COOLDOWN_SECONDS)

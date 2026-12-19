@@ -1,5 +1,7 @@
 # ADR 0075: A "segment blast" campaign trigger - one-time/scheduled send to a segment
 
+> Update: the segment is now read from stored membership, refreshed at most hourly - see ADR 0117.
+
 ## Status
 
 Accepted.

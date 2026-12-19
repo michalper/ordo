@@ -157,7 +157,7 @@ interface CampaignTriggerInterface
 
     /**
      * Fires from Cron\DispatchSegmentBlastCampaigns for every customer currently resolved by this
-     * trigger's own `segment_id` param (Model\Segment\SegmentMemberResolver) - the one-time/
+     * trigger's own `segment_id` param (Model\Segment\SegmentMemberStore) - the one-time/
      * scheduled "send this campaign to a segment" primitive ROADMAP.md flagged as missing: every
      * other trigger either reacts to a real event or, like TRIGGER_SCHEDULED_AT/
      * TRIGGER_RECURRING_SCHEDULE, fires campaign-wide with no customer_id in context at all.
@@ -168,9 +168,10 @@ interface CampaignTriggerInterface
      * ordo_review_request_log uses (not customer_inactive's re-firable cooldown window - a blast
      * has no notion of "leaving and re-entering" to re-fire from).
      *
-     * Known v1 shape, not an oversight: this re-resolves the segment's CURRENT membership on every
-     * scan, so a customer who joins the segment after the blast starts still gets it on a later
-     * scan (claimed-per-customer, so never twice) - it is not a frozen point-in-time snapshot of
+     * Known v1 shape, not an oversight: this follows the segment's CURRENT membership (the stored
+     * membership, re-resolved at most hourly - docs/adr/0117), so a customer who joins the segment
+     * after the blast starts still gets it on a later scan, up to an hour later
+     * (claimed-per-customer, so never twice) - it is not a frozen point-in-time snapshot of
      * who was in the segment the moment the trigger became due. Disable or delete the trigger once
      * the intended audience has been covered if an ongoing stream to new joiners isn't wanted.
      */
@@ -260,37 +261,16 @@ interface CampaignTriggerInterface
      */
     public const TRIGGER_COUPON_EXPIRING = 'coupon_expiring';
 
-    /**
-     * @return int|null
-     */
     public function getEntityId(): ?int;
 
-    /**
-     * @param int $entityId
-     * @return $this
-     */
     public function setEntityId(int $entityId): self;
 
-    /**
-     * @return int
-     */
     public function getCampaignId(): int;
 
-    /**
-     * @param int $campaignId
-     * @return $this
-     */
     public function setCampaignId(int $campaignId): self;
 
-    /**
-     * @return string
-     */
     public function getTriggerEvent(): string;
 
-    /**
-     * @param string $triggerEvent
-     * @return $this
-     */
     public function setTriggerEvent(string $triggerEvent): self;
 
     /**
@@ -298,14 +278,8 @@ interface CampaignTriggerInterface
      * *Params*, for the same reason CampaignConditionInterface::getParamsJson() is - avoids
      * colliding with the model's own getParams(): array helper. Null/unused for every
      * event-based trigger type, which carries no config of its own.
-     *
-     * @return string
      */
     public function getParamsJson(): string;
 
-    /**
-     * @param string $paramsJson
-     * @return $this
-     */
     public function setParamsJson(string $paramsJson): self;
 }

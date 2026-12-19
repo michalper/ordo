@@ -256,10 +256,25 @@
             "audience_size_status": true,
             "audience_size_requested_at": true,
             "created_at": true,
-            "updated_at": true
+            "updated_at": true,
+            "members_computed_at": true
         },
         "constraint": {
             "PRIMARY": true
+        }
+    },
+    "ordo_segment_member": {
+        "column": {
+            "segment_id": true,
+            "customer_id": true
+        },
+        "index": {
+            "ORDO_SEGMENT_MEMBER_CUSTOMER_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "ORDO_SEGMENT_MEMBER_SEGMENT_ID_ORDO_SEGMENT_ENTITY_ID": true,
+            "ORDO_SEGMENT_MEMBER_CUSTOMER_ID_CUSTOMER_ENTITY_ENTITY_ID": true
         }
     },
     "ordo_segment_condition": {
