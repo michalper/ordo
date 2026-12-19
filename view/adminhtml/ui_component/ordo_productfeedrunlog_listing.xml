@@ -11,11 +11,6 @@
             <dep>ordo_productfeedrunlog_listing.ordo_productfeedrunlog_listing_data_source</dep>
         </deps>
         <buttons>
-            <button name="refresh_now">
-                <url path="ordo/productfeed/refreshnow"/>
-                <class>primary</class>
-                <label translate="true">Refresh Now</label>
-            </button>
             <button name="back_to_dashboard">
                 <url path="ordo/dashboard/index"/>
                 <class>back</class>

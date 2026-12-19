@@ -6,15 +6,17 @@ namespace Ordo\Automation\Controller\Adminhtml\ProductFeed;
 use Magento\Backend\App\Action;
 use Magento\Backend\App\Action\Context;
 use Magento\Framework\App\Action\HttpGetActionInterface;
-use Ordo\Automation\Model\ProductFeed\ProductFeedRefresher;
+use Ordo\Automation\Model\BackgroundJob\ProductFeedRefreshJob;
+use Ordo\Automation\Model\Queue\BackgroundJobPublisher;
 
 /**
- * On-demand "refresh now" for every registered product feed format, across every store —
- * synchronous, unlike Cron\RefreshProductFeed's own schedule. An admin who just fixed a
- * product/config issue wants to see it reflected in the feed immediately, not wait for the next
- * cron tick. Shares the actual walk/generate/write logic with the cron via
- * Model\ProductFeed\ProductFeedRefresher — this controller only translates its result into admin
- * success/error messages.
+ * On-demand "Refresh Now" for every registered product feed format, across every store, instead of
+ * waiting for Cron\RefreshProductFeed's schedule - e.g. right after fixing a product or config
+ * issue. Generating the feeds walks the whole catalog of every store, so it is only queued here
+ * (BackgroundJobPublisher, deduplicated: a refresh already queued or running, or one that finished
+ * minutes ago, is not queued again) and runs in the background job consumer. Redirects to the
+ * Product Feed page, which shows the job's status next to the button and every store's result in
+ * the run log grid.
  */
 class RefreshNow extends Action implements HttpGetActionInterface
 {
@@ -22,7 +24,7 @@ class RefreshNow extends Action implements HttpGetActionInterface
 
     public function __construct(
         Context $context,
-        private readonly ProductFeedRefresher $productFeedRefresher
+        private readonly BackgroundJobPublisher $backgroundJobPublisher
     ) {
         parent::__construct($context);
     }
@@ -30,22 +32,20 @@ class RefreshNow extends Action implements HttpGetActionInterface
     public function execute()
     {
         $resultRedirect = $this->resultRedirectFactory->create();
-        $resultRedirect->setPath('ordo/dashboard/index');
+        $resultRedirect->setPath('ordo/productfeed/index');
 
-        $result = $this->productFeedRefresher->refreshAll();
-
-        if ($result['generated'] > 0) {
-            $this->messageManager->addSuccessMessage(
-                __(
-                    'Product feeds refreshed for %1 store/format combination(s): %2 product(s) total.',
-                    $result['generated'],
-                    $result['totalProducts']
-                )
-            );
-        }
-
-        foreach ($result['errors'] as $error) {
-            $this->messageManager->addErrorMessage(__('Product feed refresh failed: %1', $error));
+        try {
+            if ($this->backgroundJobPublisher->request(ProductFeedRefreshJob::CODE)) {
+                $this->messageManager->addSuccessMessage(
+                    __('Product feed refresh queued. It runs in the background; the status is shown next to the button.')
+                );
+            } else {
+                $this->messageManager->addNoticeMessage(
+                    __('A product feed refresh is already queued, running or just finished - see the status next to the button.')
+                );
+            }
+        } catch (\Throwable $e) {
+            $this->messageManager->addErrorMessage(__('Could not queue the product feed refresh: %1', $e->getMessage()));
         }
 
         return $resultRedirect;

@@ -46,3 +46,5 @@ own to carry that status.
 - Stores need the new consumer running (Magento's cron consumer runner starts it by default; a
   custom supervisor setup must add `ordo.automation.background_job`).
 - A queued job runs after the job before it finishes; a long job delays the next admin request.
+- Jobs using it: reorder cycle recalculation, product feed "Refresh Now" (`product_feed_refresh`;
+  per-store results stay in the product feed run log, the job keeps only a one-line summary).

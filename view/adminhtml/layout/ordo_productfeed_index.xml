@@ -1,11 +1,24 @@
 <?xml version="1.0"?>
 <page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <head>
+        <css src="Ordo_Automation::css/_tokens.css"/>
+        <css src="Ordo_Automation::css/dashboard.css"/>
+    </head>
     <body>
         <referenceContainer name="content">
             <block class="Magento\Framework\View\Element\Template" name="ordo_productfeed_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_productfeedrunlog_listing">
                 <arguments>
                     <argument name="intro_text" xsi:type="string">Every shopping-feed generation attempt (Cron\RefreshProductFeed and the admin "Refresh Now" action), one row per store per attempt - success/error, item count, and the error message if it failed.</argument>
+                </arguments>
+            </block>
+            <block class="Ordo\Automation\Block\Adminhtml\BackgroundJob\Status" name="ordo_productfeed_refresh_now_button"
+                   before="ordo_productfeedrunlog_listing">
+                <arguments>
+                    <argument name="job_code" xsi:type="string">product_feed_refresh</argument>
+                    <argument name="run_route" xsi:type="string">ordo/productfeed/refreshnow</argument>
+                    <argument name="status_route" xsi:type="string">ordo/productfeed/refreshstatus</argument>
+                    <argument name="button_label" xsi:type="string" translate="true">Refresh Now</argument>
                 </arguments>
             </block>
             <uiComponent name="ordo_productfeedrunlog_listing"/>
