@@ -411,4 +411,29 @@ class RevenueAnalyticsGridCollectionTest extends TestCase
         self::assertSame('PL', $row->getData('country_id'));
         self::assertSame('Warsaw', $row->getData('city'));
     }
+
+    /**
+     * The grid's COUNT skips the billing address join when no country/city filter is applied;
+     * with one, the filter is qualified with the join alias so the join stays and the count
+     * still matches the filtered rows.
+     */
+    public function testCountryAndCityFiltersStillWorkAndTheCountMatchesTheFilteredRows(): void
+    {
+        $city = 'Ordo-Rev-City-' . uniqid();
+        $orderId = $this->createOrder(null);
+        $this->setBillingAddress($orderId, 'PL', $city);
+        $this->createOrder(null);
+
+        /** @var Collection $collection */
+        $collection = self::$objectManager->create(Collection::class);
+        $collection->addFieldToFilter('city', ['eq' => $city]);
+        $collection->addFieldToFilter('country_id', ['eq' => 'PL']);
+
+        self::assertSame(1, $collection->getSize());
+        self::assertSame([$orderId], array_map('intval', array_keys($collection->getItems())));
+
+        /** @var Collection $unfiltered */
+        $unfiltered = self::$objectManager->create(Collection::class);
+        self::assertStringNotContainsString('billing_address', (string) $unfiltered->getSelectCountSql());
+    }
 }
