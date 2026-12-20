@@ -44,6 +44,8 @@ class Config
         = 'ordo_automation/checkout_abandonment/min_subtotal';
     private const string XML_PATH_CHECKOUT_ABANDONMENT_MAX_REMINDERS
         = 'ordo_automation/checkout_abandonment/max_reminders';
+    private const string XML_PATH_CHECKOUT_ABANDONMENT_MAX_AGE_DAYS
+        = 'ordo_automation/checkout_abandonment/max_age_days';
 
     private const string XML_PATH_WISHLIST_ABANDONMENT_ENABLED = 'ordo_automation/wishlist_abandonment/enabled';
     private const string XML_PATH_WISHLIST_ABANDONMENT_DELAY_DAYS
@@ -531,6 +533,15 @@ class Config
     public function getCheckoutAbandonmentMaxReminders(?int $storeId = null): int
     {
         return $this->intConfig(self::XML_PATH_CHECKOUT_ABANDONMENT_MAX_REMINDERS, 1, $storeId);
+    }
+
+    /**
+     * Carts left longer ago than this (on top of the delay) dispatch no trigger, so turning the
+     * feature on doesn't contact customers about carts they left months ago. 0 = no limit.
+     */
+    public function getCheckoutAbandonmentMaxAgeDays(?int $storeId = null): int
+    {
+        return max(0, $this->intConfig(self::XML_PATH_CHECKOUT_ABANDONMENT_MAX_AGE_DAYS, 30, $storeId));
     }
 
     public function isWishlistAbandonmentEnabled(?int $storeId = null): bool
