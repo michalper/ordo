@@ -38,7 +38,7 @@ Rejected alternatives:
 ## Consequences
 
 - No prune statement touches more than 1,000 rows. On the seed the message log prune now runs 152
-  short DELETEs (slowest 0.39 s, 9.1 s in total) instead of one 6.8 s DELETE.
+  short delete statements (slowest 0.39 s, 9.1 s in total) instead of one 6.8 s DELETE.
 - A prune with a large backlog finishes over several daily runs instead of in one long run.
 - The id read uses the same WHERE, so it needs the same index as the old DELETE did; the queue
   tables without an index on their date columns (pending popups, notifications, survey prompts,
