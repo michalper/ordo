@@ -3,10 +3,10 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Model\Recommendation;
 
-use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product;
+use Magento\Catalog\Model\ResourceModel\Product\Collection as ProductCollection;
+use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory as ProductCollectionFactory;
 use Magento\Framework\Escaper;
-use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Pricing\Helper\Data as PricingHelper;
 use Ordo\Automation\Model\Recommendation\ProductRecommendationRenderer;
 use Ordo\Automation\Model\Recommendation\RenderedProductIds;
@@ -14,14 +14,21 @@ use PHPUnit\Framework\TestCase;
 
 class ProductRecommendationRendererTest extends TestCase
 {
-    private ProductRepositoryInterface $productRepository;
+    /**
+     * The catalog the fake collection reads from, by SKU. A closure is called on every load, so a
+     * test can hand out a fresh product (a new price) per load.
+     *
+     * @var array<string, Product|\Closure(): Product>
+     */
+    private array $catalog = [];
+    /** @var list<array{select: mixed, filter: mixed, urlRewrite: bool}> what each collection load asked for */
+    private array $loads = [];
     private Escaper $escaper;
     private PricingHelper $pricingHelper;
     private RenderedProductIds $renderedProductIds;
 
     protected function setUp(): void
     {
-        $this->productRepository = $this->createStub(ProductRepositoryInterface::class);
         $this->escaper = new Escaper();
         $this->renderedProductIds = new RenderedProductIds();
         $this->pricingHelper = $this->createStub(PricingHelper::class);
@@ -32,40 +39,89 @@ class ProductRecommendationRendererTest extends TestCase
 
     private function makeRenderer(): ProductRecommendationRenderer
     {
+        $factory = $this->createStub(ProductCollectionFactory::class);
+        $factory->method('create')->willReturnCallback(fn (): ProductCollection => $this->makeCollection());
+
         return new ProductRecommendationRenderer(
-            $this->productRepository,
+            $factory,
             $this->escaper,
             $this->pricingHelper,
             $this->renderedProductIds
         );
     }
 
+    /**
+     * A collection that returns the catalog products whose SKU is in the `sku IN (...)` filter,
+     * case-insensitively like MySQL.
+     */
+    private function makeCollection(): ProductCollection
+    {
+        $index = count($this->loads);
+        $this->loads[$index] = ['select' => null, 'filter' => null, 'urlRewrite' => false];
+        $collection = $this->createStub(ProductCollection::class);
+        $collection->method('addAttributeToSelect')->willReturnCallback(
+            function (mixed $attributes) use ($index, $collection): ProductCollection {
+                $this->loads[$index]['select'] = $attributes;
+                return $collection;
+            }
+        );
+        $collection->method('addAttributeToFilter')->willReturnCallback(
+            function (mixed $attribute, mixed $condition) use ($index, $collection): ProductCollection {
+                $this->loads[$index]['filter'] = [$attribute, $condition];
+                return $collection;
+            }
+        );
+        $collection->method('addUrlRewrite')->willReturnCallback(
+            function () use ($index, $collection): ProductCollection {
+                $this->loads[$index]['urlRewrite'] = true;
+                return $collection;
+            }
+        );
+        $collection->method('getIterator')->willReturnCallback(function () use ($index): \ArrayIterator {
+            $wanted = array_map('strtolower', (array) ($this->loads[$index]['filter'][1]['in'] ?? []));
+            $found = [];
+            foreach ($this->catalog as $sku => $product) {
+                if (in_array(strtolower((string) $sku), $wanted, true)) {
+                    $found[] = $product instanceof \Closure ? $product() : $product;
+                }
+            }
+            return new \ArrayIterator($found);
+        });
+
+        return $collection;
+    }
+
+    private function product(string $sku, string $name, float $price, string $url = '', int $id = 0): Product
+    {
+        $product = $this->createStub(Product::class);
+        $product->method('getSku')->willReturn($sku);
+        $product->method('getId')->willReturn((string) $id);
+        $product->method('getName')->willReturn($name);
+        $product->method('getProductUrl')->willReturn($url);
+        $product->method('getFinalPrice')->willReturn($price);
+
+        return $product;
+    }
+
     public function testReturnsEmptyStringForEmptySkuList(): void
     {
-        $productRepository = $this->createMock(ProductRepositoryInterface::class);
-        $productRepository->expects(self::never())->method('get');
-        $this->productRepository = $productRepository;
-
         self::assertSame('', $this->makeRenderer()->renderHtml([]));
+        self::assertSame([], $this->loads, 'no collection load for nothing');
     }
 
     public function testSkipsSkuThatFailsToResolve(): void
     {
-        $this->productRepository->method('get')->willThrowException(
-            new NoSuchEntityException(__('No such product'))
-        );
-
         self::assertSame('', $this->makeRenderer()->renderHtml(['MISSING-SKU']));
     }
 
     public function testEscapesProductNameAndFormatsPrice(): void
     {
-        $product = $this->createStub(Product::class);
-        $product->method('getName')->willReturn('<b>Widget</b> & Co');
-        $product->method('getProductUrl')->willReturn('https://example.com/widget.html');
-        $product->method('getFinalPrice')->willReturn(19.99);
-
-        $this->productRepository->method('get')->willReturn($product);
+        $this->catalog['SKU-1'] = $this->product(
+            'SKU-1',
+            '<b>Widget</b> & Co',
+            19.99,
+            'https://example.com/widget.html'
+        );
 
         $html = $this->makeRenderer()->renderHtml(['SKU-1']);
 
@@ -77,21 +133,12 @@ class ProductRecommendationRendererTest extends TestCase
 
     public function testReturnsEmptyStringWhenEveryProductFailsToResolve(): void
     {
-        $this->productRepository->method('get')->willThrowException(
-            new NoSuchEntityException(__('No such product'))
-        );
-
         self::assertSame('', $this->makeRenderer()->renderHtml(['SKU-1', 'SKU-2']));
     }
 
     public function testUsesCustomHeadingWhenProvided(): void
     {
-        $product = $this->createStub(Product::class);
-        $product->method('getName')->willReturn('Widget');
-        $product->method('getProductUrl')->willReturn('https://example.com/widget.html');
-        $product->method('getFinalPrice')->willReturn(19.99);
-
-        $this->productRepository->method('get')->willReturn($product);
+        $this->catalog['SKU-1'] = $this->product('SKU-1', 'Widget', 19.99, 'https://example.com/widget.html');
 
         $html = $this->makeRenderer()->renderHtml(['SKU-1'], 'New Arrivals');
 
@@ -101,39 +148,19 @@ class ProductRecommendationRendererTest extends TestCase
 
     public function testRenderTextReturnsEmptyStringForEmptySkuList(): void
     {
-        $productRepository = $this->createMock(ProductRepositoryInterface::class);
-        $productRepository->expects(self::never())->method('get');
-        $this->productRepository = $productRepository;
-
         self::assertSame('', $this->makeRenderer()->renderText([]));
+        self::assertSame([], $this->loads);
     }
 
     public function testRenderTextReturnsEmptyStringWhenEveryProductFailsToResolve(): void
     {
-        $this->productRepository->method('get')->willThrowException(
-            new NoSuchEntityException(__('No such product'))
-        );
-
         self::assertSame('', $this->makeRenderer()->renderText(['SKU-1', 'SKU-2']));
     }
 
     public function testRenderTextSkipsUnresolvableSkusAndRendersOneLinePerProduct(): void
     {
-        $widget = $this->createStub(Product::class);
-        $widget->method('getName')->willReturn('Widget');
-        $widget->method('getFinalPrice')->willReturn(19.99);
-
-        $gadget = $this->createStub(Product::class);
-        $gadget->method('getName')->willReturn('Gadget');
-        $gadget->method('getFinalPrice')->willReturn(9.5);
-
-        $this->productRepository->method('get')->willReturnCallback(
-            fn (string $sku) => match ($sku) {
-                'SKU-1' => $widget,
-                'SKU-3' => $gadget,
-                default => throw new NoSuchEntityException(__('No such product')),
-            }
-        );
+        $this->catalog['SKU-1'] = $this->product('SKU-1', 'Widget', 19.99);
+        $this->catalog['SKU-3'] = $this->product('SKU-3', 'Gadget', 9.5);
 
         $text = $this->makeRenderer()->renderText(['SKU-1', 'MISSING-SKU', 'SKU-3']);
 
@@ -142,11 +169,7 @@ class ProductRecommendationRendererTest extends TestCase
 
     public function testRenderTextUsesCustomHeadingWhenProvided(): void
     {
-        $product = $this->createStub(Product::class);
-        $product->method('getName')->willReturn('Widget');
-        $product->method('getFinalPrice')->willReturn(19.99);
-
-        $this->productRepository->method('get')->willReturn($product);
+        $this->catalog['SKU-1'] = $this->product('SKU-1', 'Widget', 19.99);
 
         $text = $this->makeRenderer()->renderText(['SKU-1'], 'New Arrivals');
 
@@ -155,45 +178,51 @@ class ProductRecommendationRendererTest extends TestCase
     }
 
     /**
-     * render() is what AddProductRecommendations uses for one send: both versions from one load
-     * per product, bypassing the product repository's own in-process cache so a long-lived queue
-     * consumer always emails the current price.
+     * render() is what AddProductRecommendations uses for one send: both versions from one
+     * collection load with only the attributes the grid needs, product URLs from the URL rewrites.
      */
-    public function testRenderLoadsEachProductOnceFreshAndReturnsBothVersions(): void
+    public function testRenderLoadsAllProductsInOneCollectionAndReturnsBothVersions(): void
     {
-        $widget = $this->createStub(Product::class);
-        $widget->method('getName')->willReturn('Widget');
-        $widget->method('getProductUrl')->willReturn('https://example.com/widget.html');
-        $widget->method('getFinalPrice')->willReturn(19.99);
+        $this->catalog['SKU-1'] = $this->product('SKU-1', 'Widget', 19.99, 'https://example.com/widget.html');
 
-        $productRepository = $this->createMock(ProductRepositoryInterface::class);
-        $productRepository->expects(self::exactly(2))->method('get')
-            ->willReturnCallback(static function (string $sku, bool $editMode, $storeId, bool $forceReload) use ($widget) {
-                self::assertSame([false, null, true], [$editMode, $storeId, $forceReload]);
-                return $sku === 'SKU-1' ? $widget : throw new NoSuchEntityException(__('No such product'));
-            });
-        $this->productRepository = $productRepository;
+        $rendered = $this->makeRenderer()->render(['SKU-1', 'MISSING', 'SKU-1'], 'Picks');
 
-        $rendered = $this->makeRenderer()->render(['SKU-1', 'MISSING'], 'Picks');
-
+        self::assertSame([[
+            'select' => [
+                'name', 'price', 'special_price', 'special_from_date', 'special_to_date', 'tax_class_id', 'url_key',
+            ],
+            'filter' => ['sku', ['in' => ['SKU-1', 'MISSING']]],
+            'urlRewrite' => true,
+        ]], $this->loads);
+        $cell = '<td style="padding:10px;text-align:center;">'
+            . '<a href="https://example.com/widget.html" style="text-decoration:none;color:#333333;">'
+            . '<p style="margin:0 0 5px;">Widget</p><p style="margin:0;font-weight:bold;">$19.99</p></a></td>';
         self::assertSame(
             '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">'
             . '<tr class="recommended-products"><td>'
             . '<p style="font-weight:bold;margin:0 0 10px;">Picks</p>'
             . '<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
-            . '<td style="padding:10px;text-align:center;">'
-            . '<a href="https://example.com/widget.html" style="text-decoration:none;color:#333333;">'
-            . '<p style="margin:0 0 5px;">Widget</p><p style="margin:0;font-weight:bold;">$19.99</p></a></td>'
+            . $cell . $cell
             . '</tr></table></td></tr></table>',
             $rendered['html']
         );
-        self::assertSame("Picks\nWidget - $19.99", $rendered['text']);
+        self::assertSame("Picks\nWidget - $19.99\nWidget - $19.99", $rendered['text']);
+    }
+
+    /** The grid keeps the order of the recommendation list, not the order the database returns. */
+    public function testProductsKeepTheSkuOrderAndMatchSkusCaseInsensitively(): void
+    {
+        $this->catalog['b'] = $this->product('b', 'Bee', 2.0);
+        $this->catalog['A'] = $this->product('A', 'Ay', 1.0);
+
+        self::assertSame(
+            "Recommended for you\nBee - $2.00\nAy - $1.00",
+            $this->makeRenderer()->renderText(['B', 'a'])
+        );
     }
 
     public function testRenderOfNothingResolvableIsEmpty(): void
     {
-        $this->productRepository->method('get')->willThrowException(new NoSuchEntityException(__('No such product')));
-
         self::assertSame(['html' => '', 'text' => ''], $this->makeRenderer()->render(['MISSING']));
     }
 
@@ -205,27 +234,19 @@ class ProductRecommendationRendererTest extends TestCase
     public function testEachCallShowsTheCurrentPrice(): void
     {
         $prices = [10.0, 12.5];
-        $productRepository = $this->createStub(ProductRepositoryInterface::class);
-        $productRepository->method('get')->willReturnCallback(function () use (&$prices) {
-            $product = $this->createStub(Product::class);
-            $product->method('getName')->willReturn('Widget');
-            $product->method('getFinalPrice')->willReturn(array_shift($prices));
-            return $product;
-        });
-        $this->productRepository = $productRepository;
+        $this->catalog['SKU-1'] = function () use (&$prices): Product {
+            return $this->product('SKU-1', 'Widget', (float) array_shift($prices));
+        };
 
         $renderer = $this->makeRenderer();
         self::assertSame("Recommended for you\nWidget - $10.00", $renderer->renderText(['SKU-1']));
         self::assertSame("Recommended for you\nWidget - $12.50", $renderer->renderText(['SKU-1']));
+        self::assertCount(2, $this->loads);
     }
 
     public function testRenderTextContainsNoHtmlMarkup(): void
     {
-        $product = $this->createStub(Product::class);
-        $product->method('getName')->willReturn('<b>Widget</b> & Co');
-        $product->method('getFinalPrice')->willReturn(19.99);
-
-        $this->productRepository->method('get')->willReturn($product);
+        $this->catalog['SKU-1'] = $this->product('SKU-1', '<b>Widget</b> & Co', 19.99);
 
         $text = $this->makeRenderer()->renderText(['SKU-1']);
 
@@ -236,19 +257,8 @@ class ProductRecommendationRendererTest extends TestCase
 
     public function testReportsTheIdOfEveryRenderedProductOnceWhileRecording(): void
     {
-        $byId = [];
-        foreach ([7 => 'A', 9 => 'B'] as $id => $sku) {
-            $product = $this->createStub(Product::class);
-            $product->method('getId')->willReturn((string) $id);
-            $product->method('getName')->willReturn($sku);
-            $product->method('getFinalPrice')->willReturn(1.0);
-            $byId[$sku] = $product;
-        }
-        $this->productRepository->method('get')->willReturnCallback(
-            static function (string $sku) use ($byId): Product {
-                return $byId[$sku] ?? throw new NoSuchEntityException(__('No such product'));
-            }
-        );
+        $this->catalog['A'] = $this->product('A', 'A', 1.0, '', 7);
+        $this->catalog['B'] = $this->product('B', 'B', 1.0, '', 9);
 
         $this->renderedProductIds->begin();
         $this->makeRenderer()->renderHtml(['A', 'MISSING', 'B', 'A']);

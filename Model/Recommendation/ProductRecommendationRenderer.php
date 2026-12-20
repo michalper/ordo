@@ -3,10 +3,9 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Model\Recommendation;
 
-use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product;
+use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory as ProductCollectionFactory;
 use Magento\Framework\Escaper;
-use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Pricing\Helper\Data as PricingHelper;
 
 /**
@@ -17,17 +16,28 @@ use Magento\Framework\Pricing\Helper\Data as PricingHelper;
  *
  * Keeps nothing between calls: it runs inside the long-lived campaign queue consumer, where a
  * product cache shared across messages grew with every distinct sku ever recommended and kept
- * sending the price a product had when the consumer first loaded it. Products are loaded fresh
- * (bypassing the product repository's own in-process cache) on every call; render() gives a
- * caller that needs both the HTML and the text version one load per product.
+ * sending the price a product had when the consumer first loaded it. Products are loaded fresh,
+ * in one collection per call; render() gives a caller that needs both the HTML and the text
+ * version one load.
  *
  * Every product it renders is reported to RenderedProductIds (a no-op unless a storefront block
  * asked for it), for page cache tags.
  */
 class ProductRecommendationRenderer
 {
+    /** What the product cell (name, URL, final price) and the text line need - nothing more. */
+    private const array ATTRIBUTES = [
+        'name',
+        'price',
+        'special_price',
+        'special_from_date',
+        'special_to_date',
+        'tax_class_id',
+        'url_key',
+    ];
+
     public function __construct(
-        private readonly ProductRepositoryInterface $productRepository,
+        private readonly ProductCollectionFactory $productCollectionFactory,
         private readonly Escaper $escaper,
         private readonly PricingHelper $pricingHelper,
         private readonly RenderedProductIds $renderedProductIds
@@ -113,16 +123,34 @@ class ProductRecommendationRenderer
     }
 
     /**
-     * The products the skus resolve to, in sku order, without the ones that don't resolve.
+     * The products the skus resolve to, in sku order, without the ones that don't resolve - one
+     * collection load with only the attributes the grid and text version use, instead of a full
+     * product load per sku. A sku that no longer resolves (deleted between recommendation time
+     * and send time) is skipped silently; a stale sku in a recommendation list is not an error.
      *
      * @param string[] $skus
      * @return Product[]
      */
     private function loadProducts(array $skus): array
     {
+        if ($skus === []) {
+            return [];
+        }
+
+        $collection = $this->productCollectionFactory->create();
+        $collection->addAttributeToSelect(self::ATTRIBUTES);
+        $collection->addAttributeToFilter('sku', ['in' => array_values(array_unique($skus))]);
+        $collection->addUrlRewrite();
+
+        $bySku = [];
+        /** @var Product $product */
+        foreach ($collection as $product) {
+            $bySku[strtolower((string) $product->getSku())] = $product;
+        }
+
         $products = [];
         foreach ($skus as $sku) {
-            $product = $this->loadProduct($sku);
+            $product = $bySku[strtolower($sku)] ?? null;
             if ($product instanceof Product) {
                 $products[] = $product;
                 $this->renderedProductIds->record((int) $product->getId());
@@ -130,25 +158,6 @@ class ProductRecommendationRenderer
         }
 
         return $products;
-    }
-
-    /**
-     * A sku that no longer resolves to a product (deleted/disabled between recommendation-compute
-     * time and email-send time) is skipped silently — same handling FreeGiftManagement::
-     * addGiftItem relies on ProductRepositoryInterface::get() for; a stale sku in someone's
-     * recommendation list isn't an error condition worth logging.
-     */
-    private function loadProduct(string $sku): ?Product
-    {
-        try {
-            /** @var Product $product ProductRepositoryInterface::get() always returns the
-             *  concrete Product model in practice — only its interface is declared. */
-            $product = $this->productRepository->get($sku, false, null, true);
-        } catch (NoSuchEntityException) {
-            return null;
-        }
-
-        return $product;
     }
 
     private function renderProductCell(Product $product): string
