@@ -247,12 +247,6 @@ class ClvCalculator
         $connection = $this->resourceConnection->getConnection();
         $table = $this->resourceConnection->getTableName('ordo_customer_clv_score');
 
-        $connection->delete($table);
-
-        if ($scores === []) {
-            return;
-        }
-
         $rows = [];
         foreach ($scores as $customerId => $score) {
             $rows[] = [
@@ -261,8 +255,20 @@ class ClvCalculator
             ];
         }
 
-        foreach (array_chunk($rows, 500) as $chunk) {
-            $connection->insertMultiple($table, $chunk);
+        // One transaction, as in RfmCalculator::recomputeAndStoreScores(): readers never see the
+        // table empty or half refilled between the delete and the inserts (the dashboard would
+        // show no average and segment conditions would fall back to a slow live compute), and a
+        // failure mid-run keeps the previous scores instead of leaving the table partly empty.
+        $connection->beginTransaction();
+        try {
+            $connection->delete($table);
+            foreach (array_chunk($rows, 500) as $chunk) {
+                $connection->insertMultiple($table, $chunk);
+            }
+            $connection->commit();
+        } catch (\Throwable $e) {
+            $connection->rollBack();
+            throw $e;
         }
     }
 

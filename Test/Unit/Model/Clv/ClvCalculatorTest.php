@@ -201,8 +201,41 @@ class ClvCalculatorTest extends TestCase
             })
         );
 
+        $calls = [];
+        foreach (['beginTransaction', 'delete', 'insertMultiple', 'commit'] as $method) {
+            $connection->method($method)->willReturnCallback(function () use (&$calls, $method, $connection) {
+                $calls[] = $method;
+                return $method === 'beginTransaction' || $method === 'commit' ? $connection : 1;
+            });
+        }
+        $connection->expects(self::never())->method('rollBack');
+
         $calculator = $this->makeCalculator($connection, $now, 3);
         $calculator->recomputeAndStoreScores();
+
+        self::assertSame(['beginTransaction', 'delete', 'insertMultiple', 'commit'], $calls);
+    }
+
+    public function testRecomputeAndStoreScoresRollsBackAndRethrowsWhenAnInsertFails(): void
+    {
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
+        $connection->method('fetchAll')->willReturn([
+            ['customer_id' => '42', 'frequency' => '4', 'monetary' => '400.00', 'first_order_at' => '2023-01-01 00:00:00'],
+        ]);
+        $connection->expects(self::once())->method('beginTransaction');
+        $connection->expects(self::once())->method('delete')->with('ordo_customer_clv_score');
+        $failure = new \RuntimeException('insert failed');
+        $connection->method('insertMultiple')->willThrowException($failure);
+        $connection->expects(self::never())->method('commit');
+        $connection->expects(self::once())->method('rollBack');
+
+        try {
+            $this->makeCalculator($connection)->recomputeAndStoreScores();
+            self::fail('The insert failure should be rethrown.');
+        } catch (\RuntimeException $e) {
+            self::assertSame($failure, $e);
+        }
     }
 
     public function testRecomputeAndStoreScoresSkipsInsertWhenNoCustomers(): void
@@ -210,8 +243,10 @@ class ClvCalculatorTest extends TestCase
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
         $connection->method('fetchAll')->willReturn([]);
+        $connection->expects(self::once())->method('beginTransaction');
         $connection->expects(self::once())->method('delete')->with('ordo_customer_clv_score');
         $connection->expects(self::never())->method('insertMultiple');
+        $connection->expects(self::once())->method('commit');
 
         $calculator = $this->makeCalculator($connection);
         $calculator->recomputeAndStoreScores();
