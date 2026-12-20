@@ -1170,7 +1170,8 @@
         "index": {
             "ORDO_PRICE_WATCH_SUBSCRIPTION_PRODUCT_ID": true,
             "ORDO_PRICE_WATCH_SUBSCRIPTION_CUSTOMER_ID": true,
-            "ORDO_PRICE_WATCH_SUBSCRIPTION_VISITOR_ID": true
+            "ORDO_PRICE_WATCH_SUBSCRIPTION_VISITOR_ID": true,
+            "IDX_5791C2E3E41951076FDD2469DB95A968": true
         },
         "constraint": {
             "PRIMARY": true,
