@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted.
+Accepted. The expiry rule is superseded by ADR 0122.
 
 ## Context
 
