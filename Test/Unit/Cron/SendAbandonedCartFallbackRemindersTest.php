@@ -73,14 +73,14 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
     #[AllowMockObjectsWithoutExpectations]
     public function testOnlyReadsRemindersDueWithinTheLateWindow(): void
     {
-        $wheres = [];
+        $conditions = [];
         $select = $this->createStub(Select::class);
         $select->method('from')->willReturnSelf();
         $select->method('joinInner')->willReturnSelf();
         $select->method('joinLeft')->willReturnSelf();
         $select->method('where')->willReturnCallback(
-            function (string $condition, mixed $value = null) use (&$wheres, $select): Select {
-                $wheres[$condition] = $value;
+            function (string $condition, mixed $value = null) use (&$conditions, $select): Select {
+                $conditions[$condition] = $value;
 
                 return $select;
             }
@@ -97,8 +97,8 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class))
         ))->execute();
 
-        self::assertEqualsWithDelta(strtotime('-24 hours'), strtotime((string) $wheres['l.sent_at <= ?']), 5);
-        self::assertEqualsWithDelta(strtotime('-72 hours'), strtotime((string) $wheres['l.sent_at >= ?']), 5);
+        self::assertEqualsWithDelta(strtotime('-24 hours'), strtotime((string) $conditions['l.sent_at <= ?']), 5);
+        self::assertEqualsWithDelta(strtotime('-72 hours'), strtotime((string) $conditions['l.sent_at >= ?']), 5);
     }
 
     #[AllowMockObjectsWithoutExpectations]
