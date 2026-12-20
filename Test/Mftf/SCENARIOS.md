@@ -296,7 +296,7 @@ wall-clock time (`etc/crontab.xml`) — no MFTF test can wait that out. `Test/Mf
 inserts a `cron_schedule` row directly (status `pending`, `scheduled_at` = now) so the next
 `cron:run --group=ordo --bootstrap=standaloneProcessStarted=1` executes the job regardless of its own cron expression (the
 `--bootstrap` part runs the `ordo` group inline instead of in the background process a plain `cron:run` starts
-for it - ADR 0119 - so the test waits for the job to finish) — Magento's
+for it - ADR 0120 - so the test waits for the job to finish) — Magento's
 `ProcessCronQueueObserver::shouldRunJob()` only checks whether an existing row is due, it never
 re-validates the job's schedule at execution time. Same idea as `AdminCampaignDelayedActionTest`'s
 `ordo_campaign_scheduled_action` row, just against Magento's own cron table instead of this

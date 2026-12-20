@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Every Ordo cron job runs in the module's own `ordo` cron group, in its own process, so a long
- * Ordo run never delays Magento's `default` group (docs/adr/0119).
+ * Ordo run never delays Magento's `default` group (docs/adr/0120).
  */
 class CronGroupTest extends TestCase
 {
