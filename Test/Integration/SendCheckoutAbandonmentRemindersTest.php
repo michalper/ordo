@@ -186,6 +186,28 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         self::assertSame($expected, $tagged);
     }
 
+    /**
+     * A cart left longer ago than the delay plus the max age (default 30 days) dispatches
+     * nothing, so turning the feature on does not contact customers about old carts.
+     */
+    public function testDoesNotDispatchForACartLeftLongerAgoThanTheMaxAge(): void
+    {
+        $this->createCampaignWithCheckoutAbandonedTrigger();
+        $this->createCustomer();
+        $this->createCartForCustomer();
+        $this->insertCheckoutStartEvent();
+        $this->backdateQuoteUpdatedAt(31 * 24 * 60);
+
+        $this->runCron();
+
+        $tagManager = self::$objectManager->get(CustomerTagManager::class);
+        self::assertSame(
+            [],
+            $tagManager->getCustomerIdsWithTagFromSet([$this->customerId], 'checkout_abandoned_received')
+        );
+        self::assertSame(0, $this->reminderCount());
+    }
+
     public function testDoesNotDispatchWithoutACheckoutStartEvent(): void
     {
         $this->createCampaignWithCheckoutAbandonedTrigger();
@@ -435,21 +457,23 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         );
     }
 
+    /**
+     * The cron reads every setting per store view (by store id), so the values are set for the
+     * default store view by id - MutableScopeConfig keys them by the exact scope code given.
+     */
     private function makeEnabledConfig(int $maxReminders = 1): Config
     {
+        $storeId = (int) self::$objectManager->get(StoreManagerInterface::class)->getDefaultStoreView()?->getId();
         $scopeConfig = self::$objectManager->create(MutableScopeConfig::class);
-        $scopeConfig->setValue('ordo_automation/checkout_abandonment/enabled', 1, ScopeInterface::SCOPE_STORE);
-        $scopeConfig->setValue(
-            'ordo_automation/checkout_abandonment/delay_minutes',
-            60,
-            ScopeInterface::SCOPE_STORE
-        );
-        $scopeConfig->setValue('ordo_automation/checkout_abandonment/min_subtotal', 0, ScopeInterface::SCOPE_STORE);
-        $scopeConfig->setValue(
-            'ordo_automation/checkout_abandonment/max_reminders',
-            $maxReminders,
-            ScopeInterface::SCOPE_STORE
-        );
+        $values = [
+            'ordo_automation/checkout_abandonment/enabled' => 1,
+            'ordo_automation/checkout_abandonment/delay_minutes' => 60,
+            'ordo_automation/checkout_abandonment/min_subtotal' => 0,
+            'ordo_automation/checkout_abandonment/max_reminders' => $maxReminders,
+        ];
+        foreach ($values as $path => $value) {
+            $scopeConfig->setValue($path, $value, ScopeInterface::SCOPE_STORE, (string) $storeId);
+        }
 
         return self::$objectManager->create(Config::class, ['scopeConfig' => $scopeConfig]);
     }

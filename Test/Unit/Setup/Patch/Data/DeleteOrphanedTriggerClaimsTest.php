@@ -13,12 +13,12 @@ class DeleteOrphanedTriggerClaimsTest extends TestCase
 {
     public function testApplyDeletesClaimsOfDeletedCampaignsFromEachClaimTable(): void
     {
-        $froms = [];
+        $fromTables = [];
         $select = $this->createMock(Select::class);
         $select->expects(self::exactly(3))->method('from')
-            ->willReturnCallback(function (array $name, array $cols) use (&$froms, $select): Select {
+            ->willReturnCallback(function (array $name, array $cols) use (&$fromTables, $select): Select {
                 self::assertSame([], $cols);
-                $froms[] = $name;
+                $fromTables[] = $name;
 
                 return $select;
             });
@@ -42,7 +42,7 @@ class DeleteOrphanedTriggerClaimsTest extends TestCase
             ['claim' => 'pfx_ordo_customer_inactive_trigger_claim'],
             ['claim' => 'pfx_ordo_customer_anniversary_trigger_claim'],
             ['claim' => 'pfx_ordo_segment_blast_trigger_claim'],
-        ], $froms);
+        ], $fromTables);
     }
 
     public function testGetDependenciesAndAliasesAreEmpty(): void

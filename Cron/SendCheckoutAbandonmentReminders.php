@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Cron;
 
 use Magento\Framework\App\ResourceConnection;
+use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
@@ -44,18 +45,34 @@ class SendCheckoutAbandonmentReminders
         private readonly ResourceConnection $resourceConnection,
         private readonly CampaignDispatcher $campaignDispatcher,
         private readonly CronRunLogger $cronRunLogger,
-        private readonly ReminderLogStore $reminderLogStore
+        private readonly ReminderLogStore $reminderLogStore,
+        private readonly StoreManagerInterface $storeManager
     ) {
     }
 
+    /**
+     * Store view by store view, same as Cron\SendAbandonedCartReminders: every setting here can be
+     * set per store view, and a cron run has no store of its own - reading them once applied the
+     * default store view's values to every store's carts.
+     */
     public function execute(): void
     {
-        if (!$this->config->isCheckoutAbandonmentEnabled()) {
-            return;
+        $dispatched = 0;
+        foreach ($this->storeManager->getStores() as $store) {
+            $dispatched += $this->dispatchForStore((int) $store->getId());
         }
 
-        $maxReminders = $this->config->getCheckoutAbandonmentMaxReminders();
-        $rows = $this->fetchDueRows($maxReminders);
+        $this->cronRunLogger->logSummary(sprintf('dispatched %d checkout_abandoned trigger(s)', $dispatched));
+    }
+
+    private function dispatchForStore(int $storeId): int
+    {
+        if (!$this->config->isCheckoutAbandonmentEnabled($storeId)) {
+            return 0;
+        }
+
+        $maxReminders = $this->config->getCheckoutAbandonmentMaxReminders($storeId);
+        $rows = $this->fetchDueRows($storeId, $maxReminders);
 
         $dispatched = 0;
         foreach ($rows as $row) {
@@ -91,16 +108,16 @@ class SendCheckoutAbandonmentReminders
             }
         }
 
-        $this->cronRunLogger->logSummary(sprintf('dispatched %d checkout_abandoned trigger(s)', $dispatched));
+        return $dispatched;
     }
 
     /**
      * @return array<int, CheckoutAbandonedRow>
      */
-    private function fetchDueRows(int $maxReminders): array
+    private function fetchDueRows(int $storeId, int $maxReminders): array
     {
-        $delayMinutes = $this->config->getCheckoutAbandonmentDelayMinutes();
-        $minSubtotal = $this->config->getCheckoutAbandonmentMinSubtotal();
+        $delayMinutes = $this->config->getCheckoutAbandonmentDelayMinutes($storeId);
+        $minSubtotal = $this->config->getCheckoutAbandonmentMinSubtotal($storeId);
         $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$delayMinutes} minutes"));
 
         $connection = $this->resourceConnection->getConnection();
@@ -127,10 +144,20 @@ class SendCheckoutAbandonmentReminders
                 'l.quote_id = q.entity_id',
                 ['reminders_sent' => new \Zend_Db_Expr('COUNT(l.entity_id)')]
             )
+            ->where('q.store_id = ?', $storeId)
             ->where('q.is_active = 1')
             ->where('q.items_count > 0')
             ->where('q.customer_id IS NOT NULL')
-            ->where('q.updated_at <= ?', $cutoff)
+            ->where('q.updated_at <= ?', $cutoff);
+        // A lower bound as well (index QUOTE_STORE_ID_UPDATED_AT covers store + this range): a
+        // store turning the feature on is not sent triggers for carts left months ago, and the
+        // scan reads only recent carts instead of every active cart the store ever had.
+        $maxAgeDays = $this->config->getCheckoutAbandonmentMaxAgeDays($storeId);
+        if ($maxAgeDays > 0) {
+            $oldest = date('Y-m-d H:i:s', (int) strtotime("-{$delayMinutes} minutes -{$maxAgeDays} days"));
+            $select->where('q.updated_at >= ?', $oldest);
+        }
+        $select
             ->where('q.subtotal >= ?', $minSubtotal)
             ->where($hasCheckoutStartSinceCreated)
             ->where($notExistsOrderSince)

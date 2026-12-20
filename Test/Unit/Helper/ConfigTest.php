@@ -500,6 +500,30 @@ class ConfigTest extends TestCase
         self::assertTrue($this->config->isHealthAdminWarningEnabled());
     }
 
+    /**
+     * @return array<string, array{mixed, int}>
+     */
+    public static function visitorTagRetentionProvider(): array
+    {
+        return [
+            'configured' => ['30', 30],
+            'unset falls back to 90' => [null, 90],
+            'empty falls back to 90' => ['', 90],
+            'zero is raised to 1' => ['0', 1],
+            'one stays one' => ['1', 1],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('visitorTagRetentionProvider')]
+    public function testVisitorTagRetentionDays(mixed $stored, int $expected): void
+    {
+        $this->scopeConfig->method('getValue')->willReturnMap([
+            ['ordo_tracking/tracking/visitor_tag_retention_days', 'store', null, $stored],
+        ]);
+
+        self::assertSame($expected, $this->config->getVisitorTagRetentionDays());
+    }
+
     public function testOwnerSummaryReadsTheDefaultScopeSwitch(): void
     {
         $this->scopeConfig->method('isSetFlag')->willReturnMap([
@@ -547,6 +571,19 @@ class ConfigTest extends TestCase
         self::assertSame(0, $this->config->getAbandonedCartMaxAgeDays(3));
     }
 
+    public function testCheckoutAbandonmentMaxAgeDaysReadsTheStoreValueAndTreatsANegativeOneAsNoLimit(): void
+    {
+        $this->scopeConfig->method('getValue')->willReturnMap([
+            ['ordo_automation/checkout_abandonment/max_age_days', 'store', 2, '7'],
+            ['ordo_automation/checkout_abandonment/max_age_days', 'store', 3, '-5'],
+            ['ordo_automation/checkout_abandonment/max_age_days', 'store', 4, '0'],
+        ]);
+
+        self::assertSame(7, $this->config->getCheckoutAbandonmentMaxAgeDays(2));
+        self::assertSame(0, $this->config->getCheckoutAbandonmentMaxAgeDays(3));
+        self::assertSame(0, $this->config->getCheckoutAbandonmentMaxAgeDays(4));
+    }
+
     public function testWishlistAbandonmentMaxAgeDaysTreatsANegativeValueAsNoLimit(): void
     {
         $this->scopeConfig->method('getValue')->willReturn('-5');
@@ -567,6 +604,7 @@ class ConfigTest extends TestCase
         self::assertSame(1, $this->config->getBrowseAbandonmentMaxReminders());
         self::assertSame(60, $this->config->getCheckoutAbandonmentDelayMinutes());
         self::assertSame(1, $this->config->getCheckoutAbandonmentMaxReminders());
+        self::assertSame(30, $this->config->getCheckoutAbandonmentMaxAgeDays());
         self::assertSame(2, $this->config->getOfferLeadDays());
         self::assertSame(1, $this->config->getOfferMaxSelfExtensions());
         self::assertSame(7, $this->config->getOfferSelfExtensionDays());

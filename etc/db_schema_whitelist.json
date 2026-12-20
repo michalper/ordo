@@ -601,7 +601,8 @@
             "added_at": true
         },
         "index": {
-            "ORDO_VISITOR_TAG_TAG": true
+            "ORDO_VISITOR_TAG_TAG": true,
+            "ORDO_VISITOR_TAG_ADDED_AT": true
         },
         "constraint": {
             "PRIMARY": true,

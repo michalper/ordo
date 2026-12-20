@@ -3,27 +3,25 @@
 /** @var \Magento\Framework\Escaper $escaper */
 ?>
 <div
-    class="admin__fieldset-wrapper ordo-segment-overlap"
+    class="ordo-segment-overlap"
     data-overlap-compute-url="<?= $escaper->escapeUrl($block->getOverlapComputeUrl()) ?>"
 >
-    <div class="admin__fieldset-wrapper-title">
-        <strong><?= $escaper->escapeHtml(__('Segment Overlap')) ?></strong>
-    </div>
-    <div class="admin__fieldset-wrapper-content">
-        <p>
-            <?= $escaper->escapeHtml(
-                __('Pick two segments to see how many customers currently match both — useful for'
-                    . ' avoiding message fatigue from campaigns that unknowingly target the same people.'
-                    . ' Counts are as of each segment\'s last audience size count (hourly, or'
-                    . ' when you click Refresh next to the audience size on the segment page).')
-            ) ?>
-        </p>
-        <div class="admin__field">
-            <label class="admin__field-label" for="ordo-overlap-segment-a">
-                <?= $escaper->escapeHtml(__('Segment A')) ?>
-            </label>
-            <div class="admin__field-control">
-                <select id="ordo-overlap-segment-a" class="admin__control-select" data-overlap-segment="a">
+    <p class="ordo-overlap-intro">
+        <?= $escaper->escapeHtml(
+            __('Pick two segments to see how many customers currently match both — useful for'
+                . ' avoiding message fatigue from campaigns that unknowingly target the same people.'
+                . ' Counts are as of each segment\'s last audience size count (hourly, or'
+                . ' when you click Refresh next to the audience size on the segment page).')
+        ) ?>
+    </p>
+    <div class="ordo-overlap-picker">
+        <?php foreach (['a' => __('Segment A'), 'b' => __('Segment B')] as $side => $label): ?>
+            <div class="ordo-overlap-field">
+                <label class="ordo-overlap-label" for="ordo-overlap-segment-<?= /* @noEscape */ $side ?>">
+                    <?= $escaper->escapeHtml($label) ?>
+                </label>
+                <select id="ordo-overlap-segment-<?= /* @noEscape */ $side ?>" class="admin__control-select"
+                        data-overlap-segment="<?= /* @noEscape */ $side ?>">
                     <option value=""><?= $escaper->escapeHtml(__('-- Select --')) ?></option>
                     <?php foreach ($block->getSegmentOptions() as $option): ?>
                         <option value="<?= (int) $option['value'] ?>">
@@ -32,38 +30,35 @@
                     <?php endforeach; ?>
                 </select>
             </div>
-        </div>
-        <div class="admin__field">
-            <label class="admin__field-label" for="ordo-overlap-segment-b">
-                <?= $escaper->escapeHtml(__('Segment B')) ?>
-            </label>
-            <div class="admin__field-control">
-                <select id="ordo-overlap-segment-b" class="admin__control-select" data-overlap-segment="b">
-                    <option value=""><?= $escaper->escapeHtml(__('-- Select --')) ?></option>
-                    <?php foreach ($block->getSegmentOptions() as $option): ?>
-                        <option value="<?= (int) $option['value'] ?>">
-                            <?= $escaper->escapeHtml((string) $option['label']) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-        </div>
-        <button type="button" class="action-primary" data-overlap-compute>
+        <?php endforeach; ?>
+        <button type="button" class="action-primary ordo-overlap-compare" data-overlap-compute>
             <span><?= $escaper->escapeHtml(__('Compare')) ?></span>
         </button>
-        <div class="ordo-segment-overlap-result" data-overlap-result style="display: none">
-            <ul>
-                <li><?= $escaper->escapeHtml(__('Segment A size:')) ?> <span data-overlap-size-a></span></li>
-                <li><?= $escaper->escapeHtml(__('Segment B size:')) ?> <span data-overlap-size-b></span></li>
-                <li>
+    </div>
+    <div class="ordo-overlap-error message message-error" data-overlap-error style="display: none"></div>
+    <div class="ordo-overlap-result" data-overlap-result style="display: none">
+        <div class="ordo-overlap-cards">
+            <div class="ordo-overlap-card">
+                <div class="ordo-overlap-value" data-overlap-unique-a></div>
+                <div class="ordo-overlap-card-label"><?= $escaper->escapeHtml(__('Only in Segment A:')) ?></div>
+                <div class="ordo-overlap-note">
+                    <?= $escaper->escapeHtml(__('Segment A size:')) ?> <span data-overlap-size-a></span>
+                </div>
+            </div>
+            <div class="ordo-overlap-card ordo-overlap-card-both">
+                <div class="ordo-overlap-value" data-overlap-intersection></div>
+                <div class="ordo-overlap-card-label">
                     <?= $escaper->escapeHtml(__('In both (intersection):')) ?>
-                    <span data-overlap-intersection></span>
-                </li>
-                <li><?= $escaper->escapeHtml(__('Only in Segment A:')) ?> <span data-overlap-unique-a></span></li>
-                <li><?= $escaper->escapeHtml(__('Only in Segment B:')) ?> <span data-overlap-unique-b></span></li>
-            </ul>
+                </div>
+            </div>
+            <div class="ordo-overlap-card">
+                <div class="ordo-overlap-value" data-overlap-unique-b></div>
+                <div class="ordo-overlap-card-label"><?= $escaper->escapeHtml(__('Only in Segment B:')) ?></div>
+                <div class="ordo-overlap-note">
+                    <?= $escaper->escapeHtml(__('Segment B size:')) ?> <span data-overlap-size-b></span>
+                </div>
+            </div>
         </div>
-        <div class="ordo-segment-overlap-error" data-overlap-error style="display: none"></div>
     </div>
 </div>
 <script>

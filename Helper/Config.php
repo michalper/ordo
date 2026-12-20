@@ -44,6 +44,8 @@ class Config
         = 'ordo_automation/checkout_abandonment/min_subtotal';
     private const string XML_PATH_CHECKOUT_ABANDONMENT_MAX_REMINDERS
         = 'ordo_automation/checkout_abandonment/max_reminders';
+    private const string XML_PATH_CHECKOUT_ABANDONMENT_MAX_AGE_DAYS
+        = 'ordo_automation/checkout_abandonment/max_age_days';
 
     private const string XML_PATH_WISHLIST_ABANDONMENT_ENABLED = 'ordo_automation/wishlist_abandonment/enabled';
     private const string XML_PATH_WISHLIST_ABANDONMENT_DELAY_DAYS
@@ -121,6 +123,7 @@ class Config
 
     private const string XML_PATH_TRACKING_ENABLED = 'ordo_tracking/tracking/enabled';
     private const string XML_PATH_TRACKING_RETENTION_DAYS = 'ordo_tracking/tracking/retention_days';
+    private const string XML_PATH_VISITOR_TAG_RETENTION_DAYS = 'ordo_tracking/tracking/visitor_tag_retention_days';
     private const string XML_PATH_TRACKING_VIEW_THRESHOLD = 'ordo_tracking/tracking/view_threshold';
     private const string XML_PATH_TRACKING_CLICK_THRESHOLD = 'ordo_tracking/tracking/click_threshold';
     private const string XML_PATH_TRACKING_GTM_BRIDGE_ENABLED = 'ordo_tracking/tracking/gtm_bridge_enabled';
@@ -533,6 +536,15 @@ class Config
         return $this->intConfig(self::XML_PATH_CHECKOUT_ABANDONMENT_MAX_REMINDERS, 1, $storeId);
     }
 
+    /**
+     * Carts left longer ago than this (on top of the delay) dispatch no trigger, so turning the
+     * feature on doesn't contact customers about carts they left months ago. 0 = no limit.
+     */
+    public function getCheckoutAbandonmentMaxAgeDays(?int $storeId = null): int
+    {
+        return max(0, $this->intConfig(self::XML_PATH_CHECKOUT_ABANDONMENT_MAX_AGE_DAYS, 30, $storeId));
+    }
+
     public function isWishlistAbandonmentEnabled(?int $storeId = null): bool
     {
         return $this->scopeConfig->isSetFlag(
@@ -913,6 +925,15 @@ class Config
     public function getTrackingRetentionDays(?int $storeId = null): int
     {
         return $this->intConfig(self::XML_PATH_TRACKING_RETENTION_DAYS, 7, $storeId);
+    }
+
+    /**
+     * Days an anonymous visitor's tag is kept (Cron\PruneVisitorTags). Installation-wide - one
+     * visitor can browse several store views - and at least 1.
+     */
+    public function getVisitorTagRetentionDays(): int
+    {
+        return max(1, $this->intConfig(self::XML_PATH_VISITOR_TAG_RETENTION_DAYS, 90, null));
     }
 
     public function getTrackingViewThreshold(?int $storeId = null): int
