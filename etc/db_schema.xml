@@ -680,12 +680,6 @@
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="entity_id"/>
         </constraint>
-        <index referenceId="ORDO_VISITOR_EVENT_VISITOR_ID" indexType="btree">
-            <column name="visitor_id"/>
-        </index>
-        <index referenceId="ORDO_VISITOR_EVENT_CUSTOMER_ID" indexType="btree">
-            <column name="customer_id"/>
-        </index>
         <index referenceId="ORDO_VISITOR_EVENT_CREATED_AT" indexType="btree">
             <column name="created_at"/>
         </index>
@@ -694,9 +688,11 @@
             <column name="event_key"/>
             <column name="created_at"/>
         </index>
-        <!-- Back Model\VisitorAggregator's own customer_id/visitor_id + created_at >= ? scans -
-             ORDO_VISITOR_EVENT_CUSTOMER_ID/_VISITOR_ID alone can find the right rows but then
-             leave created_at unindexed for that lookup. -->
+        <!-- Back Model\VisitorAggregator's own customer_id/visitor_id + created_at >= ? scans, and
+             every plain customer_id = ? / visitor_id = ? lookup (stitching, GDPR export/erase) through
+             their leading column - so no separate single-column customer_id/visitor_id index: the
+             old ORDO_VISITOR_EVENT_CUSTOMER_ID/_VISITOR_ID were dropped as redundant, their names
+             stay in db_schema_whitelist.json so setup:upgrade removes them on existing installs. -->
         <index referenceId="ORDO_VISITOR_EVENT_CUSTOMER_ID_CREATED_AT" indexType="btree">
             <column name="customer_id"/>
             <column name="created_at"/>
