@@ -5,6 +5,7 @@ namespace Ordo\Automation\Test\Unit\Cron;
 
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
+use Magento\Framework\Stdlib\DateTime\DateTime;
 use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Cron\DispatchSegmentBlastCampaigns;
@@ -12,6 +13,7 @@ use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\CampaignTrigger;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\Collection as TriggerCollection;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as TriggerCollectionFactory;
 use Ordo\Automation\Model\Segment\SegmentAudienceSizeRecalculator;
@@ -108,7 +110,8 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
             $dispatcher ?? $this->createStub(CampaignDispatcher::class),
             new ReminderLogStore($resourceConnection),
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
-            $timezone
+            $timezone,
+            new RunTimeBudget($this->createStub(DateTime::class))
         );
     }
 

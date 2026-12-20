@@ -8,6 +8,7 @@ use Ordo\Automation\Model\Campaign\ActionRetryQueue;
 use Ordo\Automation\Model\CampaignActionRetry;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\ResourceModel\CampaignActionRetry as CampaignActionRetryResource;
 use Ordo\Automation\Model\ResourceModel\CampaignActionRetry\CollectionFactory as CampaignActionRetryCollectionFactory;
 use Ordo\Automation\Model\RetryRecordInterface;
@@ -47,9 +48,10 @@ class RetryFailedCampaignActions extends AbstractRetryFailedCron
         CampaignActionRetryResource $campaignActionRetryResource,
         private readonly CampaignDispatcher $campaignDispatcher,
         private readonly ActionRetryQueue $actionRetryQueue,
-        CronRunLogger $cronRunLogger
+        CronRunLogger $cronRunLogger,
+        RunTimeBudget $runTimeBudget
     ) {
-        parent::__construct($campaignActionRetryResource, $cronRunLogger);
+        parent::__construct($campaignActionRetryResource, $cronRunLogger, $runTimeBudget);
     }
 
     public function execute(): void
@@ -58,10 +60,10 @@ class RetryFailedCampaignActions extends AbstractRetryFailedCron
         parent::execute();
     }
 
-    protected function dueRetries(string $now): iterable
+    protected function dueRetries(string $now, int $afterId, int $pageSize): iterable
     {
         $due = $this->campaignActionRetryCollectionFactory->create();
-        $due->addDueFilter($now, self::MAX_ATTEMPTS);
+        $due->addDueFilter($now, self::MAX_ATTEMPTS, $afterId, $pageSize);
 
         /** @var iterable<CampaignActionRetry> $due */
         return $due;

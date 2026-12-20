@@ -1099,12 +1099,6 @@ parameters:
 			path: Cron/RunScheduledCampaignActions.php
 
 		-
-			message: '#^Property Ordo\\Automation\\Cron\\RunScheduledCampaignActions\:\:\$logger is never read, only written\.$#'
-			identifier: property.onlyWritten
-			count: 1
-			path: Cron/RunScheduledCampaignActions.php
-
-		-
 			message: '#^Unreachable statement \- code above always terminates\.$#'
 			identifier: deadCode.unreachable
 			count: 1

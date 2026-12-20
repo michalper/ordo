@@ -5,6 +5,7 @@ namespace Ordo\Automation\Cron;
 
 use Magento\Framework\Model\AbstractModel;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\Push\PushSendRetryQueue;
 use Ordo\Automation\Model\Push\PushSubscriptionSender;
 use Ordo\Automation\Model\PushSendRetry;
@@ -40,15 +41,16 @@ class RetryFailedPushSends extends AbstractRetryFailedCron
         private readonly PushSubscriptionResource $pushSubscriptionResource,
         private readonly PushSubscriptionSender $pushSubscriptionSender,
         private readonly PushSendRetryQueue $pushSendRetryQueue,
-        CronRunLogger $cronRunLogger
+        CronRunLogger $cronRunLogger,
+        RunTimeBudget $runTimeBudget
     ) {
-        parent::__construct($pushSendRetryResource, $cronRunLogger);
+        parent::__construct($pushSendRetryResource, $cronRunLogger, $runTimeBudget);
     }
 
-    protected function dueRetries(string $now): iterable
+    protected function dueRetries(string $now, int $afterId, int $pageSize): iterable
     {
         $due = $this->pushSendRetryCollectionFactory->create();
-        $due->addDueFilter($now, self::MAX_ATTEMPTS);
+        $due->addDueFilter($now, self::MAX_ATTEMPTS, $afterId, $pageSize);
 
         /** @var iterable<PushSendRetry> $due */
         return $due;

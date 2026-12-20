@@ -10,6 +10,7 @@ use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\CampaignTrigger;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as CampaignTriggerCollectionFactory;
 use Ordo\Automation\Model\Segment\SegmentAudienceSizeRecalculator;
 use Ordo\Automation\Model\Segment\SegmentMemberStore;
@@ -52,9 +53,16 @@ class DispatchSegmentBlastCampaigns extends AbstractTriggerRowClaimedDispatchCro
         CampaignDispatcher $campaignDispatcher,
         ReminderLogStore $reminderLogStore,
         CronRunLogger $cronRunLogger,
-        private readonly TimezoneInterface $timezone
+        private readonly TimezoneInterface $timezone,
+        RunTimeBudget $runTimeBudget
     ) {
-        parent::__construct($campaignTriggerCollectionFactory, $campaignDispatcher, $reminderLogStore, $cronRunLogger);
+        parent::__construct(
+            $campaignTriggerCollectionFactory,
+            $campaignDispatcher,
+            $reminderLogStore,
+            $cronRunLogger,
+            $runTimeBudget
+        );
     }
 
     protected function isEnabled(): bool

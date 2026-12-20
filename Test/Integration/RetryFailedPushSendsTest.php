@@ -109,7 +109,12 @@ class RetryFailedPushSendsTest extends TestCase
         // condition is what actually stops it, not merely the timing.
         $this->backdateRetryRowToPast($subscription);
         $collection = self::$objectManager->create(PushSendRetryCollectionFactory::class)->create();
-        $collection->addDueFilter(date('Y-m-d H:i:s'), RetryFailedPushSends::MAX_ATTEMPTS);
+        $collection->addDueFilter(
+            date('Y-m-d H:i:s'),
+            RetryFailedPushSends::MAX_ATTEMPTS,
+            0,
+            RetryFailedPushSends::PAGE_SIZE
+        );
         self::assertCount(0, $collection, 'A dead-lettered row must never be selected as due again.');
     }
 

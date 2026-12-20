@@ -7,6 +7,7 @@ use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\CampaignTrigger;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as CampaignTriggerCollectionFactory;
 
 /**
@@ -25,16 +26,32 @@ use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as Ca
  * trigger (never per customer), so customers who already hold a matching claim are found in one
  * batched query per chunk and skipped before the per-customer claim() lock - otherwise a segment
  * blast that stays enabled re-claims (lock + count + unlock) every member on every 5-minute scan.
+ *
+ * One run dispatches at most MAX_DISPATCHES_PER_RUN customers and stops once it has run for
+ * TIME_BUDGET_SECONDS (each dispatch runs the campaign's actions inline, so a slow email/SMS
+ * provider makes every dispatch slow). Customers not reached are unclaimed, so the next run picks
+ * them up - which is why the daily triggers run hourly through the day in etc/crontab.xml.
  */
 abstract class AbstractTriggerRowClaimedDispatchCron
 {
     private const int PREFILTER_CHUNK_SIZE = 1000;
 
+    public const int MAX_DISPATCHES_PER_RUN = 1000;
+
+    public const int TIME_BUDGET_SECONDS = 240;
+
+    private int $deadline = 0;
+
+    private int $dispatchesLeft = 0;
+
+    private bool $stoppedAtRunLimit = false;
+
     public function __construct(
         private readonly CampaignTriggerCollectionFactory $campaignTriggerCollectionFactory,
         private readonly CampaignDispatcher $campaignDispatcher,
         private readonly ReminderLogStore $reminderLogStore,
-        private readonly CronRunLogger $cronRunLogger
+        private readonly CronRunLogger $cronRunLogger,
+        private readonly RunTimeBudget $runTimeBudget
     ) {
     }
 
@@ -73,9 +90,15 @@ abstract class AbstractTriggerRowClaimedDispatchCron
         $triggers->addTriggerEventsFilter([$this->triggerEventCode()]);
         $triggers->addEnabledCampaignFilter();
 
+        $this->startRunLimits();
+
         $dispatched = 0;
         foreach ($triggers as $trigger) {
             /** @var CampaignTrigger $trigger */
+            if ($this->stoppedAtRunLimit) {
+                break;
+            }
+
             try {
                 $dispatched += $this->dispatchForTrigger($trigger);
             } catch (\Throwable $e) {
@@ -88,7 +111,26 @@ abstract class AbstractTriggerRowClaimedDispatchCron
 
         $this->cronRunLogger->logSummary(
             sprintf('dispatched %d %s trigger(s)', $dispatched, $this->triggerEventCode())
+            . ($this->stoppedAtRunLimit ? '; stopped at the per-run limit, the rest follow on the next run' : '')
         );
+    }
+
+    private function startRunLimits(): void
+    {
+        $this->deadline = $this->runTimeBudget->deadline(self::TIME_BUDGET_SECONDS);
+        $this->dispatchesLeft = self::MAX_DISPATCHES_PER_RUN;
+        $this->stoppedAtRunLimit = false;
+    }
+
+    /**
+     * Checked before each claim, so a run stops (and says so) only when a customer is actually
+     * left over.
+     */
+    private function reachedRunLimit(): bool
+    {
+        $this->stoppedAtRunLimit = $this->dispatchesLeft <= 0 || $this->runTimeBudget->isPast($this->deadline);
+
+        return $this->stoppedAtRunLimit;
     }
 
     private function dispatchForTrigger(CampaignTrigger $trigger): int
@@ -115,7 +157,13 @@ abstract class AbstractTriggerRowClaimedDispatchCron
                     continue;
                 }
 
-                $dispatched += $this->claimAndDispatch($trigger, $customerId, $matchConditions);
+                if ($this->reachedRunLimit()) {
+                    return $dispatched;
+                }
+
+                $claimed = $this->claimAndDispatch($trigger, $customerId, $matchConditions);
+                $dispatched += $claimed;
+                $this->dispatchesLeft -= $claimed;
             }
         }
 

@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Cron;
 
+use Magento\Framework\Stdlib\DateTime\DateTime;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Cron\RetryFailedCampaignActions;
 use Ordo\Automation\Model\Campaign\ActionRetryQueue;
 use Ordo\Automation\Model\CampaignActionRetry;
@@ -41,7 +43,8 @@ class RetryFailedCampaignActionsTest extends TestCase
             $this->resource,
             $this->dispatcher,
             $this->actionRetryQueue,
-            $this->makeCronRunLogger($this->logger)
+            $this->makeCronRunLogger($this->logger),
+            new RunTimeBudget($this->createStub(DateTime::class))
         );
     }
 

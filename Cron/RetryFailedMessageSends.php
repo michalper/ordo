@@ -8,6 +8,7 @@ use Ordo\Automation\Api\Campaign\ActionInterface;
 use Ordo\Automation\Model\Campaign\ActionPool;
 use Ordo\Automation\Model\Campaign\MessageSendRetryQueue;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\MessageSendRetry;
 use Ordo\Automation\Model\ResourceModel\MessageSendRetry as MessageSendRetryResource;
 use Ordo\Automation\Model\ResourceModel\MessageSendRetry\CollectionFactory as MessageSendRetryCollectionFactory;
@@ -36,15 +37,16 @@ class RetryFailedMessageSends extends AbstractRetryFailedCron
         MessageSendRetryResource $messageSendRetryResource,
         private readonly ActionPool $actionPool,
         private readonly MessageSendRetryQueue $messageSendRetryQueue,
-        CronRunLogger $cronRunLogger
+        CronRunLogger $cronRunLogger,
+        RunTimeBudget $runTimeBudget
     ) {
-        parent::__construct($messageSendRetryResource, $cronRunLogger);
+        parent::__construct($messageSendRetryResource, $cronRunLogger, $runTimeBudget);
     }
 
-    protected function dueRetries(string $now): iterable
+    protected function dueRetries(string $now, int $afterId, int $pageSize): iterable
     {
         $due = $this->messageSendRetryCollectionFactory->create();
-        $due->addDueFilter($now, self::MAX_ATTEMPTS);
+        $due->addDueFilter($now, self::MAX_ATTEMPTS, $afterId, $pageSize);
 
         /** @var iterable<MessageSendRetry> $due */
         return $due;
@@ -77,6 +79,17 @@ class RetryFailedMessageSends extends AbstractRetryFailedCron
     /**
      * @param MessageSendRetry $retry
      */
+    /**
+     * send_email, send_sms and send_whatsapp go to different providers - an SMS outage must not
+     * stop email retries.
+     *
+     * @param MessageSendRetry $retry
+     */
+    protected function channelOf(AbstractModel&RetryRecordInterface $retry): string
+    {
+        return $retry->getActionType();
+    }
+
     protected function failureLabel(AbstractModel&RetryRecordInterface $retry, int $attemptNumber): string
     {
         return sprintf('retry message send "%s" (attempt %d)', $retry->getActionType(), $attemptNumber);

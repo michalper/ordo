@@ -10,6 +10,7 @@ use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\CampaignTrigger;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as CampaignTriggerCollectionFactory;
 
 /**
@@ -46,9 +47,16 @@ class DispatchCustomerInactiveCampaigns extends AbstractTriggerRowClaimedDispatc
         CampaignTriggerCollectionFactory $campaignTriggerCollectionFactory,
         CampaignDispatcher $campaignDispatcher,
         ReminderLogStore $reminderLogStore,
-        CronRunLogger $cronRunLogger
+        CronRunLogger $cronRunLogger,
+        RunTimeBudget $runTimeBudget
     ) {
-        parent::__construct($campaignTriggerCollectionFactory, $campaignDispatcher, $reminderLogStore, $cronRunLogger);
+        parent::__construct(
+            $campaignTriggerCollectionFactory,
+            $campaignDispatcher,
+            $reminderLogStore,
+            $cronRunLogger,
+            $runTimeBudget
+        );
     }
 
     protected function isEnabled(): bool

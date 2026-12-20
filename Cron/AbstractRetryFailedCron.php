@@ -6,6 +6,7 @@ namespace Ordo\Automation\Cron;
 use Magento\Framework\Model\AbstractModel;
 use Magento\Framework\Model\ResourceModel\Db\AbstractDb;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\ResourceModel\RetryRowResourceInterface;
 use Ordo\Automation\Model\RetryRecordInterface;
 
@@ -22,21 +23,50 @@ use Ordo\Automation\Model\RetryRecordInterface;
  * attempt means - and the labels/limits around it - differs per cron, so that's all a subclass
  * supplies.
  *
+ * A run reads due rows a page at a time (PAGE_SIZE, keyset by id), stops once it has run for
+ * TIME_BUDGET_SECONDS, and stops retrying a channel (channelOf()) for the rest of the run after
+ * MAX_CONSECUTIVE_CHANNEL_FAILURES failures in a row - a provider that is down gets a handful of
+ * calls per run instead of one per backlogged row. Rows not attempted stay due for the next run.
+ *
  * @template TRetry of AbstractModel&RetryRecordInterface
  */
 abstract class AbstractRetryFailedCron
 {
+    public const int PAGE_SIZE = 200;
+
+    public const int TIME_BUDGET_SECONDS = 240;
+
+    public const int MAX_CONSECUTIVE_CHANNEL_FAILURES = 10;
+
+    /**
+     * Whether the last retryOne() call's attempt threw (a real provider failure, as opposed to a
+     * lost claim, a drop or a dead letter) - feeds the per-channel failure streak.
+     */
+    private bool $lastAttemptFailed = false;
+
     public function __construct(
         private readonly AbstractDb&RetryRowResourceInterface $retryResource,
-        private readonly CronRunLogger $cronRunLogger
+        private readonly CronRunLogger $cronRunLogger,
+        private readonly RunTimeBudget $runTimeBudget
     ) {
     }
 
     /**
-     * @return iterable<TRetry> every row due for another try right now - this cron's own
-     *   collection with addDueFilter() applied against its own max attempts.
+     * @return iterable<TRetry> one page of rows due for another try right now, after $afterId -
+     *   this cron's own collection with addDueFilter() applied against its own max attempts.
      */
-    abstract protected function dueRetries(string $now): iterable;
+    abstract protected function dueRetries(string $now, int $afterId, int $pageSize): iterable;
+
+    /**
+     * Which provider a row's attempt goes to, for the consecutive-failure stop. One channel per
+     * cron unless a cron's rows go to different providers.
+     *
+     * @param TRetry $retry
+     */
+    protected function channelOf(AbstractModel&RetryRecordInterface $retry): string
+    {
+        return '';
+    }
 
     /**
      * @return string when the attempt after this one would run - this cron's own queue's backoff.
@@ -72,22 +102,53 @@ abstract class AbstractRetryFailedCron
     {
         $now = date('Y-m-d H:i:s');
 
+        $deadline = $this->runTimeBudget->deadline(self::TIME_BUDGET_SECONDS);
+
         $succeeded = 0;
         $exhausted = 0;
-        foreach ($this->dueRetries($now) as $retry) {
-            match ($this->retryOne($retry, $now)) {
-                true => $succeeded++,
-                false => $exhausted++,
-                null => null,
-            };
-        }
+        $skipped = 0;
+        $outOfTime = false;
+        /** @var array<string, int> $failureStreaks */
+        $failureStreaks = [];
+        $afterId = 0;
+        do {
+            $pageRows = 0;
+            foreach ($this->dueRetries($now, $afterId, self::PAGE_SIZE) as $retry) {
+                $pageRows++;
+                $entityId = $retry->getEntityId();
+                // A row without a numeric id cannot be paged past - end the run after this page.
+                $afterId = is_numeric($entityId) ? (int) $entityId : PHP_INT_MAX;
+
+                if ($this->runTimeBudget->isPast($deadline)) {
+                    $outOfTime = true;
+                    break 2;
+                }
+
+                $channel = $this->channelOf($retry);
+                if (($failureStreaks[$channel] ?? 0) >= self::MAX_CONSECUTIVE_CHANNEL_FAILURES) {
+                    $skipped++;
+                    continue;
+                }
+
+                match ($this->retryOne($retry, $now)) {
+                    true => $succeeded++,
+                    false => $exhausted++,
+                    null => null,
+                };
+                $failureStreaks[$channel] = $this->lastAttemptFailed ? ($failureStreaks[$channel] ?? 0) + 1 : 0;
+            }
+        } while ($pageRows === self::PAGE_SIZE);
 
         $this->cronRunLogger->logSummary(sprintf(
             'retried %d %s, %d exhausted their retry budget',
             $succeeded,
             $this->subjectLabel(),
             $exhausted
-        ));
+        ) . ($skipped > 0 ? sprintf(
+            '; skipped %d after %d failures in a row from the same channel, left for the next run',
+            $skipped,
+            self::MAX_CONSECUTIVE_CHANNEL_FAILURES
+        ) : '') . ($outOfTime ? '; stopped at the time budget, the rest follow on the next run' : ''));
     }
 
     /**
@@ -98,6 +159,7 @@ abstract class AbstractRetryFailedCron
      */
     private function retryOne(AbstractModel&RetryRecordInterface $retry, string $now): ?bool
     {
+        $this->lastAttemptFailed = false;
         $attemptNumber = $retry->getAttempts() + 1;
         $tentativeNextRetryAt = $this->nextRetryAt($attemptNumber);
 
@@ -123,6 +185,7 @@ abstract class AbstractRetryFailedCron
 
             return $result;
         } catch (\Throwable $e) {
+            $this->lastAttemptFailed = true;
             $retry->setAttempts($attemptNumber);
             $retry->setLastError($e->getMessage());
             $retry->setNextRetryAt($tentativeNextRetryAt);
