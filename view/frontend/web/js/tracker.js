@@ -85,6 +85,8 @@
     var POLL_ENDPOINT = '/ordo/track/poll';
     // Longest gap between polls while responses stay empty, as a multiple of the configured interval.
     var POLL_MAX_BACKOFF = 8;
+    // Where the poll back-off survives a navigation within the same tab (sessionStorage).
+    var POLL_STATE_KEY = 'ordo_poll_backoff';
     var POPUP_BANNER_ID = 'ordo-popup-banner';
     var DISMISS_NOTIFICATION_ENDPOINT = '/ordo/track/dismissnotification';
     var NOTIFICATION_LIST_ID = 'ordo-notification-list';
@@ -227,7 +229,10 @@
      * the next real request, up to POLL_MAX_BACKOFF times the configured interval, and a response
      * that carries something drops straight back to the configured interval. Done by skipping
      * ticks of the one fixed-interval timer rather than rescheduling it, so the configured interval
-     * stays the base unit. A page load starts from the base again, so navigating resets it too.
+     * stays the base unit. The back-off and the time of the last empty poll are kept in
+     * sessionStorage, so navigating to another page in the same tab keeps the current gap: the
+     * new page skips its on-load poll if the gap since the last empty poll hasn't passed yet, and
+     * waits out only what is left of it.
      *
      * @param {Number} defaultIntervalSeconds used when data-poll-interval is missing/invalid
      * @param {Function} render called with the whole parsed response body each tick that returns one
@@ -242,12 +247,24 @@
             intervalSeconds = defaultIntervalSeconds;
         }
 
-        var backoff = 1;
+        var intervalMs = intervalSeconds * 1000;
+        var saved = readPollState();
+        var backoff = saved ? Math.min(saved.backoff, POLL_MAX_BACKOFF) : 1;
         var ticksToSkip = 0;
+        var skipLoadPoll = false;
+
+        if (saved) {
+            var remainingMs = Math.min(saved.at + backoff * intervalMs - Date.now(), backoff * intervalMs);
+            if (remainingMs > 0) {
+                skipLoadPoll = true;
+                ticksToSkip = Math.ceil(remainingMs / intervalMs) - 1;
+            }
+        }
 
         function backOff() {
             backoff = Math.min(backoff * 2, POLL_MAX_BACKOFF);
             ticksToSkip = backoff - 1;
+            writePollState(backoff);
         }
 
         function poll() {
@@ -273,6 +290,7 @@
                     }
                     if (hasPollContent(data)) {
                         backoff = 1;
+                        writePollState(backoff);
                     } else {
                         backOff();
                     }
@@ -281,9 +299,42 @@
         }
 
         // Poll once shortly after load (not instantly — let the page settle) rather than waiting
-        // a full interval for the first check.
-        setTimeout(poll, 2000);
-        setInterval(poll, intervalSeconds * 1000);
+        // a full interval for the first check - unless an empty poll on a previous page of this
+        // tab was recent enough that the current back-off gap hasn't passed yet.
+        if (!skipLoadPoll) {
+            setTimeout(poll, 2000);
+        }
+        setInterval(poll, intervalMs);
+    }
+
+    /**
+     * The back-off saved by the last empty poll in this tab, or null when there is none (no
+     * empty poll yet, the last poll had content, or sessionStorage is unavailable/blocked).
+     *
+     * @return {{backoff: Number, at: Number}|null}
+     */
+    function readPollState() {
+        try {
+            var state = JSON.parse(window.sessionStorage.getItem(POLL_STATE_KEY));
+            if (state && state.backoff > 1 && state.at > 0) {
+                return state;
+            }
+        } catch {
+            // Storage blocked (privacy mode) or a malformed value: start from the base interval.
+        }
+        return null;
+    }
+
+    function writePollState(backoff) {
+        try {
+            if (backoff > 1) {
+                window.sessionStorage.setItem(POLL_STATE_KEY, JSON.stringify({ backoff: backoff, at: Date.now() }));
+            } else {
+                window.sessionStorage.removeItem(POLL_STATE_KEY);
+            }
+        } catch {
+            // Storage blocked: back-off then only lasts for this page, the previous behavior.
+        }
     }
 
     /**
