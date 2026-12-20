@@ -5,8 +5,8 @@
  * Magento or not, as a plain <script> tag — matching the "works as a small JS snippet that
  * can be dropped into any site" goal from README → Roadmap → Phase 5.
  *
- * MVP scope, documented rather than pretended-complete: this always fires a "page_view" event
- * on load. Firing "product_view" / "category_view" with the right SKU/category id, or
+ * MVP scope, documented rather than pretended-complete: this always pushes a "page_view" onto
+ * dataLayer on load (when the GTM bridge is on) - not to the server, which never reads it. Firing "product_view" / "category_view" with the right SKU/category id, or
  * "checkout_start" with no key, requires the theme to call window.ordoTrack(eventType, eventKey)
  * on the relevant PDP/PLP/checkout templates — there is no automatic page-type detection here,
  * since that varies by theme. "checkout_start" is what Model\ResourceModel\FunnelReport\Grid\
@@ -1096,7 +1096,11 @@
     window.ordoRenderLowStock = renderLowStock;
     window.ordoRenderCrossSell = renderCrossSell;
     window.ordoCaptureChannelConsent = captureChannelConsent;
-    track('page_view');
+    // page_view goes to dataLayer only: nothing on the server reads page_view rows, so posting
+    // one on every pageview was a wasted request and insert. getVisitorId() still runs so a
+    // first-time visitor gets the cookie on their first page, as before.
+    getVisitorId();
+    pushToDataLayer('page_view', null);
     captureAcquisitionSource();
     startPolling(15, renderPollResponse);
     startExitIntentDetection();

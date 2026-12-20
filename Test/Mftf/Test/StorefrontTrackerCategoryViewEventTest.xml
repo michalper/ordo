@@ -24,8 +24,8 @@
             <deleteData createDataKey="createCategory" stepKey="deleteCategory"/>
         </after>
 
-        <!-- Visiting the category page picks up page_view automatically (tracker.js's own last
-             line) and gives us a real ordo_visitor_id cookie to assert against. -->
+        <!-- Visiting the category page sets a real ordo_visitor_id cookie (tracker.js does that on
+             load) to assert against. -->
         <amOnPage url="$createCategory.custom_attributes[url_key]$.html" stepKey="goToCategoryPage"/>
         <waitForPageLoad stepKey="waitForCategoryPage"/>
         <wait time="1" stepKey="waitForCookieToBeSet"/>
