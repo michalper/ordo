@@ -15,12 +15,19 @@ trait RetryDueFilterTrait
      * own selection criteria. A row whose attempts has already reached the configured max is
      * excluded here rather than deleted, so it stays visible as a dead letter without ever being
      * picked up again.
+     *
+     * One page at a time, after $afterId in primary-key order (keyset paging): a row a run skips
+     * stays due, so re-reading "the first page" could return it forever - paging by id always
+     * moves on. Id order is enqueue order, so the oldest failures still go first.
      */
-    public function addDueFilter(string $now, int $maxAttempts): self
+    public function addDueFilter(string $now, int $maxAttempts, int $afterId, int $pageSize): self
     {
         $this->addFieldToFilter('next_retry_at', ['lteq' => $now]);
         $this->addFieldToFilter('attempts', ['lt' => $maxAttempts]);
-        $this->setOrder('next_retry_at', self::SORT_ORDER_ASC);
+        $this->addFieldToFilter('entity_id', ['gt' => $afterId]);
+        $this->setOrder('entity_id', self::SORT_ORDER_ASC);
+        $this->setPageSize($pageSize);
+        $this->setCurPage(1);
         return $this;
     }
 }

@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Cron;
 
+use Magento\Framework\Stdlib\DateTime\DateTime;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Cron\RunScheduledCampaignActions;
 use Ordo\Automation\Model\Campaign\ActionRetryQueue;
 use Ordo\Automation\Model\CampaignDispatcher;
@@ -35,7 +37,7 @@ class RunScheduledCampaignActionsTest extends TestCase
         $this->actionRetryQueue = $this->createMock(ActionRetryQueue::class);
     }
 
-    private function makeCron(): RunScheduledCampaignActions
+    private function makeCron(?DateTime $clock = null): RunScheduledCampaignActions
     {
         return new RunScheduledCampaignActions(
             $this->collectionFactory,
@@ -43,8 +45,44 @@ class RunScheduledCampaignActionsTest extends TestCase
             $this->dispatcher,
             $this->logger,
             $this->makeCronRunLogger($this->logger),
-            $this->actionRetryQueue
+            $this->actionRetryQueue,
+            new RunTimeBudget($clock ?? $this->createStub(DateTime::class))
         );
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testStopsOnceTheTimeBudgetIsUsedUpLeavingTheRestUnclaimed(): void
+    {
+        self::assertSame(240, RunScheduledCampaignActions::TIME_BUDGET_SECONDS);
+
+        $rows = [];
+        foreach ([1, 2, 3] as $id) {
+            $scheduled = $this->createStub(CampaignScheduledAction::class);
+            $scheduled->method('getEntityId')->willReturn($id);
+            $scheduled->method('getCampaignId')->willReturn(3);
+            $scheduled->method('getResumeActionId')->willReturn(9);
+            $scheduled->method('getContext')->willReturn(['customer_id' => $id]);
+            $rows[] = $scheduled;
+        }
+        $collection = $this->createStub(ScheduledActionCollection::class);
+        $collection->method('getIterator')->willReturn(new \ArrayIterator($rows));
+        $this->collectionFactory->method('create')->willReturn($collection);
+
+        // deadline = 1000 + 240: row 1 is checked before it, row 2 exactly at it.
+        $timestamps = [1000, 1239, 1240];
+        $clock = $this->createStub(DateTime::class);
+        $clock->method('gmtTimestamp')->willReturnCallback(static function () use (&$timestamps): int {
+            return count($timestamps) > 1 ? (int) array_shift($timestamps) : (int) $timestamps[0];
+        });
+
+        $this->resource->expects(self::once())->method('claim')->with($rows[0])->willReturn(true);
+        $this->dispatcher->expects(self::once())->method('resumeScheduledAction')->with(3, 9, ['customer_id' => 1]);
+        $this->logger->expects(self::once())->method('warning')->with(
+            'Ordo_Automation: resuming scheduled campaign actions ran for 240 s; '
+            . 'remaining due rows will be picked up on the next cron run.'
+        );
+
+        $this->makeCron($clock)->execute();
     }
 
     #[AllowMockObjectsWithoutExpectations]

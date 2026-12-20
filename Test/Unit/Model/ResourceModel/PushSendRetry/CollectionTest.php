@@ -26,6 +26,6 @@ class CollectionTest extends AbstractCollectionTestCase
     {
         $collection = $this->makeCollection();
 
-        self::assertSame($collection, $collection->addDueFilter('2026-01-01 00:00:00', 5));
+        self::assertSame($collection, $collection->addDueFilter('2026-01-01 00:00:00', 5, 0, 200));
     }
 }

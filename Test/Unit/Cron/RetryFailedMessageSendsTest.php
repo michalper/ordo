@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Cron;
 
+use Magento\Framework\Stdlib\DateTime\DateTime;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Api\Campaign\ActionInterface;
 use Ordo\Automation\Cron\RetryFailedMessageSends;
 use Ordo\Automation\Model\Campaign\ActionPool;
@@ -42,7 +44,8 @@ class RetryFailedMessageSendsTest extends TestCase
             $this->resource,
             $this->actionPool,
             $this->messageSendRetryQueue,
-            $this->makeCronRunLogger($this->logger)
+            $this->makeCronRunLogger($this->logger),
+            new RunTimeBudget($this->createStub(DateTime::class))
         );
     }
 

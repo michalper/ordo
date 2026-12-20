@@ -7,6 +7,7 @@ use Ordo\Automation\Model\Campaign\ActionRetryQueue;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\CampaignScheduledAction;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\ResourceModel\Campaign\ScheduledAction as CampaignScheduledActionResource;
 use Ordo\Automation\Model\ResourceModel\Campaign\ScheduledAction\CollectionFactory as ScheduledActionCollectionFactory;
 use Psr\Log\LoggerInterface;
@@ -30,7 +31,9 @@ use Psr\Log\LoggerInterface;
  * previous one is claimed, instead of loading every due row into memory up front — a single
  * cron tick's memory/runtime is bounded no matter how many rows are backlogged. If more than
  * MAX_BATCHES worth are due, the rest are left for the next tick (every 5 minutes, see
- * etc/crontab.xml) rather than turning one run into an unbounded loop.
+ * etc/crontab.xml) rather than turning one run into an unbounded loop. A run also stops after
+ * TIME_BUDGET_SECONDS - each resumed action runs inline, so a slow email/SMS provider could
+ * otherwise stretch one run past the next tick; unclaimed rows stay due.
  */
 class RunScheduledCampaignActions
 {
@@ -38,13 +41,16 @@ class RunScheduledCampaignActions
 
     private const int MAX_BATCHES = 20;
 
+    public const int TIME_BUDGET_SECONDS = 240;
+
     public function __construct(
         private readonly ScheduledActionCollectionFactory $campaignScheduledActionCollectionFactory,
         private readonly CampaignScheduledActionResource $campaignScheduledActionResource,
         private readonly CampaignDispatcher $campaignDispatcher,
         private readonly LoggerInterface $logger,
         private readonly CronRunLogger $cronRunLogger,
-        private readonly ActionRetryQueue $actionRetryQueue
+        private readonly ActionRetryQueue $actionRetryQueue,
+        private readonly RunTimeBudget $runTimeBudget
     ) {
     }
 
@@ -57,6 +63,7 @@ class RunScheduledCampaignActions
         // the same campaign-enabled/resume-row/action-list lookups otherwise. A local, not an
         // instance property, so nothing accumulates across runs of a long-lived process.
         $lookupMemo = [];
+        $deadline = $this->runTimeBudget->deadline(self::TIME_BUDGET_SECONDS);
 
         for ($batch = 0; $batch < self::MAX_BATCHES; $batch++) {
             $due = $this->campaignScheduledActionCollectionFactory->create();
@@ -67,6 +74,16 @@ class RunScheduledCampaignActions
             $rowCount = 0;
             foreach ($due as $scheduled) {
                 /** @var CampaignScheduledAction $scheduled */
+                if ($this->runTimeBudget->isPast($deadline)) {
+                    $this->logger->warning(sprintf(
+                        'Ordo_Automation: resuming scheduled campaign actions ran for %d s; '
+                        . 'remaining due rows will be picked up on the next cron run.',
+                        self::TIME_BUDGET_SECONDS
+                    ));
+
+                    return;
+                }
+
                 $rowCount++;
                 $this->resumeOne($scheduled, $lookupMemo);
             }

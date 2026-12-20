@@ -5,6 +5,7 @@ namespace Ordo\Automation\Test\Unit\Cron;
 
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
+use Magento\Framework\Stdlib\DateTime\DateTime;
 use Magento\Framework\DB\Select;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Cron\DispatchCustomerAnniversaryCampaigns;
@@ -12,6 +13,7 @@ use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\CampaignTrigger;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\Collection as TriggerCollection;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as TriggerCollectionFactory;
 use Psr\Log\LoggerInterface;
@@ -113,7 +115,8 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
             $triggerCollectionFactory,
             $dispatcher ?? $this->createStub(CampaignDispatcher::class),
             new ReminderLogStore($resourceConnection),
-            $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class))
+            $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
+            new RunTimeBudget($this->createStub(DateTime::class))
         );
     }
 

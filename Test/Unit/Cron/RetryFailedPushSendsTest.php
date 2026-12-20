@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Cron;
 
+use Magento\Framework\Stdlib\DateTime\DateTime;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Cron\RetryFailedPushSends;
 use Ordo\Automation\Model\Push\PushSendRetryQueue;
 use Ordo\Automation\Model\Push\PushSubscriptionSender;
@@ -50,7 +52,8 @@ class RetryFailedPushSendsTest extends TestCase
             $this->pushSubscriptionResource,
             $this->pushSubscriptionSender,
             $this->pushSendRetryQueue,
-            $this->makeCronRunLogger($this->logger)
+            $this->makeCronRunLogger($this->logger),
+            new RunTimeBudget($this->createStub(DateTime::class))
         );
     }
 

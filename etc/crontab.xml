@@ -35,10 +35,10 @@
             <schedule>0 3 * * *</schedule>
         </job>
         <job name="ordo_automation_dispatch_customer_inactive_campaigns" instance="Ordo\Automation\Cron\DispatchCustomerInactiveCampaigns" method="execute">
-            <schedule>0 4 * * *</schedule>
+            <schedule>0 4-23 * * *</schedule>
         </job>
         <job name="ordo_automation_dispatch_customer_anniversary_campaigns" instance="Ordo\Automation\Cron\DispatchCustomerAnniversaryCampaigns" method="execute">
-            <schedule>0 5 * * *</schedule>
+            <schedule>0 5-23 * * *</schedule>
         </job>
         <job name="ordo_automation_dispatch_segment_blast_campaigns" instance="Ordo\Automation\Cron\DispatchSegmentBlastCampaigns" method="execute">
             <schedule>*/5 * * * *</schedule>
