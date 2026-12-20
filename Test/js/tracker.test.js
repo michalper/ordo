@@ -172,8 +172,17 @@ async function captureTimeouts(action) {
 }
 
 QUnit.module('Ordo_Automation/js/tracker (polling)', function () {
-    QUnit.test('loading the script fires a page_view tracking event', function (assert) {
+    QUnit.test('loading the script sends nothing to the server but still sets the visitor cookie', function (assert) {
         const env = loadTracker();
+
+        assert.strictEqual(env.fetchCalls.length, 0, 'no page_view POST - nothing server-side reads it');
+        assert.true(/ordo_visitor_id=[^;]+/.test(env.dom.window.document.cookie), 'visitor id cookie set on load');
+    });
+
+    QUnit.test('an explicit window.ordoTrack(\'page_view\') from a theme still posts', function (assert) {
+        const env = loadTracker();
+
+        env.dom.window.ordoTrack('page_view');
 
         assert.strictEqual(env.fetchCalls.length, 1);
         assert.strictEqual(env.fetchCalls[0].url, '/ordo/track/event');
@@ -217,10 +226,10 @@ QUnit.module('Ordo_Automation/js/tracker (polling)', function () {
         env.intervals[0].fn();
         await flush();
 
-        assert.strictEqual(env.fetchCalls.length, 2, 'page_view + one merged poll, not three');
-        const pollUrl = env.fetchCalls[1].url;
+        assert.strictEqual(env.fetchCalls.length, 1, 'one merged poll, not three');
+        const pollUrl = env.fetchCalls[0].url;
         assert.true(pollUrl.indexOf('/ordo/track/poll?visitor_id=') === 0, 'polls ' + pollUrl);
-        assert.deepEqual(env.fetchCalls[1].options, { credentials: 'same-origin' });
+        assert.deepEqual(env.fetchCalls[0].options, { credentials: 'same-origin' });
 
         const banner = env.dom.window.document.getElementById('ordo-popup-banner');
         assert.true(!!banner, 'popup banner rendered');
@@ -255,14 +264,14 @@ QUnit.module('Ordo_Automation/js/tracker (polling)', function () {
         env.timeouts[0].fn();
         await flush();
 
-        assert.strictEqual(env.fetchCalls.length, 1, 'only the page_view fetch — hidden ticks fetched nothing');
+        assert.strictEqual(env.fetchCalls.length, 0, 'hidden ticks fetched nothing');
 
         setHidden(document, false);
         env.intervals[0].fn();
         await flush();
 
-        assert.strictEqual(env.fetchCalls.length, 2, 'polling resumed once the tab was visible again');
-        assert.true(env.fetchCalls[1].url.indexOf('/ordo/track/poll?visitor_id=') === 0);
+        assert.strictEqual(env.fetchCalls.length, 1, 'polling resumed once the tab was visible again');
+        assert.true(env.fetchCalls[0].url.indexOf('/ordo/track/poll?visitor_id=') === 0);
     });
 
     /**
@@ -352,7 +361,7 @@ QUnit.module('Ordo_Automation/js/tracker (polling)', function () {
         env.intervals[0].fn();
         await flush();
 
-        assert.strictEqual(env.fetchCalls.length, 2, 'polled unconditionally, the pre-existing behavior');
+        assert.strictEqual(env.fetchCalls.length, 1, 'polled unconditionally, the pre-existing behavior');
     });
 
     QUnit.test('the popup close button removes the banner', async function (assert) {
@@ -916,7 +925,7 @@ QUnit.module('Ordo_Automation/js/tracker (visitor id fallback)', function () {
     QUnit.test('generates a UUID-shaped id even without window.crypto.randomUUID', function (assert) {
         const env = loadTracker({}, { noRandomUUID: true });
 
-        // The first track() call (the automatic page_view on load) reads/creates the cookie.
+        // The load-time getVisitorId() call reads/creates the cookie.
         const match = /ordo_visitor_id=([^;]+)/.exec(env.dom.window.document.cookie);
         assert.true(!!match, 'visitor id cookie was set');
         assert.true(
