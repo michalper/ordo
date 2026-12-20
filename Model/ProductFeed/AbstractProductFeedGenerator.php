@@ -17,6 +17,11 @@ use Ordo\Automation\Api\ProductFeed\FeedGeneratorInterface;
  * ever reaching their own format-specific rendering. Only finishFeed() (XML/CSV/JSON) and the
  * format-specific fields themselves (Google's g: tags, Meta's required brand, the AI agent's
  * plain field names) differ enough to stay per-subclass.
+ *
+ * Each item is rendered to its final text as it is added and written to a temporary buffer that
+ * keeps BUFFER_MEMORY_BYTES in memory and spills the rest to a temp file, so a walk over a large
+ * catalogue does not hold every item of every enabled feed in PHP arrays at once. finishFeed()
+ * reads the buffer back once, for the single database write.
  */
 abstract class AbstractProductFeedGenerator implements FeedGeneratorInterface
 {
@@ -26,8 +31,11 @@ abstract class AbstractProductFeedGenerator implements FeedGeneratorInterface
     protected Store $store;
     protected string $currencyCode = '';
     protected Currency $baseCurrency;
-    /** @var array<int, mixed> */
-    protected array $items = [];
+    private const int BUFFER_MEMORY_BYTES = 2097152;
+
+    private ?\SplTempFileObject $buffer = null;
+
+    private int $productCount = 0;
 
     public function __construct(
         protected readonly CatalogFeedProductFetcher $productFetcher,
@@ -45,23 +53,63 @@ abstract class AbstractProductFeedGenerator implements FeedGeneratorInterface
         $this->store = $store;
         $this->currencyCode = $store->getCurrentCurrencyCode();
         $this->baseCurrency = $store->getBaseCurrency();
-        $this->items = [];
+        $this->buffer = new \SplTempFileObject(self::BUFFER_MEMORY_BYTES);
+        $this->productCount = 0;
     }
 
     public function addProduct(Product $product): void
     {
         $item = $this->renderItem($product);
-        if ($item !== null) {
-            $this->items[] = $item;
+        if ($item === null) {
+            return;
         }
+
+        $this->buffer()->fwrite(($this->productCount > 0 ? $this->itemSeparator() : '') . $item);
+        $this->productCount++;
     }
 
     /**
-     * One rendered item/row in this format's own shape, or null to skip the product - called
-     * once per addProduct(), after startFeed() has already resolved $this->store/$currencyCode/
-     * $baseCurrency for the batch.
+     * One rendered item/row as the exact text it takes in the feed, or null to skip the product
+     * - called once per addProduct(), after startFeed() has already resolved $this->store/
+     * $currencyCode/$baseCurrency for the batch.
      */
-    abstract protected function renderItem(Product $product): mixed;
+    abstract protected function renderItem(Product $product): ?string;
+
+    /**
+     * Written between two items (not before the first) - e.g. the comma of a JSON array.
+     */
+    protected function itemSeparator(): string
+    {
+        return '';
+    }
+
+    protected function productCount(): int
+    {
+        return $this->productCount;
+    }
+
+    /**
+     * Every item added since startFeed(), in order and joined by itemSeparator(). Releases the
+     * buffer: call once, from finishFeed().
+     */
+    protected function renderedItems(): string
+    {
+        $buffer = $this->buffer();
+        $this->buffer = null;
+        $size = $buffer->ftell();
+        if ($size === false || $size === 0) {
+            return '';
+        }
+
+        $buffer->rewind();
+
+        return (string) $buffer->fread($size);
+    }
+
+    private function buffer(): \SplTempFileObject
+    {
+        return $this->buffer ?? throw new \LogicException('startFeed() must be called first.');
+    }
 
     /**
      * The validation and field extraction every format applies identically before its own

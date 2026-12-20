@@ -23,14 +23,6 @@ class AiAgentFeedGenerator extends AbstractProductFeedGenerator
 {
     public const string FEED_CODE = 'ai_agent';
 
-    /**
-     * @var array<int, array{
-     *     sku: string, name: string, description: string, url: string, image_url: string,
-     *     price: float, currency: string, in_stock: bool
-     * }>
-     */
-    protected array $items = [];
-
     public function __construct(
         CatalogFeedProductFetcher $productFetcher,
         StoreManagerInterface $storeManager,
@@ -56,28 +48,30 @@ class AiAgentFeedGenerator extends AbstractProductFeedGenerator
 
     public function finishFeed(): array
     {
-        $content = (string) json_encode(
-            ['products' => $this->items],
-            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
-        );
+        return [
+            'content' => '{"products":[' . $this->renderedItems() . ']}',
+            'productCount' => $this->productCount(),
+        ];
+    }
 
-        return ['content' => $content, 'productCount' => count($this->items)];
+    protected function itemSeparator(): string
+    {
+        return ',';
     }
 
     /**
-     * @return array{
-     *     sku: string, name: string, description: string, url: string, image_url: string,
-     *     price: float, currency: string, in_stock: bool
-     * }|null
+     * One product as a JSON object - the elements of the feed's "products" array. A product
+     * whose values cannot be encoded (invalid UTF-8) is skipped instead of breaking the whole
+     * feed.
      */
-    protected function renderItem(Product $product): ?array
+    protected function renderItem(Product $product): ?string
     {
         $fields = $this->extractCommonFields($product);
         if ($fields === null) {
             return null;
         }
 
-        return [
+        $json = json_encode([
             'sku' => $fields['sku'],
             'name' => $fields['name'],
             'description' => $fields['description'],
@@ -86,6 +80,8 @@ class AiAgentFeedGenerator extends AbstractProductFeedGenerator
             'price' => round($fields['price'], 2),
             'currency' => $this->currencyCode,
             'in_stock' => $fields['inStock'],
-        ];
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        return $json === false ? null : $json;
     }
 }

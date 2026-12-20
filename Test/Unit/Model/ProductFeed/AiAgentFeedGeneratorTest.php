@@ -163,6 +163,96 @@ class AiAgentFeedGeneratorTest extends TestCase
         self::assertSame(['products' => []], json_decode($result['content'], true));
     }
 
+    #[AllowMockObjectsWithoutExpectations]
+    public function testItemsAreJoinedByCommasInOrder(): void
+    {
+        $this->generator->startFeed(1);
+        $this->generator->addProduct($this->makeProduct('SKU1', 'One', 'https://example.test/1', 1.0, true, 'a'));
+        $this->generator->addProduct($this->makeProduct('SKU2', 'Two', 'https://example.test/2', 2.5, false, 'b'));
+        $result = $this->generator->finishFeed();
+
+        self::assertSame(
+            '{"products":[{"sku":"SKU1","name":"One","description":"a","url":"https://example.test/1",'
+            . '"image_url":"https://example.test/media/1.jpg","price":1,"currency":"USD","in_stock":true},'
+            . '{"sku":"SKU2","name":"Two","description":"b","url":"https://example.test/2",'
+            . '"image_url":"https://example.test/media/1.jpg","price":2.5,"currency":"USD","in_stock":false}]}',
+            $result['content']
+        );
+        self::assertSame(2, $result['productCount']);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testEmptyFeedIsAnEmptyProductsArray(): void
+    {
+        $this->generator->startFeed(1);
+
+        self::assertSame(['content' => '{"products":[]}', 'productCount' => 0], $this->generator->finishFeed());
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAProductThatCannotBeEncodedIsSkippedNotTheWholeFeed(): void
+    {
+        $this->generator->startFeed(1);
+        $this->generator->addProduct($this->makeProduct('SKU1', "Bad \xB1 name", 'https://example.test/1', 1.0, true));
+        $this->generator->addProduct($this->makeProduct('SKU2', 'Two', 'https://example.test/2', 2.0, true));
+        $result = $this->generator->finishFeed();
+
+        self::assertSame(1, $result['productCount']);
+        self::assertSame(['SKU2'], array_column(json_decode($result['content'], true)['products'], 'sku'));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAFeedLargerThanTheInMemoryBufferIsReadBackWhole(): void
+    {
+        $description = str_repeat('x', 4000);
+        $this->generator->startFeed(1);
+        for ($i = 1; $i <= 1000; $i++) {
+            $this->generator->addProduct(
+                $this->makeProduct('SKU' . $i, 'P' . $i, 'https://example.test/' . $i, 1.0, true, $description)
+            );
+        }
+        $result = $this->generator->finishFeed();
+
+        self::assertGreaterThan(2097152, strlen($result['content']));
+        $products = json_decode($result['content'], true)['products'];
+        self::assertCount(1000, $products);
+        self::assertSame('SKU1000', $products[999]['sku']);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testStartFeedStartsAnEmptyFeedForTheNextStore(): void
+    {
+        $this->generator->startFeed(1);
+        $this->generator->addProduct($this->makeProduct('SKU1', 'One', 'https://example.test/1', 1.0, true));
+        $this->generator->finishFeed();
+
+        $this->generator->startFeed(2);
+        $this->generator->addProduct($this->makeProduct('SKU2', 'Two', 'https://example.test/2', 2.0, true));
+        $result = $this->generator->finishFeed();
+
+        self::assertSame(1, $result['productCount']);
+        self::assertSame(['SKU2'], array_column(json_decode($result['content'], true)['products'], 'sku'));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testFinishingAFeedThatWasNeverStartedIsAnError(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('startFeed() must be called first.');
+
+        $this->generator->finishFeed();
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAFeedCanOnlyBeFinishedOnce(): void
+    {
+        $this->generator->startFeed(1);
+        $this->generator->finishFeed();
+
+        $this->expectException(\LogicException::class);
+        $this->generator->finishFeed();
+    }
+
     /**
      * Regression: getFinalPrice() is base currency, must be converted to the store's display
      * currency before being tagged with that currency code - same reasoning as

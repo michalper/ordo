@@ -24,9 +24,6 @@ class GoogleMerchantFeedGenerator extends AbstractProductFeedGenerator
 {
     public const string FEED_CODE = 'google_merchant';
 
-    /** @var array<int, string> */
-    protected array $items = [];
-
     public function __construct(
         CatalogFeedProductFetcher $productFetcher,
         StoreManagerInterface $storeManager,
@@ -59,10 +56,10 @@ class GoogleMerchantFeedGenerator extends AbstractProductFeedGenerator
             . '<description>'
             . $this->escape($this->config->getShoppingFeedDescription($this->storeId))
             . '</description>'
-            . implode('', $this->items)
+            . $this->renderedItems()
             . '</channel></rss>';
 
-        return ['content' => $xml, 'productCount' => count($this->items)];
+        return ['content' => $xml, 'productCount' => $this->productCount()];
     }
 
     protected function renderItem(Product $product): ?string
