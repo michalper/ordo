@@ -35,6 +35,7 @@ uncacheable to fix it would cost every visitor a full page render.
   tracking is enabled, and content blocks do not depend on tracking.
 
 Rejected:
+
 - Marking the block or page uncacheable: a full page render for every visitor of that page.
 - Varnish ESI for the block: Magento's ESI blocks are cached per URL and TTL, not per customer,
   and the built-in page cache does not support ESI at all.
