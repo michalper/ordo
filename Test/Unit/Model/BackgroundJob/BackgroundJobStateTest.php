@@ -80,6 +80,29 @@ class BackgroundJobStateTest extends TestCase
         self::assertFalse($this->makeState()->claimQueued('some_job'));
     }
 
+    public function testClaimForScheduledRunCreatesTheRowThenFlipsAnIdleOrStaleJobToRunningWithoutCooldown(): void
+    {
+        self::assertTrue($this->makeState()->claimForScheduledRun('some_job'));
+
+        self::assertSame([[
+            'pfx_ordo_background_job',
+            ['job_code' => 'some_job', 'status' => 'idle'],
+            ['job_code'],
+        ]], $this->inserts);
+        self::assertSame([[
+            'pfx_ordo_background_job',
+            ['status' => 'running', 'requested_at' => self::NOW],
+            ["job_code = 'some_job'", "(status = 'idle' OR requested_at < '" . self::STALE_BEFORE . "')"],
+        ]], $this->updates);
+    }
+
+    public function testClaimForScheduledRunReturnsFalseWhenTheJobIsQueuedOrRunning(): void
+    {
+        $this->affectedRows = 0;
+
+        self::assertFalse($this->makeState()->claimForScheduledRun('some_job'));
+    }
+
     public function testFinishStoresTheResultAndReleasesInOneUpdate(): void
     {
         $this->makeState()->finish('some_job', 'Did 3 things.');

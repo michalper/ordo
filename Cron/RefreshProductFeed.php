@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Cron;
 
+use Ordo\Automation\Model\BackgroundJob\BackgroundJobState;
+use Ordo\Automation\Model\BackgroundJob\ProductFeedRefreshJob;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\ProductFeed\ProductFeedRefresher;
 
@@ -18,13 +20,29 @@ class RefreshProductFeed
 {
     public function __construct(
         private readonly ProductFeedRefresher $productFeedRefresher,
-        private readonly CronRunLogger $cronRunLogger
+        private readonly CronRunLogger $cronRunLogger,
+        private readonly BackgroundJobState $jobState
     ) {
     }
 
+    /**
+     * Takes the same lock as the admin "Refresh Now" (ProductFeedRefreshJob), so two full catalog
+     * walks never run at once; skipped while a refresh from the admin is queued or running.
+     */
     public function execute(): void
     {
-        $result = $this->productFeedRefresher->refreshAll();
+        if (!$this->jobState->claimForScheduledRun(ProductFeedRefreshJob::CODE)) {
+            $this->cronRunLogger->logSummary(
+                'skipped the product feed refresh: a refresh started from the admin is queued or running'
+            );
+            return;
+        }
+
+        try {
+            $result = $this->productFeedRefresher->refreshAll();
+        } finally {
+            $this->jobState->release(ProductFeedRefreshJob::CODE);
+        }
 
         $this->cronRunLogger->logSummary(sprintf(
             'refreshed %d product feed(s), %d skipped (disabled), %d failed',
