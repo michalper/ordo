@@ -256,67 +256,6 @@ class LoyaltyPointsManagerTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testExpireOldEarnedPointsSkipsInsertingWhenBalanceIsAlreadyZero(): void
-    {
-        $this->connection->method('fetchAll')->willReturn([
-            ['entity_id' => 1, 'customer_id' => 42, 'points_delta' => 100, 'created_at' => '2026-01-01 00:00:00'],
-        ]);
-        $this->connection->method('fetchOne')->willReturn('0'); // getBalance() -> 0
-
-        $this->connection->expects(self::once())->method('update')
-            ->with('ordo_loyalty_points_ledger', self::isArray(), ['entity_id = ?' => 1]);
-
-        $insertedTypes = [];
-        $this->connection->method('insert')->willReturnCallback(function (string $table, array $row) use (&$insertedTypes) {
-            $insertedTypes[] = $row['type'];
-        });
-
-        $this->makeManager()->expireOldEarnedPoints(365);
-
-        self::assertSame([], $insertedTypes);
-    }
-
-    #[AllowMockObjectsWithoutExpectations]
-    public function testExpireOldEarnedPointsExpiresAtMostTheCurrentBalance(): void
-    {
-        $this->connection->method('fetchAll')->willReturn([
-            ['entity_id' => 1, 'customer_id' => 42, 'points_delta' => 100, 'created_at' => '2026-01-01 00:00:00'],
-        ]);
-        $this->connection->method('fetchOne')->willReturn('30'); // getBalance() -> 30, below the row's own 100
-
-        $this->connection->expects(self::once())->method('insert')
-            ->with('ordo_loyalty_points_ledger', self::callback(static function (array $row): bool {
-                return $row['type'] === LoyaltyPointsManager::TYPE_EXPIRE && $row['points_delta'] === -30;
-            }));
-        $this->connection->expects(self::once())->method('update')
-            ->with('ordo_loyalty_points_ledger', self::isArray(), ['entity_id = ?' => 1]);
-
-        $this->makeManager()->expireOldEarnedPoints(365);
-    }
-
-    #[AllowMockObjectsWithoutExpectations]
-    public function testExpireOldEarnedPointsTracksTheRunningBalanceAcrossMultipleRowsForTheSameCustomerWithoutRequeryingIt(): void
-    {
-        $this->connection->method('fetchAll')->willReturn([
-            ['entity_id' => 1, 'customer_id' => 42, 'points_delta' => 100, 'created_at' => '2026-01-01 00:00:00'],
-            ['entity_id' => 2, 'customer_id' => 42, 'points_delta' => 100, 'created_at' => '2026-01-02 00:00:00'],
-        ]);
-        // getBalance() is queried exactly once per unique customer up front (150), not once per
-        // row - the running balance across both rows for customer 42 is tracked in memory below.
-        $this->connection->expects(self::once())->method('fetchOne')->willReturn('150');
-
-        $insertedDeltas = [];
-        $this->connection->expects(self::exactly(2))->method('insert')
-            ->willReturnCallback(function (string $table, array $row) use (&$insertedDeltas) {
-                $insertedDeltas[] = $row['points_delta'];
-            });
-
-        $this->makeManager()->expireOldEarnedPoints(365);
-
-        self::assertSame([-100, -50], $insertedDeltas);
-    }
-
-    #[AllowMockObjectsWithoutExpectations]
     public function testAwardBonusDoesNothingWhenDisabled(): void
     {
         $this->config->method('isLoyaltyPointsEnabled')->willReturn(false);

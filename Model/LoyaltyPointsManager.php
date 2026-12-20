@@ -21,6 +21,11 @@ class LoyaltyPointsManager
     public const string TYPE_REDEEM = 'redeem';
     public const string TYPE_EXPIRE = 'expire';
 
+    public const int EXPIRY_PAGE_SIZE = 1000;
+
+    /** redeem() and expiry share this per-customer lock, so they never interleave. */
+    private const string CUSTOMER_LOCK_PREFIX = 'ordo_loyalty_redeem_customer_';
+
     public function __construct(
         private readonly ResourceConnection $resourceConnection,
         private readonly Config $config,
@@ -112,7 +117,7 @@ class LoyaltyPointsManager
         }
 
         $connection = $this->resourceConnection->getConnection();
-        $lockName = 'ordo_loyalty_redeem_customer_' . $customerId;
+        $lockName = self::CUSTOMER_LOCK_PREFIX . $customerId;
 
         // The ledger is append-only with no single per-customer row a transaction could lock, so
         // a plain balance-check-then-insert has a real race: two near-simultaneous selfRedeem()
@@ -142,10 +147,12 @@ class LoyaltyPointsManager
     }
 
     /**
-     * Ages out earn rows older than $expiryDays, oldest first, each expiring at most its own
-     * points - capped at the customer's current balance, so a redemption that already consumed
-     * some or all of an old cohort is never double-counted (this can't go negative). A simpler,
-     * documented approximation of real FIFO lot tracking - see docs/adr/0044's own Consequences.
+     * Ages out earn rows older than $expiryDays, customer by customer (docs/adr/0122).
+     *
+     * Reads due earn rows a page at a time in the order the type/expired_at/created_at index
+     * serves them; every customer on the page is then handled completely, so their rows drop out
+     * of the next page. A customer whose lock is busy (a redemption in progress) or whose
+     * expiry fails is left for the next run and excluded from the rest of this one.
      */
     public function expireOldEarnedPoints(int $expiryDays): void
     {
@@ -153,40 +160,107 @@ class LoyaltyPointsManager
         $table = $this->resourceConnection->getTableName('ordo_loyalty_points_ledger');
         $cutoff = date('Y-m-d H:i:s', time() - $expiryDays * 86400);
 
-        /** @var array<array{entity_id: int, customer_id: int, points_delta: int, created_at: string}> $rows */
-        $rows = $connection->fetchAll(
-            $connection->select()
-                ->from($table, ['entity_id', 'customer_id', 'points_delta', 'created_at'])
+        $leftForNextRun = [];
+        do {
+            $select = $connection->select()
+                ->from($table, ['customer_id'])
                 ->where('type = ?', self::TYPE_EARN)
                 ->where('expired_at IS NULL')
                 ->where('created_at <= ?', $cutoff)
                 ->order('created_at ASC')
-        );
-
-        // One balance query per unique customer up front, instead of one per row - rows are
-        // processed oldest-first per customer and each expiry only reduces that same customer's
-        // running balance, so tracking it in memory as rows are processed is equivalent to
-        // re-querying SUM(points_delta) after every single row, without the N+1 cost on a cron
-        // that can process many old rows per customer in one run.
-        $customerIds = array_unique(array_map(static fn (array $row): int => (int) $row['customer_id'], $rows));
-        $balances = [];
-        foreach ($customerIds as $customerId) {
-            $balances[$customerId] = $this->getBalance($customerId);
-        }
-
-        foreach ($rows as $row) {
-            $customerId = (int) $row['customer_id'];
-            $balance = $balances[$customerId];
-
-            if ($balance > 0) {
-                $toExpire = min((int) $row['points_delta'], $balance);
-                $note = sprintf('Points earned on %s expired.', $row['created_at']);
-                $this->insertRow($customerId, self::TYPE_EXPIRE, -$toExpire, null, null, $note);
-                $balances[$customerId] -= $toExpire;
+                ->limit(self::EXPIRY_PAGE_SIZE);
+            if ($leftForNextRun !== []) {
+                $select->where('customer_id NOT IN (?)', array_keys($leftForNextRun));
             }
+            $customerIds = $connection->fetchCol($select);
 
-            $connection->update($table, ['expired_at' => date('Y-m-d H:i:s')], ['entity_id = ?' => $row['entity_id']]);
+            foreach (array_unique(array_map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0, $customerIds)) as $customerId) {
+                if (!$this->expireForCustomer($customerId, $cutoff)) {
+                    $leftForNextRun[$customerId] = true;
+                }
+            }
+        } while (count($customerIds) === self::EXPIRY_PAGE_SIZE);
+    }
+
+    /**
+     * Expires one customer's due earn rows under the same per-customer lock redeem() takes and
+     * in one transaction, so a redemption can never interleave with it.
+     *
+     * Redemptions and earlier expiries consume the oldest points first, so of the current
+     * balance, the part the not-yet-due earn rows account for is still fresh; only what is left
+     * above that can belong to the due rows. That remainder is expired, oldest due row first,
+     * each row at most its own points - an old earn row a redemption already used up expires
+     * nothing, instead of eating points earned recently.
+     *
+     * @return bool false if the customer was left for the next run
+     */
+    private function expireForCustomer(int $customerId, string $cutoff): bool
+    {
+        $connection = $this->resourceConnection->getConnection();
+        $table = $this->resourceConnection->getTableName('ordo_loyalty_points_ledger');
+        $lockName = self::CUSTOMER_LOCK_PREFIX . $customerId;
+
+        if (!(bool) $connection->fetchOne('SELECT GET_LOCK(?, 5)', [$lockName])) {
+            $this->logger->warning(sprintf(
+                'Ordo_Automation: could not acquire the points lock for customer #%d - their points expire on the next run.',
+                $customerId
+            ));
+            return false;
         }
+
+        try {
+            $connection->beginTransaction();
+            try {
+                $dueRows = $connection->fetchAll(
+                    $connection->select()
+                        ->from($table, ['entity_id', 'points_delta', 'created_at'])
+                        ->where('customer_id = ?', $customerId)
+                        ->where('type = ?', self::TYPE_EARN)
+                        ->where('expired_at IS NULL')
+                        ->where('created_at <= ?', $cutoff)
+                        ->order(['created_at ASC', 'entity_id ASC'])
+                );
+                $stillFresh = $connection->fetchOne(
+                    $connection->select()
+                        ->from($table, ['SUM(points_delta)'])
+                        ->where('customer_id = ?', $customerId)
+                        ->where('type = ?', self::TYPE_EARN)
+                        ->where('expired_at IS NULL')
+                        ->where('created_at > ?', $cutoff)
+                );
+                $expirable = max(0, $this->getBalance($customerId) - (is_numeric($stillFresh) ? (int) $stillFresh : 0));
+
+                $expiredIds = [];
+                foreach ($dueRows as $row) {
+                    /** @var array{entity_id: string, points_delta: string, created_at: string} $row */
+                    $toExpire = min((int) $row['points_delta'], $expirable);
+                    if ($toExpire > 0) {
+                        $note = sprintf('Points earned on %s expired.', $row['created_at']);
+                        $this->insertRow($customerId, self::TYPE_EXPIRE, -$toExpire, null, null, $note);
+                        $expirable -= $toExpire;
+                    }
+                    $expiredIds[] = (int) $row['entity_id'];
+                }
+
+                if ($expiredIds !== []) {
+                    $connection->update($table, ['expired_at' => date('Y-m-d H:i:s')], ['entity_id IN (?)' => $expiredIds]);
+                }
+                $connection->commit();
+            } catch (\Throwable $e) {
+                $connection->rollBack();
+                $this->logger->error(sprintf(
+                    'Ordo_Automation: expiring loyalty points for customer #%d failed: %s',
+                    $customerId,
+                    $e->getMessage()
+                ));
+                return false;
+            }
+        } finally {
+            // phpcs:ignore Magento2.SQL.RawQuery.FoundRawSql
+            $connection->query('SELECT RELEASE_LOCK(?)', [$lockName]);
+        }
+
+        return true;
     }
 
     /**
