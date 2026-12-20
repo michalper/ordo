@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Controller\Track;
 
-use Magento\Catalog\Api\ProductRepositoryInterface;
+use Magento\Catalog\Model\ResourceModel\Product as ProductResource;
 use Magento\Framework\App\Action\Action;
 use Magento\Framework\App\Action\Context;
 use Magento\Framework\App\Action\HttpGetActionInterface;
@@ -11,8 +11,8 @@ use Magento\Framework\App\CsrfAwareActionInterface;
 use Magento\Framework\App\Request\InvalidRequestException;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\Result\JsonFactory;
-use Magento\Framework\Exception\NoSuchEntityException;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Track\CacheableTrackResponse;
 use Ordo\Automation\Model\Track\ProductStockChecker;
 
 /**
@@ -26,6 +26,10 @@ use Ordo\Automation\Model\Track\ProductStockChecker;
  * docblock already gives: Helper\Config::getLowStockMessageTemplate() is ordinary per-store
  * admin-authored config text, and whether the qty even clears the configured threshold is a
  * decision that belongs with that same config, not duplicated into the frontend.
+ *
+ * The answer depends only on the SKU (and store config), so it is sent as publicly cacheable for
+ * a minute (CacheableTrackResponse): Varnish or the built-in page cache answers repeat requests
+ * for a popular product instead of PHP.
  */
 class LowStock extends Action implements HttpGetActionInterface, CsrfAwareActionInterface
 {
@@ -34,16 +38,17 @@ class LowStock extends Action implements HttpGetActionInterface, CsrfAwareAction
     public function __construct(
         Context $context,
         private readonly JsonFactory $resultJsonFactory,
-        private readonly ProductRepositoryInterface $productRepository,
+        private readonly ProductResource $productResource,
         private readonly ProductStockChecker $productStockChecker,
-        private readonly Config $config
+        private readonly Config $config,
+        private readonly CacheableTrackResponse $cacheableTrackResponse
     ) {
         parent::__construct($context);
     }
 
     public function execute()
     {
-        $result = $this->resultJsonFactory->create();
+        $result = $this->cacheableTrackResponse->markPublic($this->resultJsonFactory->create());
 
         if (!$this->config->isLowStockWidgetEnabled()) {
             return $result->setData(['message' => null]);
@@ -55,9 +60,10 @@ class LowStock extends Action implements HttpGetActionInterface, CsrfAwareAction
             return $result->setData(['message' => null]);
         }
 
-        try {
-            $productId = (int) $this->productRepository->get($sku)->getId();
-        } catch (NoSuchEntityException) {
+        // Just the id - a full product load (EAV, media, tier prices, stock) only to read it back
+        // was most of this endpoint's cost.
+        $productId = (int) $this->productResource->getIdBySku($sku);
+        if ($productId === 0) {
             return $result->setData(['message' => null]);
         }
 
