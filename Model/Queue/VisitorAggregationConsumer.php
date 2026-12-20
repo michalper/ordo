@@ -36,14 +36,14 @@ class VisitorAggregationConsumer
 
             if (isset($decoded['customer_id'])) {
                 $customerId = (int) $decoded['customer_id'];
-                $this->pendingFlag->release(VisitorAggregationPublisher::customerTarget($customerId));
+                $this->pendingFlag->release(VisitorAggregationPublisher::CUSTOMER_TARGET_PREFIX . $customerId);
                 $this->visitorAggregator->aggregateForCustomer($customerId);
                 return;
             }
 
             if (isset($decoded['visitor_id']) && (string) $decoded['visitor_id'] !== '') {
                 $visitorId = (string) $decoded['visitor_id'];
-                $this->pendingFlag->release(VisitorAggregationPublisher::visitorTarget($visitorId));
+                $this->pendingFlag->release(VisitorAggregationPublisher::VISITOR_TARGET_PREFIX . $visitorId);
                 $this->visitorAggregator->aggregateForVisitor($visitorId);
                 return;
             }

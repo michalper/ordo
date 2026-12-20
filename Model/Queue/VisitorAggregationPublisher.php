@@ -20,6 +20,9 @@ use Magento\Framework\Serialize\SerializerInterface;
 class VisitorAggregationPublisher
 {
     public const TOPIC = 'ordo.automation.visitor.aggregate';
+    /** Pending-flag targets; VisitorAggregationConsumer releases the same ones. */
+    public const string CUSTOMER_TARGET_PREFIX = 'customer:';
+    public const string VISITOR_TARGET_PREFIX = 'visitor:';
 
     public function __construct(
         private readonly PublisherInterface $publisher,
@@ -30,25 +33,15 @@ class VisitorAggregationPublisher
 
     public function publishForCustomer(int $customerId): void
     {
-        if ($this->pendingFlag->claim(self::customerTarget($customerId))) {
+        if ($this->pendingFlag->claim(self::CUSTOMER_TARGET_PREFIX . $customerId)) {
             $this->publisher->publish(self::TOPIC, $this->serializer->serialize(['customer_id' => $customerId]));
         }
     }
 
     public function publishForVisitor(string $visitorId): void
     {
-        if ($this->pendingFlag->claim(self::visitorTarget($visitorId))) {
+        if ($this->pendingFlag->claim(self::VISITOR_TARGET_PREFIX . $visitorId)) {
             $this->publisher->publish(self::TOPIC, $this->serializer->serialize(['visitor_id' => $visitorId]));
         }
-    }
-
-    public static function customerTarget(int $customerId): string
-    {
-        return 'customer:' . $customerId;
-    }
-
-    public static function visitorTarget(string $visitorId): string
-    {
-        return 'visitor:' . $visitorId;
     }
 }
