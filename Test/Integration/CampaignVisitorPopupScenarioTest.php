@@ -277,8 +277,9 @@ class CampaignVisitorPopupScenarioTest extends TestCase
         self::assertFalse($this->visitorTagManager->hasTag($visitorId, $tag));
 
         // Config::getTrackingViewThreshold() defaults to 3 — three anonymous, never-logged-in
-        // events for the same category should cross it exactly. Each call publishes a message;
-        // nothing has been consumed yet at this point.
+        // events for the same category should cross it exactly. Only the first call publishes a
+        // message (the rest see it still queued, see VisitorAggregationPendingFlag); nothing has
+        // been consumed yet at this point.
         for ($i = 0; $i < 3; $i++) {
             $this->visitorEventLogger->log($visitorId, 'category_view', $categoryId, null);
         }
@@ -286,6 +287,18 @@ class CampaignVisitorPopupScenarioTest extends TestCase
         self::assertFalse(
             $this->visitorTagManager->hasTag($visitorId, $tag),
             'sanity check: aggregation must NOT have happened yet — nothing has consumed the queue'
+        );
+
+        $connection = self::$objectManager->get(ResourceConnection::class)->getConnection();
+        self::assertSame(
+            1,
+            (int) $connection->fetchOne(
+                $connection->select()
+                    ->from($connection->getTableName('queue_message'), ['COUNT(*)'])
+                    ->where('topic_name = ?', 'ordo.automation.visitor.aggregate')
+                    ->where('body LIKE ?', '%' . $visitorId . '%')
+            ),
+            'a burst of three events for one visitor queues one aggregation check, not three'
         );
 
         $this->drainPendingMessages('ordo.automation.visitor.aggregate');
