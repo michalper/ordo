@@ -79,7 +79,7 @@ class ProductRecommendationRenderer
             return '';
         }
 
-        $cells = array_map(fn (Product $product): string => $this->renderProductCell($product), $products);
+        $cells = array_map($this->renderProductCell(...), $products);
 
         return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">'
             . '<tr class="recommended-products"><td>'
