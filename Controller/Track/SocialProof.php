@@ -11,6 +11,7 @@ use Magento\Framework\App\Request\InvalidRequestException;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\Result\JsonFactory;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Track\CacheableTrackResponse;
 use Ordo\Automation\Model\Track\ProductViewCounter;
 
 /**
@@ -25,6 +26,9 @@ use Ordo\Automation\Model\Track\ProductViewCounter;
  * admin-authored config text, not a hardcoded string in a static JS file, and whether the count
  * even clears the configured minimum is a decision that belongs with that same config, not
  * duplicated into the frontend.
+ *
+ * Depends only on the SKU (and store config), so it is sent as publicly cacheable for a minute
+ * (CacheableTrackResponse) - same as Controller\Track\LowStock.
  */
 class SocialProof extends Action implements HttpGetActionInterface, CsrfAwareActionInterface
 {
@@ -34,14 +38,15 @@ class SocialProof extends Action implements HttpGetActionInterface, CsrfAwareAct
         Context $context,
         private readonly JsonFactory $resultJsonFactory,
         private readonly ProductViewCounter $productViewCounter,
-        private readonly Config $config
+        private readonly Config $config,
+        private readonly CacheableTrackResponse $cacheableTrackResponse
     ) {
         parent::__construct($context);
     }
 
     public function execute()
     {
-        $result = $this->resultJsonFactory->create();
+        $result = $this->cacheableTrackResponse->markPublic($this->resultJsonFactory->create());
 
         if (!$this->config->isSocialProofEnabled()) {
             return $result->setData(['message' => null]);

@@ -7,6 +7,7 @@ use Magento\Framework\Controller\Result\Json;
 use Magento\Framework\Controller\Result\JsonFactory;
 use Ordo\Automation\Controller\Track\SocialProof;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Track\CacheableTrackResponse;
 use Ordo\Automation\Model\Track\ProductViewCounter;
 use Ordo\Automation\Test\Unit\Controller\AbstractFrontendActionTestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -35,7 +36,8 @@ class SocialProofTest extends AbstractFrontendActionTestCase
             $this->makeContext(),
             $this->resultJsonFactory,
             $this->productViewCounter,
-            $this->config
+            $this->config,
+            new CacheableTrackResponse()
         );
     }
 
@@ -120,5 +122,17 @@ class SocialProofTest extends AbstractFrontendActionTestCase
     {
         $controller = $this->makeController();
         self::assertTrue($controller->validateForCsrf($this->request));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testEveryResponseIsMarkedPubliclyCacheableForAMinute(): void
+    {
+        $this->config->method('isSocialProofEnabled')->willReturn(false);
+        $this->jsonResult->expects(self::exactly(2))->method('setHeader')->willReturnMap([
+            ['Cache-Control', 'public, max-age=60, s-maxage=60', true, $this->jsonResult],
+            ['Pragma', 'cache', true, $this->jsonResult],
+        ]);
+
+        $this->makeController()->execute();
     }
 }

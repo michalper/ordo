@@ -3,13 +3,12 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Controller\Track;
 
-use Magento\Catalog\Api\Data\ProductInterface;
-use Magento\Catalog\Api\ProductRepositoryInterface;
+use Magento\Catalog\Model\ResourceModel\Product as ProductResource;
 use Magento\Framework\Controller\Result\Json;
 use Magento\Framework\Controller\Result\JsonFactory;
-use Magento\Framework\Exception\NoSuchEntityException;
 use Ordo\Automation\Controller\Track\LowStock;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Track\CacheableTrackResponse;
 use Ordo\Automation\Model\Track\ProductStockChecker;
 use Ordo\Automation\Test\Unit\Controller\AbstractFrontendActionTestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -17,7 +16,7 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 class LowStockTest extends AbstractFrontendActionTestCase
 {
     private JsonFactory $resultJsonFactory;
-    private ProductRepositoryInterface $productRepository;
+    private ProductResource $productResource;
     private ProductStockChecker $productStockChecker;
     private Config $config;
     private Json $jsonResult;
@@ -25,7 +24,7 @@ class LowStockTest extends AbstractFrontendActionTestCase
     protected function setUp(): void
     {
         $this->resultJsonFactory = $this->createStub(JsonFactory::class);
-        $this->productRepository = $this->createMock(ProductRepositoryInterface::class);
+        $this->productResource = $this->createMock(ProductResource::class);
         $this->productStockChecker = $this->createMock(ProductStockChecker::class);
         $this->config = $this->createStub(Config::class);
 
@@ -39,17 +38,11 @@ class LowStockTest extends AbstractFrontendActionTestCase
         return new LowStock(
             $this->makeContext(),
             $this->resultJsonFactory,
-            $this->productRepository,
+            $this->productResource,
             $this->productStockChecker,
-            $this->config
+            $this->config,
+            new CacheableTrackResponse()
         );
-    }
-
-    private function makeProduct(int $id): ProductInterface
-    {
-        $product = $this->createStub(ProductInterface::class);
-        $product->method('getId')->willReturn($id);
-        return $product;
     }
 
     #[AllowMockObjectsWithoutExpectations]
@@ -59,7 +52,7 @@ class LowStockTest extends AbstractFrontendActionTestCase
         $this->config->method('isLowStockWidgetEnabled')->willReturn(false);
 
         $this->jsonResult->expects(self::once())->method('setData')->with(['message' => null]);
-        $this->productRepository->expects(self::never())->method('get');
+        $this->productResource->expects(self::never())->method('getIdBySku');
 
         $controller->execute();
     }
@@ -72,7 +65,7 @@ class LowStockTest extends AbstractFrontendActionTestCase
         $this->request->method('getParam')->with('sku')->willReturn(null);
 
         $this->jsonResult->expects(self::once())->method('setData')->with(['message' => null]);
-        $this->productRepository->expects(self::never())->method('get');
+        $this->productResource->expects(self::never())->method('getIdBySku');
 
         $controller->execute();
     }
@@ -83,8 +76,7 @@ class LowStockTest extends AbstractFrontendActionTestCase
         $controller = $this->makeController();
         $this->config->method('isLowStockWidgetEnabled')->willReturn(true);
         $this->request->method('getParam')->with('sku')->willReturn('MISSING-SKU');
-        $this->productRepository->method('get')->with('MISSING-SKU')
-            ->willThrowException(new NoSuchEntityException());
+        $this->productResource->method('getIdBySku')->with('MISSING-SKU')->willReturn(false);
 
         $this->jsonResult->expects(self::once())->method('setData')->with(['message' => null]);
         $this->productStockChecker->expects(self::never())->method('getQty');
@@ -99,7 +91,7 @@ class LowStockTest extends AbstractFrontendActionTestCase
         $this->config->method('isLowStockWidgetEnabled')->willReturn(true);
         $this->config->method('getLowStockThreshold')->willReturn(5);
         $this->request->method('getParam')->with('sku')->willReturn('SKU-1');
-        $this->productRepository->method('get')->with('SKU-1')->willReturn($this->makeProduct(42));
+        $this->productResource->method('getIdBySku')->with('SKU-1')->willReturn('42');
         $this->productStockChecker->method('getQty')->with(42)->willReturn(10.0);
 
         $this->jsonResult->expects(self::once())->method('setData')->with(['message' => null]);
@@ -114,7 +106,7 @@ class LowStockTest extends AbstractFrontendActionTestCase
         $this->config->method('isLowStockWidgetEnabled')->willReturn(true);
         $this->config->method('getLowStockThreshold')->willReturn(5);
         $this->request->method('getParam')->with('sku')->willReturn('SKU-1');
-        $this->productRepository->method('get')->with('SKU-1')->willReturn($this->makeProduct(42));
+        $this->productResource->method('getIdBySku')->with('SKU-1')->willReturn('42');
         $this->productStockChecker->method('getQty')->with(42)->willReturn(0.0);
 
         $this->jsonResult->expects(self::once())->method('setData')->with(['message' => null]);
@@ -130,7 +122,7 @@ class LowStockTest extends AbstractFrontendActionTestCase
         $this->config->method('getLowStockThreshold')->willReturn(5);
         $this->config->method('getLowStockMessageTemplate')->willReturn('Only {qty} left in stock');
         $this->request->method('getParam')->with('sku')->willReturn('SKU-1');
-        $this->productRepository->method('get')->with('SKU-1')->willReturn($this->makeProduct(42));
+        $this->productResource->method('getIdBySku')->with('SKU-1')->willReturn('42');
         $this->productStockChecker->method('getQty')->with(42)->willReturn(3.0);
 
         $this->jsonResult->expects(self::once())->method('setData')
@@ -146,8 +138,8 @@ class LowStockTest extends AbstractFrontendActionTestCase
         $this->config->method('isLowStockWidgetEnabled')->willReturn(true);
         $this->request->method('getParam')->with('sku')->willReturn(str_repeat('x', 100));
 
-        $this->productRepository->expects(self::once())->method('get')->with(str_repeat('x', 64))
-            ->willThrowException(new NoSuchEntityException());
+        $this->productResource->expects(self::once())->method('getIdBySku')->with(str_repeat('x', 64))
+            ->willReturn(false);
 
         $controller->execute();
     }
@@ -164,5 +156,25 @@ class LowStockTest extends AbstractFrontendActionTestCase
     {
         $controller = $this->makeController();
         self::assertTrue($controller->validateForCsrf($this->request));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testEveryResponseIsMarkedPubliclyCacheableForAMinute(): void
+    {
+        $this->config->method('isLowStockWidgetEnabled')->willReturn(false);
+        $headers = [];
+        $this->jsonResult->method('setHeader')->willReturnCallback(
+            function (string $name, string $value, bool $replace) use (&$headers) {
+                $headers[$name] = [$value, $replace];
+                return $this->jsonResult;
+            }
+        );
+
+        $this->makeController()->execute();
+
+        self::assertSame([
+            'Cache-Control' => ['public, max-age=60, s-maxage=60', true],
+            'Pragma' => ['cache', true],
+        ], $headers);
     }
 }
