@@ -71,6 +71,37 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testOnlyReadsRemindersDueWithinTheLateWindow(): void
+    {
+        $wheres = [];
+        $select = $this->createStub(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('joinInner')->willReturnSelf();
+        $select->method('joinLeft')->willReturnSelf();
+        $select->method('where')->willReturnCallback(
+            function (string $condition, mixed $value = null) use (&$wheres, $select): Select {
+                $wheres[$condition] = $value;
+
+                return $select;
+            }
+        );
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchAll')->willReturn([]);
+
+        (new SendAbandonedCartFallbackReminders(
+            $this->makeConfig(enabled: true, delayHours: 24),
+            $this->makeResourceConnection($connection),
+            $this->createStub(SendSms::class),
+            $this->createStub(SendWhatsApp::class),
+            $this->makeCronRunLogger($this->createStub(LoggerInterface::class))
+        ))->execute();
+
+        self::assertEqualsWithDelta(strtotime('-24 hours'), strtotime((string) $wheres['l.sent_at <= ?']), 5);
+        self::assertEqualsWithDelta(strtotime('-72 hours'), strtotime((string) $wheres['l.sent_at >= ?']), 5);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testExecuteSendsSmsFallbackForAnUnopenedReminderAndClaimsIt(): void
     {
         $connection = $this->createMock(AdapterInterface::class);

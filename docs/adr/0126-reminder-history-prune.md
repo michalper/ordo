@@ -6,7 +6,7 @@ Accepted.
 
 ## Context
 
-Eight per-feature "already reminded" logs (reorder, offer expiry, checkout, browse and wishlist
+Nine per-feature "already reminded" logs (reorder, offer expiry, cart, checkout, browse and wishlist
 abandonment, credit limit alerts, loyalty points expiring, stalled payment) grew forever. They
 are not only history: each cron reads its log to avoid a second send. Deleting a row the cron
 can still match would send the same reminder again, so a plain "older than N days" prune is
@@ -15,13 +15,13 @@ not safe for every table.
 ## Decision
 
 - One installation-wide setting, "Delete reminder history after N days" (System Health,
-  default 90), and one nightly cron, `Cron\PruneReminderLogs`, that walks all eight tables with
+  default 90), and one nightly cron, `Cron\PruneReminderLogs`, that walks all nine tables with
   the batched deleter (ADR 0124) and one shared time budget.
 - Per table, the cutoff is the setting or the longest window in which that feature can still
   match the row plus one day, whichever is older. The window is read from the feature's own
   settings, taking the longest across the default scope and every store view:
   - reorder and offer expiry: none (the send day is one fixed date);
-  - checkout abandonment: Magento's quote lifetime (older carts are deleted by Magento);
+  - cart and checkout abandonment: Magento's quote lifetime (older carts are deleted by Magento);
   - browse abandonment: tracking retention (older views are deleted);
   - wishlist abandonment: delay + max age, and the table is skipped while any store has max age
     0 (no limit);

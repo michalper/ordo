@@ -43,24 +43,25 @@ class PruneReminderLogsTest extends TestCase
         $logger->expects(self::once())->method('info')->with(
             'Ordo_Automation: pruned reminder history older than 90 days (ordo_reorder_reminder_log 1,'
             . ' ordo_offer_reminder_log 2, ordo_checkout_abandoned_reminder_log 3,'
-            . ' ordo_browse_abandoned_reminder_log 4, ordo_wishlist_abandoned_reminder_log 5,'
-            . ' ordo_credit_limit_alert_log 6, ordo_loyalty_points_expiring_reminder_log 7,'
-            . ' ordo_stalled_payment_reminder_log 8).'
+            . ' ordo_abandoned_cart_reminder_log 9, ordo_browse_abandoned_reminder_log 4,'
+            . ' ordo_wishlist_abandoned_reminder_log 5, ordo_credit_limit_alert_log 6,'
+            . ' ordo_loyalty_points_expiring_reminder_log 7, ordo_stalled_payment_reminder_log 8).'
         );
 
-        $this->makeCron(90, [1, 2, 3, 4, 5, 6, 7, 8], $logger)->execute();
+        $this->makeCron(90, [1, 2, 3, 9, 4, 5, 6, 7, 8], $logger)->execute();
 
         $expected = [
             ['ordo_reorder_reminder_log', 'sent_at'],
             ['ordo_offer_reminder_log', 'sent_at'],
             ['ordo_checkout_abandoned_reminder_log', 'sent_at'],
+            ['ordo_abandoned_cart_reminder_log', 'sent_at'],
             ['ordo_browse_abandoned_reminder_log', 'sent_at'],
             ['ordo_wishlist_abandoned_reminder_log', 'sent_at'],
             ['ordo_credit_limit_alert_log', 'sent_at'],
             ['ordo_loyalty_points_expiring_reminder_log', 'dispatched_at'],
             ['ordo_stalled_payment_reminder_log', 'sent_at'],
         ];
-        self::assertCount(8, $this->deleteCalls);
+        self::assertCount(9, $this->deleteCalls);
         foreach ($expected as $i => [$table, $column]) {
             [$calledTable, $where, $deadline] = $this->deleteCalls[$i];
             self::assertSame($table, $calledTable);
@@ -82,7 +83,7 @@ class PruneReminderLogsTest extends TestCase
             'warning' => [14, 14, 89],
         ];
 
-        $this->makeCron(90, [0, 0, 0, 0, 0, 0, 0, 0], $this->createStub(LoggerInterface::class))->execute();
+        $this->makeCron(90, [0, 0, 0, 0, 0, 0, 0, 0, 0], $this->createStub(LoggerInterface::class))->execute();
 
         $days = [];
         foreach ($this->deleteCalls as [$table, $where]) {
@@ -93,6 +94,7 @@ class PruneReminderLogsTest extends TestCase
             'ordo_reorder_reminder_log' => 90,
             'ordo_offer_reminder_log' => 90,
             'ordo_checkout_abandoned_reminder_log' => 121,
+            'ordo_abandoned_cart_reminder_log' => 121,
             'ordo_browse_abandoned_reminder_log' => 201,
             'ordo_wishlist_abandoned_reminder_log' => 111,
             'ordo_credit_limit_alert_log' => 96,
@@ -105,7 +107,7 @@ class PruneReminderLogsTest extends TestCase
     {
         $this->settings['wishlistMaxAge'] = [30, 30, 0];
 
-        $this->makeCron(30, [0, 0, 0, 0, 0, 0, 0], $this->createStub(LoggerInterface::class))->execute();
+        $this->makeCron(30, [0, 0, 0, 0, 0, 0, 0, 0], $this->createStub(LoggerInterface::class))->execute();
 
         self::assertNotContains('ordo_wishlist_abandoned_reminder_log', array_column($this->deleteCalls, 0));
         // A short retention still yields to the longest feature window plus one day.

@@ -47,9 +47,9 @@
         <index referenceId="ORDO_ABANDONED_CART_LOG_QUOTE_ID" indexType="btree">
             <column name="quote_id"/>
         </index>
-        <index referenceId="ORDO_ABANDONED_CART_LOG_FALLBACK_DUE" indexType="btree">
+        <index referenceId="ORDO_ABANDONED_CART_LOG_FALLBACK_SENT_AT_SENT_AT" indexType="btree">
             <column name="fallback_sent_at"/>
-            <column name="message_log_id"/>
+            <column name="sent_at"/>
         </index>
     </table>
 

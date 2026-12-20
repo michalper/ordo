@@ -18,7 +18,7 @@ use Ordo\Automation\Model\Cron\CronRunLogger;
  * point where its feature could pick the same thing up again:
  *
  * - reorder, offer expiry: the send day is one fixed date, never matched again later.
- * - checkout abandonment: Magento deletes a cart untouched for "Quote Lifetime" days, and a cart
+ * - checkout and cart abandonment: Magento deletes a cart untouched for "Quote Lifetime" days, and a cart
  *   that is touched again counts as newly abandoned anyway - never older than that lifetime.
  * - browse abandonment: the views it reacts to are kept for the tracking retention - never older.
  * - wishlist abandonment: never older than delay + max age; skipped while any store has max age 0
@@ -78,12 +78,13 @@ class PruneReminderLogs
             fn (?int $storeId): int => $this->config->getWishlistAbandonmentMaxAgeDays($storeId)
         );
 
+        $quoteLifetime = $this->maxAcrossStores(fn (?int $storeId): int => $this->quoteLifetimeDays($storeId));
+
         return [
             'ordo_reorder_reminder_log' => ['sent_at', 0, null],
             'ordo_offer_reminder_log' => ['sent_at', 0, null],
-            'ordo_checkout_abandoned_reminder_log' => ['sent_at', $this->maxAcrossStores(
-                fn (?int $storeId): int => $this->quoteLifetimeDays($storeId)
-            ), null],
+            'ordo_checkout_abandoned_reminder_log' => ['sent_at', $quoteLifetime, null],
+            'ordo_abandoned_cart_reminder_log' => ['sent_at', $quoteLifetime, null],
             'ordo_browse_abandoned_reminder_log' => ['sent_at', $this->maxAcrossStores(
                 fn (?int $storeId): int => $this->config->getTrackingRetentionDays($storeId)
             ), null],
