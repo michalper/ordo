@@ -75,6 +75,29 @@ class BackgroundJobState
     }
 
     /**
+     * idle -> running for a scheduled (cron) run of the same work, so it never overlaps an admin
+     * "run now" that is queued or running, nor the other way round. No cooldown: the schedule
+     * decides when to run. Release with release() - a scheduled run records no result, so the
+     * status next to the admin button keeps showing the last run started from that page.
+     *
+     * @return bool false when the job is queued or running already - skip this scheduled run
+     */
+    public function claimForScheduledRun(string $jobCode): bool
+    {
+        $connection = $this->resourceConnection->getConnection();
+        $connection->insertOnDuplicate(
+            $this->resourceConnection->getTableName(self::TABLE),
+            ['job_code' => $jobCode, 'status' => self::STATUS_IDLE],
+            ['job_code']
+        );
+
+        return $this->transition($jobCode, self::STATUS_RUNNING, [
+            $connection->quoteInto('status = ?', self::STATUS_IDLE)
+                . ' OR ' . $connection->quoteInto('requested_at < ?', $this->staleBefore()),
+        ]);
+    }
+
+    /**
      * Stores the run's result and releases the lock in one UPDATE.
      */
     public function finish(string $jobCode, string $result): void

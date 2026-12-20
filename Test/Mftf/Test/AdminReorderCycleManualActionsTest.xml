@@ -18,6 +18,11 @@
         </before>
         <after>
             <magentoCLI command="config:set ordo_automation/reorder/enabled 0" stepKey="disableReorder"/>
+            <!-- The queued "Recalculate Now" is never drained here; left queued, it would make the
+                 nightly recalculation skip in the next reorder-cycle test's cron run. -->
+            <helper class="\Ordo\Automation\Test\Mftf\Helper\BackgroundJobTestHelper" method="resetJob" stepKey="resetReorderCycleJob">
+                <argument name="jobCode">reorder_cycle_recalculation</argument>
+            </helper>
             <deleteData createDataKey="createCustomer" stepKey="deleteCustomer"/>
             <deleteData createDataKey="createProduct" stepKey="deleteProduct"/>
             <actionGroup ref="AdminLogoutActionGroup" stepKey="logoutAsAdmin"/>

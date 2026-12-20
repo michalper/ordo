@@ -6,6 +6,7 @@ namespace Ordo\Automation\Test\Integration;
 use Magento\Framework\App\Bootstrap;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\ObjectManagerInterface;
+use Ordo\Automation\Cron\RecalculateReorderCyclesNightly;
 use Ordo\Automation\Model\BackgroundJob\ReorderCycleRecalculationJob;
 use Ordo\Automation\Model\Queue\BackgroundJobConsumer;
 use Ordo\Automation\Model\Queue\BackgroundJobPublisher;
@@ -105,6 +106,49 @@ class ReorderCycleRecalculateQueuedTest extends TestCase
 
         $this->setColumns(['requested_at' => gmdate('Y-m-d H:i:s', time() - 3700)]);
         self::assertTrue($publisher->request(self::CODE));
+    }
+
+    /**
+     * The nightly cron takes the same lock: it skips while a "Recalculate Now" is queued, and when
+     * it runs it leaves the job idle with the last admin run's result untouched.
+     */
+    public function testTheNightlyRunSkipsWhileQueuedAndOtherwiseKeepsTheAdminResult(): void
+    {
+        $publisher = self::$objectManager->get(BackgroundJobPublisher::class);
+        $nightly = self::$objectManager->get(RecalculateReorderCyclesNightly::class);
+        self::assertTrue($publisher->request(self::CODE));
+        $queuedAt = $this->row()['requested_at'];
+
+        $nightly->execute();
+
+        self::assertSame('queued', $this->row()['status']);
+        self::assertSame($queuedAt, $this->row()['requested_at']);
+        self::assertSame(
+            'Ordo_Automation: skipped the reorder cycle recalculation: one started from the admin is queued or running.',
+            $this->latestCronRunMessage()
+        );
+
+        $this->setColumns(['status' => 'idle', 'requested_at' => null, 'last_result' => 'admin result']);
+        $nightly->execute();
+
+        $row = $this->row();
+        self::assertSame('idle', $row['status']);
+        self::assertNull($row['requested_at']);
+        self::assertSame('admin result', $row['last_result']);
+        self::assertMatchesRegularExpression(
+            '/^Ordo_Automation: recalculated \d+ reorder cycles\.$/',
+            $this->latestCronRunMessage()
+        );
+    }
+
+    private function latestCronRunMessage(): string
+    {
+        return (string) $this->connection()->fetchOne(
+            $this->connection()->select()
+                ->from($this->resourceConnection->getTableName('ordo_cron_run_log'), ['message'])
+                ->order('entity_id DESC')
+                ->limit(1)
+        );
     }
 
     /**

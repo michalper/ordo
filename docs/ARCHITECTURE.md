@@ -14,7 +14,7 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
 
 ## Cron jobs
 
-- `CalculateReorderCycle.php`, `SendReorderReminders.php`
+- `CalculateReorderCycle.php` (run nightly through `RecalculateReorderCyclesNightly.php`), `SendReorderReminders.php`
 - `SendAbandonedCartReminders.php`
 - `SendCouponExpiringReminders.php` — `coupon_expiring` trigger for an unused, time-limited campaign coupon
 - `SendOfferExpiryReminders.php`, `ExpireOverdueOffers.php`
