@@ -3,12 +3,11 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Cron;
 
-use Magento\Customer\Api\Data\CustomerInterface;
+use Magento\Customer\Model\Customer;
+use Magento\Framework\App\ResourceConnection;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
-use Ordo\Automation\Model\CustomerMapBuilder;
-use Ordo\Automation\Model\CustomerTagManager;
 use Ordo\Automation\Setup\Patch\Data\AddSalesRepAttributes;
 
 /**
@@ -19,6 +18,11 @@ use Ordo\Automation\Setup\Patch\Data\AddSalesRepAttributes;
  * rep's email and sends each rep a single weekly list per signal — a rep with only one of the
  * three signals still gets exactly one email, not empty sections for the other two, since
  * sendDigest() is only called when at least one list is non-empty.
+ *
+ * Reads only what the email needs - customer id, name and rep email - straight from the tables,
+ * for tagged customers that have a rep, in one query. Loading full customer models for every
+ * tagged customer (30k+ on a large store, with addresses and every attribute) took 26 s and 1 GB
+ * for three columns.
  */
 class SendSalesRepDigest
 {
@@ -26,8 +30,7 @@ class SendSalesRepDigest
 
     public function __construct(
         private readonly Config $config,
-        private readonly CustomerTagManager $customerTagManager,
-        private readonly CustomerMapBuilder $customerMapBuilder,
+        private readonly ResourceConnection $resourceConnection,
         private readonly ReminderEmailSender $emailSender,
         private readonly CronRunLogger $cronRunLogger
     ) {
@@ -39,27 +42,14 @@ class SendSalesRepDigest
             return;
         }
 
-        $inactiveCustomerIds = $this->customerTagManager->getCustomerIdsWithTag(TagInactiveCustomers::TAG_INACTIVE);
-        $atRiskCustomerIds = $this->customerTagManager->getCustomerIdsWithTag(
-            TagReorderCycleAtRiskCustomers::TAG_REORDER_AT_RISK
-        );
-        $churnRiskCustomerIds = $this->customerTagManager->getCustomerIdsWithTag(
-            TagChurnRiskCustomers::TAG_CHURN_RISK
-        );
-
-        // One customerRepository->getList() round trip for every customer across all three
-        // signals instead of one per signal - found via a performance audit, same reasoning as
-        // every other batch-load in this module: a customer carrying more than one of these tags
-        // would otherwise be loaded two or three times over.
-        $customerMap = $this->customerMapBuilder->build(array_values(array_unique(array_merge(
-            $inactiveCustomerIds,
-            $atRiskCustomerIds,
-            $churnRiskCustomerIds
-        ))));
-
-        $inactiveByRep = $this->groupCustomersByRep($inactiveCustomerIds, $customerMap);
-        $atRiskByRep = $this->groupCustomersByRep($atRiskCustomerIds, $customerMap);
-        $churnRiskByRep = $this->groupCustomersByRep($churnRiskCustomerIds, $customerMap);
+        $byTag = $this->groupTaggedCustomersByRep([
+            TagInactiveCustomers::TAG_INACTIVE,
+            TagReorderCycleAtRiskCustomers::TAG_REORDER_AT_RISK,
+            TagChurnRiskCustomers::TAG_CHURN_RISK,
+        ]);
+        $inactiveByRep = $byTag[TagInactiveCustomers::TAG_INACTIVE];
+        $atRiskByRep = $byTag[TagReorderCycleAtRiskCustomers::TAG_REORDER_AT_RISK];
+        $churnRiskByRep = $byTag[TagChurnRiskCustomers::TAG_CHURN_RISK];
 
         $repEmails = array_unique(array_merge(
             array_keys($inactiveByRep),
@@ -98,32 +88,53 @@ class SendSalesRepDigest
      * in what the *real* template engine does with the shape of the data, not in this class's
      * own logic.
      *
-     * @param int[] $customerIds
-     * @param array<int, CustomerInterface> $customerMap
-     * @return array<string, array{name: string}[]> rep email => list of {name: "Customer Name (customer_id)"}
+     * Customers without a rep email are left out by the query itself, and so are tag rows of
+     * deleted customers (inner join on customer_entity). Within a tag, customers keep the order
+     * they were tagged in. Indexes used: customer_entity_varchar's attribute_id index for the rep
+     * email rows, then the primary key of customer_entity and ordo_customer_tag's
+     * (customer_id, tag) index.
+     *
+     * @param string[] $tags
+     * @return array<string, array<string, array{name: string}[]>> tag => rep email => list of
+     *   {name: "Customer Name (#customer_id)"}
      */
-    private function groupCustomersByRep(array $customerIds, array $customerMap): array
+    private function groupTaggedCustomersByRep(array $tags): array
     {
-        $grouped = [];
+        $connection = $this->resourceConnection->getConnection();
+        $select = $connection->select()
+            ->from(['t' => $this->resourceConnection->getTableName('ordo_customer_tag')], ['customer_id', 'tag'])
+            ->join(
+                ['c' => $this->resourceConnection->getTableName('customer_entity')],
+                'c.entity_id = t.customer_id',
+                ['firstname', 'lastname']
+            )
+            ->join(
+                ['rep' => $this->resourceConnection->getTableName('customer_entity_varchar')],
+                'rep.entity_id = c.entity_id',
+                ['rep_email' => 'rep.value']
+            )
+            ->join(
+                ['rep_attribute' => $this->resourceConnection->getTableName('eav_attribute')],
+                'rep_attribute.attribute_id = rep.attribute_id',
+                []
+            )
+            ->join(
+                ['entity_type' => $this->resourceConnection->getTableName('eav_entity_type')],
+                'entity_type.entity_type_id = rep_attribute.entity_type_id',
+                []
+            )
+            ->where('t.tag IN (?)', $tags)
+            ->where('rep_attribute.attribute_code = ?', AddSalesRepAttributes::ATTRIBUTE_REP_EMAIL)
+            ->where('entity_type.entity_type_code = ?', Customer::ENTITY)
+            ->where("rep.value <> ''")
+            ->order('t.entity_id');
 
-        foreach ($customerIds as $customerId) {
-            if (!isset($customerMap[$customerId])) {
-                continue;
-            }
-
-            $customer = $customerMap[$customerId];
-
-            $repEmailAttribute = $customer->getCustomAttribute(AddSalesRepAttributes::ATTRIBUTE_REP_EMAIL);
-            $repEmailValue = $repEmailAttribute ? $repEmailAttribute->getValue() : null;
-            $repEmail = is_scalar($repEmailValue) ? (string) $repEmailValue : '';
-
-            if ($repEmail === '') {
-                continue;
-            }
-
-            $grouped[$repEmail][] = [
-                'name' => trim($customer->getFirstname() . ' ' . $customer->getLastname())
-                    . " (#{$customerId})",
+        $grouped = array_fill_keys($tags, []);
+        $statement = $connection->query($select);
+        while ($row = $statement->fetch()) {
+            /** @var array{customer_id: string, tag: string, firstname: string|null, lastname: string|null, rep_email: string} $row */
+            $grouped[$row['tag']][$row['rep_email']][] = [
+                'name' => trim($row['firstname'] . ' ' . $row['lastname']) . " (#{$row['customer_id']})",
             ];
         }
 
