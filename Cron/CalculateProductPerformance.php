@@ -92,21 +92,18 @@ class CalculateProductPerformance
         $connection = $this->resourceConnection->getConnection();
         $table = $this->resourceConnection->getTableName(self::TABLE);
 
+        // One multi-row upsert per batch instead of one per SKU: the ON DUPLICATE KEY UPDATE
+        // expression adds each row's own VALUES(view_count) to the stored count, so a SKU already
+        // present is incremented, not overwritten.
+        $rows = [];
         foreach ($viewCountsBySku as $sku => $count) {
-            // Can't fold this into one multi-row insertOnDuplicate() the way
-            // CalculateReorderCycle::flushCycles() does - ON DUPLICATE KEY UPDATE replaces
-            // view_count with the row's own VALUES(), it doesn't add to the existing one, and a
-            // SKU already present in ordo_product_performance must be incremented, not
-            // overwritten. One upsert per SKU per batch (at most BATCH_SIZE distinct SKUs) is
-            // still bounded, not a per-event query.
-            $connection->query(
-                sprintf(
-                    'INSERT INTO %s (sku, view_count) VALUES (?, ?) '
-                    . 'ON DUPLICATE KEY UPDATE view_count = view_count + VALUES(view_count)',
-                    $connection->quoteIdentifier($table)
-                ),
-                [$sku, $count]
-            );
+            $rows[] = ['sku' => (string) $sku, 'view_count' => $count];
         }
+
+        $connection->insertOnDuplicate(
+            $table,
+            $rows,
+            ['view_count' => new \Zend_Db_Expr('view_count + VALUES(view_count)')]
+        );
     }
 }

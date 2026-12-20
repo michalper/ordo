@@ -55,7 +55,7 @@ class CalculateProductPerformanceTest extends TestCase
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
         $connection->method('fetchAll')->willReturn([]);
-        $connection->expects(self::never())->method('query');
+        $connection->expects(self::never())->method('insertOnDuplicate');
 
         $flagManager = $this->createMock(FlagManager::class);
         $flagManager->method('getFlagData')->willReturn(0);
@@ -75,16 +75,32 @@ class CalculateProductPerformanceTest extends TestCase
             ['entity_id' => 10, 'event_key' => 'SKU-A'],
             ['entity_id' => 11, 'event_key' => 'SKU-B'],
             ['entity_id' => 12, 'event_key' => 'SKU-A'],
+            ['entity_id' => 13, 'event_key' => '1001'],
         ]);
-        $connection->method('quoteIdentifier')->willReturnArgument(0);
-        $connection->expects(self::exactly(2))->method('query');
+        // One upsert for the whole batch, adding to (not overwriting) each stored count; a numeric
+        // SKU stays a string.
+        $connection->expects(self::once())->method('insertOnDuplicate')->with(
+            'ordo_product_performance',
+            [
+                ['sku' => 'SKU-A', 'view_count' => 2],
+                ['sku' => 'SKU-B', 'view_count' => 1],
+                ['sku' => '1001', 'view_count' => 1],
+            ],
+            self::callback(static function (array $fields): bool {
+                self::assertSame(['view_count'], array_keys($fields));
+                self::assertInstanceOf(\Zend_Db_Expr::class, $fields['view_count']);
+                self::assertSame('view_count + VALUES(view_count)', (string) $fields['view_count']);
+                return true;
+            })
+        );
+        $connection->expects(self::never())->method('query');
 
         $flagManager = $this->createMock(FlagManager::class);
         $flagManager->method('getFlagData')->willReturn(0);
-        $flagManager->expects(self::once())->method('saveFlag')->with(self::anything(), 12);
+        $flagManager->expects(self::once())->method('saveFlag')->with(self::anything(), 13);
 
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::once())->method('info')->with(self::stringContains('3 product view'));
+        $logger->expects(self::once())->method('info')->with(self::stringContains('4 product view'));
 
         $this->makeCron($connection, $logger, $flagManager)->execute();
     }
