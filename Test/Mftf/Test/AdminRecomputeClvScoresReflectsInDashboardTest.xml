@@ -40,7 +40,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleRecomputeClvScoresJob">
             <argument name="jobCode">ordo_automation_recompute_clv_scores</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runRecomputeClvScoresCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runRecomputeClvScoresCron"/>
 
         <!-- Step 3: the poisoned, order-less customer's row is now gone entirely (not just
              updated) - the average over the real remaining rows must be lower than the

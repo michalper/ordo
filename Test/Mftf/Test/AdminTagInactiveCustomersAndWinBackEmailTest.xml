@@ -38,7 +38,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleTagInactiveCustomersJob">
             <argument name="jobCode">ordo_automation_tag_inactive_customers</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runTagInactiveCustomersCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runTagInactiveCustomersCron"/>
 
         <!-- Step 2: force SendWinBackEmails to run now (its own real schedule is 09:00 daily) -
              it reads TagInactiveCustomers's tag from step 1, so this must run second, not in
@@ -46,7 +46,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleSendWinBackEmailsJob">
             <argument name="jobCode">ordo_automation_send_win_back_emails</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runSendWinBackEmailsCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runSendWinBackEmailsCron"/>
 
         <!-- Step 3: the real, merchant-visible output only a correctly-tagged customer reaching
              SendWinBackEmails could have produced - the actual win_back_email.html template,

@@ -72,7 +72,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="schedulePrunePendingPopupsJob">
             <argument name="jobCode">ordo_automation_prune_pending_popups</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runPrunePendingPopupsCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runPrunePendingPopupsCron"/>
 
         <!-- Step 5: the real, database-observable negative only a genuine deletion could have
              produced. -->

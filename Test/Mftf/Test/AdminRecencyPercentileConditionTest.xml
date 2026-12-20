@@ -84,7 +84,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleRecomputeRfmScoresJob">
             <argument name="jobCode">ordo_automation_recompute_rfm_scores</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runRecomputeRfmScoresCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runRecomputeRfmScoresCron"/>
 
         <!-- Step 4: a SECOND real order - the customer is now in the freshly-recomputed table,
              so the condition (percentile >= 0, trivially true for anyone present) is satisfied

@@ -88,7 +88,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="schedulePruneSurveyPromptsJob">
             <argument name="jobCode">ordo_automation_prune_survey_prompts</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runPruneSurveyPromptsCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runPruneSurveyPromptsCron"/>
 
         <!-- Step 5: the real, database-observable negative only a genuine deletion could have
              produced. -->

@@ -45,7 +45,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleEscalationJob">
             <argument name="jobCode">ordo_automation_escalate_stale_pending_approvals</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runEscalationCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runEscalationCron"/>
 
         <!-- Step 3: the real, merchant-visible output only a genuinely-still-pending approval
              could have produced - the escalation email's own distinct copy, not the initial

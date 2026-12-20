@@ -26,7 +26,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="schedulePruneCronRunLogJob">
             <argument name="jobCode">ordo_automation_prune_cron_run_log</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runPruneCronRunLogCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runPruneCronRunLogCron"/>
 
         <!-- The real, database-observable negative only a genuine deletion could have produced. -->
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronRunLogTestHelper" method="assertNoRowWithMessage" stepKey="assertRowPrunedAfterCron">

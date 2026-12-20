@@ -43,14 +43,14 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleTagInactiveCustomersJob">
             <argument name="jobCode">ordo_automation_tag_inactive_customers</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runTagInactiveCustomersCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runTagInactiveCustomersCron"/>
 
         <!-- Step 3: force SendSalesRepDigest to run now - its real schedule is Mondays 08:00
              only (etc/crontab.xml), which no CI run can wait out. -->
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleSendSalesRepDigestJob">
             <argument name="jobCode">ordo_automation_send_sales_rep_digest</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runSendSalesRepDigestCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runSendSalesRepDigestCron"/>
 
         <!-- Step 4: the digest reaches the REP's inbox, naming the customer - proving the
              grouping-by-rep-email actually happened, not just that some email went out to

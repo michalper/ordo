@@ -69,7 +69,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleRecomputeRfmScoresJob">
             <argument name="jobCode">ordo_automation_recompute_rfm_scores</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runRecomputeRfmScoresCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runRecomputeRfmScoresCron"/>
 
         <amOnPage url="$createProduct.custom_attributes[url_key]$.html" stepKey="goToProductPage2"/>
         <waitForPageLoad stepKey="waitForProductPage2"/>

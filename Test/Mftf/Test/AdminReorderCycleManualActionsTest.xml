@@ -66,7 +66,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleCalculateReorderCycleJob">
             <argument name="jobCode">ordo_automation_calculate_reorder_cycle</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runCalculateReorderCycleCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runCalculateReorderCycleCron"/>
 
         <actionGroup ref="AdminLoginActionGroup" stepKey="loginAsAdmin"/>
         <helper class="\Ordo\Automation\Test\Mftf\Helper\ReorderCycleTestHelper" method="getEntityIdByCustomerId" stepKey="grabReorderCycleId">
