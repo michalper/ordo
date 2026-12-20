@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Cron;
 
-use Magento\Framework\App\ResourceConnection;
+use Ordo\Automation\Model\Cron\BatchedRowDeleter;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 
 /**
@@ -18,11 +18,15 @@ use Ordo\Automation\Model\Cron\CronRunLogger;
  * (AbstractGracePeriodPruneCron) - those delete from more than one condition bucket per run
  * (an acted-upon-past-grace bucket plus one or more never-acted-upon-and-expired buckets), which
  * this single-column shape has no room for.
+ *
+ * Deletes through Model\Cron\BatchedRowDeleter (1,000 rows per statement, two-minute budget per
+ * run), not one DELETE - ordo_visitor_event and ordo_message_log hold hundreds of thousands of
+ * rows on a big store, and a store turning on a prune for the first time has years to delete.
  */
 abstract class AbstractSingleColumnRetentionPruneCron
 {
     public function __construct(
-        private readonly ResourceConnection $resourceConnection,
+        private readonly BatchedRowDeleter $batchedRowDeleter,
         private readonly CronRunLogger $cronRunLogger
     ) {
     }
@@ -44,10 +48,11 @@ abstract class AbstractSingleColumnRetentionPruneCron
         $retentionDays = $this->retentionDays();
         $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$retentionDays} days"));
 
-        $connection = $this->resourceConnection->getConnection();
-        $table = $this->resourceConnection->getTableName($this->tableName());
-
-        $deleted = $connection->delete($table, [$this->timestampColumn() . ' < ?' => $cutoff]);
+        $deleted = $this->batchedRowDeleter->deleteWhere(
+            $this->tableName(),
+            [$this->timestampColumn() . ' < ?' => $cutoff],
+            $this->batchedRowDeleter->deadline()
+        );
 
         $this->cronRunLogger->logSummary(
             sprintf('pruned %d %s older than %d days', $deleted, $this->rowNounPhrase(), $retentionDays)

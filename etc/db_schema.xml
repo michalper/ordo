@@ -227,9 +227,6 @@
         <constraint xsi:type="unique" referenceId="ORDO_REFERRAL_REFERRED_CUSTOMER_ID">
             <column name="referred_customer_id"/>
         </constraint>
-        <index referenceId="ORDO_REFERRAL_REFERRER_CUSTOMER_ID" indexType="btree">
-            <column name="referrer_customer_id"/>
-        </index>
         <index referenceId="ORDO_REFERRAL_REFERRER_CUSTOMER_ID_SIGNUP_IP" indexType="btree">
             <column name="referrer_customer_id"/>
             <column name="signup_ip"/>
@@ -457,9 +454,6 @@
         <constraint xsi:type="unique" referenceId="ORDO_ORDER_APPROVAL_TOKEN">
             <column name="token"/>
         </constraint>
-        <index referenceId="ORDO_ORDER_APPROVAL_STATUS" indexType="btree">
-            <column name="status"/>
-        </index>
         <!-- Covers Cron\EscalateStalePendingApprovals' own addStalePendingFilter() (status =
              'pending' AND created_at <= cutoff), so its scan doesn't grow linearly with the
              whole table as approvals accumulate. -->
@@ -1423,12 +1417,6 @@
         </constraint>
         <index referenceId="ORDO_PRICE_WATCH_SUBSCRIPTION_PRODUCT_ID" indexType="btree">
             <column name="product_id"/>
-        </index>
-        <index referenceId="ORDO_PRICE_WATCH_SUBSCRIPTION_CUSTOMER_ID" indexType="btree">
-            <column name="customer_id"/>
-        </index>
-        <index referenceId="ORDO_PRICE_WATCH_SUBSCRIPTION_VISITOR_ID" indexType="btree">
-            <column name="visitor_id"/>
         </index>
         <index referenceId="ORDO_PRICE_WATCH_SUBSCRIPTION_WATCH_TYPE_NOTIFIED_AT_LAST_SCANNED_AT" indexType="btree">
             <column name="watch_type"/>
