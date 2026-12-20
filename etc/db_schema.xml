@@ -104,6 +104,9 @@
         <constraint xsi:type="unique" referenceId="ORDO_REVIEW_REQUEST_LOG_ORDER_ID">
             <column name="order_id"/>
         </constraint>
+        <index referenceId="ORDO_REVIEW_REQUEST_LOG_CUSTOMER_ID" indexType="btree">
+            <column name="customer_id"/>
+        </index>
     </table>
 
     <table name="ordo_loyalty_points_expiring_reminder_log" resource="default" engine="innodb" comment="Log of dispatched loyalty_points_expiring triggers, one row per ordo_loyalty_points_ledger earn row, to dispatch at most once per row - see Cron/SendLoyaltyPointsExpiringReminders">
@@ -741,6 +744,9 @@
         <index referenceId="ORDO_VISITOR_TAG_TAG" indexType="btree">
             <column name="tag"/>
         </index>
+        <index referenceId="ORDO_VISITOR_TAG_ADDED_AT" indexType="btree">
+            <column name="added_at"/>
+        </index>
     </table>
 
     <table name="ordo_pending_popup" resource="default" engine="innodb" comment="A popup/banner a campaign popup action queued for a visitor or customer to see on their next poll — claimed (delivered_at set) the moment Controller\Track\Poll hands it out, the same claim-before-use pattern as ordo_campaign_scheduled_action, so a slow/duplicate poll can never deliver the same popup twice.">
@@ -1024,6 +1030,12 @@
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="entity_id"/>
         </constraint>
+        <constraint xsi:type="foreign" referenceId="ORDO_QUOTE_GIFT_ITEM_QUOTE_ID_QUOTE_ENTITY_ID"
+                    table="ordo_quote_gift_item" column="quote_id"
+                    referenceTable="quote" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="ORDO_QUOTE_GIFT_ITEM_QUOTE_ITEM_ID_QUOTE_ITEM_ITEM_ID"
+                    table="ordo_quote_gift_item" column="quote_item_id"
+                    referenceTable="quote_item" referenceColumn="item_id" onDelete="CASCADE"/>
         <index referenceId="ORDO_QUOTE_GIFT_ITEM_QUOTE_ID" indexType="btree">
             <column name="quote_id"/>
         </index>
@@ -1500,6 +1512,14 @@
         </index>
         <index referenceId="SALES_ORDER_ITEM_PRODUCT_ID" indexType="btree">
             <column name="product_id"/>
+        </index>
+    </table>
+
+    <table name="sales_order" resource="sales">
+        <index referenceId="SALES_ORDER_CUSTOMER_ID_STATE_CREATED_AT" indexType="btree">
+            <column name="customer_id"/>
+            <column name="state"/>
+            <column name="created_at"/>
         </index>
     </table>
 

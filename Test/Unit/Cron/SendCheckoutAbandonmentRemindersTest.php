@@ -6,11 +6,14 @@ namespace Ordo\Automation\Test\Unit\Cron;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
+use Magento\Store\Model\Store;
+use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Cron\SendCheckoutAbandonmentReminders;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -49,6 +52,7 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         $config->method('getCheckoutAbandonmentDelayMinutes')->willReturn(60);
         $config->method('getCheckoutAbandonmentMinSubtotal')->willReturn(0.0);
         $config->method('getCheckoutAbandonmentMaxReminders')->willReturn(1);
+        $config->method('getCheckoutAbandonmentMaxAgeDays')->willReturn(30);
 
         return $config;
     }
@@ -62,19 +66,148 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         return $resourceConnection;
     }
 
+    /**
+     * @param list<int> $storeIds
+     */
+    private function makeStoreManager(array $storeIds = [1]): StoreManagerInterface
+    {
+        $stores = [];
+        foreach ($storeIds as $storeId) {
+            $store = $this->createStub(Store::class);
+            $store->method('getId')->willReturn($storeId);
+            $stores[] = $store;
+        }
+        $storeManager = $this->createStub(StoreManagerInterface::class);
+        $storeManager->method('getStores')->willReturn($stores);
+
+        return $storeManager;
+    }
+
     private function makeCron(
         Config $config,
         ResourceConnection $resourceConnection,
         ?CampaignDispatcher $dispatcher = null,
-        ?LoggerInterface $logger = null
+        ?LoggerInterface $logger = null,
+        ?StoreManagerInterface $storeManager = null
     ): SendCheckoutAbandonmentReminders {
         return new SendCheckoutAbandonmentReminders(
             $config,
             $resourceConnection,
             $dispatcher ?? $this->createStub(CampaignDispatcher::class),
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
-            new ReminderLogStore($resourceConnection)
+            new ReminderLogStore($resourceConnection),
+            $storeManager ?? $this->makeStoreManager()
         );
+    }
+
+    /**
+     * @param array<int, array{0: string, 1: mixed}> $whereCalls
+     */
+    private function makeRecordingSelect(array &$whereCalls): Select
+    {
+        $select = $this->createStub(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('joinLeft')->willReturnSelf();
+        $select->method('group')->willReturnSelf();
+        $select->method('having')->willReturnSelf();
+        $select->method('where')->willReturnCallback(
+            function (string $condition, mixed $value = null) use ($select, &$whereCalls): Select {
+                $whereCalls[] = [$condition, $value];
+
+                return $select;
+            }
+        );
+
+        return $select;
+    }
+
+    /**
+     * Every setting can differ per store view: each store view's carts are read with that store
+     * view's own settings, and a store view that turned the feature off is skipped without
+     * stopping the others.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteAppliesEachStoreViewsOwnSettingsToItsOwnCarts(): void
+    {
+        $config = $this->createMock(Config::class);
+        $config->method('isCheckoutAbandonmentEnabled')->willReturnMap([[1, false], [2, true]]);
+        $config->expects(self::once())->method('getCheckoutAbandonmentDelayMinutes')->with(2)->willReturn(120);
+        $config->expects(self::once())->method('getCheckoutAbandonmentMinSubtotal')->with(2)->willReturn(50.0);
+        $config->expects(self::once())->method('getCheckoutAbandonmentMaxReminders')->with(2)->willReturn(1);
+        $config->expects(self::once())->method('getCheckoutAbandonmentMaxAgeDays')->with(2)->willReturn(0);
+
+        $whereCalls = [];
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeRecordingSelect($whereCalls));
+        $connection->expects(self::once())->method('fetchAll')->willReturn([]);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')
+            ->with('Ordo_Automation: dispatched 0 checkout_abandoned trigger(s).');
+
+        $this->makeCron(
+            $config,
+            $this->makeResourceConnection($connection),
+            null,
+            $logger,
+            $this->makeStoreManager([1, 2])
+        )->execute();
+
+        self::assertContains(['q.store_id = ?', 2], $whereCalls);
+        self::assertContains(['q.subtotal >= ?', 50.0], $whereCalls);
+    }
+
+    /**
+     * Carts last touched before the delay plus the max age are left out of the query; 0 means no
+     * limit, so no age condition at all.
+     *
+     * @return array<string, array{int, string|null}>
+     */
+    public static function maxAgeProvider(): array
+    {
+        return [
+            'default 30 days' => [30, '-120 minutes -30 days'],
+            'custom 7 days' => [7, '-120 minutes -7 days'],
+            'one day' => [1, '-120 minutes -1 days'],
+            'no limit' => [0, null],
+        ];
+    }
+
+    #[DataProvider('maxAgeProvider')]
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteSkipsCartsOlderThanTheMaxAge(int $maxAgeDays, ?string $expectedOffset): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isCheckoutAbandonmentEnabled')->willReturn(true);
+        $config->method('getCheckoutAbandonmentDelayMinutes')->willReturn(120);
+        $config->method('getCheckoutAbandonmentMinSubtotal')->willReturn(0.0);
+        $config->method('getCheckoutAbandonmentMaxReminders')->willReturn(1);
+        $config->method('getCheckoutAbandonmentMaxAgeDays')->willReturnMap([[1, $maxAgeDays]]);
+
+        $whereCalls = [];
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeRecordingSelect($whereCalls));
+        $connection->method('fetchAll')->willReturn([]);
+
+        $before = strtotime((string) $expectedOffset);
+        $this->makeCron($config, $this->makeResourceConnection($connection))->execute();
+        $after = strtotime((string) $expectedOffset);
+
+        $lowerBounds = array_values(array_filter(
+            $whereCalls,
+            static fn (array $call): bool => $call[0] === 'q.updated_at >= ?'
+        ));
+        if ($expectedOffset === null) {
+            self::assertSame([], $lowerBounds);
+
+            return;
+        }
+        self::assertCount(1, $lowerBounds);
+        self::assertIsString($lowerBounds[0][1]);
+        self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $lowerBounds[0][1]);
+        $oldest = strtotime($lowerBounds[0][1]);
+        self::assertGreaterThanOrEqual($before, $oldest);
+        self::assertLessThanOrEqual($after, $oldest);
     }
 
     public function testExecuteSkipsEntirelyWhenDisabled(): void

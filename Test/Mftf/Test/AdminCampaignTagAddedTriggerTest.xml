@@ -110,7 +110,12 @@
         <fillField selector="#ordo-segment-bulk-tag" userInput="triggered-tag" stepKey="fillBulkTag"/>
         <click selector="//button[contains(., 'Run Bulk Action')]" stepKey="clickRunBulkAction"/>
         <waitForPageLoad stepKey="waitForBulkActionRedirect"/>
-        <see selector=".message-success" userInput="Queued &quot;Add Tag&quot; for 1 matching customer(s)." stepKey="seeQueuedMessage"/>
+        <!-- The request only queues the segment (docs/adr/0117): the consumer resolves the
+             members and fans them out as chunk messages on the same topic, which the drain
+             below also processes. Whether our real customer was matched is proven by the tag
+             assertion after that drain, not by this message - same as
+             AdminSegmentBulkActionAddTagTest.xml. -->
+        <see selector=".message-success" userInput="Queued &quot;Add Tag&quot; for everyone in this segment" stepKey="seeQueuedMessage"/>
 
         <!-- Step 5: two SEPARATE queues to drain, in order — the bulk action's own queue first
              (this is what actually calls CustomerTagManager::addTag() and fires the
@@ -123,6 +128,10 @@
         <wait time="2" stepKey="waitForBulkActionMessageVisible"/>
         <helper class="\Ordo\Automation\Test\Mftf\Helper\QueueConsumerHelper" method="drainQueueWithRetry" stepKey="runSegmentBulkActionConsumer">
             <argument name="topic">ordo.automation.segment.bulk_action</argument>
+        </helper>
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\VisitorEventHelper" method="assertCustomerTagAddedByEmail" stepKey="assertRealTagAdded">
+            <argument name="email">$createCustomer.email$</argument>
+            <argument name="tag">triggered-tag</argument>
         </helper>
         <wait time="2" stepKey="waitForDispatchMessageVisible"/>
         <helper class="\Ordo\Automation\Test\Mftf\Helper\QueueConsumerHelper" method="drainQueueWithRetry" stepKey="runCampaignDispatchConsumer">

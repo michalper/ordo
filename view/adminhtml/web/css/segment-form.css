@@ -896,3 +896,87 @@ input[name$="[event_only_warning]"] {
         --ordo-gap: 12px;
     }
 }
+
+/* Segment Overlap page (segment/overlap.phtml): the page title already names the page, so no inner
+   heading; the two pickers and the Compare button sit on one row, and the result is three cards
+   (only A / both / only B) in the same card look as the dashboard's KPI cards. Scoped to the div:
+   Magento also puts an ordo-segment-overlap class on this page's <body> (from the layout handle),
+   and a bare class selector capped the whole admin page at 960px. */
+div.ordo-segment-overlap {
+    max-width: 960px;
+}
+
+.ordo-overlap-intro {
+    color: var(--ordo-color-muted);
+    font-size: var(--ordo-font-md);
+    margin: 0 0 20px;
+}
+
+.ordo-overlap-picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.ordo-overlap-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1 1 260px;
+}
+
+.ordo-overlap-label {
+    font-weight: var(--ordo-weight-medium);
+    color: var(--ordo-color-ink);
+}
+
+.ordo-overlap-field .admin__control-select {
+    width: 100%;
+}
+
+.ordo-overlap-error {
+    margin-bottom: 20px;
+}
+
+.ordo-overlap-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+}
+
+.ordo-overlap-card {
+    background: #fff;
+    border: 1px solid var(--ordo-color-border);
+    border-radius: var(--ordo-radius);
+    padding: 18px 20px;
+}
+
+.ordo-overlap-card-both {
+    border-color: var(--ordo-color-primary);
+    box-shadow: inset 4px 0 0 var(--ordo-color-primary);
+}
+
+.ordo-overlap-value {
+    font-size: var(--ordo-font-display);
+    font-weight: var(--ordo-weight-bold);
+    line-height: 1.2;
+    color: var(--ordo-color-ink);
+}
+
+.ordo-overlap-card-both .ordo-overlap-value {
+    color: var(--ordo-color-primary);
+}
+
+.ordo-overlap-card-label {
+    font-size: var(--ordo-font-base);
+    color: var(--ordo-color-ink);
+    margin-top: 4px;
+}
+
+.ordo-overlap-note {
+    font-size: var(--ordo-font-sm);
+    color: var(--ordo-color-muted);
+    margin-top: 6px;
+}

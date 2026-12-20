@@ -32,5 +32,10 @@
                 <reminder_days_before>3</reminder_days_before>
             </coupon_expiry>
         </ordo_automation>
+        <ordo_tracking>
+            <tracking>
+                <visitor_tag_retention_days>90</visitor_tag_retention_days>
+            </tracking>
+        </ordo_tracking>
     </default>
 </config>

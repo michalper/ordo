@@ -1,11 +1,11 @@
 name: Markdown lint
 
-# Free formatting/structure check for README.md/README.pl.md/ROADMAP.md/docs/**/*.md. Deliberately
-# non-blocking (continue-on-error): 76+ ADR files are long, prose-dense, and written in a style
-# (long paragraphs, deliberate em-dashes, inline code-heavy sentences) markdownlint's default
-# ruleset isn't tuned for - .markdownlint-cli2.yaml below disables the noisiest/least-relevant
-# default rules (line length, "bare" heading punctuation) rather than fighting the existing prose
-# style, but this is a first pass - expect to tune further once real findings come in.
+# Formatting/structure check for README.md/README.pl.md/ROADMAP.md/docs/**/*.md. A required check
+# on main: a doc that fails it once merged (an ADR missing a blank line before a list) and turned
+# the check red on every open PR. It runs on every pull request, not only ones touching *.md,
+# because a required check that never starts would block merging. ADR files are long and
+# prose-dense, so .markdownlint-cli2.yaml disables the noisiest default rules (line length, "bare"
+# heading punctuation) rather than fighting the existing prose style.
 #
 # .claude/skills/**/*.md excluded entirely (not just rule-tuned): those are Claude Code skill
 # definitions, not docs for a human reader - they open with YAML frontmatter (name/description)
@@ -22,8 +22,6 @@ on:
     paths:
       - "**/*.md"
   pull_request:
-    paths:
-      - "**/*.md"
   workflow_dispatch:
 
 permissions:
@@ -32,7 +30,6 @@ permissions:
 jobs:
   markdownlint:
     runs-on: ubuntu-24.04
-    continue-on-error: true
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
