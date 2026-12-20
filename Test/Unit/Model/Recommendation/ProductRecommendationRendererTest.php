@@ -9,6 +9,7 @@ use Magento\Framework\Escaper;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Pricing\Helper\Data as PricingHelper;
 use Ordo\Automation\Model\Recommendation\ProductRecommendationRenderer;
+use Ordo\Automation\Model\Recommendation\RenderedProductIds;
 use PHPUnit\Framework\TestCase;
 
 class ProductRecommendationRendererTest extends TestCase
@@ -16,11 +17,13 @@ class ProductRecommendationRendererTest extends TestCase
     private ProductRepositoryInterface $productRepository;
     private Escaper $escaper;
     private PricingHelper $pricingHelper;
+    private RenderedProductIds $renderedProductIds;
 
     protected function setUp(): void
     {
         $this->productRepository = $this->createStub(ProductRepositoryInterface::class);
         $this->escaper = new Escaper();
+        $this->renderedProductIds = new RenderedProductIds();
         $this->pricingHelper = $this->createStub(PricingHelper::class);
         $this->pricingHelper->method('currency')->willReturnCallback(
             static fn (float $amount) => '$' . number_format($amount, 2)
@@ -29,7 +32,12 @@ class ProductRecommendationRendererTest extends TestCase
 
     private function makeRenderer(): ProductRecommendationRenderer
     {
-        return new ProductRecommendationRenderer($this->productRepository, $this->escaper, $this->pricingHelper);
+        return new ProductRecommendationRenderer(
+            $this->productRepository,
+            $this->escaper,
+            $this->pricingHelper,
+            $this->renderedProductIds
+        );
     }
 
     public function testReturnsEmptyStringForEmptySkuList(): void
@@ -224,5 +232,27 @@ class ProductRecommendationRendererTest extends TestCase
         self::assertStringContainsString('<b>Widget</b> & Co', $text);
         self::assertStringNotContainsString('<table', $text);
         self::assertStringNotContainsString('&lt;', $text);
+    }
+
+    public function testReportsTheIdOfEveryRenderedProductOnceWhileRecording(): void
+    {
+        $byId = [];
+        foreach ([7 => 'A', 9 => 'B'] as $id => $sku) {
+            $product = $this->createStub(Product::class);
+            $product->method('getId')->willReturn((string) $id);
+            $product->method('getName')->willReturn($sku);
+            $product->method('getFinalPrice')->willReturn(1.0);
+            $byId[$sku] = $product;
+        }
+        $this->productRepository->method('get')->willReturnCallback(
+            static function (string $sku) use ($byId): Product {
+                return $byId[$sku] ?? throw new NoSuchEntityException(__('No such product'));
+            }
+        );
+
+        $this->renderedProductIds->begin();
+        $this->makeRenderer()->renderHtml(['A', 'MISSING', 'B', 'A']);
+
+        self::assertSame([7, 9], $this->renderedProductIds->end());
     }
 }

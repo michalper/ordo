@@ -20,13 +20,17 @@ use Magento\Framework\Pricing\Helper\Data as PricingHelper;
  * sending the price a product had when the consumer first loaded it. Products are loaded fresh
  * (bypassing the product repository's own in-process cache) on every call; render() gives a
  * caller that needs both the HTML and the text version one load per product.
+ *
+ * Every product it renders is reported to RenderedProductIds (a no-op unless a storefront block
+ * asked for it), for page cache tags.
  */
 class ProductRecommendationRenderer
 {
     public function __construct(
         private readonly ProductRepositoryInterface $productRepository,
         private readonly Escaper $escaper,
-        private readonly PricingHelper $pricingHelper
+        private readonly PricingHelper $pricingHelper,
+        private readonly RenderedProductIds $renderedProductIds
     ) {
     }
 
@@ -121,6 +125,7 @@ class ProductRecommendationRenderer
             $product = $this->loadProduct($sku);
             if ($product instanceof Product) {
                 $products[] = $product;
+                $this->renderedProductIds->record((int) $product->getId());
             }
         }
 
