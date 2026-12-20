@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <!--
-  Ordo's own cron group (ADR 0119). Runs in its own background process that `bin/magento cron:run`
+  Ordo's own cron group (ADR 0120). Runs in its own background process that `bin/magento cron:run`
   starts every minute, so a long Ordo run never delays Magento's own jobs in the `default` group
   (order emails, newsletter queue, indexers), and Magento's jobs never delay Ordo's.
 -->
