@@ -9,6 +9,7 @@ use Magento\Framework\DataObject\IdentityInterface;
 use Magento\Framework\View\Element\Template;
 use Magento\Framework\View\Element\Template\Context;
 use Ordo\Automation\Model\ContentBlock;
+use Ordo\Automation\Model\ContentBlock\Producer\PersonalizedProducerInterface;
 use Ordo\Automation\Model\ContentBlock\Producer\ProducerInterface;
 use Ordo\Automation\Model\ContentBlock\ProducerPool;
 use Ordo\Automation\Model\ContentBlockRepository;
@@ -45,6 +46,14 @@ use Ordo\Automation\Model\Recommendation\RenderedProductIds;
  * Cache identities: the content block itself (so saving/deleting it purges the page) and every
  * product it rendered (so a price/name change purges it) - collected while rendering, which is
  * when Magento's page cache reads them (after the layout output is generated).
+ *
+ * Personalized blocks (PersonalizedProducerInterface, e.g. recommendations) on a full-page-cached
+ * page: the customer session reads as a guest while the page renders (Magento depersonalizes
+ * cacheable layouts), so the guest variant goes into the cached page inside a placeholder, and
+ * content-block-personalize.js swaps in the logged-in customer's own variant from
+ * Controller\Track\ContentBlock. Guests make no extra request (the script only fetches when the
+ * PersonalizationCookie flag is set). On a page that isn't cached the session is real and a
+ * logged-in customer gets their variant inline, as before.
  */
 class Render extends Template implements IdentityInterface
 {
@@ -112,10 +121,30 @@ class Render extends Template implements IdentityInterface
 
         $this->renderedProductIds->begin();
         try {
-            return $producer->render($block, $context);
+            $html = $producer->render($block, $context);
         } finally {
             $this->renderedProductIdList = $this->renderedProductIds->end();
         }
+
+        if (!$producer instanceof PersonalizedProducerInterface || $context !== []) {
+            return $html;
+        }
+
+        return $this->wrapForPersonalization($identifier, $html);
+    }
+
+    /**
+     * The guest variant inside a placeholder content-block-personalize.js knows how to fill.
+     */
+    private function wrapForPersonalization(string $identifier, string $guestHtml): string
+    {
+        return '<div class="ordo-content-block" data-ordo-personalized-block="'
+            . $this->_escaper->escapeHtmlAttr($identifier) . '" data-ordo-personalized-url="'
+            . $this->_escaper->escapeHtmlAttr($this->getUrl('ordo/track/contentblock')) . '">'
+            . $guestHtml
+            . '</div><script src="'
+            . $this->_escaper->escapeHtmlAttr($this->getViewFileUrl('Ordo_Automation::js/content-block-personalize.js'))
+            . '" defer></script>';
     }
 
     /**
