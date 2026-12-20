@@ -118,6 +118,9 @@
         <job name="ordo_automation_prune_visitor_tags" instance="Ordo\Automation\Cron\PruneVisitorTags" method="execute">
             <schedule>10 5 * * *</schedule>
         </job>
+        <job name="ordo_automation_prune_exhausted_retries" instance="Ordo\Automation\Cron\PruneExhaustedRetries" method="execute">
+            <schedule>20 5 * * *</schedule>
+        </job>
         <job name="ordo_automation_prune_segment_bulk_action_claims" instance="Ordo\Automation\Cron\PruneSegmentBulkActionClaims" method="execute">
             <schedule>50 4 * * *</schedule>
         </job>
