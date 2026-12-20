@@ -547,6 +547,19 @@ class ConfigTest extends TestCase
         self::assertSame(0, $this->config->getAbandonedCartMaxAgeDays(3));
     }
 
+    public function testCheckoutAbandonmentMaxAgeDaysReadsTheStoreValueAndTreatsANegativeOneAsNoLimit(): void
+    {
+        $this->scopeConfig->method('getValue')->willReturnMap([
+            ['ordo_automation/checkout_abandonment/max_age_days', 'store', 2, '7'],
+            ['ordo_automation/checkout_abandonment/max_age_days', 'store', 3, '-5'],
+            ['ordo_automation/checkout_abandonment/max_age_days', 'store', 4, '0'],
+        ]);
+
+        self::assertSame(7, $this->config->getCheckoutAbandonmentMaxAgeDays(2));
+        self::assertSame(0, $this->config->getCheckoutAbandonmentMaxAgeDays(3));
+        self::assertSame(0, $this->config->getCheckoutAbandonmentMaxAgeDays(4));
+    }
+
     public function testWishlistAbandonmentMaxAgeDaysTreatsANegativeValueAsNoLimit(): void
     {
         $this->scopeConfig->method('getValue')->willReturn('-5');
@@ -567,6 +580,7 @@ class ConfigTest extends TestCase
         self::assertSame(1, $this->config->getBrowseAbandonmentMaxReminders());
         self::assertSame(60, $this->config->getCheckoutAbandonmentDelayMinutes());
         self::assertSame(1, $this->config->getCheckoutAbandonmentMaxReminders());
+        self::assertSame(30, $this->config->getCheckoutAbandonmentMaxAgeDays());
         self::assertSame(2, $this->config->getOfferLeadDays());
         self::assertSame(1, $this->config->getOfferMaxSelfExtensions());
         self::assertSame(7, $this->config->getOfferSelfExtensionDays());
