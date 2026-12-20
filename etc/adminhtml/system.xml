@@ -830,6 +830,11 @@
                     <validate>validate-digits validate-greater-than-zero</validate>
                     <depends><field id="enabled">1</field></depends>
                 </field>
+                <field id="visitor_tag_retention_days" translate="label comment" type="text" sortOrder="35" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Delete anonymous visitor tags after N days</label>
+                    <comment>Tags of visitors who never logged in are deleted this many days after they were added, every night in small batches. Tags of customers are not affected. If the visitor shows the same behaviour again later, the tag is added again. Default 90.</comment>
+                    <validate>validate-digits validate-greater-than-zero</validate>
+                </field>
                 <field id="popup_enabled" translate="label" type="select" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enable on-site popups</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>

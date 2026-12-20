@@ -744,6 +744,9 @@
         <index referenceId="ORDO_VISITOR_TAG_TAG" indexType="btree">
             <column name="tag"/>
         </index>
+        <index referenceId="ORDO_VISITOR_TAG_ADDED_AT" indexType="btree">
+            <column name="added_at"/>
+        </index>
     </table>
 
     <table name="ordo_pending_popup" resource="default" engine="innodb" comment="A popup/banner a campaign popup action queued for a visitor or customer to see on their next poll — claimed (delivered_at set) the moment Controller\Track\Poll hands it out, the same claim-before-use pattern as ordo_campaign_scheduled_action, so a slow/duplicate poll can never deliver the same popup twice.">
