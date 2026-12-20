@@ -25,8 +25,7 @@ class AddProductRecommendationsTest extends TestCase
     public function testDoesNothingWhenCustomerIdIsMissing(): void
     {
         $this->productRecommender->expects(self::never())->method('getRecommendedSkus');
-        $this->productRecommendationRenderer->expects(self::never())->method('renderHtml');
-        $this->productRecommendationRenderer->expects(self::never())->method('renderText');
+        $this->productRecommendationRenderer->expects(self::never())->method('render');
 
         $context = [];
         $this->action->execute($context, []);
@@ -38,8 +37,7 @@ class AddProductRecommendationsTest extends TestCase
     public function testDoesNothingWhenCustomerIdIsZero(): void
     {
         $this->productRecommender->expects(self::never())->method('getRecommendedSkus');
-        $this->productRecommendationRenderer->expects(self::never())->method('renderHtml');
-        $this->productRecommendationRenderer->expects(self::never())->method('renderText');
+        $this->productRecommendationRenderer->expects(self::never())->method('render');
 
         $context = ['customer_id' => 0];
         $this->action->execute($context, []);
@@ -52,13 +50,9 @@ class AddProductRecommendationsTest extends TestCase
             ->with(42, 4)
             ->willReturn(['SKU-1']);
         $this->productRecommendationRenderer->expects(self::once())
-            ->method('renderHtml')
+            ->method('render')
             ->with(['SKU-1'])
-            ->willReturn('<div>html</div>');
-        $this->productRecommendationRenderer->expects(self::once())
-            ->method('renderText')
-            ->with(['SKU-1'])
-            ->willReturn('plain text');
+            ->willReturn(['html' => '<div>html</div>', 'text' => 'plain text']);
 
         $context = ['customer_id' => 42];
         $this->action->execute($context, []);
@@ -73,8 +67,8 @@ class AddProductRecommendationsTest extends TestCase
             ->method('getRecommendedSkus')
             ->with(42, 4)
             ->willReturn([]);
-        $this->productRecommendationRenderer->expects(self::once())->method('renderHtml')->willReturn('');
-        $this->productRecommendationRenderer->expects(self::once())->method('renderText')->willReturn('');
+        $this->productRecommendationRenderer->expects(self::once())->method('render')
+            ->willReturn(['html' => '', 'text' => '']);
 
         $context = ['customer_id' => 42];
         $this->action->execute($context, ['count' => 'not-a-number']);
@@ -86,8 +80,8 @@ class AddProductRecommendationsTest extends TestCase
             ->method('getRecommendedSkus')
             ->with(42, 8)
             ->willReturn([]);
-        $this->productRecommendationRenderer->expects(self::once())->method('renderHtml')->willReturn('');
-        $this->productRecommendationRenderer->expects(self::once())->method('renderText')->willReturn('');
+        $this->productRecommendationRenderer->expects(self::once())->method('render')
+            ->willReturn(['html' => '', 'text' => '']);
 
         $context = ['customer_id' => 42];
         $this->action->execute($context, ['count' => '8']);
@@ -96,8 +90,8 @@ class AddProductRecommendationsTest extends TestCase
     public function testSetsEmptyRecommendedProductsHtmlAndTextWhenRendererReturnsEmptyStrings(): void
     {
         $this->productRecommender->expects(self::once())->method('getRecommendedSkus')->willReturn([]);
-        $this->productRecommendationRenderer->expects(self::once())->method('renderHtml')->willReturn('');
-        $this->productRecommendationRenderer->expects(self::once())->method('renderText')->willReturn('');
+        $this->productRecommendationRenderer->expects(self::once())->method('render')
+            ->willReturn(['html' => '', 'text' => '']);
 
         $context = ['customer_id' => 42];
         $this->action->execute($context, []);

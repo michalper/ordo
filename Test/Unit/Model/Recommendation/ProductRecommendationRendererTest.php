@@ -147,13 +147,11 @@ class ProductRecommendationRendererTest extends TestCase
     }
 
     /**
-     * Regression for a full-repo /simplify finding: Action\AddProductRecommendations calls both
-     * renderHtml() and renderText() with the exact same $skus, and each used to independently
-     * load every product one at a time - up to 2x N individual EAV product loads per
-     * recommendation send. A sku's product must now be fetched at most once total, shared across
-     * both calls (and across a repeated sku within one call, or a repeated call).
+     * render() is what AddProductRecommendations uses for one send: both versions from one load
+     * per product, bypassing the product repository's own in-process cache so a long-lived queue
+     * consumer always emails the current price.
      */
-    public function testLoadsEachProductAtMostOnceAcrossRenderHtmlAndRenderText(): void
+    public function testRenderLoadsEachProductOnceFreshAndReturnsBothVersions(): void
     {
         $widget = $this->createStub(Product::class);
         $widget->method('getName')->willReturn('Widget');
@@ -161,24 +159,56 @@ class ProductRecommendationRendererTest extends TestCase
         $widget->method('getFinalPrice')->willReturn(19.99);
 
         $productRepository = $this->createMock(ProductRepositoryInterface::class);
-        $productRepository->expects(self::once())->method('get')->with('SKU-1')->willReturn($widget);
+        $productRepository->expects(self::exactly(2))->method('get')
+            ->willReturnCallback(static function (string $sku, bool $editMode, $storeId, bool $forceReload) use ($widget) {
+                self::assertSame([false, null, true], [$editMode, $storeId, $forceReload]);
+                return $sku === 'SKU-1' ? $widget : throw new NoSuchEntityException(__('No such product'));
+            });
         $this->productRepository = $productRepository;
 
-        $renderer = $this->makeRenderer();
-        $renderer->renderHtml(['SKU-1', 'SKU-1']);
-        $renderer->renderText(['SKU-1']);
+        $rendered = $this->makeRenderer()->render(['SKU-1', 'MISSING'], 'Picks');
+
+        self::assertSame(
+            '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">'
+            . '<tr class="recommended-products"><td>'
+            . '<p style="font-weight:bold;margin:0 0 10px;">Picks</p>'
+            . '<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+            . '<td style="padding:10px;text-align:center;">'
+            . '<a href="https://example.com/widget.html" style="text-decoration:none;color:#333333;">'
+            . '<p style="margin:0 0 5px;">Widget</p><p style="margin:0;font-weight:bold;">$19.99</p></a></td>'
+            . '</tr></table></td></tr></table>',
+            $rendered['html']
+        );
+        self::assertSame("Picks\nWidget - $19.99", $rendered['text']);
     }
 
-    public function testAnUnresolvableSkuIsAlsoLoadedAtMostOnce(): void
+    public function testRenderOfNothingResolvableIsEmpty(): void
     {
-        $productRepository = $this->createMock(ProductRepositoryInterface::class);
-        $productRepository->expects(self::once())->method('get')->with('MISSING-SKU')
-            ->willThrowException(new NoSuchEntityException(__('No such product')));
+        $this->productRepository->method('get')->willThrowException(new NoSuchEntityException(__('No such product')));
+
+        self::assertSame(['html' => '', 'text' => ''], $this->makeRenderer()->render(['MISSING']));
+    }
+
+    /**
+     * Nothing is kept between calls (the old per-instance cache grew without bound in the queue
+     * consumer and kept stale prices): a second call loads the product again and shows its
+     * current price.
+     */
+    public function testEachCallShowsTheCurrentPrice(): void
+    {
+        $prices = [10.0, 12.5];
+        $productRepository = $this->createStub(ProductRepositoryInterface::class);
+        $productRepository->method('get')->willReturnCallback(function () use (&$prices) {
+            $product = $this->createStub(Product::class);
+            $product->method('getName')->willReturn('Widget');
+            $product->method('getFinalPrice')->willReturn(array_shift($prices));
+            return $product;
+        });
         $this->productRepository = $productRepository;
 
         $renderer = $this->makeRenderer();
-        self::assertSame('', $renderer->renderHtml(['MISSING-SKU']));
-        self::assertSame('', $renderer->renderText(['MISSING-SKU']));
+        self::assertSame("Recommended for you\nWidget - $10.00", $renderer->renderText(['SKU-1']));
+        self::assertSame("Recommended for you\nWidget - $12.50", $renderer->renderText(['SKU-1']));
     }
 
     public function testRenderTextContainsNoHtmlMarkup(): void
