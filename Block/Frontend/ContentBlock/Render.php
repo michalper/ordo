@@ -3,13 +3,16 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Block\Frontend\ContentBlock;
 
+use Magento\Catalog\Model\Product;
 use Magento\Customer\Model\Session as CustomerSession;
+use Magento\Framework\DataObject\IdentityInterface;
 use Magento\Framework\View\Element\Template;
 use Magento\Framework\View\Element\Template\Context;
 use Ordo\Automation\Model\ContentBlock;
 use Ordo\Automation\Model\ContentBlock\Producer\ProducerInterface;
 use Ordo\Automation\Model\ContentBlock\ProducerPool;
 use Ordo\Automation\Model\ContentBlockRepository;
+use Ordo\Automation\Model\Recommendation\RenderedProductIds;
 
 /**
  * On-site rendering of an admin-authored content block — everywhere else in this module,
@@ -38,9 +41,18 @@ use Ordo\Automation\Model\ContentBlockRepository;
  * developer needs (see view/frontend/layout/cms_page_view_id_e2e-onsite-recommendations-page.xml
  * for a real, working example, verified by hand against a real Magento install before writing
  * Test/Mftf/Test/AdminContentBlockRecommendationsOnSiteTest.xml).
+ *
+ * Cache identities: the content block itself (so saving/deleting it purges the page) and every
+ * product it rendered (so a price/name change purges it) - collected while rendering, which is
+ * when Magento's page cache reads them (after the layout output is generated).
  */
-class Render extends Template
+class Render extends Template implements IdentityInterface
 {
+    private ?int $contentBlockId = null;
+
+    /** @var int[] */
+    private array $renderedProductIdList = [];
+
     /**
      * @param array<string, mixed> $data
      */
@@ -49,6 +61,7 @@ class Render extends Template
         private readonly ContentBlockRepository $contentBlockRepository,
         private readonly ProducerPool $producerPool,
         private readonly CustomerSession $customerSession,
+        private readonly RenderedProductIds $renderedProductIds,
         array $data = []
     ) {
         parent::__construct($context, $data);
@@ -77,7 +90,13 @@ class Render extends Template
         }
 
         $block = $this->contentBlockRepository->getByIdentifier($identifier);
-        if (!$block instanceof ContentBlock || !$block->isEnabled()) {
+        if (!$block instanceof ContentBlock) {
+            return '';
+        }
+
+        // Tagged even while disabled, so enabling it later purges the page too.
+        $this->contentBlockId = $block->getEntityId();
+        if (!$block->isEnabled()) {
             return '';
         }
 
@@ -91,6 +110,27 @@ class Render extends Template
             $context['customer_id'] = (int) $this->customerSession->getCustomerId();
         }
 
-        return $producer->render($block, $context);
+        $this->renderedProductIds->begin();
+        try {
+            return $producer->render($block, $context);
+        } finally {
+            $this->renderedProductIdList = $this->renderedProductIds->end();
+        }
+    }
+
+    /**
+     * @return string[]
+     */
+    public function getIdentities(): array
+    {
+        $identities = [];
+        if ($this->contentBlockId !== null) {
+            $identities[] = ContentBlock::CACHE_TAG . '_' . $this->contentBlockId;
+        }
+        foreach ($this->renderedProductIdList as $productId) {
+            $identities[] = Product::CACHE_TAG . '_' . $productId;
+        }
+
+        return $identities;
     }
 }

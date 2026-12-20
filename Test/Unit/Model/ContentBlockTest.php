@@ -83,4 +83,18 @@ class ContentBlockTest extends AbstractModelTestCase
 
         self::assertSame(7, $block->getEntityId());
     }
+
+    public function testIdentitiesTagTheSavedBlockById(): void
+    {
+        $block = $this->makeModel();
+        $block->setData('entity_id', '12');
+
+        self::assertSame(['ordo_content_block_12'], $block->getIdentities());
+        self::assertSame('ordo_content_block', ContentBlock::CACHE_TAG);
+    }
+
+    public function testAnUnsavedBlockHasNoIdentities(): void
+    {
+        self::assertSame([], $this->makeModel()->getIdentities());
+    }
 }

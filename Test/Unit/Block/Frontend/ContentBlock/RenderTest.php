@@ -13,6 +13,7 @@ use Ordo\Automation\Model\ContentBlock;
 use Ordo\Automation\Model\ContentBlock\Producer\ProducerInterface;
 use Ordo\Automation\Model\ContentBlock\ProducerPool;
 use Ordo\Automation\Model\ContentBlockRepository;
+use Ordo\Automation\Model\Recommendation\RenderedProductIds;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 
@@ -21,12 +22,14 @@ class RenderTest extends TestCase
     private ContentBlockRepository&\PHPUnit\Framework\MockObject\MockObject $contentBlockRepository;
     private ProducerPool&\PHPUnit\Framework\MockObject\MockObject $producerPool;
     private CustomerSession&\PHPUnit\Framework\MockObject\MockObject $customerSession;
+    private RenderedProductIds $renderedProductIds;
 
     protected function setUp(): void
     {
         $this->contentBlockRepository = $this->createMock(ContentBlockRepository::class);
         $this->producerPool = $this->createMock(ProducerPool::class);
         $this->customerSession = $this->createMock(CustomerSession::class);
+        $this->renderedProductIds = new RenderedProductIds();
     }
 
     private function makeBlock(array $data = []): Render
@@ -36,11 +39,12 @@ class RenderTest extends TestCase
             $this->contentBlockRepository,
             $this->producerPool,
             $this->customerSession,
+            $this->renderedProductIds,
             $data
         );
     }
 
-    private function makeContentBlock(string $type, bool $enabled): ContentBlock
+    private function makeContentBlock(string $type, bool $enabled, ?int $id = null): ContentBlock
     {
         $resource = $this->createStub(AbstractDb::class);
         $resource->method('getIdFieldName')->willReturn('entity_id');
@@ -52,6 +56,9 @@ class RenderTest extends TestCase
         );
         $contentBlock->setType($type);
         $contentBlock->setEnabled($enabled);
+        if ($id !== null) {
+            $contentBlock->setData('entity_id', $id);
+        }
 
         return $contentBlock;
     }
@@ -145,5 +152,60 @@ class RenderTest extends TestCase
         $this->producerPool->method('get')->willReturn($producer);
 
         self::assertSame('<p>Hi 42</p>', $this->makeBlock(['identifier' => 'homepage_recs'])->getContentHtml());
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testIdentitiesAreTheContentBlockAndEveryProductItRendered(): void
+    {
+        $block = $this->makeContentBlock('product_feed', true, 5);
+        $this->contentBlockRepository->method('getByIdentifier')->willReturn($block);
+        $this->customerSession->method('isLoggedIn')->willReturn(false);
+
+        $producer = $this->createStub(ProducerInterface::class);
+        $producer->method('render')->willReturnCallback(function (): string {
+            // What ProductRecommendationRenderer does for each product it puts in the HTML.
+            $this->renderedProductIds->record(21);
+            $this->renderedProductIds->record(34);
+            return '<p>Feed</p>';
+        });
+        $this->producerPool->method('get')->willReturn($producer);
+
+        $render = $this->makeBlock(['identifier' => 'homepage_feed']);
+        self::assertSame([], $render->getIdentities(), 'nothing known before rendering');
+
+        $render->getContentHtml();
+
+        self::assertSame(['ordo_content_block_5', 'cat_p_21', 'cat_p_34'], $render->getIdentities());
+        self::assertSame([], $this->renderedProductIds->end(), 'recording stopped after rendering');
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRecordingStopsEvenWhenTheProducerThrows(): void
+    {
+        $block = $this->makeContentBlock('product_feed', true, 5);
+        $this->contentBlockRepository->method('getByIdentifier')->willReturn($block);
+        $producer = $this->createStub(ProducerInterface::class);
+        $producer->method('render')->willThrowException(new \RuntimeException('boom'));
+        $this->producerPool->method('get')->willReturn($producer);
+
+        try {
+            $this->makeBlock(['identifier' => 'homepage_feed'])->getContentHtml();
+            self::fail('expected the producer exception to propagate');
+        } catch (\RuntimeException) {
+            $this->renderedProductIds->record(99);
+            self::assertSame([], $this->renderedProductIds->end());
+        }
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testADisabledBlockIsStillTaggedSoEnablingItPurgesThePage(): void
+    {
+        $block = $this->makeContentBlock('product_feed', false, 8);
+        $this->contentBlockRepository->method('getByIdentifier')->willReturn($block);
+
+        $render = $this->makeBlock(['identifier' => 'homepage_feed']);
+        $render->getContentHtml();
+
+        self::assertSame(['ordo_content_block_8'], $render->getIdentities());
     }
 }
