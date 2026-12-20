@@ -49,7 +49,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleSendOfferExpiryRemindersJob">
             <argument name="jobCode">ordo_automation_send_offer_expiry_reminders</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runSendOfferExpiryRemindersCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runSendOfferExpiryRemindersCron"/>
 
         <!-- Step 2: the real, merchant-visible output only the exact-match "expires today" offer
              could have produced. -->
@@ -77,7 +77,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleExpireOverdueOffersJob">
             <argument name="jobCode">ordo_automation_expire_overdue_offers</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runExpireOverdueOffersCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runExpireOverdueOffersCron"/>
 
         <!-- Step 4: the real, database-observable status change only a genuinely-overdue offer
              could have produced - and proof the still-"sent" offer above was correctly left

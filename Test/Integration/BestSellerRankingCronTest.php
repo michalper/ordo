@@ -54,8 +54,8 @@ class BestSellerRankingCronTest extends TestCase
         $flagManager = self::$objectManager->get(FlagManager::class);
         $flagManager->saveFlag(BestSellerRanking::FLAG_CODE, ['ORDO-STALE-SKU']);
 
-        $job = self::$objectManager->get(CronConfig::class)->getJobs()['default'][self::JOB_CODE] ?? null;
-        self::assertIsArray($job, 'cron job is registered in the default group');
+        $job = self::$objectManager->get(CronConfig::class)->getJobs()['ordo'][self::JOB_CODE] ?? null;
+        self::assertIsArray($job, 'cron job is registered in the ordo group');
         self::$objectManager->create($job['instance'])->{$job['method']}();
 
         $expected = $this->liveRanking();

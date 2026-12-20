@@ -87,7 +87,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleRunScheduledCampaignActionsJob">
             <argument name="jobCode">ordo_automation_run_scheduled_campaign_actions</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runScheduledCampaignActionsCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runScheduledCampaignActionsCron"/>
 
         <!-- Step 5: fix the underlying problem (restore a normal-length tag) and force the
              retry due now (real backoff = now + 5 minutes, ActionRetryQueue::BASE_DELAY_MINUTES,
@@ -106,7 +106,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleRetryFailedCampaignActionsJob">
             <argument name="jobCode">ordo_automation_retry_failed_campaign_actions</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runRetryFailedCampaignActionsCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runRetryFailedCampaignActionsCron"/>
 
         <!-- Step 7: the real, merchant-visible email only a genuinely successful retry - one
              that actually re-ran add_tag and continued the chain - could have produced.

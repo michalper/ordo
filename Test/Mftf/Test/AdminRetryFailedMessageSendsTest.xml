@@ -93,7 +93,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleRetryFailedMessageSendsJob">
             <argument name="jobCode">ordo_automation_retry_failed_message_sends</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runRetryFailedMessageSendsCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runRetryFailedMessageSendsCron"/>
 
         <!-- Step 5: the real, merchant-visible email only a genuinely successful retry could
              have produced. -->

@@ -75,7 +75,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleSendAbandonedCartRemindersJob">
             <argument name="jobCode">ordo_automation_send_abandoned_cart_reminders</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runSendAbandonedCartRemindersCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runSendAbandonedCartRemindersCron"/>
 
         <!-- Step 4: both real outputs only a genuinely-found abandoned quote could have
              produced - the cron's own fixed reminder (sendReminder(), which must succeed before

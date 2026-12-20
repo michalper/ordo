@@ -44,7 +44,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleRecomputeRfmScoresJob">
             <argument name="jobCode">ordo_automation_recompute_rfm_scores</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runRecomputeRfmScoresCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runRecomputeRfmScoresCron"/>
 
         <!-- Step 3: the RFM report grid - select this customer's real row (located by email,
              not row position, since other customers/orders can exist in this same shared CI

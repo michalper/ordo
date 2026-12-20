@@ -69,7 +69,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleCalculateReorderCycleJob">
             <argument name="jobCode">ordo_automation_calculate_reorder_cycle</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runCalculateReorderCycleCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runCalculateReorderCycleCron"/>
 
         <actionGroup ref="AdminLoginActionGroup" stepKey="loginAsAdmin"/>
 
@@ -113,7 +113,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleTagAtRiskJob">
             <argument name="jobCode">ordo_automation_tag_reorder_cycle_at_risk_customers</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runTagAtRiskCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runTagAtRiskCron"/>
 
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CustomerTagTestHelper" method="hasTagViaApi" stepKey="grabHasAtRiskTag">
             <argument name="restBaseUrl">{{_ENV.MAGENTO_BASE_URL}}rest</argument>

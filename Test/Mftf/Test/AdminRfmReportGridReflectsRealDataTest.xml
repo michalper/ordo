@@ -55,7 +55,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleRfmRecompute">
             <argument name="jobCode">ordo_automation_recompute_rfm_scores</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runRfmRecomputeCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runRfmRecomputeCron"/>
 
         <!-- Step 3: the RFM report grid. -->
         <amOnPage url="admin/ordo/rfm/index" stepKey="goToRfmReportGrid"/>

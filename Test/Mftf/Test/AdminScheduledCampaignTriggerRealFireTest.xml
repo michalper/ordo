@@ -50,7 +50,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleDispatchScheduledTriggersJobFirstRun">
             <argument name="jobCode">ordo_automation_dispatch_scheduled_campaign_triggers</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runDispatchScheduledTriggersCronFirstRun"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runDispatchScheduledTriggersCronFirstRun"/>
 
         <!-- Step 3: the real, merchant-visible proof - a genuine salesrule_coupon row, same
              grid/idiom AdminCampaignScenarioEndToEndTest's own generate_coupon assertion uses. -->
@@ -72,7 +72,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleDispatchScheduledTriggersJobSecondRun">
             <argument name="jobCode">ordo_automation_dispatch_scheduled_campaign_triggers</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runDispatchScheduledTriggersCronSecondRun"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runDispatchScheduledTriggersCronSecondRun"/>
         <amOnPage url="admin/sales_rule/promo_quote/edit/id/$createRule.rule_id$/" stepKey="goToRuleEditPageSecondCheck"/>
         <waitForPageLoad stepKey="waitForRuleEditPageSecondCheck"/>
         <conditionalClick selector="{{AdminCartPriceRulesFormSection.manageCouponCodesHeader}}"

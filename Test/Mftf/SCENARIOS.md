@@ -294,7 +294,9 @@ than retrofitted into an existing section, since neither fits §1-§9's shape.
 All four crons above only fire once a day (or, for `SendSalesRepDigest`, once a week) at a fixed
 wall-clock time (`etc/crontab.xml`) — no MFTF test can wait that out. `Test/Mftf/Helper/CronScheduleHelper.php`
 inserts a `cron_schedule` row directly (status `pending`, `scheduled_at` = now) so the next
-`cron:run --group=default` executes the job regardless of its own cron expression — Magento's
+`cron:run --group=ordo --bootstrap=standaloneProcessStarted=1` executes the job regardless of its own cron expression (the
+`--bootstrap` part runs the `ordo` group inline instead of in the background process a plain `cron:run` starts
+for it - ADR 0119 - so the test waits for the job to finish) — Magento's
 `ProcessCronQueueObserver::shouldRunJob()` only checks whether an existing row is due, it never
 re-validates the job's schedule at execution time. Same idea as `AdminCampaignDelayedActionTest`'s
 `ordo_campaign_scheduled_action` row, just against Magento's own cron table instead of this

@@ -96,7 +96,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleComputeAttributionJobFirstRun">
             <argument name="jobCode">ordo_automation_compute_campaign_attribution</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runComputeAttributionCronFirstRun"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runComputeAttributionCronFirstRun"/>
         <amOnPage url="admin/ordo/campaign/index" stepKey="goToCampaignGridFirstCheck"/>
         <waitForPageLoad stepKey="waitForGridFirstCheck"/>
         <waitForElementVisible selector="{{AdminDataGridTableSection.rowTemplate('Attribution Test Campaign')}}" stepKey="waitForCampaignRowFirstCheck"/>
@@ -110,7 +110,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleComputeAttributionJobSecondRun">
             <argument name="jobCode">ordo_automation_compute_campaign_attribution</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runComputeAttributionCronSecondRun"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runComputeAttributionCronSecondRun"/>
         <amOnPage url="admin/ordo/campaign/index" stepKey="goToCampaignGridSecondCheck"/>
         <waitForPageLoad stepKey="waitForGridSecondCheck"/>
         <waitForElementVisible selector="{{AdminDataGridTableSection.rowTemplate('Attribution Test Campaign')}}" stepKey="waitForCampaignRowSecondCheck"/>

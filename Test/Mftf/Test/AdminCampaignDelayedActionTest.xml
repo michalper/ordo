@@ -124,27 +124,27 @@
              schedule just to suit a test, which would test something other than what actually
              ships. Each cron:run is a no-op once the job has already resumed the action, so
              the extra calls are harmless, not just tolerated. -->
-        <magentoCLI command="cron:run --group=default" stepKey="runScheduledCampaignActionsCron1"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runScheduledCampaignActionsCron1"/>
         <wait time="30" stepKey="waitBetweenCronRuns1"/>
-        <magentoCLI command="cron:run --group=default" stepKey="runScheduledCampaignActionsCron2"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runScheduledCampaignActionsCron2"/>
         <wait time="30" stepKey="waitBetweenCronRuns2"/>
-        <magentoCLI command="cron:run --group=default" stepKey="runScheduledCampaignActionsCron3"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runScheduledCampaignActionsCron3"/>
         <wait time="30" stepKey="waitBetweenCronRuns3"/>
-        <magentoCLI command="cron:run --group=default" stepKey="runScheduledCampaignActionsCron4"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runScheduledCampaignActionsCron4"/>
         <wait time="30" stepKey="waitBetweenCronRuns4"/>
-        <magentoCLI command="cron:run --group=default" stepKey="runScheduledCampaignActionsCron5"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runScheduledCampaignActionsCron5"/>
         <wait time="30" stepKey="waitBetweenCronRuns5"/>
-        <magentoCLI command="cron:run --group=default" stepKey="runScheduledCampaignActionsCron6"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runScheduledCampaignActionsCron6"/>
         <wait time="30" stepKey="waitBetweenCronRuns6"/>
-        <magentoCLI command="cron:run --group=default" stepKey="runScheduledCampaignActionsCron7"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runScheduledCampaignActionsCron7"/>
         <wait time="30" stepKey="waitBetweenCronRuns7"/>
-        <magentoCLI command="cron:run --group=default" stepKey="runScheduledCampaignActionsCron8"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runScheduledCampaignActionsCron8"/>
         <wait time="30" stepKey="waitBetweenCronRuns8"/>
-        <magentoCLI command="cron:run --group=default" stepKey="runScheduledCampaignActionsCron9"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runScheduledCampaignActionsCron9"/>
         <wait time="30" stepKey="waitBetweenCronRuns9"/>
-        <magentoCLI command="cron:run --group=default" stepKey="runScheduledCampaignActionsCron10"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runScheduledCampaignActionsCron10"/>
         <wait time="30" stepKey="waitBetweenCronRuns10"/>
-        <magentoCLI command="cron:run --group=default" stepKey="runScheduledCampaignActionsCron11"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runScheduledCampaignActionsCron11"/>
 
         <!-- Step 7: the coupon that only the resumed action chain could have produced now
              exists. waitForText, not <see>, for the same reason as

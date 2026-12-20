@@ -80,7 +80,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="scheduleRefreshRssContentBlocksJob">
             <argument name="jobCode">ordo_automation_refresh_rss_content_blocks</argument>
         </helper>
-        <magentoCLI command="cron:run --group=default" stepKey="runRefreshRssContentBlocksCron"/>
+        <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runRefreshRssContentBlocksCron"/>
 
         <!-- Step 5: the cron independently re-fetched and re-rendered the same real feed. -->
         <helper class="\Ordo\Automation\Test\Mftf\Helper\RssCacheTestHelper" method="assertRssCacheContains" stepKey="assertCacheAfterCronRefresh">
