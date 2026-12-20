@@ -20,15 +20,16 @@ class PrunePendingPopups extends AbstractGracePeriodPruneCron
 
     public function execute(): void
     {
-        $deletedDelivered = $this->deleteWherePastGrace('delivered_at', self::DELIVERED_GRACE_HOURS);
+        $deadline = $this->batchedRowDeleter->deadline();
+        $deletedDelivered = $this->deleteWherePastGrace('delivered_at', self::DELIVERED_GRACE_HOURS, $deadline);
 
-        $deletedExpired = $this->resourceConnection->getConnection()->delete(
-            $this->resourceConnection->getTableName($this->tableName()),
+        $deletedExpired = $this->deleteWhere(
             [
                 'delivered_at IS NULL',
                 'expires_at IS NOT NULL',
                 'expires_at < ?' => date('Y-m-d H:i:s'),
-            ]
+            ],
+            $deadline
         );
 
         $this->cronRunLogger->logSummary(sprintf(

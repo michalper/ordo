@@ -3,30 +3,28 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Cron;
 
-use Magento\Framework\App\ResourceConnection;
-use Magento\Framework\DB\Adapter\AdapterInterface;
 use Ordo\Automation\Cron\PruneSegmentBulkActionClaims;
-use Psr\Log\LoggerInterface;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 class PruneSegmentBulkActionClaimsTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+    use MakesBatchedRowDeleterTrait;
 
-    public function testExecuteDeletesOldRowsAndLogsSummary(): void
+    public function testExecuteDeletesClaimsOlderThanSevenDaysInBatchesAndLogsSummary(): void
     {
-        $connection = $this->createMock(AdapterInterface::class);
-        $connection->expects(self::once())->method('delete')
-            ->with('ordo_segment_bulk_action_claim', self::isArray())
-            ->willReturn(42);
-
-        $resourceConnection = $this->createStub(ResourceConnection::class);
-        $resourceConnection->method('getConnection')->willReturn($connection);
-        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
-
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::once())->method('info');
+        $logger->expects(self::once())->method('info')
+            ->with('Ordo_Automation: pruned 42 segment bulk action claim(s) older than 7 days.');
 
-        (new PruneSegmentBulkActionClaims($resourceConnection, $this->makeCronRunLogger($logger)))->execute();
+        (new PruneSegmentBulkActionClaims($this->makeBatchedRowDeleter([42]), $this->makeCronRunLogger($logger)))
+            ->execute();
+
+        [$table, $where, $deadline] = $this->deleteCalls[0];
+        self::assertSame('ordo_segment_bulk_action_claim', $table);
+        self::assertSame(['claimed_at < ?'], array_keys($where));
+        self::assertDateNear(strtotime('-7 days'), $where['claimed_at < ?']);
+        self::assertSame(1234, $deadline);
     }
 }

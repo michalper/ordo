@@ -3,32 +3,39 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Cron;
 
-use Magento\Framework\App\ResourceConnection;
-use Magento\Framework\DB\Adapter\AdapterInterface;
 use Ordo\Automation\Cron\PrunePendingPopups;
-use Ordo\Automation\Model\Cron\CronRunLogger;
-use Psr\Log\LoggerInterface;
 use PHPUnit\Framework\TestCase;
-use Ordo\Automation\Test\Unit\Cron\MakesCronRunLoggerTrait;
+use Psr\Log\LoggerInterface;
 
 class PrunePendingPopupsTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+    use MakesBatchedRowDeleterTrait;
 
-    public function testExecuteDeletesDeliveredAndExpiredRowsAndLogs(): void
+    public function testExecuteDeletesDeliveredAndExpiredRowsInBatchesAndLogs(): void
     {
-        $connection = $this->createMock(AdapterInterface::class);
-        $connection->expects(self::exactly(2))->method('delete')
-            ->with('ordo_pending_popup', self::isArray())
-            ->willReturnOnConsecutiveCalls(3, 2);
-
-        $resourceConnection = $this->createStub(ResourceConnection::class);
-        $resourceConnection->method('getConnection')->willReturn($connection);
-        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
-
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::once())->method('info');
+        $logger->expects(self::once())->method('info')
+            ->with('Ordo_Automation: pruned 3 delivered and 2 expired-undelivered pending popups.');
 
-        (new PrunePendingPopups($resourceConnection, $this->makeCronRunLogger($logger)))->execute();
+        (new PrunePendingPopups($this->makeBatchedRowDeleter([3, 2], 99), $this->makeCronRunLogger($logger)))
+            ->execute();
+
+        self::assertCount(2, $this->deleteCalls);
+
+        [$table, $where, $deadline] = $this->deleteCalls[0];
+        self::assertSame('ordo_pending_popup', $table);
+        self::assertSame([0, 'delivered_at < ?'], array_keys($where));
+        self::assertSame('delivered_at IS NOT NULL', $where[0]);
+        self::assertDateNear(strtotime('-24 hours'), $where['delivered_at < ?']);
+        self::assertSame(99, $deadline);
+
+        [$table, $where, $deadline] = $this->deleteCalls[1];
+        self::assertSame('ordo_pending_popup', $table);
+        self::assertSame([0, 1, 'expires_at < ?'], array_keys($where));
+        self::assertSame('delivered_at IS NULL', $where[0]);
+        self::assertSame('expires_at IS NOT NULL', $where[1]);
+        self::assertDateNear(time(), $where['expires_at < ?']);
+        self::assertSame(99, $deadline);
     }
 }
