@@ -23,22 +23,22 @@ class PruneSurveyPrompts extends AbstractGracePeriodPruneCron
 
     public function execute(): void
     {
-        $deletedResponded = $this->deleteWherePastGrace('responded_at', self::RESPONDED_GRACE_HOURS);
+        $deadline = $this->batchedRowDeleter->deadline();
+        $deletedResponded = $this->deleteWherePastGrace('responded_at', self::RESPONDED_GRACE_HOURS, $deadline);
 
-        $deletedExpired = $this->resourceConnection->getConnection()->delete(
-            $this->resourceConnection->getTableName($this->tableName()),
+        $deletedExpired = $this->deleteWhere(
             [
                 'responded_at IS NULL',
                 'delivered_at IS NULL',
                 'expires_at IS NOT NULL',
                 'expires_at < ?' => date('Y-m-d H:i:s'),
-            ]
+            ],
+            $deadline
         );
 
         // Delivered (shown on-screen) but never answered — the visitor isn't coming back to it,
         // same reasoning as PrunePendingPopups.DELIVERED_GRACE_HOURS for a popup nobody clicked.
-        $deletedStaleDelivered = $this->resourceConnection->getConnection()->delete(
-            $this->resourceConnection->getTableName($this->tableName()),
+        $deletedStaleDelivered = $this->deleteWhere(
             [
                 'responded_at IS NULL',
                 'delivered_at IS NOT NULL',
@@ -46,7 +46,8 @@ class PruneSurveyPrompts extends AbstractGracePeriodPruneCron
                     'Y-m-d H:i:s',
                     strtotime('-' . self::DELIVERED_UNANSWERED_GRACE_HOURS . ' hours')
                 ),
-            ]
+            ],
+            $deadline
         );
 
         $this->cronRunLogger->logSummary(sprintf(

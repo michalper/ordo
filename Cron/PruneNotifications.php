@@ -21,15 +21,16 @@ class PruneNotifications extends AbstractGracePeriodPruneCron
 
     public function execute(): void
     {
-        $deletedRead = $this->deleteWherePastGrace('read_at', self::READ_GRACE_HOURS);
+        $deadline = $this->batchedRowDeleter->deadline();
+        $deletedRead = $this->deleteWherePastGrace('read_at', self::READ_GRACE_HOURS, $deadline);
 
-        $deletedExpired = $this->resourceConnection->getConnection()->delete(
-            $this->resourceConnection->getTableName($this->tableName()),
+        $deletedExpired = $this->deleteWhere(
             [
                 'read_at IS NULL',
                 'expires_at IS NOT NULL',
                 'expires_at < ?' => date('Y-m-d H:i:s'),
-            ]
+            ],
+            $deadline
         );
 
         $this->cronRunLogger->logSummary(sprintf(
