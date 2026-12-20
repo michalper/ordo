@@ -15,13 +15,17 @@ use Psr\Log\LoggerInterface;
  * CampaignDispatchConsumer, minus that one's own additional dead-letter persistence (visitor
  * aggregation is a recomputable cache, not a one-shot campaign trigger - losing one message here
  * self-heals on the next qualifying event, so logging is enough).
+ *
+ * Releases the publisher's pending flag before aggregating, so events logged from here on queue
+ * a new check (see VisitorAggregationPendingFlag).
  */
 class VisitorAggregationConsumer
 {
     public function __construct(
         private readonly VisitorAggregator $visitorAggregator,
         private readonly SerializerInterface $serializer,
-        private readonly LoggerInterface $logger
+        private readonly LoggerInterface $logger,
+        private readonly VisitorAggregationPendingFlag $pendingFlag
     ) {
     }
 
@@ -31,12 +35,16 @@ class VisitorAggregationConsumer
             $decoded = $this->serializer->unserialize($message);
 
             if (isset($decoded['customer_id'])) {
-                $this->visitorAggregator->aggregateForCustomer((int) $decoded['customer_id']);
+                $customerId = (int) $decoded['customer_id'];
+                $this->pendingFlag->release(VisitorAggregationPublisher::customerTarget($customerId));
+                $this->visitorAggregator->aggregateForCustomer($customerId);
                 return;
             }
 
             if (isset($decoded['visitor_id']) && (string) $decoded['visitor_id'] !== '') {
-                $this->visitorAggregator->aggregateForVisitor((string) $decoded['visitor_id']);
+                $visitorId = (string) $decoded['visitor_id'];
+                $this->pendingFlag->release(VisitorAggregationPublisher::visitorTarget($visitorId));
+                $this->visitorAggregator->aggregateForVisitor($visitorId);
                 return;
             }
         } catch (\Throwable $e) {
