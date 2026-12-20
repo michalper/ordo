@@ -899,8 +899,10 @@ input[name$="[event_only_warning]"] {
 
 /* Segment Overlap page (segment/overlap.phtml): the page title already names the page, so no inner
    heading; the two pickers and the Compare button sit on one row, and the result is three cards
-   (only A / both / only B) in the same card look as the dashboard's KPI cards. */
-.ordo-segment-overlap {
+   (only A / both / only B) in the same card look as the dashboard's KPI cards. Scoped to the div:
+   Magento also puts an ordo-segment-overlap class on this page's <body> (from the layout handle),
+   and a bare class selector capped the whole admin page at 960px. */
+div.ordo-segment-overlap {
     max-width: 960px;
 }
 
