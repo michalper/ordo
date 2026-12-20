@@ -13,7 +13,7 @@ use Magento\Framework\Event\Observer as EventObserver;
  * DispatchVisitorTagAddedCampaigns exactly, including the anonymous-only context shape (no
  * customer_id, even for a logged-in visitor) - see that trigger constant's own docblock.
  */
-class DispatchExitIntentCampaigns extends AbstractDispatchCampaignsOnEvent
+class DispatchExitIntentCampaigns extends AbstractDispatchListenedCampaignsOnEvent
 {
     protected function triggerEventCode(): string
     {

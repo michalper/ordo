@@ -637,6 +637,27 @@ class CampaignDispatcherTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testHasCampaignsForTriggerIsTrueWhenTheCachedLookupListsACampaign(): void
+    {
+        $this->cache = $this->createMock(CacheInterface::class);
+        $this->cache->expects(self::once())->method('load')
+            ->with(CampaignDispatcher::CACHE_KEY_PREFIX . 'exit_intent')
+            ->willReturn('{"3":{"logic":"all","holdout_percent":0}}');
+        $this->triggerCollectionFactory->expects(self::never())->method('create');
+
+        self::assertTrue($this->makeDispatcher()->hasCampaignsForTrigger('exit_intent'));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testHasCampaignsForTriggerIsFalseWhenNoEnabledCampaignListens(): void
+    {
+        $this->cache = $this->createStub(CacheInterface::class);
+        $this->cache->method('load')->willReturn('[]');
+
+        self::assertFalse($this->makeDispatcher()->hasCampaignsForTrigger('search_no_results'));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testDispatchUsesCachedHoldoutPercentFromTheCurrentArrayShapedCacheEntry(): void
     {
         $this->cache = $this->createStub(CacheInterface::class);

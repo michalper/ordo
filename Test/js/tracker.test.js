@@ -33,6 +33,8 @@ const ABSOLUTE_PATH = path.join(__dirname, '..', '..', MODULE_PATH);
  *   loadTracker() returns would be too late, that code already ran once as a load-time side effect
  * @param {String} [options.pollState] raw value pre-seeded under sessionStorage's
  *   ordo_poll_backoff key, standing in for the back-off an earlier page of the same tab saved
+ * @param {Object} [options.session] sessionStorage entries pre-seeded before the script loads,
+ *   standing in for what an earlier page of the same tab stored
  * @param {String} [options.url] overrides the default https://example.test/ page URL - for
  *   testing captureAcquisitionSource()'s own read of the page's query string (utm_source/
  *   utm_campaign), which it reads synchronously at load time like every other automatic call
@@ -52,6 +54,9 @@ function loadTracker(scriptAttrs, options) {
     if (options?.pollState !== undefined) {
         dom.window.sessionStorage.setItem('ordo_poll_backoff', options.pollState);
     }
+    Object.keys(options?.session || {}).forEach(function (key) {
+        dom.window.sessionStorage.setItem(key, options.session[key]);
+    });
 
     // Node 21+ ships its own built-in global `navigator` (a Node-specific object, unrelated to
     // jsdom's `dom.window.navigator`) - a bare `navigator` reference inside tracker.js resolves
@@ -1140,6 +1145,45 @@ QUnit.module('Ordo_Automation/js/tracker (GTM bridge)', function () {
     });
 });
 
+QUnit.module('Ordo_Automation/js/tracker (search_no_results)', function () {
+    function trackedKeys(env, eventType) {
+        return env.fetchCalls
+            .map(function (c) { return new URLSearchParams(c.options.body); })
+            .filter(function (body) { return body.get('event_type') === eventType; })
+            .map(function (body) { return body.get('event_key'); });
+    }
+
+    QUnit.test('the same empty search is sent once per tab session; a different query is sent', function (assert) {
+        const env = loadTracker();
+
+        env.dom.window.ordoTrack('search_no_results', 'blue shoes');
+        env.dom.window.ordoTrack('search_no_results', 'blue shoes');
+        env.dom.window.ordoTrack('search_no_results', 'red hat');
+
+        assert.deepEqual(trackedKeys(env, 'search_no_results'), ['blue shoes', 'red hat']);
+    });
+
+    QUnit.test('the session key is capped at 100 characters of the query', function (assert) {
+        const env = loadTracker();
+        const longQuery = 'x'.repeat(150);
+
+        env.dom.window.ordoTrack('search_no_results', longQuery);
+
+        assert.strictEqual(env.dom.window.sessionStorage.getItem('ordo_once_search_no_results:' + 'x'.repeat(100)), '1');
+        assert.deepEqual(trackedKeys(env, 'search_no_results'), [longQuery], 'full query still sent');
+    });
+
+    QUnit.test('other event types are never deduplicated', function (assert) {
+        const env = loadTracker();
+
+        env.dom.window.ordoTrack('product_view', '24-MB01');
+        env.dom.window.ordoTrack('product_view', '24-MB01');
+
+        assert.deepEqual(trackedKeys(env, 'product_view'), ['24-MB01', '24-MB01']);
+        assert.strictEqual(env.dom.window.sessionStorage.length, 0);
+    });
+});
+
 QUnit.module('Ordo_Automation/js/tracker (exit intent)', function () {
     function dispatchMouseOut(document, attrs) {
         const event = new document.defaultView.MouseEvent('mouseout', { bubbles: true, cancelable: true });
@@ -1174,6 +1218,40 @@ QUnit.module('Ordo_Automation/js/tracker (exit intent)', function () {
         // A second exit upward in the same page load is not tracked again.
         dispatchMouseOut(document, { relatedTarget: null, clientY: 0 });
         assert.strictEqual(env.fetchCalls.length, callsBefore + 1, 'fires at most once per page load');
+    });
+
+    QUnit.test('a later page in the same tab session does not send exit_intent again, but still pushes to dataLayer', function (assert) {
+        const env = loadTracker({ 'data-exit-intent-enabled': '1', 'data-gtm-bridge-enabled': '1' });
+        const callsBefore = env.fetchCalls.length;
+        dispatchMouseOut(env.dom.window.document, { relatedTarget: null, clientY: 0 });
+        assert.strictEqual(env.fetchCalls.length, callsBefore + 1);
+        assert.strictEqual(env.dom.window.sessionStorage.getItem('ordo_once_exit_intent:'), '1');
+
+        // Same tab, next page: a fresh script load sharing that sessionStorage.
+        const next = loadTracker(
+            { 'data-exit-intent-enabled': '1', 'data-gtm-bridge-enabled': '1' },
+            { session: { 'ordo_once_exit_intent:': '1' } }
+        );
+        const nextCallsBefore = next.fetchCalls.length;
+        dispatchMouseOut(next.dom.window.document, { relatedTarget: null, clientY: 0 });
+
+        assert.strictEqual(next.fetchCalls.length, nextCallsBefore, 'not sent to the server again this session');
+        assert.deepEqual(next.dom.window.dataLayer.map(function (e) { return e.event; }), ['ordo_page_view', 'ordo_exit_intent']);
+    });
+
+    QUnit.test('blocked sessionStorage still sends exit_intent (once per page)', function (assert) {
+        const env = loadTracker({ 'data-exit-intent-enabled': '1' });
+        Object.defineProperty(env.dom.window, 'sessionStorage', {
+            configurable: true,
+            get: function () {
+                throw new Error('SecurityError');
+            }
+        });
+
+        const callsBefore = env.fetchCalls.length;
+        dispatchMouseOut(env.dom.window.document, { relatedTarget: null, clientY: 0 });
+
+        assert.strictEqual(env.fetchCalls.length, callsBefore + 1);
     });
 
     QUnit.test('a mouseout with a relatedTarget (moved onto a child element) is ignored', function (assert) {

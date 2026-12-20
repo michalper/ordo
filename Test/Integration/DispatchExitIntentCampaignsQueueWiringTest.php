@@ -195,4 +195,30 @@ class DispatchExitIntentCampaignsQueueWiringTest extends TestCase
             'the full observer -> publisher -> queue -> consumer -> dispatcher -> popup action chain must have run'
         );
     }
+
+    /**
+     * No enabled campaign uses exit_intent: the observer must not queue a dispatch message at
+     * all (every exit on a store would otherwise queue one that does nothing).
+     */
+    public function testAnExitIntentEventWithNoListeningCampaignQueuesNothing(): void
+    {
+        $this->visitorId = 'ordo-exit-intent-no-listener-' . uniqid('', true);
+        self::$objectManager->get(CacheInterface::class)->clean([CampaignDispatcher::CACHE_TAG]);
+
+        self::$objectManager->get(EventManagerInterface::class)->dispatch(
+            'ordo_visitor_exit_intent',
+            ['visitor_id' => $this->visitorId]
+        );
+
+        $connection = self::$objectManager->get(ResourceConnection::class)->getConnection();
+        self::assertSame(
+            0,
+            (int) $connection->fetchOne(
+                $connection->select()
+                    ->from($connection->getTableName('queue_message'), ['COUNT(*)'])
+                    ->where('topic_name = ?', 'ordo.automation.campaign.dispatch')
+                    ->where('body LIKE ?', '%' . $this->visitorId . '%')
+            )
+        );
+    }
 }
