@@ -17,6 +17,8 @@ class Config
     private const string XML_PATH_REORDER_AT_RISK_DRIFT_RATIO = 'ordo_automation/reorder/at_risk_drift_ratio';
 
     private const string XML_PATH_HEALTH_ADMIN_WARNING = 'ordo_automation/health/admin_warning';
+    private const string XML_PATH_SCHEDULED_ACTION_RETENTION_DAYS
+        = 'ordo_automation/health/scheduled_action_retention_days';
     private const string XML_PATH_OWNER_SUMMARY_ENABLED = 'ordo_automation/owner_summary/enabled';
     private const string XML_PATH_OWNER_SUMMARY_RECIPIENT = 'ordo_automation/owner_summary/recipient';
     private const string XML_PATH_GENERAL_CONTACT_EMAIL = 'trans_email/ident_general/email';
@@ -367,6 +369,15 @@ class Config
     public function isHealthAdminWarningEnabled(): bool
     {
         return $this->scopeConfig->isSetFlag(self::XML_PATH_HEALTH_ADMIN_WARNING);
+    }
+
+    /**
+     * Days a delayed campaign step is kept after it ran (Cron\PruneScheduledCampaignActions).
+     * Installation-wide, at least 1 - a run step is never read again, only a pending one is.
+     */
+    public function getScheduledActionRetentionDays(): int
+    {
+        return max(1, $this->intConfig(self::XML_PATH_SCHEDULED_ACTION_RETENTION_DAYS, 90, null));
     }
 
     public function isOwnerSummaryEnabled(): bool

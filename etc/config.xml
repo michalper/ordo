@@ -6,6 +6,7 @@
                 <!-- On by default: it only reads, and an install whose cron or queue consumers
                      stopped is exactly the one whose owner doesn't know yet. -->
                 <admin_warning>1</admin_warning>
+                <scheduled_action_retention_days>90</scheduled_action_retention_days>
             </health>
             <owner_summary>
                 <!-- Off by default: it emails someone, so the owner opts in. -->
