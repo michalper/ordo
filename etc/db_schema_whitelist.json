@@ -821,7 +821,9 @@
             "ORDO_QUOTE_GIFT_ITEM_QUOTE_ITEM_ID": true
         },
         "constraint": {
-            "PRIMARY": true
+            "PRIMARY": true,
+            "ORDO_QUOTE_GIFT_ITEM_QUOTE_ID_QUOTE_ENTITY_ID": true,
+            "ORDO_QUOTE_GIFT_ITEM_QUOTE_ITEM_ID_QUOTE_ITEM_ITEM_ID": true
         }
     },
     "ordo_score_rule": {

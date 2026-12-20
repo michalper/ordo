@@ -1030,6 +1030,12 @@
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="entity_id"/>
         </constraint>
+        <constraint xsi:type="foreign" referenceId="ORDO_QUOTE_GIFT_ITEM_QUOTE_ID_QUOTE_ENTITY_ID"
+                    table="ordo_quote_gift_item" column="quote_id"
+                    referenceTable="quote" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="ORDO_QUOTE_GIFT_ITEM_QUOTE_ITEM_ID_QUOTE_ITEM_ITEM_ID"
+                    table="ordo_quote_gift_item" column="quote_item_id"
+                    referenceTable="quote_item" referenceColumn="item_id" onDelete="CASCADE"/>
         <index referenceId="ORDO_QUOTE_GIFT_ITEM_QUOTE_ID" indexType="btree">
             <column name="quote_id"/>
         </index>
