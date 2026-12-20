@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Cron;
 
-use Magento\Framework\App\ResourceConnection;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Cron\BatchedRowDeleter;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 
 /**
@@ -19,10 +19,10 @@ class PruneMessageLog extends AbstractSingleColumnRetentionPruneCron
 {
     public function __construct(
         private readonly Config $config,
-        ResourceConnection $resourceConnection,
+        BatchedRowDeleter $batchedRowDeleter,
         CronRunLogger $cronRunLogger
     ) {
-        parent::__construct($resourceConnection, $cronRunLogger);
+        parent::__construct($batchedRowDeleter, $cronRunLogger);
     }
 
     protected function tableName(): string
