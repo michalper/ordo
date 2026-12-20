@@ -225,7 +225,10 @@ class LoyaltyPointsManagerTest extends TestCase
         $this->config->method('isLoyaltyPointsEnabled')->willReturn(true);
         $this->config->method('getLoyaltyPointsRedemptionCost')->willReturn(500);
         $this->config->method('getLoyaltyPointsRedemptionRuleId')->willReturn(7);
-        $this->connection->method('fetchOne')->willReturn('0'); // GET_LOCK() -> 0 (not acquired)
+        // GET_LOCK() -> 0 (not acquired); the lock is the per-customer one expiry shares.
+        $this->connection->expects(self::once())->method('fetchOne')
+            ->with('SELECT GET_LOCK(?, 5)', ['ordo_loyalty_redeem_customer_42'])
+            ->willReturn('0');
 
         $this->couponGenerator->expects(self::never())->method('generate');
         $this->connection->expects(self::never())->method('insert');

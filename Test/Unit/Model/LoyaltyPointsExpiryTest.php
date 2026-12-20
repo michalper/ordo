@@ -141,6 +141,10 @@ class LoyaltyPointsExpiryTest extends TestCase
             $rows = $this->matching($state->where);
             usort($rows, static fn (array $a, array $b): int => [$a['created_at'], $a['entity_id']] <=> [$b['created_at'], $b['entity_id']]);
             $this->events[] = 'page';
+            // A broken run that never marks rows would read the same full page forever: fail fast.
+            if (count(array_keys($this->events, 'page', true)) > 3) {
+                throw new \LogicException('Read more pages than the ledger has.');
+            }
             return array_map(
                 static fn (array $row): string => (string) $row['customer_id'],
                 array_slice($rows, 0, $state->limit)
