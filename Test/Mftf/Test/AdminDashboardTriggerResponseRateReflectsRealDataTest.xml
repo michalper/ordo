@@ -6,7 +6,7 @@
             <features value="Ordo Automation"/>
             <stories value="Campaign performance analytics"/>
             <title value="A real cron-driven trigger send is logged, and a real subsequent order from the same customer marks it responded - the Dashboard's own trigger response-rate card reflects both"/>
-            <description value="Closes SCENARIOS.md #29's trigger response-rate row - the sibling of AdminCampaignFunnelReflectsRealSendAndConversionTest's own campaign-scoped equivalent, same real bug (RecordTriggerOutcome was on sales_order_place_after, fixed to sales_order_save_after - see that fix's own commit) that made this half of the dashboard's own 'Trigger performance' table permanently stuck at 'responded=0' for every real send, in production, until now. Reuses AdminSendCreditLimitAlertTest's own real setup (a low ordo_credit_limit customer attribute + a real over-limit order - SimpleProduct2's fixture price comfortably exceeds a $50 limit) to produce a real Cron\SendCreditLimitAlerts send and its own real TriggerOutcomeLogger::logSent() row, for free. DashboardViewModel::getTriggerStats() reads TriggerOutcomeLogger::getStats() live (no cache to flush, unlike this page's own simple counts) but aggregates across every customer this whole CI run's other tests have already sent a credit-limit alert to - so this asserts a before/after DELTA on the exact same 'Credit Limit Alert' row (the 3rd of the 5 fixed trigger rows, TriggerOutcomeLogger::TRIGGER_TYPES's own order), not an absolute value, the same idiom AdminDashboardReflectsRealDataTest's own docblock already established for identical reasons."/>
+            <description value="Closes SCENARIOS.md #29's trigger response-rate row - the sibling of AdminCampaignFunnelReflectsRealSendAndConversionTest's own campaign-scoped equivalent, same real bug (RecordTriggerOutcome was on sales_order_place_after, fixed to sales_order_save_after - see that fix's own commit) that made this half of the dashboard's own 'Trigger performance' table permanently stuck at 'responded=0' for every real send, in production, until now. Reuses AdminSendCreditLimitAlertTest's own real setup (a low ordo_credit_limit customer attribute + a real over-limit order - SimpleProduct2's fixture price comfortably exceeds a $50 limit) to produce a real Cron\SendCreditLimitAlerts send and its own real TriggerOutcomeLogger::logSent() row, for free. DashboardViewModel::getTriggerStats() reads TriggerOutcomeLogger::getStats() through the same 60-second cache as this page's simple counts, so the test flushes the cache before each re-read; it aggregates across every customer this whole CI run's other tests have already sent a credit-limit alert to - so this asserts a before/after DELTA on the exact same 'Credit Limit Alert' row (the 3rd of the 5 fixed trigger rows, TriggerOutcomeLogger::TRIGGER_TYPES's own order), not an absolute value, the same idiom AdminDashboardReflectsRealDataTest's own docblock already established for identical reasons."/>
             <severity value="MAJOR"/>
             <group value="ordo_automation"/>
             <group value="dashboard"/>
@@ -63,6 +63,10 @@
 
         <!-- Step 5: sent increased by exactly 1, responded unchanged - nobody has ordered again
              yet. -->
+        <!-- The trigger stats sit behind the dashboard's 60-second cache (#678), so without
+             a flush this re-read still shows the numbers cached a moment ago - same step
+             as AdminDashboardReflectsRealDataTest.xml. -->
+        <magentoCLI command="cache:flush" stepKey="flushDashboardCacheAfterSend"/>
         <amOnPage url="admin/ordo/dashboard/index" stepKey="goToDashboardAfterSend"/>
         <waitForPageLoad stepKey="waitForDashboardAfterSend"/>
         <waitForElementVisible selector=".ordo-trigger-outcome-table" stepKey="waitForTriggerTableAfterSend"/>
@@ -91,6 +95,10 @@
         <actionGroup ref="PlaceOrderWithLoggedUserActionGroup" stepKey="placeSecondOrder"/>
 
         <!-- Step 7: responded increased by exactly 1, sent unchanged - no cron ran again. -->
+        <!-- The trigger stats sit behind the dashboard's 60-second cache (#678), so without
+             a flush this re-read still shows the numbers cached a moment ago - same step
+             as AdminDashboardReflectsRealDataTest.xml. -->
+        <magentoCLI command="cache:flush" stepKey="flushDashboardCacheAfterResponse"/>
         <amOnPage url="admin/ordo/dashboard/index" stepKey="goToDashboardAfterResponse"/>
         <waitForPageLoad stepKey="waitForDashboardAfterResponse"/>
         <waitForElementVisible selector=".ordo-trigger-outcome-table" stepKey="waitForTriggerTableAfterResponse"/>
