@@ -30,9 +30,6 @@ class MetaCatalogFeedGenerator extends AbstractProductFeedGenerator
         'id', 'title', 'description', 'availability', 'condition', 'price', 'link', 'image_link', 'brand',
     ];
 
-    /** @var array<int, array<int, string>> */
-    protected array $items = [];
-
     private string $defaultBrand = '';
 
     public function __construct(
@@ -66,18 +63,16 @@ class MetaCatalogFeedGenerator extends AbstractProductFeedGenerator
 
     public function finishFeed(): array
     {
-        $lines = [$this->toCsvLine(self::CSV_HEADER)];
-        foreach ($this->items as $row) {
-            $lines[] = $this->toCsvLine($row);
-        }
-
-        return ['content' => implode("\r\n", $lines) . "\r\n", 'productCount' => count($this->items)];
+        return [
+            'content' => $this->toCsvLine(self::CSV_HEADER) . "\r\n" . $this->renderedItems(),
+            'productCount' => $this->productCount(),
+        ];
     }
 
     /**
-     * @return array<int, string>|null
+     * One CSV line, ending in CRLF.
      */
-    protected function renderItem(Product $product): ?array
+    protected function renderItem(Product $product): ?string
     {
         $fields = $this->extractCommonFields($product);
         if ($fields === null) {
@@ -95,7 +90,7 @@ class MetaCatalogFeedGenerator extends AbstractProductFeedGenerator
 
         $priceValue = number_format($fields['price'], 2, '.', '') . ' ' . $this->currencyCode;
 
-        return [
+        return $this->toCsvLine([
             $fields['sku'],
             $fields['name'],
             $fields['description'],
@@ -105,7 +100,7 @@ class MetaCatalogFeedGenerator extends AbstractProductFeedGenerator
             $fields['url'],
             $fields['imageUrl'],
             $this->defaultBrand,
-        ];
+        ]) . "\r\n";
     }
 
     /**
