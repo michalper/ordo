@@ -31,6 +31,8 @@ const ABSOLUTE_PATH = path.join(__dirname, '..', '..', MODULE_PATH);
  *   loads, for testing a guard that reads a cookie synchronously at load time (e.g.
  *   startEmailCaptureTimer()'s dismissed-on-a-previous-page-load check) - setting it only after
  *   loadTracker() returns would be too late, that code already ran once as a load-time side effect
+ * @param {String} [options.pollState] raw value pre-seeded under sessionStorage's
+ *   ordo_poll_backoff key, standing in for the back-off an earlier page of the same tab saved
  * @param {String} [options.url] overrides the default https://example.test/ page URL - for
  *   testing captureAcquisitionSource()'s own read of the page's query string (utm_source/
  *   utm_campaign), which it reads synchronously at load time like every other automatic call
@@ -45,6 +47,10 @@ function loadTracker(scriptAttrs, options) {
 
     if (options?.preCookie) {
         document.cookie = options.preCookie;
+    }
+
+    if (options?.pollState !== undefined) {
+        dom.window.sessionStorage.setItem('ordo_poll_backoff', options.pollState);
     }
 
     // Node 21+ ships its own built-in global `navigator` (a Node-specific object, unrelated to
@@ -317,6 +323,85 @@ QUnit.module('Ordo_Automation/js/tracker (polling)', function () {
         await flush();
 
         assert.deepEqual(await ticksThatPolled(env, 4), [2], 'next poll one doubled gap after the load-time poll');
+    });
+
+    QUnit.test('an empty poll saves the back-off in sessionStorage; a poll with content clears it', async function (assert) {
+        const env = loadTracker({ 'data-poll-enabled': '1' });
+        const storage = env.dom.window.sessionStorage;
+        const before = Date.now();
+
+        env.setPollResponse({ popup: null, notifications: [], survey: null });
+        await ticksThatPolled(env, 1);
+
+        const saved = JSON.parse(storage.getItem('ordo_poll_backoff'));
+        assert.strictEqual(saved.backoff, 2);
+        assert.true(saved.at >= before && saved.at <= Date.now(), 'stamped with the time of the empty poll');
+
+        await ticksThatPolled(env, 2);
+        assert.strictEqual(JSON.parse(storage.getItem('ordo_poll_backoff')).backoff, 4);
+
+        env.setPollResponse({ popup: { headline: 'Hi there' } });
+        await ticksThatPolled(env, 4);
+        assert.strictEqual(storage.getItem('ordo_poll_backoff'), null, 'content resets to the base interval');
+    });
+
+    QUnit.test('a new page within the current gap skips the load-time poll and waits out only the rest', async function (assert) {
+        // 4x back-off saved 20s ago at a 15s interval: 40s of the 60s gap remain -> skip 2 ticks.
+        const env = loadTracker(
+            { 'data-poll-enabled': '1' },
+            { pollState: JSON.stringify({ backoff: 4, at: Date.now() - 20000 }) }
+        );
+
+        assert.deepEqual(env.timeouts, [], 'no load-time poll');
+        env.setPollResponse({ popup: null, notifications: [], survey: null });
+        assert.deepEqual(await ticksThatPolled(env, 11), [3, 11], 'polls at 45s, then an 8x gap from the saved 4x');
+    });
+
+    QUnit.test('a new page after the gap has passed polls on load but keeps the saved back-off', async function (assert) {
+        const env = loadTracker(
+            { 'data-poll-enabled': '1' },
+            { pollState: JSON.stringify({ backoff: 2, at: Date.now() - 31000 }) }
+        );
+
+        assert.deepEqual(env.timeouts.map(function (t) { return t.ms; }), [2000]);
+        env.setPollResponse([]);
+        env.timeouts[0].fn();
+        await flush();
+        assert.strictEqual(JSON.parse(env.dom.window.sessionStorage.getItem('ordo_poll_backoff')).backoff, 4);
+        assert.deepEqual(await ticksThatPolled(env, 4), [4]);
+    });
+
+    QUnit.test('a saved back-off above the cap, or stamped in the future, is clamped', async function (assert) {
+        const env = loadTracker(
+            { 'data-poll-enabled': '1' },
+            { pollState: JSON.stringify({ backoff: 64, at: Date.now() + 3600000 }) }
+        );
+
+        assert.deepEqual(env.timeouts, []);
+        env.setPollResponse([]);
+        assert.deepEqual(await ticksThatPolled(env, 8), [8], 'at most 8 intervals, not an hour or 64x');
+    });
+
+    QUnit.test('a malformed, base-level or missing saved state starts from the base interval', async function (assert) {
+        ['not json', JSON.stringify({ backoff: 1, at: Date.now() }), JSON.stringify({ backoff: 4 }), 'null'].forEach(function (state) {
+            const env = loadTracker({ 'data-poll-enabled': '1' }, { pollState: state });
+            assert.deepEqual(env.timeouts.map(function (t) { return t.ms; }), [2000], 'load-time poll for ' + state);
+        });
+    });
+
+    QUnit.test('blocked sessionStorage falls back to per-page back-off without throwing', async function (assert) {
+        const env = loadTracker({ 'data-poll-enabled': '1' });
+        Object.defineProperty(env.dom.window, 'sessionStorage', {
+            configurable: true,
+            get: function () {
+                throw new Error('SecurityError');
+            }
+        });
+
+        env.setPollResponse([]);
+        assert.deepEqual(await ticksThatPolled(env, 8), [1, 3, 7]);
+        env.setPollResponse({ popup: { headline: 'Hi' } });
+        assert.deepEqual(await ticksThatPolled(env, 8), [7, 8], 'rest of the 8x gap, then every tick');
     });
 
     QUnit.test('a failed poll backs off the same as an empty one', async function (assert) {
