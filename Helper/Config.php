@@ -19,6 +19,8 @@ class Config
     private const string XML_PATH_HEALTH_ADMIN_WARNING = 'ordo_automation/health/admin_warning';
     private const string XML_PATH_SCHEDULED_ACTION_RETENTION_DAYS
         = 'ordo_automation/health/scheduled_action_retention_days';
+    private const string XML_PATH_REMINDER_LOG_RETENTION_DAYS
+        = 'ordo_automation/health/reminder_log_retention_days';
     private const string XML_PATH_OWNER_SUMMARY_ENABLED = 'ordo_automation/owner_summary/enabled';
     private const string XML_PATH_OWNER_SUMMARY_RECIPIENT = 'ordo_automation/owner_summary/recipient';
     private const string XML_PATH_GENERAL_CONTACT_EMAIL = 'trans_email/ident_general/email';
@@ -381,6 +383,15 @@ class Config
     public function getScheduledActionRetentionDays(): int
     {
         return max(1, $this->intConfig(self::XML_PATH_SCHEDULED_ACTION_RETENTION_DAYS, 90, null));
+    }
+
+    /**
+     * Days the per-feature "already reminded" logs are kept (Cron\PruneReminderLogs, which keeps
+     * them longer where a feature still reads them). Installation-wide, at least 1.
+     */
+    public function getReminderLogRetentionDays(): int
+    {
+        return max(1, $this->intConfig(self::XML_PATH_REMINDER_LOG_RETENTION_DAYS, 90, null));
     }
 
     public function isOwnerSummaryEnabled(): bool

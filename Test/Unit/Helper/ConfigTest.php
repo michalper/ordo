@@ -549,6 +549,16 @@ class ConfigTest extends TestCase
         self::assertSame($expected, $this->config->getScheduledActionRetentionDays());
     }
 
+    #[\PHPUnit\Framework\Attributes\DataProvider('scheduledActionRetentionProvider')]
+    public function testReminderLogRetentionDays(mixed $stored, int $expected): void
+    {
+        $this->scopeConfig->method('getValue')->willReturnMap([
+            ['ordo_automation/health/reminder_log_retention_days', 'store', null, $stored],
+        ]);
+
+        self::assertSame($expected, $this->config->getReminderLogRetentionDays());
+    }
+
     public function testOwnerSummaryReadsTheDefaultScopeSwitch(): void
     {
         $this->scopeConfig->method('isSetFlag')->willReturnMap([
