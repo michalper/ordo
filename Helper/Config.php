@@ -121,6 +121,7 @@ class Config
 
     private const string XML_PATH_TRACKING_ENABLED = 'ordo_tracking/tracking/enabled';
     private const string XML_PATH_TRACKING_RETENTION_DAYS = 'ordo_tracking/tracking/retention_days';
+    private const string XML_PATH_VISITOR_TAG_RETENTION_DAYS = 'ordo_tracking/tracking/visitor_tag_retention_days';
     private const string XML_PATH_TRACKING_VIEW_THRESHOLD = 'ordo_tracking/tracking/view_threshold';
     private const string XML_PATH_TRACKING_CLICK_THRESHOLD = 'ordo_tracking/tracking/click_threshold';
     private const string XML_PATH_TRACKING_GTM_BRIDGE_ENABLED = 'ordo_tracking/tracking/gtm_bridge_enabled';
@@ -913,6 +914,15 @@ class Config
     public function getTrackingRetentionDays(?int $storeId = null): int
     {
         return $this->intConfig(self::XML_PATH_TRACKING_RETENTION_DAYS, 7, $storeId);
+    }
+
+    /**
+     * Days an anonymous visitor's tag is kept (Cron\PruneVisitorTags). Installation-wide - one
+     * visitor can browse several store views - and at least 1.
+     */
+    public function getVisitorTagRetentionDays(): int
+    {
+        return max(1, $this->intConfig(self::XML_PATH_VISITOR_TAG_RETENTION_DAYS, 90, null));
     }
 
     public function getTrackingViewThreshold(?int $storeId = null): int

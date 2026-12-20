@@ -500,6 +500,30 @@ class ConfigTest extends TestCase
         self::assertTrue($this->config->isHealthAdminWarningEnabled());
     }
 
+    /**
+     * @return array<string, array{mixed, int}>
+     */
+    public static function visitorTagRetentionProvider(): array
+    {
+        return [
+            'configured' => ['30', 30],
+            'unset falls back to 90' => [null, 90],
+            'empty falls back to 90' => ['', 90],
+            'zero is raised to 1' => ['0', 1],
+            'one stays one' => ['1', 1],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('visitorTagRetentionProvider')]
+    public function testVisitorTagRetentionDays(mixed $stored, int $expected): void
+    {
+        $this->scopeConfig->method('getValue')->willReturnMap([
+            ['ordo_tracking/tracking/visitor_tag_retention_days', 'store', null, $stored],
+        ]);
+
+        self::assertSame($expected, $this->config->getVisitorTagRetentionDays());
+    }
+
     public function testOwnerSummaryReadsTheDefaultScopeSwitch(): void
     {
         $this->scopeConfig->method('isSetFlag')->willReturnMap([
