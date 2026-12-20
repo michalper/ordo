@@ -82,6 +82,9 @@
             "customer_id": true,
             "dispatched_at": true
         },
+        "index": {
+            "ORDO_REVIEW_REQUEST_LOG_CUSTOMER_ID": true
+        },
         "constraint": {
             "PRIMARY": true,
             "ORDO_REVIEW_REQUEST_LOG_ORDER_ID": true
