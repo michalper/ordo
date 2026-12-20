@@ -104,6 +104,9 @@
         <constraint xsi:type="unique" referenceId="ORDO_REVIEW_REQUEST_LOG_ORDER_ID">
             <column name="order_id"/>
         </constraint>
+        <index referenceId="ORDO_REVIEW_REQUEST_LOG_CUSTOMER_ID" indexType="btree">
+            <column name="customer_id"/>
+        </index>
     </table>
 
     <table name="ordo_loyalty_points_expiring_reminder_log" resource="default" engine="innodb" comment="Log of dispatched loyalty_points_expiring triggers, one row per ordo_loyalty_points_ledger earn row, to dispatch at most once per row - see Cron/SendLoyaltyPointsExpiringReminders">
