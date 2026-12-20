@@ -77,6 +77,10 @@
     </event>
     <event name="customer_login">
         <observer name="ordo_automation_stitch_visitor_identity" instance="Ordo\Automation\Observer\StitchVisitorIdentity"/>
+        <observer name="ordo_automation_set_personalization_cookie" instance="Ordo\Automation\Observer\SetPersonalizationCookie"/>
+    </event>
+    <event name="customer_logout">
+        <observer name="ordo_automation_delete_personalization_cookie" instance="Ordo\Automation\Observer\DeletePersonalizationCookie"/>
     </event>
     <event name="sales_quote_collect_totals_after">
         <observer name="ordo_automation_trim_excess_free_gifts" instance="Ordo\Automation\Observer\TrimExcessFreeGifts"/>
