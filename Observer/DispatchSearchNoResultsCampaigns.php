@@ -12,7 +12,7 @@ use Magento\Framework\Event\Observer as EventObserver;
  * anonymous-only context, a search is meaningful for a logged-in customer too, so customer_id
  * rides along in the published context whenever the originating request was authenticated.
  */
-class DispatchSearchNoResultsCampaigns extends AbstractDispatchCampaignsOnEvent
+class DispatchSearchNoResultsCampaigns extends AbstractDispatchListenedCampaignsOnEvent
 {
     protected function triggerEventCode(): string
     {

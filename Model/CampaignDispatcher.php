@@ -183,6 +183,16 @@ class CampaignDispatcher
     }
 
     /**
+     * Whether any enabled campaign listens for $triggerEvent - the same cached lookup dispatch()
+     * starts with, so a caller on the request path (Controller\Track\Event's live triggers) can
+     * skip queueing a dispatch nobody would act on. One cache read when warm.
+     */
+    public function hasCampaignsForTrigger(string $triggerEvent): bool
+    {
+        return $this->campaignIdsForTrigger($triggerEvent) !== [];
+    }
+
+    /**
      * Fires exactly one campaign's condition/action chain, bypassing the "which campaigns are
      * enabled for trigger event X" lookup dispatch() does above. scheduled_at/recurring_schedule
      * triggers are due per-campaign (each carries its own date or cron expression in its own

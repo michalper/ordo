@@ -35,7 +35,7 @@
  * window.dataLayer (see pushToDataLayer below) — see docs/adr/0036.
  *
  * When "tracking > exit_intent_enabled" is on, also fires an "exit_intent" tracking event (see
- * startExitIntentDetection below) once per page load — see docs/adr/0037.
+ * startExitIntentDetection below) once per tab session — see docs/adr/0037.
  *
  * window.ordoRenderSocialProof(sku, containerSelector) is another theme integration point, same
  * shape as window.ordoTrack()/window.ordoSubscribeToPriceWatch(): the PDP template calls it with
@@ -101,6 +101,11 @@
     var EMAIL_CAPTURE_BANNER_ID = 'ordo-email-capture-banner';
     var REWARD_SPIN_DURATION_MS = 1200;
     var REWARD_COPY_FLASH_MS = 1500;
+    // Live campaign triggers that fire from ordinary browsing: sent to the server at most once per
+    // tab session (per event key), see track().
+    var ONCE_PER_SESSION_EVENT_TYPES = ['exit_intent', 'search_no_results'];
+    var ONCE_PER_SESSION_KEY_PREFIX = 'ordo_once_';
+    var ONCE_PER_SESSION_MAX_KEY_LENGTH = 100;
 
     // Captured synchronously, at the top of this script's own execution — document.currentScript
     // is only reliable for a plain, synchronously-executing <script src> tag like this one; it
@@ -139,19 +144,45 @@
         return visitorId;
     }
 
+    /**
+     * exit_intent and search_no_results (same query) reach the server once per tab session: a
+     * repeat on the next page or a reload would only queue the same campaign trigger again, and
+     * the server-side popup frequency cap would drop it anyway. dataLayer still gets every one.
+     */
     function track(eventType, eventKey) {
-        var body = new URLSearchParams({
-            visitor_id: getVisitorId(),
-            event_type: eventType
-        });
-        if (eventKey) {
-            body.append('event_key', eventKey);
+        if (ONCE_PER_SESSION_EVENT_TYPES.indexOf(eventType) === -1 || firstTimeThisSession(eventType, eventKey)) {
+            var body = new URLSearchParams({
+                visitor_id: getVisitorId(),
+                event_type: eventType
+            });
+            if (eventKey) {
+                body.append('event_key', eventKey);
+            }
+
+            // fire-and-forget — a tracking call should never block or break the page it's on.
+            fetch(ENDPOINT, { method: 'POST', body: body, keepalive: true }).catch(function () {});
         }
 
-        // fire-and-forget — a tracking call should never block or break the page it's on.
-        fetch(ENDPOINT, { method: 'POST', body: body, keepalive: true }).catch(function () {});
-
         pushToDataLayer(eventType, eventKey);
+    }
+
+    /**
+     * True the first time this event type + key is seen in this tab's session (and remembers
+     * it), false afterwards. Blocked sessionStorage always answers true - the old once-per-page
+     * behavior, never silently dropping the event.
+     */
+    function firstTimeThisSession(eventType, eventKey) {
+        var key = ONCE_PER_SESSION_KEY_PREFIX + eventType + ':' +
+            String(eventKey || '').slice(0, ONCE_PER_SESSION_MAX_KEY_LENGTH);
+        try {
+            if (window.sessionStorage.getItem(key) !== null) {
+                return false;
+            }
+            window.sessionStorage.setItem(key, '1');
+        } catch {
+            // Storage blocked (privacy mode): fall back to sending.
+        }
+        return true;
     }
 
     /**
@@ -888,10 +919,9 @@
      * only when it actually left the document, and clientY near 0 is what distinguishes "leaving
      * upward, toward the browser chrome" from leaving out any other edge (sideways/downward exits
      * are rarely "closing the tab" and would make this fire on ordinary page interaction).
-     * Deliberately fires at most once per page load - repeat exits across a session are still
-     * each their own fresh page load, and Model\Campaign\Action\ShowPopup's own
-     * popup_frequency_cap_hours already caps how often a popup actually reaches the screen, so no
-     * further dedup is needed here.
+     * Fires at most once per page load, and track() sends it to the server only once per tab
+     * session - Model\Campaign\Action\ShowPopup's own popup_frequency_cap_hours caps how often
+     * a popup reaches the screen anyway, so repeat exits on later pages only queued work.
      */
     function startExitIntentDetection() {
         if (currentScript?.dataset.exitIntentEnabled !== '1') {
