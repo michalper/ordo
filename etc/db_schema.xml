@@ -1506,4 +1506,12 @@
         </index>
     </table>
 
+    <table name="sales_order" resource="sales">
+        <index referenceId="SALES_ORDER_CUSTOMER_ID_STATE_CREATED_AT" indexType="btree">
+            <column name="customer_id"/>
+            <column name="state"/>
+            <column name="created_at"/>
+        </index>
+    </table>
+
 </schema>

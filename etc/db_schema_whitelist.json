@@ -1313,6 +1313,11 @@
             "SALES_ORDER_ITEM_PRODUCT_ID": true
         }
     },
+    "sales_order": {
+        "index": {
+            "SALES_ORDER_CUSTOMER_ID_STATE_CREATED_AT": true
+        }
+    },
     "ordo_background_job": {
         "column": {
             "job_code": true,
