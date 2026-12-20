@@ -14,24 +14,15 @@ use Magento\Framework\Pricing\Helper\Data as PricingHelper;
  * for embedding straight into a campaign email body via {{var recommended_products_html|raw}} —
  * email HTML must be table-based with inline styles (no external CSS, no flexbox/grid), matching
  * this module's other shipped templates (see view/frontend/email/campaign_generic.html).
+ *
+ * Keeps nothing between calls: it runs inside the long-lived campaign queue consumer, where a
+ * product cache shared across messages grew with every distinct sku ever recommended and kept
+ * sending the price a product had when the consumer first loaded it. Products are loaded fresh
+ * (bypassing the product repository's own in-process cache) on every call; render() gives a
+ * caller that needs both the HTML and the text version one load per product.
  */
 class ProductRecommendationRenderer
 {
-    /**
-     * Keyed by sku, shared across renderHtml()/renderText() and across calls - found during a
-     * full-repo /simplify sweep: Action\AddProductRecommendations calls both methods with the
-     * exact same $skus, each independently loading every product one at a time, so one
-     * recommendation send did up to 2x N individual EAV product loads. Caching by sku (not by
-     * customer) is safe across this instance's whole lifetime - a recommended product's own
-     * data doesn't change mid-run, and a popular sku recommended to many customers in the same
-     * batch is now loaded at most once total, not once per customer either.
-     *
-     * @var array<string, Product|null> null means a prior lookup confirmed this sku doesn't
-     *   resolve to a product (deleted/disabled) - cached too, so a repeated stale sku isn't
-     *   re-queried on every call either.
-     */
-    private array $productCache = [];
-
     public function __construct(
         private readonly ProductRepositoryInterface $productRepository,
         private readonly Escaper $escaper,
@@ -49,31 +40,7 @@ class ProductRecommendationRenderer
      */
     public function renderHtml(array $skus, string $heading = 'Recommended for you'): string
     {
-        if ($skus === []) {
-            return '';
-        }
-
-        $cells = [];
-        foreach ($skus as $sku) {
-            $product = $this->loadProduct($sku);
-            if (!$product instanceof \Magento\Catalog\Model\Product) {
-                continue;
-            }
-
-            $cells[] = $this->renderProductCell($product);
-        }
-
-        if ($cells === []) {
-            return '';
-        }
-
-        return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">'
-            . '<tr class="recommended-products"><td>'
-            . '<p style="font-weight:bold;margin:0 0 10px;">' . $this->escaper->escapeHtml($heading) . '</p>'
-            . '<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
-            . implode('', $cells)
-            . '</tr></table>'
-            . '</td></tr></table>';
+        return $this->htmlFor($this->loadProducts($skus), $heading);
     }
 
     /**
@@ -87,26 +54,77 @@ class ProductRecommendationRenderer
      */
     public function renderText(array $skus, string $heading = 'Recommended for you'): string
     {
-        if ($skus === []) {
+        return $this->textFor($this->loadProducts($skus), $heading);
+    }
+
+    /**
+     * Both renderHtml() and renderText() for the same skus, loading each product once.
+     *
+     * @param string[] $skus
+     * @return array{html: string, text: string}
+     */
+    public function render(array $skus, string $heading = 'Recommended for you'): array
+    {
+        $products = $this->loadProducts($skus);
+
+        return ['html' => $this->htmlFor($products, $heading), 'text' => $this->textFor($products, $heading)];
+    }
+
+    /**
+     * @param Product[] $products
+     */
+    private function htmlFor(array $products, string $heading): string
+    {
+        if ($products === []) {
             return '';
         }
 
-        $lines = [];
-        foreach ($skus as $sku) {
-            $product = $this->loadProduct($sku);
-            if (!$product instanceof \Magento\Catalog\Model\Product) {
-                continue;
-            }
+        $cells = array_map(fn (Product $product): string => $this->renderProductCell($product), $products);
 
-            $price = $this->pricingHelper->currency($product->getFinalPrice(), true, false);
-            $lines[] = $product->getName() . ' - ' . $price;
-        }
+        return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">'
+            . '<tr class="recommended-products"><td>'
+            . '<p style="font-weight:bold;margin:0 0 10px;">' . $this->escaper->escapeHtml($heading) . '</p>'
+            . '<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+            . implode('', $cells)
+            . '</tr></table>'
+            . '</td></tr></table>';
+    }
 
-        if ($lines === []) {
+    /**
+     * @param Product[] $products
+     */
+    private function textFor(array $products, string $heading): string
+    {
+        if ($products === []) {
             return '';
         }
+
+        $lines = array_map(
+            fn (Product $product): string => $product->getName() . ' - '
+                . $this->pricingHelper->currency($product->getFinalPrice(), true, false),
+            $products
+        );
 
         return $heading . "\n" . implode("\n", $lines);
+    }
+
+    /**
+     * The products the skus resolve to, in sku order, without the ones that don't resolve.
+     *
+     * @param string[] $skus
+     * @return Product[]
+     */
+    private function loadProducts(array $skus): array
+    {
+        $products = [];
+        foreach ($skus as $sku) {
+            $product = $this->loadProduct($sku);
+            if ($product instanceof Product) {
+                $products[] = $product;
+            }
+        }
+
+        return $products;
     }
 
     /**
@@ -117,20 +135,14 @@ class ProductRecommendationRenderer
      */
     private function loadProduct(string $sku): ?Product
     {
-        if (array_key_exists($sku, $this->productCache)) {
-            return $this->productCache[$sku];
-        }
-
         try {
             /** @var Product $product ProductRepositoryInterface::get() always returns the
              *  concrete Product model in practice — only its interface is declared. */
-            $product = $this->productRepository->get($sku);
+            $product = $this->productRepository->get($sku, false, null, true);
         } catch (NoSuchEntityException) {
-            $this->productCache[$sku] = null;
             return null;
         }
 
-        $this->productCache[$sku] = $product;
         return $product;
     }
 

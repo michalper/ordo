@@ -44,8 +44,9 @@ class AddProductRecommendations implements ActionInterface
         }
 
         $skus = $this->productRecommender->getRecommendedSkus($customerId, $count);
-        $context['recommended_products_html'] = $this->productRecommendationRenderer->renderHtml($skus);
-        $context['recommended_products_text'] = $this->productRecommendationRenderer->renderText($skus);
+        $rendered = $this->productRecommendationRenderer->render($skus);
+        $context['recommended_products_html'] = $rendered['html'];
+        $context['recommended_products_text'] = $rendered['text'];
     }
 
     public function getParamFields(): array
