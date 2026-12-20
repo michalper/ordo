@@ -19,7 +19,7 @@ use Ordo\Automation\Model\Recommendation\ProductRecommender;
  * ProductRecommender::getRecommendedSkus() already treats customerId<=0 as "no purchase
  * history", not an error.
  */
-class RecommendationProducer implements ProducerInterface
+class RecommendationProducer implements PersonalizedProducerInterface
 {
     private const int DEFAULT_COUNT = 4;
 

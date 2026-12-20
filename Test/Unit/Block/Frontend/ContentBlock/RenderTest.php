@@ -4,12 +4,21 @@ declare(strict_types=1);
 namespace Ordo\Automation\Test\Unit\Block\Frontend\ContentBlock;
 
 use Magento\Customer\Model\Session as CustomerSession;
+use Magento\Framework\App\ObjectManager;
+use Magento\Framework\App\RequestInterface;
+use Magento\Framework\ObjectManagerInterface;
+use Magento\Framework\Translate\InlineInterface;
+use Magento\Framework\Escaper;
+use Magento\Framework\UrlInterface;
+use Magento\Framework\ZendEscaper;
+use Magento\Framework\View\Asset\Repository as AssetRepository;
 use Magento\Framework\Model\Context as ModelContext;
 use Magento\Framework\Model\ResourceModel\Db\AbstractDb;
 use Magento\Framework\Registry;
 use Magento\Framework\View\Element\Template\Context;
 use Ordo\Automation\Block\Frontend\ContentBlock\Render;
 use Ordo\Automation\Model\ContentBlock;
+use Ordo\Automation\Model\ContentBlock\Producer\PersonalizedProducerInterface;
 use Ordo\Automation\Model\ContentBlock\Producer\ProducerInterface;
 use Ordo\Automation\Model\ContentBlock\ProducerPool;
 use Ordo\Automation\Model\ContentBlockRepository;
@@ -34,8 +43,22 @@ class RenderTest extends TestCase
 
     private function makeBlock(array $data = []): Render
     {
+        $urlBuilder = $this->createStub(UrlInterface::class);
+        $urlBuilder->method('getUrl')->willReturnMap([
+            ['ordo/track/contentblock', [], 'https://shop.test/ordo/track/contentblock/'],
+        ]);
+        $assetRepository = $this->createStub(AssetRepository::class);
+        $assetRepository->method('getUrlWithParams')->willReturnCallback(
+            static fn (string $fileId): string => 'https://shop.test/static/' . $fileId
+        );
+        $context = $this->createStub(Context::class);
+        $context->method('getEscaper')->willReturn(new Escaper());
+        $context->method('getUrlBuilder')->willReturn($urlBuilder);
+        $context->method('getAssetRepository')->willReturn($assetRepository);
+        $context->method('getRequest')->willReturn($this->createStub(RequestInterface::class));
+
         return new Render(
-            $this->createStub(Context::class),
+            $context,
             $this->contentBlockRepository,
             $this->producerPool,
             $this->customerSession,
@@ -207,5 +230,52 @@ class RenderTest extends TestCase
         $render->getContentHtml();
 
         self::assertSame(['ordo_content_block_8'], $render->getIdentities());
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAPersonalizedBlockRenderedForAGuestIsWrappedForTheLazyLoad(): void
+    {
+        // Escaper::escapeHtmlAttr() looks up the inline translator and its own escaper through the
+        // global object manager.
+        $translateInline = $this->createStub(InlineInterface::class);
+        $translateInline->method('isAllowed')->willReturn(false);
+        $objectManager = $this->createStub(ObjectManagerInterface::class);
+        $objectManager->method('get')->willReturnMap([
+            [InlineInterface::class, $translateInline],
+            [ZendEscaper::class, new ZendEscaper()],
+        ]);
+        ObjectManager::setInstance($objectManager);
+
+        $block = $this->makeContentBlock('recommendations', true);
+        $this->contentBlockRepository->method('getByIdentifier')->willReturn($block);
+        $this->customerSession->method('isLoggedIn')->willReturn(false);
+
+        $producer = $this->createMock(PersonalizedProducerInterface::class);
+        $producer->expects(self::once())->method('render')->with($block, [])->willReturn('<p>Best sellers</p>');
+        $this->producerPool->method('get')->willReturn($producer);
+
+        self::assertSame(
+            '<div class="ordo-content-block" data-ordo-personalized-block="home&quot;recs"'
+            . ' data-ordo-personalized-url="https&#x3A;&#x2F;&#x2F;shop.test&#x2F;ordo&#x2F;track&#x2F;contentblock&#x2F;">'
+            . '<p>Best sellers</p></div>'
+            . '<script src="https&#x3A;&#x2F;&#x2F;shop.test&#x2F;static&#x2F;Ordo_Automation&#x3A;&#x3A;js&#x2F;'
+            . 'content-block-personalize.js" defer></script>',
+            $this->makeBlock(['identifier' => 'home"recs'])->getContentHtml()
+        );
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAPersonalizedBlockRenderedForALoggedInCustomerIsInlineWithoutAPlaceholder(): void
+    {
+        $block = $this->makeContentBlock('recommendations', true);
+        $this->contentBlockRepository->method('getByIdentifier')->willReturn($block);
+        $this->customerSession->method('isLoggedIn')->willReturn(true);
+        $this->customerSession->method('getCustomerId')->willReturn(42);
+
+        $producer = $this->createStub(PersonalizedProducerInterface::class);
+        $producer->method('render')->willReturn('<p>For 42</p>');
+        $this->producerPool->method('get')->willReturn($producer);
+
+        self::assertSame('<p>For 42</p>', $this->makeBlock(['identifier' => 'homepage_recs'])->getContentHtml());
     }
 }
