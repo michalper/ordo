@@ -26,6 +26,7 @@ use Ordo\Automation\Model\CustomerStoreResolver;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
 use Ordo\Automation\Model\Email\PendingMessageIdHolder;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\Offer;
 use Ordo\Automation\Model\ResourceModel\Offer\Collection;
 use Ordo\Automation\Model\ResourceModel\Offer\CollectionFactory;
@@ -270,7 +271,8 @@ class SendOfferExpiryRemindersTest extends TestCase
             $consentManager,
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->createStub(RunTimeBudget::class)
         ))->execute();
     }
 
@@ -380,7 +382,8 @@ class SendOfferExpiryRemindersTest extends TestCase
             $this->makeConsentManager(),
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->createStub(RunTimeBudget::class)
         ))->execute();
     }
 
@@ -432,7 +435,8 @@ class SendOfferExpiryRemindersTest extends TestCase
             $this->makeConsentManager(),
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->createStub(RunTimeBudget::class)
         ))->execute();
     }
 
@@ -481,7 +485,8 @@ class SendOfferExpiryRemindersTest extends TestCase
             $this->makeConsentManager(),
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->createStub(RunTimeBudget::class)
         );
     }
 }
