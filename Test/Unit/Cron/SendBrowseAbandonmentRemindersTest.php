@@ -11,6 +11,7 @@ use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Psr\Log\LoggerInterface;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -317,18 +318,99 @@ class SendBrowseAbandonmentRemindersTest extends TestCase
         self::assertSame('MAX(e.created_at)', (string) $columns['last_event_at']);
     }
 
+    public function testExecuteScansNothingWhenNoCampaignListens(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isBrowseAbandonmentEnabled')->willReturn(true);
+
+        $resourceConnection = $this->createMock(ResourceConnection::class);
+        $resourceConnection->expects(self::never())->method('getConnection');
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::never())->method('info');
+
+        $this->makeCron($config, $resourceConnection, logger: $logger, hasListeners: false)->execute();
+    }
+
+    /**
+     * Past the deadline no new customer is dispatched (their rows stay unclaimed for the next
+     * run), but an already-dispatched customer's older items are still logged as handled - left
+     * unclaimed, they would come back next run as a second trigger for that customer.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteTakesNoNewCustomersAfterTheDeadlineButStillCoversDispatchedOnes(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isBrowseAbandonmentEnabled')->willReturn(true);
+        $config->method('getBrowseAbandonmentDelayMinutes')->willReturn(60);
+        $config->method('getBrowseAbandonmentMaxReminders')->willReturn(1);
+
+        $connection = $this->makeConnection([
+            ['customer_id' => 5, 'event_key' => 'SKU-A', 'reminders_sent' => 0, 'last_event_at' => '2026-12-18 10:00:00'],
+            ['customer_id' => 7, 'event_key' => 'SKU-B', 'reminders_sent' => 0, 'last_event_at' => '2026-12-18 09:00:00'],
+            ['customer_id' => 5, 'event_key' => 'SKU-C', 'reminders_sent' => 0, 'last_event_at' => '2026-12-18 08:00:00'],
+            ['customer_id' => 9, 'event_key' => 'SKU-D', 'reminders_sent' => 0, 'last_event_at' => '2026-12-18 07:00:00'],
+        ]);
+        $inserted = [];
+        $connection->method('insert')->willReturnCallback(
+            static function (string $table, array $data) use (&$inserted): int {
+                $inserted[] = $data['event_key'];
+
+                return 1;
+            }
+        );
+
+        $budget = $this->createMock(RunTimeBudget::class);
+        $budget->expects(self::once())->method('deadline')->with(240)->willReturn(1000);
+        $budget->expects(self::exactly(2))->method('isPast')->with(1000)
+            ->willReturnOnConsecutiveCalls(false, true);
+
+        $dispatched = [];
+        $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('dispatch')->willReturnCallback(
+            static function (string $trigger, array $context) use (&$dispatched): void {
+                $dispatched[] = $context['product_sku'];
+            }
+        );
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')->with(
+            'Ordo_Automation: dispatched 1 browse abandonment triggers (1 more items covered by a trigger'
+                . ' already sent to the same customer), continuing next run.'
+        );
+
+        $this->makeCron($config, $this->makeResourceConnection($connection), $dispatcher, $logger, $budget)
+            ->execute();
+
+        self::assertSame(['SKU-A'], $dispatched);
+        self::assertSame(['SKU-A', 'SKU-C'], $inserted);
+    }
+
     private function makeCron(
         Config $config,
         ResourceConnection $resourceConnection,
         ?CampaignDispatcher $dispatcher = null,
-        ?LoggerInterface $logger = null
+        ?LoggerInterface $logger = null,
+        ?RunTimeBudget $runTimeBudget = null,
+        bool $hasListeners = true
     ): SendBrowseAbandonmentReminders {
+        $dispatcher ??= $this->createStub(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturnCallback(
+            static fn (string $trigger): bool => $hasListeners && $trigger === 'browse_abandoned'
+        );
+
+        if ($runTimeBudget === null) {
+            $runTimeBudget = $this->createStub(RunTimeBudget::class);
+            $runTimeBudget->method('isPast')->willReturn(false);
+        }
+
         return new SendBrowseAbandonmentReminders(
             $config,
             $resourceConnection,
-            $dispatcher ?? $this->createStub(CampaignDispatcher::class),
+            $dispatcher,
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
-            new ReminderLogStore($resourceConnection)
+            new ReminderLogStore($resourceConnection),
+            $runTimeBudget
         );
     }
 }

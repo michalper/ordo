@@ -11,6 +11,7 @@ use Ordo\Automation\Cron\SendWishlistAbandonmentReminders;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -306,14 +307,27 @@ class SendWishlistAbandonmentRemindersTest extends TestCase
         Config $config,
         ResourceConnection $resourceConnection,
         ?CampaignDispatcher $dispatcher = null,
-        ?LoggerInterface $logger = null
+        ?LoggerInterface $logger = null,
+        ?RunTimeBudget $runTimeBudget = null,
+        bool $hasListeners = true
     ): SendWishlistAbandonmentReminders {
+        $dispatcher ??= $this->createStub(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturnCallback(
+            static fn (string $trigger): bool => $hasListeners && $trigger === CampaignTriggerInterface::TRIGGER_WISHLIST_ABANDONED
+        );
+
+        if ($runTimeBudget === null) {
+            $runTimeBudget = $this->createStub(RunTimeBudget::class);
+            $runTimeBudget->method('isPast')->willReturn(false);
+        }
+
         return new SendWishlistAbandonmentReminders(
             $config,
             $resourceConnection,
-            $dispatcher ?? $this->createStub(CampaignDispatcher::class),
+            $dispatcher,
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
-            new ReminderLogStore($resourceConnection)
+            new ReminderLogStore($resourceConnection),
+            $runTimeBudget
         );
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Test\Integration;
 
 use Magento\Framework\App\Bootstrap;
+use Magento\Framework\App\CacheInterface;
 use Magento\Framework\App\Config\ReinitableConfigInterface;
 use Magento\Framework\App\Config\Storage\WriterInterface as ConfigWriter;
 use Magento\Framework\App\ResourceConnection;
@@ -12,6 +13,11 @@ use Magento\Framework\ObjectManagerInterface;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Cron\SendBrowseAbandonmentReminders;
+use Ordo\Automation\Model\CampaignDispatcher;
+use Ordo\Automation\Model\CampaignFactory;
+use Ordo\Automation\Model\CampaignTriggerFactory;
+use Ordo\Automation\Model\ResourceModel\Campaign as CampaignResource;
+use Ordo\Automation\Model\ResourceModel\Campaign\Trigger as CampaignTriggerResource;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -20,8 +26,11 @@ use PHPUnit\Framework\TestCase;
  * onto every product_view row, so a customer who viewed the same product several times used to
  * have each sent reminder counted once per view - and a follow-up reminder never went out.
  *
+ * The cron only runs while a campaign listens for browse_abandoned, so the class sets one up (no
+ * actions - only the log rows are checked).
+ *
  * No transactional rollback (see magento-integration-test-lite) - tearDown() deletes the event
- * and reminder-log rows this test created, tearDownAfterClass() the config it set.
+ * and reminder-log rows this test created, tearDownAfterClass() the config and campaign it set.
  *
  * Run from the Magento root: vendor/bin/phpunit --bootstrap app/bootstrap.php
  * vendor/michalper/ordo/Test/Integration/SendBrowseAbandonmentRemindersTest.php
@@ -37,6 +46,8 @@ class SendBrowseAbandonmentRemindersTest extends TestCase
     ];
 
     private static ObjectManagerInterface $objectManager;
+
+    private static int $campaignId;
 
     private int $customerId;
     private string $sku;
@@ -54,10 +65,29 @@ class SendBrowseAbandonmentRemindersTest extends TestCase
                 ->save($path, $value, ScopeInterface::SCOPE_STORES, $storeId);
         }
         self::$objectManager->get(ReinitableConfigInterface::class)->reinit();
+
+        $campaign = self::$objectManager->get(CampaignFactory::class)->create();
+        $campaign->setName('Integration test browse-abandonment campaign ' . uniqid('', true));
+        $campaign->setEnabled(true);
+        self::$objectManager->get(CampaignResource::class)->save($campaign);
+        self::$campaignId = (int) $campaign->getEntityId();
+
+        $trigger = self::$objectManager->get(CampaignTriggerFactory::class)->create();
+        $trigger->setData(['campaign_id' => self::$campaignId, 'trigger_event' => 'browse_abandoned']);
+        self::$objectManager->get(CampaignTriggerResource::class)->save($trigger);
+        self::$objectManager->get(CacheInterface::class)->clean([CampaignDispatcher::CACHE_TAG]);
     }
 
     public static function tearDownAfterClass(): void
     {
+        $campaignResource = self::$objectManager->get(CampaignResource::class);
+        $campaign = self::$objectManager->get(CampaignFactory::class)->create();
+        $campaignResource->load($campaign, self::$campaignId);
+        if ($campaign->getEntityId()) {
+            $campaignResource->delete($campaign);
+        }
+        self::$objectManager->get(CacheInterface::class)->clean([CampaignDispatcher::CACHE_TAG]);
+
         $storeId = self::$objectManager->get(StoreManagerInterface::class)->getStore()->getId();
         foreach (array_keys(self::CONFIG) as $path) {
             self::$objectManager->get(ConfigWriter::class)
