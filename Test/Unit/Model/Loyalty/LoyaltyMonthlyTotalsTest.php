@@ -94,8 +94,9 @@ class LoyaltyMonthlyTotalsTest extends TestCase
 
     public function testAFailedRebuildRollsBackAndKeepsTheOldTotals(): void
     {
-        $this->monthly->method('from')->willReturnSelf();
-        $this->monthly->method('group')->willReturnSelf();
+        $this->monthly->expects(self::once())->method('from')->willReturnSelf();
+        $this->monthly->expects(self::once())->method('group')->willReturnSelf();
+        $this->count->expects(self::never())->method('from');
         $this->connection->method('insertFromSelect')->willReturn('INSERT_SQL');
         $this->connection->method('query')->willThrowException(new \RuntimeException('lock wait timeout'));
         $this->connection->expects(self::once())->method('rollBack');
