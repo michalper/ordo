@@ -135,6 +135,12 @@
             <column name="campaign_id"/>
             <column name="fired_at"/>
         </index>
+        <index referenceId="ORDO_INACTIVE_CLAIM_CAMPAIGN_ID" indexType="btree">
+            <column name="campaign_id"/>
+        </index>
+        <constraint xsi:type="foreign" referenceId="ORDO_INACTIVE_CLAIM_CAMPAIGN_ID_CAMPAIGN_ENTITY_ID"
+                    table="ordo_customer_inactive_trigger_claim" column="campaign_id"
+                    referenceTable="ordo_campaign" referenceColumn="entity_id" onDelete="CASCADE"/>
     </table>
 
     <table name="ordo_customer_anniversary_trigger_claim" resource="default" engine="innodb" comment="Dispatch log for the customer_anniversary campaign trigger (Cron DispatchCustomerAnniversaryCampaigns) - a birthday/registration-anniversary is a fixed calendar date, not a rolling threshold like ordo_customer_inactive_trigger_claim cooldown, so this is keyed by fired_year instead of a cooldown window: whether a given customer+campaign pair already fired this calendar year is answered by matching fired_year directly, not by a date-range comparison. NOTE: table-level comments are wrapped in single quotes by the Magento schema generator - never use an apostrophe here (see docs/adr/0079).">
@@ -151,6 +157,12 @@
             <column name="campaign_id"/>
             <column name="fired_year"/>
         </index>
+        <index referenceId="ORDO_ANNIVERSARY_CLAIM_CAMPAIGN_ID" indexType="btree">
+            <column name="campaign_id"/>
+        </index>
+        <constraint xsi:type="foreign" referenceId="ORDO_ANNIVERSARY_CLAIM_CAMPAIGN_ID_CAMPAIGN_ENTITY_ID"
+                    table="ordo_customer_anniversary_trigger_claim" column="campaign_id"
+                    referenceTable="ordo_campaign" referenceColumn="entity_id" onDelete="CASCADE"/>
     </table>
 
     <table name="ordo_segment_blast_trigger_claim" resource="default" engine="innodb" comment="Dispatch log for the segment_blast campaign trigger (Cron DispatchSegmentBlastCampaigns) - unlike ordo_customer_inactive_trigger_claim (a cooldown-window re-firable log), this is a one-dispatch-per-(customer,campaign)-pair-forever claim, the same shape ordo_review_request_log uses - a segment blast has no notion of leaving and re-entering to re-fire from.">
@@ -165,6 +177,12 @@
             <column name="customer_id"/>
             <column name="campaign_id"/>
         </index>
+        <index referenceId="ORDO_SEGMENT_BLAST_CLAIM_CAMPAIGN_ID" indexType="btree">
+            <column name="campaign_id"/>
+        </index>
+        <constraint xsi:type="foreign" referenceId="ORDO_SEGMENT_BLAST_CLAIM_CAMPAIGN_ID_CAMPAIGN_ENTITY_ID"
+                    table="ordo_segment_blast_trigger_claim" column="campaign_id"
+                    referenceTable="ordo_campaign" referenceColumn="entity_id" onDelete="CASCADE"/>
     </table>
 
     <table name="ordo_email_template_version" resource="default" engine="innodb" comment="Snapshot of a Magento email_template row content taken every time it is saved - the Magento template editor has no version history of its own, so the send_email campaign action referenced templates could be silently overwritten with no way back. NOTE: table-level comments are wrapped in single quotes by the Magento schema generator - never use an apostrophe here (see docs/adr/0079).">

@@ -98,10 +98,12 @@
             "fired_at": true
         },
         "index": {
-            "ORDO_CSTR_INACTIVE_TRIGGER_CLAIM_CSTR_ID_CAMPAIGN_ID_FIRED_AT": true
+            "ORDO_CSTR_INACTIVE_TRIGGER_CLAIM_CSTR_ID_CAMPAIGN_ID_FIRED_AT": true,
+            "ORDO_CUSTOMER_INACTIVE_TRIGGER_CLAIM_CAMPAIGN_ID": true
         },
         "constraint": {
-            "PRIMARY": true
+            "PRIMARY": true,
+            "FK_748E3386FA597A64A8D8A297270C43B9": true
         }
     },
     "ordo_customer_anniversary_trigger_claim": {
@@ -113,10 +115,12 @@
             "fired_at": true
         },
         "index": {
-            "IDX_6472D00852F6AFF4308FEB1E570702BC": true
+            "IDX_6472D00852F6AFF4308FEB1E570702BC": true,
+            "ORDO_CUSTOMER_ANNIVERSARY_TRIGGER_CLAIM_CAMPAIGN_ID": true
         },
         "constraint": {
-            "PRIMARY": true
+            "PRIMARY": true,
+            "FK_AA6EB7274A3678D693E6E569D39E3844": true
         }
     },
     "ordo_email_template_draft": {
@@ -1290,10 +1294,12 @@
             "fired_at": true
         },
         "index": {
-            "ORDO_SEGMENT_BLAST_TRIGGER_CLAIM_CUSTOMER_ID_CAMPAIGN_ID": true
+            "ORDO_SEGMENT_BLAST_TRIGGER_CLAIM_CUSTOMER_ID_CAMPAIGN_ID": true,
+            "ORDO_SEGMENT_BLAST_TRIGGER_CLAIM_CAMPAIGN_ID": true
         },
         "constraint": {
-            "PRIMARY": true
+            "PRIMARY": true,
+            "FK_912591EDAE06AAB9F6E4B2E2DE61EDF1": true
         }
     },
     "ordo_segment_bulk_action_claim": {

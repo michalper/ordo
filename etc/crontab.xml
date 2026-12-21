@@ -109,6 +109,9 @@
         <job name="ordo_automation_prune_scheduled_campaign_actions" instance="Ordo\Automation\Cron\PruneScheduledCampaignActions" method="execute">
             <schedule>55 4 * * *</schedule>
         </job>
+        <job name="ordo_automation_prune_anniversary_trigger_claims" instance="Ordo\Automation\Cron\PruneAnniversaryTriggerClaims" method="execute">
+            <schedule>15 5 * * *</schedule>
+        </job>
         <job name="ordo_automation_prune_visitor_tags" instance="Ordo\Automation\Cron\PruneVisitorTags" method="execute">
             <schedule>10 5 * * *</schedule>
         </job>
