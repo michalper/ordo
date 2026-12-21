@@ -746,6 +746,24 @@
         </index>
     </table>
 
+    <table name="ordo_campaign_stats" resource="default" engine="innodb" comment="Per-campaign totals for the campaign comparison report (docs/adr/0130): sends, conversions, attributed revenue and the average CLV of converted customers, recounted campaign by campaign by Cron\RefreshCampaignStats so the report grid never aggregates the outcome and attribution logs itself.">
+        <column xsi:type="int" name="campaign_id" padding="10" unsigned="true" nullable="false" comment="Campaign ID"/>
+        <column xsi:type="int" name="sent" padding="10" unsigned="true" nullable="false" default="0" comment="ordo_campaign_outcome_log rows of this campaign"/>
+        <column xsi:type="int" name="converted" padding="10" unsigned="true" nullable="false" default="0" comment="Of those, rows with acted_at set"/>
+        <column xsi:type="decimal" name="revenue" scale="4" precision="20" unsigned="false" nullable="false" default="0" comment="Sum of ordo_campaign_attribution.attributed_revenue of this campaign"/>
+        <column xsi:type="decimal" name="avg_converted_clv" scale="4" precision="20" unsigned="false" nullable="true" comment="Average CLV score of the distinct customers this campaign converted, null when none has a score"/>
+        <column xsi:type="timestamp" name="refreshed_at" nullable="false" default="CURRENT_TIMESTAMP" comment="When the cron last recounted this campaign"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="campaign_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="ORDO_CAMPAIGN_STATS_CAMPAIGN_ID_CAMPAIGN_ENTITY_ID"
+                    table="ordo_campaign_stats" column="campaign_id"
+                    referenceTable="ordo_campaign" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <index referenceId="ORDO_CAMPAIGN_STATS_REFRESHED_AT" indexType="btree">
+            <column name="refreshed_at"/>
+        </index>
+    </table>
+
     <table name="ordo_funnel_daily_stats" resource="default" engine="innodb" comment="Daily per-stage distinct-customer counts for the purchase funnel report (docs/adr/0031), kept current by Cron\CalculateFunnelMetrics reading ordo_visitor_event before PruneVisitorEvents deletes it, plus completed_order_visitors from sales_order (docs/adr/0129) so the report grid never aggregates the order history itself.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="date" name="date" nullable="false" comment="Calendar day these counts cover"/>
