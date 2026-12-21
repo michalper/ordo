@@ -39,7 +39,7 @@ class CoPurchaseIndexTest extends TestCase
         // The second page starts after the last SKU of the first one.
         self::assertSame(
             [['sku > ?', 'SKU-0000'], ['sku > ?', 'SKU-0500']],
-            array_values(array_filter($this->wheres(), static fn (array $w): bool => $w[0] === 'sku > ?'))
+            array_values(array_filter($this->whereCalls(), static fn (array $w): bool => $w[0] === 'sku > ?'))
         );
         self::assertContains(['limit', 500], $this->selectCalls);
     }
@@ -87,8 +87,8 @@ class CoPurchaseIndexTest extends TestCase
         self::assertContains(['limit', 100], $this->selectCalls);
         self::assertContains(['limit', 30], $this->selectCalls);
         self::assertContains(['order', 'o.entity_id DESC'], $this->selectCalls);
-        self::assertContains(['o.customer_id = ?', 7], $this->wheres());
-        self::assertContains(['o.customer_id = ?', 9], $this->wheres());
+        self::assertContains(['o.customer_id = ?', 7], $this->whereCalls());
+        self::assertContains(['o.customer_id = ?', 9], $this->whereCalls());
     }
 
     public function testRefreshSkuKeepsOnlyTheStrongestRelatedSkus(): void
@@ -156,7 +156,7 @@ class CoPurchaseIndexTest extends TestCase
 
         self::assertSame(['X', '7'], $this->makeIndex()->relatedSkus(['A', 'B'], 3));
         self::assertContains(['from', ['ordo_product_co_purchase', ['related_sku', 'score' => 'SUM(buyers)']]], $this->selectCalls);
-        self::assertContains(['sku IN (?)', ['A', 'B']], $this->wheres());
+        self::assertContains(['sku IN (?)', ['A', 'B']], $this->whereCalls());
         self::assertContains(['having', ['related_sku NOT IN (?)', ['A', 'B']]], $this->selectCalls);
         self::assertContains(['order', ['score DESC', 'related_sku ASC']], $this->selectCalls);
         self::assertContains(['limit', 3], $this->selectCalls);
@@ -212,15 +212,15 @@ class CoPurchaseIndexTest extends TestCase
     /**
      * @return list<array{0: string, 1: mixed}>
      */
-    private function wheres(): array
+    private function whereCalls(): array
     {
-        $wheres = [];
+        $whereCalls = [];
         foreach ($this->selectCalls as [$method, $args]) {
             if ($method === 'where') {
-                $wheres[] = $args;
+                $whereCalls[] = $args;
             }
         }
 
-        return $wheres;
+        return $whereCalls;
     }
 }
