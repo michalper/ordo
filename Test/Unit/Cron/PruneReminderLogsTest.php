@@ -22,6 +22,9 @@ class PruneReminderLogsTest extends TestCase
 
     private const string STALLED_PAYMENT_GUARD = 'NOT EXISTS (SELECT 1 FROM `sales_order` AS o'
         . ' WHERE o.entity_id = `ordo_stalled_payment_reminder_log`.order_id AND o.state = \'pending_payment\')';
+    private const string REORDER_GUARD = 'NOT EXISTS (SELECT 1 FROM `ordo_reorder_cycle` AS c'
+        . ' WHERE c.entity_id = `ordo_reorder_reminder_log`.reorder_cycle_id'
+        . ' AND `ordo_reorder_reminder_log`.sent_at >= DATE_ADD(c.last_order_date, INTERVAL 1 DAY))';
 
     /**
      * Per-setting values: [default scope, store 1, store 2].
@@ -67,7 +70,11 @@ class PruneReminderLogsTest extends TestCase
             self::assertSame($table, $calledTable);
             self::assertSame(1234, $deadline);
             self::assertDateNear(strtotime('-90 days'), $where[$column . ' < ?']);
-            $extra = $table === 'ordo_stalled_payment_reminder_log' ? [0 => self::STALLED_PAYMENT_GUARD] : [];
+            $extra = match ($table) {
+                'ordo_stalled_payment_reminder_log' => [0 => self::STALLED_PAYMENT_GUARD],
+                'ordo_reorder_reminder_log' => [0 => self::REORDER_GUARD],
+                default => [],
+            };
             self::assertSame([$column . ' < ?' => $where[$column . ' < ?']] + $extra, $where);
         }
     }
@@ -112,6 +119,18 @@ class PruneReminderLogsTest extends TestCase
         self::assertNotContains('ordo_wishlist_abandoned_reminder_log', array_column($this->deleteCalls, 0));
         // A short retention still yields to the longest feature window plus one day.
         self::assertDateNear(strtotime('-31 days'), $this->deleteCalls[2][1]['sent_at < ?']);
+    }
+
+    public function testReorderLogFollowsTheRetentionDownToOneDayAndReliesOnItsGuardInstead(): void
+    {
+        // The reorder log needs no age floor of its own: its guard keeps every row that still
+        // stops a repeat, so even a one-day retention prunes it at one day.
+        $this->makeCron(1, [0, 0, 0, 0, 0, 0, 0, 0, 0], $this->createStub(LoggerInterface::class))->execute();
+
+        [$table, $where] = $this->deleteCalls[0];
+        self::assertSame('ordo_reorder_reminder_log', $table);
+        self::assertDateNear(strtotime('-1 day'), $where['sent_at < ?']);
+        self::assertSame(self::REORDER_GUARD, $where[0]);
     }
 
     /**
