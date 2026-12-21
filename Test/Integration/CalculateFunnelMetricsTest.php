@@ -193,7 +193,7 @@ class CalculateFunnelMetricsTest extends TestCase
         self::assertSame(1, (int) $row['checkout_start_visitors']);
     }
 
-    public function testGridCollectionJoinsCompletedOrdersLiveAndComputesDropOffRates(): void
+    public function testGridCollectionShowsTheCronsCountsAndComputesDropOffRates(): void
     {
         $customerA = $this->createCustomer();
         $customerB = $this->createCustomer();
@@ -203,15 +203,13 @@ class CalculateFunnelMetricsTest extends TestCase
         $this->logEventOnSettledDate('v-a', 'cart_add', $customerA);
         $this->logEventOnSettledDate('v-a', 'checkout_start', $customerA);
 
-        self::$objectManager->get(CalculateFunnelMetrics::class)->execute();
-
         $this->createCompletedOrderOnSettledDate($customerA);
+
+        self::$objectManager->get(CalculateFunnelMetrics::class)->execute();
 
         /** @var FunnelReportCollection $collection */
         $collection = self::$objectManager->create(FunnelReportCollection::class);
-        // Same addFieldToFilter() call the grid's own dateRange filter UI makes - proves
-        // Collection::addFieldToFilter()'s own "date" qualifying override actually works, not
-        // just a hand-qualified WHERE this test could have gotten right by luck.
+        // Same addFieldToFilter() call the grid's own dateRange filter UI makes.
         $collection->addFieldToFilter('date', $this->settledDate);
         $row = $collection->getFirstItem();
 

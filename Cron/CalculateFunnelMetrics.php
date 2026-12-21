@@ -5,6 +5,7 @@ namespace Ordo\Automation\Cron;
 
 use Magento\Framework\App\ResourceConnection;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Funnel\CompletedOrderCounter;
 
 /**
  * Keeps ordo_funnel_daily_stats current by reading ordo_visitor_event before PruneVisitorEvents
@@ -20,9 +21,9 @@ use Ordo\Automation\Model\Cron\CronRunLogger;
  * activity that same day. See docs/adr/0031 for the full reasoning and the deliberate scope
  * (registered customers only, every stage, not just the last one).
  *
- * No column/row for the "completed order" funnel stage - sales_order is never pruned, so
- * Model\ResourceModel\FunnelReport\Grid\Collection joins it live at report-render time instead,
- * the same precedent ProductPerformance\Grid\Collection already set for purchase counts.
+ * The "completed order" stage comes from sales_order, not visitor events: every run recounts it
+ * for the last Model\Funnel\CompletedOrderCounter::RECOUNT_DAYS days, so the report grid reads a
+ * stored number instead of grouping the whole order history on every load (docs/adr/0129).
  */
 class CalculateFunnelMetrics
 {
@@ -31,7 +32,8 @@ class CalculateFunnelMetrics
 
     public function __construct(
         private readonly ResourceConnection $resourceConnection,
-        private readonly CronRunLogger $cronRunLogger
+        private readonly CronRunLogger $cronRunLogger,
+        private readonly CompletedOrderCounter $completedOrderCounter
     ) {
     }
 
@@ -62,12 +64,18 @@ class CalculateFunnelMetrics
             [$date, $counts['product_view_visitors'], $counts['cart_add_visitors'], $counts['checkout_start_visitors']]
         );
 
+        $changedDays = $this->completedOrderCounter->recount(
+            date('Y-m-d', strtotime('-' . CompletedOrderCounter::RECOUNT_DAYS . ' days'))
+        );
+
         $this->cronRunLogger->logSummary(sprintf(
-            'recomputed funnel stats for %s: %d product_view, %d cart_add, %d checkout_start',
+            'recomputed funnel stats for %s: %d product_view, %d cart_add, %d checkout_start; '
+                . 'completed orders changed on %d day(s)',
             $date,
             $counts['product_view_visitors'],
             $counts['cart_add_visitors'],
-            $counts['checkout_start_visitors']
+            $counts['checkout_start_visitors'],
+            $changedDays
         ));
     }
 

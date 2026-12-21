@@ -746,12 +746,13 @@
         </index>
     </table>
 
-    <table name="ordo_funnel_daily_stats" resource="default" engine="innodb" comment="Daily per-stage distinct-customer counts for the purchase funnel report (docs/adr/0031), kept current by Cron\CalculateFunnelMetrics reading ordo_visitor_event before PruneVisitorEvents deletes it - no column for the completed_order stage, Model\ResourceModel\FunnelReport\Grid\Collection joins sales_order live at report time instead (never pruned, so it needs no table of its own), same reasoning ordo_product_performance already established for purchase counts.">
+    <table name="ordo_funnel_daily_stats" resource="default" engine="innodb" comment="Daily per-stage distinct-customer counts for the purchase funnel report (docs/adr/0031), kept current by Cron\CalculateFunnelMetrics reading ordo_visitor_event before PruneVisitorEvents deletes it, plus completed_order_visitors from sales_order (docs/adr/0129) so the report grid never aggregates the order history itself.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="date" name="date" nullable="false" comment="Calendar day these counts cover"/>
         <column xsi:type="int" name="product_view_visitors" padding="10" unsigned="true" nullable="false" default="0" comment="Distinct customer_id count of product_view events this day - guest (customer_id NULL) events are excluded, see docs/adr/0031"/>
         <column xsi:type="int" name="cart_add_visitors" padding="10" unsigned="true" nullable="false" default="0" comment="Distinct customer_id count of cart_add events this day - already logged-in-only by Observer/TrackCartAdd's own design"/>
         <column xsi:type="int" name="checkout_start_visitors" padding="10" unsigned="true" nullable="false" default="0" comment="Distinct customer_id count of checkout_start events this day"/>
+        <column xsi:type="int" name="completed_order_visitors" padding="10" unsigned="true" nullable="false" default="0" comment="Distinct customer_id count of non-canceled sales_order rows created this day, recounted for the last 30 days on every run of Cron\CalculateFunnelMetrics"/>
         <column xsi:type="timestamp" name="updated_at" on_update="true" nullable="false" default="CURRENT_TIMESTAMP" comment="Updated At"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="entity_id"/>

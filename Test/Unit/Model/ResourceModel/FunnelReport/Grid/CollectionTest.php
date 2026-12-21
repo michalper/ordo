@@ -24,6 +24,12 @@ use Psr\Log\LoggerInterface;
  */
 class CollectionTest extends TestCase
 {
+    /** @var list<array<mixed>> */
+    private array $joins = [];
+
+    /** @var array<mixed> */
+    private array $columns = [];
+
     protected function tearDown(): void
     {
         ObjectManager::setInstance($this->createStub(ObjectManagerInterface::class));
@@ -35,8 +41,16 @@ class CollectionTest extends TestCase
         $select->method('from')->willReturnSelf();
         $select->method('where')->willReturnSelf();
         $select->method('group')->willReturnSelf();
-        $select->method('joinLeft')->willReturnSelf();
-        $select->method('columns')->willReturnSelf();
+        $select->method('joinLeft')->willReturnCallback(function (mixed ...$args) use ($select): Select {
+            $this->joins[] = $args;
+
+            return $select;
+        });
+        $select->method('columns')->willReturnCallback(function (mixed $columns) use ($select): Select {
+            $this->columns = array_merge($this->columns, (array) $columns);
+
+            return $select;
+        });
         $select->method('assemble')->willReturn('SELECT 1');
 
         $connection->method('select')->willReturn($select);
@@ -61,7 +75,9 @@ class CollectionTest extends TestCase
             $this->createStub(LoggerInterface::class),
             $this->createStub(FetchStrategyInterface::class),
             $this->createStub(ManagerInterface::class),
-            $resourceConnection
+            'ordo_funnel_daily_stats',
+            null,
+            'entity_id'
         );
         // _initSelect() runs lazily on first getSelect().
         $collection->getSelect();
@@ -70,24 +86,19 @@ class CollectionTest extends TestCase
     }
 
     /**
-     * Regression: "date" alone is ambiguous once the live sales_order-derived join is in the
-     * select (both main_table and that join alias have their own "date" column) - the grid's own
-     * dateRange filter UI calls addFieldToFilter('date', ...) exactly like this, and would
-     * otherwise hit a real SQLSTATE 23000 ambiguous-column error.
+     * The completed-order stage is a stored column now (docs/adr/0129): the grid must read it
+     * straight from main_table and never join or group sales_order on load.
      */
     #[AllowMockObjectsWithoutExpectations]
-    public function testAddFieldToFilterDateQualifiesToMainTable(): void
+    public function testCompletedOrderStageIsReadFromTheStoredColumnWithoutJoiningOrders(): void
     {
-        $connection = $this->createMock(AdapterInterface::class);
-        $connection->expects(self::once())->method('prepareSqlCondition')
-            ->with('main_table.date', ['eq' => '2026-11-05'])
-            ->willReturn("main_table.date = '2026-11-05'");
+        $this->buildCollection($this->createStub(AdapterInterface::class));
 
-        $collection = $this->buildCollection($connection);
-
-        $result = $collection->addFieldToFilter('date', ['eq' => '2026-11-05']);
-
-        self::assertSame($collection, $result);
+        self::assertSame([], $this->joins);
+        self::assertStringContainsString(
+            'main_table.completed_order_visitors / NULLIF(main_table.checkout_start_visitors, 0)',
+            (string) ($this->columns['completed_order_drop_off_rate'] ?? '')
+        );
     }
 
     #[AllowMockObjectsWithoutExpectations]
