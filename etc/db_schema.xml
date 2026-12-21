@@ -732,6 +732,20 @@
         </constraint>
     </table>
 
+    <table name="ordo_product_co_purchase" resource="default" engine="innodb" comment="Bought together index for product recommendations (docs/adr/0128): for each ordered SKU, the SKUs its recent buyers also bought and how many of them did, top Model\Recommendation\CoPurchaseIndex::RELATED_PER_SKU only. Rebuilt SKU by SKU by Cron\RefreshCoPurchaseIndex, read by Model\Recommendation\ProductRecommender instead of scanning order history per request.">
+        <column xsi:type="varchar" name="sku" nullable="false" length="64" comment="SKU the related SKUs were bought together with"/>
+        <column xsi:type="varchar" name="related_sku" nullable="false" length="64" comment="SKU also bought by buyers of sku"/>
+        <column xsi:type="int" name="buyers" padding="10" unsigned="true" nullable="false" default="0" comment="How many of the sampled recent buyers of sku also bought related_sku"/>
+        <column xsi:type="timestamp" name="refreshed_at" nullable="false" default="CURRENT_TIMESTAMP" comment="When the cron last rebuilt the rows of sku, rows older than a finished rebuild cycle are removed"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="sku"/>
+            <column name="related_sku"/>
+        </constraint>
+        <index referenceId="ORDO_PRODUCT_CO_PURCHASE_REFRESHED_AT" indexType="btree">
+            <column name="refreshed_at"/>
+        </index>
+    </table>
+
     <table name="ordo_funnel_daily_stats" resource="default" engine="innodb" comment="Daily per-stage distinct-customer counts for the purchase funnel report (docs/adr/0031), kept current by Cron\CalculateFunnelMetrics reading ordo_visitor_event before PruneVisitorEvents deletes it - no column for the completed_order stage, Model\ResourceModel\FunnelReport\Grid\Collection joins sales_order live at report time instead (never pruned, so it needs no table of its own), same reasoning ordo_product_performance already established for purchase counts.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="date" name="date" nullable="false" comment="Calendar day these counts cover"/>

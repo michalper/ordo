@@ -99,6 +99,11 @@
         <job name="ordo_automation_refresh_best_seller_ranking" instance="Ordo\Automation\Cron\RefreshBestSellerRanking" method="execute">
             <schedule>40 * * * *</schedule>
         </job>
+        <!-- "Bought together" index for product recommendations (Model\Recommendation\CoPurchaseIndex),
+             rebuilt SKU by SKU within a 4-minute budget per run, carrying on where the last run stopped. -->
+        <job name="ordo_automation_refresh_co_purchase_index" instance="Ordo\Automation\Cron\RefreshCoPurchaseIndex" method="execute">
+            <schedule>25 * * * *</schedule>
+        </job>
         <job name="ordo_automation_refresh_product_feed" instance="Ordo\Automation\Cron\RefreshProductFeed" method="execute">
             <schedule>0 */6 * * *</schedule>
         </job>
