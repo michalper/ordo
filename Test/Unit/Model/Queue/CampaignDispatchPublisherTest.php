@@ -33,6 +33,51 @@ class CampaignDispatchPublisherTest extends TestCase
     }
 
     /**
+     * 1001 contexts for one trigger go out as three messages of at most 500 contexts, in order.
+     */
+    public function testPublishManySendsUpToFiveHundredContextsPerMessage(): void
+    {
+        $published = [];
+        $publisher = $this->createStub(PublisherInterface::class);
+        $publisher->method('publish')->willReturnCallback(
+            function (string $topic, string $body) use (&$published): void {
+                $published[] = [$topic, json_decode($body, true)];
+            }
+        );
+        $serializer = $this->createStub(SerializerInterface::class);
+        $serializer->method('serialize')->willReturnCallback(
+            static fn (array $data): string => (string) json_encode($data)
+        );
+
+        $contexts = array_map(static fn (int $id): array => ['customer_id' => $id, 'tag' => 'vip'], range(1, 1001));
+
+        (new CampaignDispatchPublisher($publisher, $serializer, new CampaignDispatchGuard()))
+            ->publishMany('tag_added', $contexts);
+
+        self::assertSame([CampaignDispatchPublisher::TOPIC], array_values(array_unique(array_column($published, 0))));
+        $bodies = array_column($published, 1);
+        self::assertSame(['tag_added'], array_values(array_unique(array_column($bodies, 'trigger_event'))));
+        self::assertSame([500, 500, 1], array_map(static fn (array $b): int => count($b['contexts']), $bodies));
+        self::assertSame($contexts, array_merge(...array_column($bodies, 'contexts')));
+    }
+
+    public function testPublishManyWhileConsumingIsBufferedUntilFlushed(): void
+    {
+        $publisher = $this->createMock(PublisherInterface::class);
+        $serializer = $this->createStub(SerializerInterface::class);
+        $serializer->method('serialize')->willReturn('batch');
+        $guard = new CampaignDispatchGuard();
+        $guard->setConsuming(true);
+
+        $campaignDispatchPublisher = new CampaignDispatchPublisher($publisher, $serializer, $guard);
+
+        $publisher->expects(self::once())->method('publish')->with(CampaignDispatchPublisher::TOPIC, 'batch');
+        $campaignDispatchPublisher->publishMany('tag_added', [['customer_id' => 1, 'tag' => 'vip']]);
+        $guard->setConsuming(false);
+        $campaignDispatchPublisher->flushDeferred();
+    }
+
+    /**
      * A campaign action (e.g. add_tag) can itself trigger a new publish() to this exact same
      * topic/queue while CampaignDispatchConsumer is still consuming the message that ran it (see
      * the class doc). In that window publish() buffers instead of publishing; flushDeferred(),

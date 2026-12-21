@@ -19,7 +19,9 @@ use Ordo\Automation\Api\CustomerTagManagementInterface;
  * Fires the "ordo_customer_tag_added" Magento event (not a direct CampaignDispatcher call) when
  * a new tag is actually added — CampaignDispatcher's HasTag condition itself depends on this
  * class, so calling it directly here would create a DI cycle. Going through Magento's own event
- * manager, with a thin observer on the other end, breaks the cycle the idiomatic way.
+ * manager, with a thin observer on the other end, breaks the cycle the idiomatic way. Bulk adds
+ * (addTagToCustomers(), syncTagForSet()) fire "ordo_customer_tags_added" once per chunk instead,
+ * with the chunk's customer_ids (ADR 0136).
  */
 class CustomerTagManager implements CustomerTagManagementInterface
 {
@@ -253,7 +255,7 @@ class CustomerTagManager implements CustomerTagManagementInterface
 
     /**
      * Adds $tag to every customer in $customerIds who doesn't carry it yet, SYNC_CHUNK_SIZE per
-     * INSERT, firing ordo_customer_tag_added for each one added - the add-only half of
+     * INSERT, firing ordo_customer_tags_added once per chunk added - the add-only half of
      * syncTagForSet(), for tags that are never taken away (TagLoyaltyMilestones).
      *
      * @param int[] $customerIds
@@ -292,8 +294,8 @@ class CustomerTagManager implements CustomerTagManagementInterface
     }
 
     /**
-     * One multi-row INSERT for the chunk, then the same ordo_customer_tag_added event
-     * addTagIfAbsent() fires, per customer. The statement is all-or-nothing: if an overlapping
+     * One multi-row INSERT for the chunk, then one ordo_customer_tags_added event for the whole
+     * chunk (see ADR 0136). The statement is all-or-nothing: if an overlapping
      * run tagged one of these customers in the meantime (unique customer_id + tag), nothing from
      * it is kept and the chunk falls back to addTagIfAbsent() per customer, which claims exactly
      * the ones still untagged - so no customer is counted or announced twice.
@@ -321,9 +323,9 @@ class CustomerTagManager implements CustomerTagManagementInterface
             return $tagged;
         }
 
-        foreach ($chunk as $customerId) {
-            $this->eventManager->dispatch('ordo_customer_tag_added', ['customer_id' => $customerId, 'tag' => $tag]);
-        }
+        // One event for the whole chunk, not ordo_customer_tag_added per customer: its observer
+        // publishes a queue message per event, ~11 ms each - ~9 minutes for 50k customers.
+        $this->eventManager->dispatch('ordo_customer_tags_added', ['customer_ids' => $chunk, 'tag' => $tag]);
 
         return count($chunk);
     }

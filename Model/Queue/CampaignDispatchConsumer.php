@@ -51,13 +51,52 @@ class CampaignDispatchConsumer
             return;
         }
 
+        // CampaignDispatchPublisher::publishMany(): many contexts for the same trigger in one
+        // message, each dispatched exactly as if it had been its own message.
+        if (is_array($decoded['contexts'] ?? null)) {
+            foreach ($decoded['contexts'] as $rawContext) {
+                $context = $this->contextOf($rawContext);
+                $singleMessage = (string) $this->serializer->serialize([
+                    'trigger_event' => $triggerEvent,
+                    'context' => $context,
+                ]);
+                $this->dispatchOne($triggerEvent, $context, $singleMessage);
+            }
+
+            return;
+        }
+
+        $this->dispatchOne($triggerEvent, $this->contextOf($decoded['context'] ?? []), $message);
+    }
+
+    /**
+     * @return array<string, mixed> the decoded context's string keys (a context is always a
+     *   key => value map, see CampaignDispatcher::dispatch())
+     */
+    private function contextOf(mixed $rawContext): array
+    {
+        $context = [];
+        foreach (is_array($rawContext) ? $rawContext : [] as $key => $value) {
+            $context[(string) $key] = $value;
+        }
+
+        return $context;
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     * @param string $message the single-context message to dead-letter on failure, so a retry
+     *   re-runs only this context, not the rest of a batch
+     */
+    private function dispatchOne(string $triggerEvent, array $context, string $message): void
+    {
         // See CampaignDispatchPublisher's class doc: a campaign action running inside this
         // dispatch() call (e.g. add_tag) can itself trigger a new publish() back onto this same
         // topic/queue — flagging that window is what makes CampaignDispatchPublisher buffer such
         // a publish until this message's dispatch is done, instead of re-entering it.
         $this->dispatchGuard->setConsuming(true);
         try {
-            $this->campaignDispatcher->dispatch($triggerEvent, (array) ($decoded['context'] ?? []));
+            $this->campaignDispatcher->dispatch($triggerEvent, $context);
         } catch (\Throwable $e) {
             $this->deadLetter($message, $triggerEvent, $e);
         } finally {
@@ -66,12 +105,6 @@ class CampaignDispatchConsumer
         }
     }
 
-    /**
-     * Publishes the triggers this message's actions caused (e.g. tag_added after add_tag) now
-     * that its dispatch has finished, instead of holding them until the long-lived consumer
-     * process exits. A failure is logged, not rethrown: this message's own actions already ran,
-     * and letting Magento reject and redeliver it would run them a second time.
-     */
     private function flushChainedPublishes(): void
     {
         try {

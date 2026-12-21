@@ -3148,12 +3148,6 @@ parameters:
 			path: Model/Queue/CampaignDispatchConsumer.php
 
 		-
-			message: '#^Parameter \#2 \$context of method Ordo\\Automation\\Model\\CampaignDispatcher\:\:dispatch\(\) expects array\<string, mixed\>, array given\.$#'
-			identifier: argument.type
-			count: 1
-			path: Model/Queue/CampaignDispatchConsumer.php
-
-		-
 			message: '#^Cannot cast mixed to int\.$#'
 			identifier: cast.int
 			count: 1
