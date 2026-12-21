@@ -530,6 +530,29 @@ class ConfigTest extends TestCase
         ];
     }
 
+    /**
+     * @return array<string, array{mixed, int}>
+     */
+    public static function campaignOutcomeRetentionProvider(): array
+    {
+        return [
+            'configured' => ['400', 400],
+            'unset falls back to 365' => [null, 365],
+            'below 90 is raised to 90' => ['30', 90],
+            'ninety stays ninety' => ['90', 90],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('campaignOutcomeRetentionProvider')]
+    public function testCampaignOutcomeRetentionDays(mixed $stored, int $expected): void
+    {
+        $this->scopeConfig->method('getValue')->willReturnMap([
+            ['ordo_automation/health/campaign_outcome_retention_days', 'store', null, $stored],
+        ]);
+
+        self::assertSame($expected, $this->config->getCampaignOutcomeRetentionDays());
+    }
+
     #[\PHPUnit\Framework\Attributes\DataProvider('visitorTagRetentionProvider')]
     public function testVisitorTagRetentionDays(mixed $stored, int $expected): void
     {

@@ -30,6 +30,11 @@
                     <comment>The record of which reminders were already sent (reorder, cart, browsing, wishlist, offer expiry, credit limit, points expiring, unpaid order) is deleted after this many days, every night in small batches. Where a feature still needs a record to avoid a second send, it is kept until that is no longer possible. Default 90.</comment>
                     <validate>validate-digits validate-greater-than-zero</validate>
                 </field>
+                <field id="campaign_outcome_retention_days" translate="label comment" type="text" sortOrder="35" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Delete campaign sends that led to no order after N days</label>
+                    <comment>Each campaign send is recorded to count conversions. Sends that never led to an order are deleted after this many days, every night in small batches; they still count in campaign totals and split-test results. Sends that led to an order are kept. Default 365, at least 90.</comment>
+                    <validate>validate-digits validate-greater-than-zero</validate>
+                </field>
             </group>
             <group id="owner_summary" translate="label" type="text" sortOrder="2" showInDefault="1" showInWebsite="0" showInStore="0">
                 <label>Weekly Summary Email</label>

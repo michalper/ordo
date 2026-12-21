@@ -129,6 +129,8 @@ class Config
     private const string XML_PATH_TRACKING_ENABLED = 'ordo_tracking/tracking/enabled';
     private const string XML_PATH_TRACKING_RETENTION_DAYS = 'ordo_tracking/tracking/retention_days';
     private const string XML_PATH_VISITOR_TAG_RETENTION_DAYS = 'ordo_tracking/tracking/visitor_tag_retention_days';
+    private const string XML_PATH_CAMPAIGN_OUTCOME_RETENTION_DAYS
+        = 'ordo_automation/health/campaign_outcome_retention_days';
     private const string XML_PATH_TRACKING_VIEW_THRESHOLD = 'ordo_tracking/tracking/view_threshold';
     private const string XML_PATH_TRACKING_CLICK_THRESHOLD = 'ordo_tracking/tracking/click_threshold';
     private const string XML_PATH_TRACKING_GTM_BRIDGE_ENABLED = 'ordo_tracking/tracking/gtm_bridge_enabled';
@@ -394,6 +396,17 @@ class Config
     public function getReminderLogRetentionDays(): int
     {
         return max(1, $this->intConfig(self::XML_PATH_REMINDER_LOG_RETENTION_DAYS, 90, null));
+    }
+
+    /**
+     * Days a campaign send that never converted is kept in ordo_campaign_outcome_log
+     * (Cron\PruneCampaignOutcomeLog). At least 90: well past the 30-day window in which an order
+     * can still be credited to a send, and past the date windows the anomaly alerts and the weekly
+     * summary read.
+     */
+    public function getCampaignOutcomeRetentionDays(): int
+    {
+        return max(90, $this->intConfig(self::XML_PATH_CAMPAIGN_OUTCOME_RETENTION_DAYS, 365, null));
     }
 
     public function isOwnerSummaryEnabled(): bool

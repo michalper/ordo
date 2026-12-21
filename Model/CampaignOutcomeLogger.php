@@ -202,6 +202,24 @@ class CampaignOutcomeLogger implements OutcomeLoggerInterface
          */
         $rows = $connection->fetchAll($select);
 
+        // Pruned sends (Cron\PruneCampaignOutcomeLog, docs/adr/0137) never converted, so they add
+        // to "sent" only - including campaigns/variants whose sends were all pruned.
+        $prunedSent = $this->prunedSentCounts($campaignId, false);
+        foreach ($rows as $index => $row) {
+            $key = $row['campaign_id'] . '|' . ($row['variant'] ?? '');
+            $rows[$index]['sent'] = (int) $row['sent'] + ($prunedSent[$key]['sent'] ?? 0);
+            unset($prunedSent[$key]);
+        }
+        foreach ($prunedSent as $pruned) {
+            $rows[] = [
+                'campaign_id' => $pruned['campaign_id'],
+                'variant' => $pruned['variant'],
+                'sent' => $pruned['sent'],
+                'converted' => 0,
+                'revenue' => null,
+            ];
+        }
+
         $stats = [];
         foreach ($rows as $row) {
             $sent = (int) $row['sent'];
@@ -218,6 +236,40 @@ class CampaignOutcomeLogger implements OutcomeLoggerInterface
         }
 
         return $stats;
+    }
+
+    /**
+     * Sends pruned into ordo_campaign_outcome_rollup, keyed "campaign_id|variant" (variant ''
+     * for none).
+     *
+     * @return array<string, array{campaign_id: int, variant: string|null, sent: int}>
+     */
+    private function prunedSentCounts(?int $campaignId, bool $holdout): array
+    {
+        $connection = $this->resourceConnection->getConnection();
+        $select = $connection->select()
+            ->from(
+                $this->resourceConnection->getTableName('ordo_campaign_outcome_rollup'),
+                ['campaign_id', 'variant', 'sent']
+            )
+            ->where('is_holdout = ?', (int) $holdout);
+        if ($campaignId !== null) {
+            $select->where('campaign_id = ?', $campaignId);
+        }
+
+        /** @var array<int, array{campaign_id: int|string, variant: string, sent: int|string}> $rows */
+        $rows = $connection->fetchAll($select);
+
+        $counts = [];
+        foreach ($rows as $row) {
+            $counts[$row['campaign_id'] . '|' . $row['variant']] = [
+                'campaign_id' => (int) $row['campaign_id'],
+                'variant' => $row['variant'] === '' ? null : $row['variant'],
+                'sent' => (int) $row['sent'],
+            ];
+        }
+
+        return $counts;
     }
 
     /**
@@ -328,6 +380,21 @@ class CampaignOutcomeLogger implements OutcomeLoggerInterface
          * }> $rows
          */
         $rows = $connection->fetchAll($select);
+
+        // Pruned holdout rows (docs/adr/0137) never converted: they add to the count only.
+        $prunedByCampaign = [];
+        foreach ($this->prunedSentCounts($campaignId, true) as $pruned) {
+            $prunedByCampaign[$pruned['campaign_id']] = ($prunedByCampaign[$pruned['campaign_id']] ?? 0)
+                + $pruned['sent'];
+        }
+        foreach ($rows as $index => $row) {
+            $id = (int) $row['campaign_id'];
+            $rows[$index]['holdout_count'] = (int) $row['holdout_count'] + ($prunedByCampaign[$id] ?? 0);
+            unset($prunedByCampaign[$id]);
+        }
+        foreach ($prunedByCampaign as $id => $count) {
+            $rows[] = ['campaign_id' => $id, 'holdout_count' => $count, 'holdout_converted' => 0];
+        }
 
         $stats = [];
         foreach ($rows as $row) {
