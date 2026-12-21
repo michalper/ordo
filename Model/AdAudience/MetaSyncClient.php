@@ -12,7 +12,9 @@ use Psr\Log\LoggerInterface;
  * Syncs a hashed-email list to Meta as a Custom Audience: creates the audience the first time
  * (no external_audience_id yet), then POSTs a "usersreplace" call — the documented way to
  * overwrite an audience's member list wholesale on every sync, rather than accumulating stale
- * members across syncs the way a plain "add" would. Real HTTP calls to the documented Marketing
+ * members across syncs the way a plain "add" would. Meta takes at most self::BATCH_SIZE users
+ * per call, so a bigger list goes out as numbered batches of one replace session, the last one
+ * flagged, which Meta applies as one replacement. Real HTTP calls to the documented Marketing
  * API v19 REST endpoints, same "plain HTTP, no new SDK" choice as GoogleAdsSyncClient.
  *
  * Unlike Google Ads, Meta's long-lived system-user access token needs no separate refresh flow
@@ -25,6 +27,9 @@ class MetaSyncClient implements SyncClientInterface
 {
     private const string API_VERSION = 'v19.0';
     private const string SCHEMA = 'EMAIL_SHA256';
+
+    /** Meta's documented per-request maximum for usersreplace. */
+    private const int BATCH_SIZE = 10000;
 
     public function __construct(
         private readonly JsonApiClient $jsonApiClient,
@@ -76,23 +81,39 @@ class MetaSyncClient implements SyncClientInterface
      */
     private function replaceUsers(string $audienceId, array $hashedEmails, string $accessToken): void
     {
-        $body = $this->request(
-            sprintf('https://graph.facebook.com/%s/%s/usersreplace', self::API_VERSION, $audienceId),
-            [
-                'payload' => [
-                    'schema' => [self::SCHEMA],
-                    'data' => array_map(static fn (string $hash): array => [$hash], $hashedEmails),
-                ],
-                'access_token' => $accessToken,
-            ]
-        );
+        // An empty list still needs its one (empty) batch: it is what empties the audience.
+        $batches = $hashedEmails === [] ? [[]] : array_chunk($hashedEmails, self::BATCH_SIZE);
+        // Advertiser-chosen, unique within the ad account; a positive 64-bit integer.
+        $sessionId = random_int(1, PHP_INT_MAX);
+        $numInvalid = 0;
 
-        // Meta returns HTTP 200 here even when it silently rejected some of the batch (malformed
-        // hashes, mostly) - num_invalid_entries is the only place that shows up. Without this,
-        // Cron\SyncAdAudiences records a full success (based on count($hashedEmails), the batch
-        // size sent, not the batch size accepted) even when Meta accepted none of it.
-        $rawNumInvalid = $body['num_invalid_entries'] ?? 0;
-        $numInvalid = is_numeric($rawNumInvalid) ? (int) $rawNumInvalid : 0;
+        foreach ($batches as $index => $batch) {
+            $body = $this->request(
+                sprintf('https://graph.facebook.com/%s/%s/usersreplace', self::API_VERSION, $audienceId),
+                [
+                    'session' => [
+                        'session_id' => $sessionId,
+                        'batch_seq' => $index + 1,
+                        'last_batch_flag' => $index === count($batches) - 1,
+                        'estimated_num_total' => count($hashedEmails),
+                    ],
+                    'payload' => [
+                        'schema' => [self::SCHEMA],
+                        'data' => array_map(static fn (string $hash): array => [$hash], $batch),
+                    ],
+                    'access_token' => $accessToken,
+                ]
+            );
+
+            // Meta returns HTTP 200 here even when it silently rejected some of the batch
+            // (malformed hashes, mostly) - num_invalid_entries is the only place that shows up.
+            // Without this, Cron\SyncAdAudiences records a full success (based on
+            // count($hashedEmails), the batch size sent, not the batch size accepted) even when
+            // Meta accepted none of it.
+            $rawNumInvalid = $body['num_invalid_entries'] ?? 0;
+            $numInvalid += is_numeric($rawNumInvalid) ? (int) $rawNumInvalid : 0;
+        }
+
         if ($numInvalid > 0) {
             $this->logger->warning(sprintf(
                 'Ordo_Automation: Meta rejected %d of %d entries as invalid for audience %s.',
