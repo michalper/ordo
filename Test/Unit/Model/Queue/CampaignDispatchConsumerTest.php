@@ -138,6 +138,59 @@ class CampaignDispatchConsumerTest extends TestCase
         $this->makeConsumer($dispatcher, $serializer, $logger, $dispatchGuard)->execute('raw-message');
     }
 
+    /**
+     * A publishMany() message: every context is dispatched on its own. One failing context is
+     * dead-lettered as a single-context message (so a retry re-runs only that customer) and the
+     * rest still go through; chained publishes are flushed after each context.
+     */
+    public function testExecuteDispatchesEveryContextOfABatchAndDeadLettersOnlyTheFailingOne(): void
+    {
+        $serializer = $this->createStub(SerializerInterface::class);
+        $serializer->method('unserialize')->willReturn([
+            'trigger_event' => 'tag_added',
+            'contexts' => [
+                ['customer_id' => 1, 'tag' => 'vip'],
+                ['customer_id' => 2, 'tag' => 'vip'],
+                ['customer_id' => 3, 'tag' => 'vip'],
+            ],
+        ]);
+        $serializer->method('serialize')->willReturnCallback(
+            static fn (array $data): string => (string) json_encode($data)
+        );
+
+        $dispatched = [];
+        $dispatchGuard = new CampaignDispatchGuard();
+        $dispatcher = $this->createStub(CampaignDispatcher::class);
+        $dispatcher->method('dispatch')->willReturnCallback(
+            static function (string $trigger, array $context) use (&$dispatched, $dispatchGuard): void {
+                self::assertSame('tag_added', $trigger);
+                self::assertTrue($dispatchGuard->isConsuming());
+                $dispatched[] = $context['customer_id'];
+                if ($context['customer_id'] === 2) {
+                    throw new \RuntimeException('boom');
+                }
+            }
+        );
+
+        $deadLetter = $this->createMock(CampaignDispatchDeadLetter::class);
+        $deadLetter->expects(self::once())->method('setTriggerEvent')->with('tag_added');
+        $deadLetter->expects(self::once())->method('setMessage')
+            ->with('{"trigger_event":"tag_added","context":{"customer_id":2,"tag":"vip"}}');
+        $this->deadLetterFactory = $this->createStub(CampaignDispatchDeadLetterFactory::class);
+        $this->deadLetterFactory->method('create')->willReturn($deadLetter);
+        $this->deadLetterResource = $this->createMock(CampaignDispatchDeadLetterResource::class);
+        $this->deadLetterResource->expects(self::once())->method('save')->with($deadLetter);
+
+        $publisher = $this->createMock(CampaignDispatchPublisher::class);
+        $publisher->expects(self::exactly(3))->method('flushDeferred');
+
+        $logger = $this->createStub(LoggerInterface::class);
+        $this->makeConsumer($dispatcher, $serializer, $logger, $dispatchGuard, $publisher)->execute('raw-batch');
+
+        self::assertSame([1, 2, 3], $dispatched);
+        self::assertFalse($dispatchGuard->isConsuming());
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testExecuteDeadLettersWhenDispatchThrowsInsteadOfPropagating(): void
     {

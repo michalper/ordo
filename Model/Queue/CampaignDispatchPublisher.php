@@ -35,6 +35,13 @@ class CampaignDispatchPublisher
     public const TOPIC = 'ordo.automation.campaign.dispatch';
 
     /**
+     * Contexts per message in publishMany(). One DB-queue publish costs ~11 ms, so a bulk tag on
+     * 50k customers spent ~9 minutes publishing one message each; 500 per message keeps a
+     * message small enough to consume in one go.
+     */
+    public const int BATCH_SIZE = 500;
+
+    /**
      * Payloads published while a message was being consumed, waiting for flushDeferred().
      *
      * @var array<int, string|bool> SerializerInterface::serialize()'s own return type
@@ -53,11 +60,31 @@ class CampaignDispatchPublisher
      */
     public function publish(string $triggerEvent, array $context): void
     {
-        $payload = $this->serializer->serialize([
+        $this->publishPayload($this->serializer->serialize([
             'trigger_event' => $triggerEvent,
             'context' => $context,
-        ]);
+        ]));
+    }
 
+    /**
+     * Same trigger for many contexts (e.g. one tag added to many customers): BATCH_SIZE contexts
+     * per message instead of one message each. CampaignDispatchConsumer dispatches them one by
+     * one, exactly as if each had been published on its own.
+     *
+     * @param array<int, array<string, mixed>> $contexts
+     */
+    public function publishMany(string $triggerEvent, array $contexts): void
+    {
+        foreach (array_chunk($contexts, self::BATCH_SIZE) as $chunk) {
+            $this->publishPayload($this->serializer->serialize([
+                'trigger_event' => $triggerEvent,
+                'contexts' => $chunk,
+            ]));
+        }
+    }
+
+    private function publishPayload(string|bool $payload): void
+    {
         if ($this->dispatchGuard->isConsuming()) {
             $this->deferredPayloads[] = $payload;
             return;

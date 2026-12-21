@@ -439,7 +439,7 @@ class CustomerTagManagerTest extends TestCase
 
     /**
      * syncTagForSet() adds the tag to everyone newly qualifying with one multi-row INSERT per
-     * 1000 customers, fires ordo_customer_tag_added for each of them, and removes it from everyone
+     * 1000 customers, fires one ordo_customer_tags_added per chunk, and removes it from everyone
      * no longer qualifying with one DELETE per 1000 customers.
      */
     public function testSyncTagForSetTagsInChunksAndUntagsNoLongerQualifying(): void
@@ -470,8 +470,9 @@ class CustomerTagManagerTest extends TestCase
         $eventManager = $this->createStub(EventManagerInterface::class);
         $eventManager->method('dispatch')->willReturnCallback(
             static function (string $name, array $data) use (&$events): void {
-                self::assertSame('ordo_customer_tag_added', $name);
-                $events[] = $data['customer_id'];
+                self::assertSame('ordo_customer_tags_added', $name);
+                self::assertSame('vip', $data['tag']);
+                $events[] = $data['customer_ids'];
             }
         );
 
@@ -490,7 +491,8 @@ class CustomerTagManagerTest extends TestCase
         self::assertSame([1000, 1000, 499], array_map('count', $inserts));
         self::assertSame($toTag, array_column(array_merge(...$inserts), 0));
         self::assertSame(['vip'], array_values(array_unique(array_column(array_merge(...$inserts), 1))));
-        self::assertSame($toTag, $events);
+        self::assertSame([1000, 1000, 499], array_map('count', $events));
+        self::assertSame($toTag, array_merge(...$events));
     }
 
     /**
@@ -557,7 +559,7 @@ class CustomerTagManagerTest extends TestCase
         $eventManager = $this->createStub(EventManagerInterface::class);
         $eventManager->method('dispatch')->willReturnCallback(
             static function (string $name, array $data) use (&$events): void {
-                $events[] = $data['customer_id'];
+                $events[] = [$name, $data];
             }
         );
 
@@ -569,7 +571,10 @@ class CustomerTagManagerTest extends TestCase
             ->with([2, 4, 9], 'milestone_order_1')->willReturn([2]);
 
         self::assertSame(2, $manager->addTagToCustomers([2, 4, 9], 'milestone_order_1'));
-        self::assertSame([4, 9], $events);
+        self::assertSame(
+            [['ordo_customer_tags_added', ['customer_ids' => [4, 9], 'tag' => 'milestone_order_1']]],
+            $events
+        );
     }
 
     #[AllowMockObjectsWithoutExpectations]
