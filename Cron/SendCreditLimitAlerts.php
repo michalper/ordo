@@ -52,12 +52,30 @@ class SendCreditLimitAlerts
         $warningThreshold = $this->config->getCreditLimitWarningThreshold();
         $sent = 0;
 
-        $customerIds = $this->creditLimitCalculator->getCustomerIdsWithCreditLimit();
-        $customerMap = $this->customerMapBuilder->build($customerIds);
-        // One GROUP BY query for every customer here instead of one query per customer inside
-        // the loop below (Model\CreditLimitCalculator::getUsedCredit() would do that) - found via
+        // Who is over the threshold is decided from the limit and used credit alone, two queries
+        // for everyone, before any customer record is loaded: on a store with thousands of
+        // credit-limit customers only a handful are over it on a given day.
+        $limits = $this->creditLimitCalculator->getCreditLimitsByCustomer();
+        // One GROUP BY query for every customer here instead of one query per customer - found via
         // a performance audit, real impact at a few thousand credit-limit customers.
-        $usedCreditByCustomer = $this->creditLimitCalculator->getUsedCreditForCustomers($customerIds);
+        $usedCreditByCustomer = $this->creditLimitCalculator->getUsedCreditForCustomers(array_keys($limits));
+        $candidates = [];
+        foreach ($limits as $customerId => $limit) {
+            $used = $usedCreditByCustomer[$customerId] ?? 0.0;
+            $utilization = $limit > 0.0 ? round(($used / $limit) * 100, 2) : 0.0;
+            $band = $this->resolveBand($utilization, $warningThreshold);
+            if ($band !== null) {
+                $candidates[$customerId] = [
+                    'limit' => $limit,
+                    'used' => $used,
+                    'utilization' => $utilization,
+                    'band' => $band,
+                ];
+            }
+        }
+
+        $customerIds = array_keys($candidates);
+        $customerMap = $this->customerMapBuilder->build($customerIds);
         // One query for the whole batch instead of one hasConsent() call per customer inside the
         // loop below - found via a performance audit, same reasoning as getUsedCreditForCustomers().
         // AccountUpdates, not Promotional - a credit limit alert is about the customer's own
@@ -88,17 +106,8 @@ class SendCreditLimitAlerts
             }
 
             $customer = $customerMap[$customerId];
-            // getCreditLimitFromCustomer(), not getCreditLimit($customerId) - $customer is
-            // already loaded above, so this avoids a second, redundant EAV round trip through
-            // customerRepository->getById() for every customer in the loop.
-            $limit = $this->creditLimitCalculator->getCreditLimitFromCustomer($customer);
-            $used = $usedCreditByCustomer[$customerId] ?? 0.0;
-            $utilization = $limit > 0.0 ? round(($used / $limit) * 100, 2) : 0.0;
-            $band = $this->resolveBand($utilization, $warningThreshold);
-
-            if ($band === null) {
-                continue;
-            }
+            ['limit' => $limit, 'used' => $used, 'utilization' => $utilization, 'band' => $band]
+                = $candidates[$customerId];
 
             if (isset($alertedRecently[$customerId . ':' . $band])) {
                 continue;

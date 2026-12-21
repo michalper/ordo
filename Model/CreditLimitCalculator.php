@@ -120,11 +120,13 @@ class CreditLimitCalculator
     }
 
     /**
-     * Every customer with a configured (> 0) credit limit — the pool the alert cron iterates over.
+     * Every customer with a configured (> 0) credit limit and that limit, read straight from the
+     * attribute table, so the alert cron can find who is over the threshold without loading every
+     * customer record (17 s and ~700 MB for 20k credit-limit customers on the test store).
      *
-     * @return int[] customer IDs
+     * @return array<int, float> credit limit by customer ID
      */
-    public function getCustomerIdsWithCreditLimit(): array
+    public function getCreditLimitsByCustomer(): array
     {
         $connection = $this->resourceConnection->getConnection();
         $entityTable = $this->resourceConnection->getTableName('customer_entity');
@@ -140,17 +142,22 @@ class CreditLimitCalculator
             return [];
         }
 
-        $customerIds = $connection->fetchCol(
+        $limits = $connection->fetchPairs(
             $connection->select()
                 ->from(['e' => $entityTable], [])
                 ->joinInner(
                     ['a' => $attributeTable],
                     'a.entity_id = e.entity_id AND a.attribute_id = ' . (int) $attributeId,
-                    ['entity_id']
+                    ['entity_id', 'value']
                 )
                 ->where('a.value > 0')
         );
 
-        return array_map('intval', $customerIds);
+        $limitByCustomerId = [];
+        foreach ($limits as $customerId => $limit) {
+            $limitByCustomerId[(int) $customerId] = (float) $limit;
+        }
+
+        return $limitByCustomerId;
     }
 }
