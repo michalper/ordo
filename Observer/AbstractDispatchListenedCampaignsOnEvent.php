@@ -8,11 +8,12 @@ use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 
 /**
- * For the storefront's live, high-volume triggers (exit_intent, search_no_results), which fire
- * from anonymous page traffic whether or not any campaign uses them: publishes only when at least
- * one enabled campaign listens for the trigger, using CampaignDispatcher's own cached
- * trigger-to-campaigns lookup (cleared on campaign/trigger save). Otherwise every exit or empty
- * search on the store would queue a campaign dispatch message that does nothing.
+ * For high-volume triggers that fire whether or not any campaign uses them - the storefront's
+ * live ones (exit_intent, search_no_results) and tag_added, which the tagging crons fire in bulk:
+ * publishes only when at least one enabled campaign listens for the trigger, using
+ * CampaignDispatcher's own cached trigger-to-campaigns lookup (cleared on campaign/trigger save).
+ * Otherwise every exit, empty search or bulk-added tag would queue a campaign dispatch message
+ * that does nothing.
  */
 abstract class AbstractDispatchListenedCampaignsOnEvent extends AbstractDispatchCampaignsOnEvent
 {

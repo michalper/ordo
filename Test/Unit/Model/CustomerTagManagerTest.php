@@ -438,48 +438,116 @@ class CustomerTagManagerTest extends TestCase
     }
 
     /**
-     * syncTagForSet()'s own real logic (the pre-check skip, the claim-before-count tag, the
-     * recovered-customer untag) is only ever exercised through its 4 constituent public methods
-     * - each already covered by its own dedicated test above - so this stubs those 4 instead of
-     * mocking raw SQL, and asserts only the orchestration syncTagForSet() itself adds: who gets
-     * addTagIfAbsent()'d, who gets removeTag()'d, and the {tagged, untagged} it reports back.
+     * syncTagForSet() adds the tag to everyone newly qualifying with one multi-row INSERT per
+     * 1000 customers, fires ordo_customer_tag_added for each of them, and removes it from everyone
+     * no longer qualifying with one DELETE per 1000 customers.
      */
-    public function testSyncTagForSetTagsNewlyQualifyingAndUntagsNoLongerQualifying(): void
+    public function testSyncTagForSetTagsInChunksAndUntagsNoLongerQualifying(): void
     {
+        // 1..2500 qualify; 7 is already tagged. 5000 and 5001 are tagged but no longer qualify.
+        $qualifying = range(1, 2500);
+        $toTag = array_values(array_diff($qualifying, [7]));
+
+        $inserts = [];
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->expects(self::exactly(3))->method('insertArray')->willReturnCallback(
+            static function (string $table, array $columns, array $rows) use (&$inserts): int {
+                self::assertSame('ordo_customer_tag', $table);
+                self::assertSame(['customer_id', 'tag', 'added_at'], $columns);
+                $inserts[] = $rows;
+
+                return count($rows);
+            }
+        );
+        $connection->expects(self::once())->method('delete')
+            ->with('ordo_customer_tag', ['tag = ?' => 'vip', 'customer_id IN (?)' => [5000, 5001]]);
+
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnArgument(0);
+
+        $events = [];
+        $eventManager = $this->createStub(EventManagerInterface::class);
+        $eventManager->method('dispatch')->willReturnCallback(
+            static function (string $name, array $data) use (&$events): void {
+                self::assertSame('ordo_customer_tag_added', $name);
+                $events[] = $data['customer_id'];
+            }
+        );
+
         $manager = $this->getMockBuilder(CustomerTagManager::class)
-            ->onlyMethods(['getCustomerIdsWithTagFromSet', 'addTagIfAbsent', 'getCustomerIdsWithTag', 'removeTag'])
-            ->setConstructorArgs([
-                $this->createStub(ResourceConnection::class),
-                $this->createStub(EventManagerInterface::class),
-            ])
+            ->onlyMethods(['getCustomerIdsWithTagFromSet', 'getCustomerIdsWithTag'])
+            ->setConstructorArgs([$resourceConnection, $eventManager])
             ->getMock();
-
-        // Customers 5 and 7 qualify; 7 is already tagged, so only 5 should be newly tagged.
         $manager->expects(self::once())->method('getCustomerIdsWithTagFromSet')
-            ->with([5, 7], 'vip')->willReturn([7]);
-        $manager->expects(self::once())->method('addTagIfAbsent')->with(5, 'vip')->willReturn(true);
-        // Customer 9 is currently tagged but no longer qualifies - must be untagged.
-        $manager->expects(self::once())->method('getCustomerIdsWithTag')->with('vip')->willReturn([7, 9]);
-        $manager->expects(self::once())->method('removeTag')->with(9, 'vip');
+            ->with($qualifying, 'vip')->willReturn([7]);
+        $manager->expects(self::once())->method('getCustomerIdsWithTag')->with('vip')->willReturn([7, 5000, 5001]);
 
-        self::assertSame(['tagged' => 1, 'untagged' => [9]], $manager->syncTagForSet([5, 7], 'vip'));
+        self::assertSame(
+            ['tagged' => 2499, 'untagged' => [5000, 5001]],
+            $manager->syncTagForSet($qualifying, 'vip')
+        );
+        self::assertSame([1000, 1000, 499], array_map('count', $inserts));
+        self::assertSame($toTag, array_column(array_merge(...$inserts), 0));
+        self::assertSame(['vip'], array_values(array_unique(array_column(array_merge(...$inserts), 1))));
+        self::assertSame($toTag, $events);
+    }
+
+    /**
+     * An overlapping run tagged one of the chunk's customers between the pre-check and the INSERT:
+     * the multi-row INSERT is rejected as a whole, and the chunk falls back to addTagIfAbsent()
+     * per customer, so the customer the other run tagged is neither counted nor announced again.
+     */
+    public function testSyncTagForSetFallsBackToOneByOneWhenAnOverlappingRunTaggedSomeoneFirst(): void
+    {
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->expects(self::once())->method('insertArray')
+            ->willThrowException(new DuplicateException('duplicate'));
+        $connection->expects(self::never())->method('delete');
+
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnArgument(0);
+
+        $eventManager = $this->createMock(EventManagerInterface::class);
+        $eventManager->expects(self::never())->method('dispatch');
+
+        $manager = $this->getMockBuilder(CustomerTagManager::class)
+            ->onlyMethods(['getCustomerIdsWithTagFromSet', 'getCustomerIdsWithTag', 'addTagIfAbsent'])
+            ->setConstructorArgs([$resourceConnection, $eventManager])
+            ->getMock();
+        $manager->method('getCustomerIdsWithTagFromSet')->willReturn([]);
+        $manager->method('getCustomerIdsWithTag')->willReturn([5, 6, 8]);
+        $claimed = [];
+        $manager->expects(self::exactly(3))->method('addTagIfAbsent')->willReturnCallback(
+            static function (int $customerId, string $tag) use (&$claimed): bool {
+                self::assertSame('vip', $tag);
+                $claimed[] = $customerId;
+
+                return $customerId !== 6;
+            }
+        );
+
+        self::assertSame(['tagged' => 2, 'untagged' => []], $manager->syncTagForSet([5, 6, 8], 'vip'));
+        self::assertSame([5, 6, 8], $claimed);
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testSyncTagForSetSkipsAddingWhenAlreadyTaggedAndSkipsRemovingWhenStillQualifying(): void
+    public function testSyncTagForSetWritesNothingWhenEveryoneIsAlreadyTaggedAndStillQualifies(): void
     {
-        $manager = $this->getMockBuilder(CustomerTagManager::class)
-            ->onlyMethods(['getCustomerIdsWithTagFromSet', 'addTagIfAbsent', 'getCustomerIdsWithTag', 'removeTag'])
-            ->setConstructorArgs([
-                $this->createStub(ResourceConnection::class),
-                $this->createStub(EventManagerInterface::class),
-            ])
-            ->getMock();
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->expects(self::never())->method('insertArray');
+        $connection->expects(self::never())->method('delete');
 
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+
+        $manager = $this->getMockBuilder(CustomerTagManager::class)
+            ->onlyMethods(['getCustomerIdsWithTagFromSet', 'getCustomerIdsWithTag'])
+            ->setConstructorArgs([$resourceConnection, $this->createStub(EventManagerInterface::class)])
+            ->getMock();
         $manager->method('getCustomerIdsWithTagFromSet')->willReturn([5]);
-        $manager->expects(self::never())->method('addTagIfAbsent');
         $manager->method('getCustomerIdsWithTag')->willReturn([5]);
-        $manager->expects(self::never())->method('removeTag');
 
         self::assertSame(['tagged' => 0, 'untagged' => []], $manager->syncTagForSet([5], 'vip'));
     }
