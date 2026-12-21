@@ -13,6 +13,65 @@ release time. `## [Unreleased]` below stays empty.
 
 ## [Unreleased]
 
+## [1.21.2] - 2026-12-21
+
+### Changed
+
+- Campaign comparison report: opens instantly on large stores. Sends, conversions, revenue and
+  average customer value per campaign are now counted in the background every hour instead of from
+  the whole send history each time the report is opened, so the numbers can be up to an hour old.
+- Customer lifetime value: the nightly recalculation is about five times faster on large stores
+  (38 s down to 7 s with 500,000 orders). Values are unchanged.
+- Product recommendations ("customers who also bought") load in milliseconds instead of several
+  seconds on large stores. They are now worked out in the background every hour and stored,
+  instead of being calculated from the whole order history every time a page or email needs them.
+  New recommendations can lag new orders by a few hours.
+- Purchase funnel report: opens instantly on large stores. The "completed order" stage is now
+  counted once a day in the background, like the other stages, instead of from the whole order
+  history every time the report is opened. Existing days are filled in during the upgrade.
+- Loyalty points report: opens instantly on large stores. Monthly point totals are now added up in
+  the background every hour instead of from the whole points history each time the report is
+  opened, so the numbers can be up to an hour old.
+
+### Fixed
+
+- Browse and wishlist abandonment: the checks do nothing when no campaign uses the trigger (on a
+  large store the browse check used to spend about four minutes logging items nobody would be
+  emailed about), and when one does, each run stops taking new customers after about four minutes
+  and continues on the next (one run used to take hours).
+- Customer tagging (inactive, churn risk, reorder cycle at risk): the first run on a large store no
+  longer takes minutes writing tags one by one. Tags are written in bulk, and the "tag added"
+  campaign trigger is only queued when a campaign actually uses it.
+- Campaign statistics: the record of campaign sends no longer grows forever. Sends that never led
+  to an order are deleted after a year (new setting under System Health, at least 90 days), while
+  campaign totals and split-test results stay exactly the same. Sends that led to an order are kept.
+- Credit limit alerts: the daily check no longer loads every customer with a credit limit. It
+  first works out who is over the warning threshold, then loads only those customers (on a store
+  with 20,000 credit-limit customers: memory down from ~730 MB to ~66 MB).
+- Loyalty milestone tags: the first run on a large store no longer takes minutes writing tags one
+  by one. Milestone tags are written in bulk, like the other automatic customer tags.
+- Meta ad audiences: segments with more than 10,000 customers now sync. Meta accepts at most
+  10,000 people per upload, and the whole segment used to go out in one upload; it is now sent in
+  parts of 10,000 that Meta applies together as one replacement of the audience.
+- Reorder reminders and offer expiry reminders: a large backlog of due reminders (for example on
+  the first run after turning them on) is no longer loaded all at once, which could take minutes
+  and run out of memory. Reminders are handled 500 at a time, each run stops after about four
+  minutes, and the rest go out on the next run.
+- Review requests: the hourly check does nothing when no campaign uses the "review request due"
+  trigger (it used to log every completed order anyway, ~90 s on the first run on a large store),
+  and when one does, each run stops after about four minutes and continues on the next.
+- Stalled payment reminders: switching the feature on no longer emails customers about every old
+  order still left in "pending payment" (on the test store 9 of 10 such emails went to orders over
+  a year old). A new setting skips orders that became due more than 30 days ago (0 = no limit), and
+  each run stops after about four minutes and continues on the next.
+- Customer tagging: tagging many customers at once while a campaign listens for "tag added" no
+  longer takes minutes (50,000 customers: about 8 minutes before, 1.5 seconds now). The campaign
+  still runs for every tagged customer, in batches of 500 per background message.
+- Win-back emails: on stores with many inactive customers (for example right after turning
+  lifecycle emails on), the daily run no longer loads every customer at once, which could take
+  minutes and run out of memory. Customers are handled 500 at a time, each run stops after about
+  four minutes, and whoever wasn't reached gets their email on the next run.
+
 ## [1.21.1] - 2026-12-21
 
 ### Fixed
