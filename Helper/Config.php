@@ -90,6 +90,7 @@ class Config
     private const string XML_PATH_OFFER_LEAD_DAYS = 'ordo_automation/offer/lead_days';
     private const string XML_PATH_STALLED_PAYMENT_ENABLED = 'ordo_automation/stalled_payment/enabled';
     private const string XML_PATH_STALLED_PAYMENT_LEAD_HOURS = 'ordo_automation/stalled_payment/lead_hours';
+    private const string XML_PATH_STALLED_PAYMENT_MAX_AGE_DAYS = 'ordo_automation/stalled_payment/max_age_days';
     private const string XML_PATH_OFFER_MAX_SELF_EXTENSIONS = 'ordo_automation/offer/max_self_extensions';
     private const string XML_PATH_OFFER_SELF_EXTENSION_DAYS = 'ordo_automation/offer/self_extension_days';
 
@@ -804,6 +805,16 @@ class Config
     public function getStalledPaymentLeadHours(?int $storeId = null): int
     {
         return $this->intConfig(self::XML_PATH_STALLED_PAYMENT_LEAD_HOURS, 24, $storeId);
+    }
+
+    /**
+     * How long after an order became due it still gets a stalled payment reminder - so enabling
+     * the feature on a store with years of old pending-payment orders doesn't email all of them.
+     * 0 = no limit.
+     */
+    public function getStalledPaymentMaxAgeDays(?int $storeId = null): int
+    {
+        return max(0, $this->intConfig(self::XML_PATH_STALLED_PAYMENT_MAX_AGE_DAYS, 30, $storeId));
     }
 
     public function getOfferMaxSelfExtensions(?int $storeId = null): int

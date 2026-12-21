@@ -24,6 +24,7 @@ use Ordo\Automation\Model\ConsentTopic;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\CustomerMapBuilder;
 use Ordo\Automation\Model\CustomerStoreResolver;
 use Ordo\Automation\Model\Email\PendingMessageIdHolder;
@@ -222,7 +223,8 @@ class SendStalledPaymentRemindersTest extends TestCase
             new ReminderLogStore($resourceConnection),
             $consentManager,
             $this->makeCustomerStoreResolver(),
-            $this->makeCronRunLogger($this->createStub(LoggerInterface::class))
+            $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
+            $this->makeBudget()
         ))->execute();
     }
 
@@ -268,7 +270,8 @@ class SendStalledPaymentRemindersTest extends TestCase
             new ReminderLogStore($resourceConnection),
             $this->makeConsentManager(),
             $this->makeCustomerStoreResolver(),
-            $this->makeCronRunLogger($logger)
+            $this->makeCronRunLogger($logger),
+            $this->makeBudget()
         ))->execute();
     }
 
@@ -311,14 +314,120 @@ class SendStalledPaymentRemindersTest extends TestCase
             new ReminderLogStore($resourceConnection),
             $this->makeConsentManager(),
             $this->makeCustomerStoreResolver(),
-            $this->makeCronRunLogger($logger)
+            $this->makeCronRunLogger($logger),
+            $this->makeBudget()
         ))->execute();
+    }
+
+    /**
+     * The query's own conditions, in order: lead time, max age (default 30 days) and the
+     * not-yet-reminded anti-join.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testFetchesOnlyOrdersThatBecameDueWithinTheMaxAge(): void
+    {
+        $whereCalls = $this->runAndCaptureWhereCalls(leadHours: 24, maxAgeDays: 30);
+
+        self::assertSame(
+            ['o.state = ?', 'o.customer_id IS NOT NULL', 'o.created_at <= ?', 'l.entity_id IS NULL', 'o.created_at >= ?'],
+            array_column($whereCalls, 0)
+        );
+        self::assertSame('pending_payment', $whereCalls[0][1]);
+        self::assertEqualsWithDelta(time() - 24 * 3600, strtotime((string) $whereCalls[2][1]), 60);
+        self::assertEqualsWithDelta(time() - 24 * 3600 - 30 * 86400, strtotime((string) $whereCalls[4][1]), 60);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testMaxAgeZeroMeansNoAgeLimit(): void
+    {
+        $whereCalls = $this->runAndCaptureWhereCalls(leadHours: 24, maxAgeDays: 0);
+
+        self::assertNotContains('o.created_at >= ?', array_column($whereCalls, 0));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteStopsAtTheDeadlineAndSaysItContinuesNextRun(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isStalledPaymentReminderEnabled')->willReturn(true);
+        $config->method('getStalledPaymentLeadHours')->willReturn(24);
+
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
+        $connection->method('fetchAll')->willReturn([
+            ['order_id' => 10, 'customer_id' => 5, 'increment_id' => '000000010'],
+            ['order_id' => 11, 'customer_id' => 5, 'increment_id' => '000000011'],
+        ]);
+        $this->stubFetchOne($connection, 0);
+        $connection->expects(self::once())->method('insert')
+            ->with('ordo_stalled_payment_reminder_log', self::callback(
+                static fn (array $row): bool => $row['order_id'] === 10
+            ));
+
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
+
+        $budget = $this->createMock(RunTimeBudget::class);
+        $budget->expects(self::once())->method('deadline')->with(240)->willReturn(1000);
+        $budget->expects(self::exactly(2))->method('isPast')->with(1000)
+            ->willReturnOnConsecutiveCalls(false, true);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')
+            ->with('Ordo_Automation: sent 1 stalled payment reminder(s), continuing next run.');
+
+        $this->makeCron($config, $resourceConnection, $logger, $budget)->execute();
+    }
+
+    /**
+     * @return list<array{0: string, 1: mixed}>
+     */
+    private function runAndCaptureWhereCalls(int $leadHours, int $maxAgeDays): array
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isStalledPaymentReminderEnabled')->willReturn(true);
+        $config->method('getStalledPaymentLeadHours')->willReturn($leadHours);
+        $config->method('getStalledPaymentMaxAgeDays')->willReturn($maxAgeDays);
+
+        $whereCalls = [];
+        $select = $this->createStub(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('joinLeft')->willReturnSelf();
+        $select->method('where')->willReturnCallback(
+            function (string $cond, $value = null) use (&$whereCalls, $select) {
+                $whereCalls[] = [$cond, $value];
+
+                return $select;
+            }
+        );
+
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchAll')->willReturn([]);
+
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
+
+        $this->makeCron($config, $resourceConnection)->execute();
+
+        return $whereCalls;
+    }
+
+    private function makeBudget(): RunTimeBudget
+    {
+        $budget = $this->createStub(RunTimeBudget::class);
+        $budget->method('isPast')->willReturn(false);
+
+        return $budget;
     }
 
     private function makeCron(
         Config $config,
         ResourceConnection $resourceConnection,
-        ?LoggerInterface $logger = null
+        ?LoggerInterface $logger = null,
+        ?RunTimeBudget $runTimeBudget = null
     ): SendStalledPaymentReminders {
         $customer = $this->createStub(CustomerInterface::class);
         $customer->method('getId')->willReturn(5);
@@ -354,7 +463,8 @@ class SendStalledPaymentRemindersTest extends TestCase
             new ReminderLogStore($resourceConnection),
             $this->makeConsentManager(),
             $this->makeCustomerStoreResolver(),
-            $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class))
+            $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
+            $runTimeBudget ?? $this->makeBudget()
         );
     }
 }

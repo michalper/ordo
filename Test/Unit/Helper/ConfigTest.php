@@ -491,6 +491,22 @@ class ConfigTest extends TestCase
         self::assertSame(0, $this->config->getReviewRequestMaxAgeDays());
     }
 
+    public function testStalledPaymentMaxAgeDaysTreatsANegativeValueAsNoLimit(): void
+    {
+        $this->scopeConfig->method('getValue')->willReturn('-5');
+
+        self::assertSame(0, $this->config->getStalledPaymentMaxAgeDays());
+    }
+
+    public function testStalledPaymentMaxAgeDaysReadsItsOwnPath(): void
+    {
+        $this->scopeConfig->method('getValue')->willReturnCallback(
+            static fn (string $path): ?string => $path === 'ordo_automation/stalled_payment/max_age_days' ? '45' : null
+        );
+
+        self::assertSame(45, $this->config->getStalledPaymentMaxAgeDays());
+    }
+
     public function testHealthAdminWarningReadsTheDefaultScopeSwitch(): void
     {
         $this->scopeConfig->method('isSetFlag')->willReturnMap([
@@ -670,6 +686,7 @@ class ConfigTest extends TestCase
         self::assertSame(80, $this->config->getCreditLimitWarningThreshold());
         self::assertSame(14, $this->config->getReviewRequestDelayDays());
         self::assertSame(30, $this->config->getReviewRequestMaxAgeDays());
+        self::assertSame(30, $this->config->getStalledPaymentMaxAgeDays());
         self::assertSame(7, $this->config->getWishlistAbandonmentDelayDays());
         self::assertSame(1, $this->config->getWishlistAbandonmentMaxReminders());
         self::assertSame(30, $this->config->getWishlistAbandonmentMaxAgeDays());
