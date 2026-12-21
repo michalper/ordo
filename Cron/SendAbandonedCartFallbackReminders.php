@@ -40,6 +40,13 @@ use Ordo\Automation\Model\MessageLogEvent;
  */
 class SendAbandonedCartFallbackReminders
 {
+    /**
+     * How long past its due time a reminder may still get its fallback (covers a cron outage).
+     * Older reminders never do: without this bound, turning the fallback on sent an SMS for
+     * every unopened reminder of a cart still open, however old, and every run read them all.
+     */
+    private const int LATE_WINDOW_HOURS = 48;
+
     public function __construct(
         private readonly Config $config,
         private readonly ResourceConnection $resourceConnection,
@@ -59,7 +66,9 @@ class SendAbandonedCartFallbackReminders
         $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$delayHours} hours"));
         $channel = $this->config->getAbandonedCartFallbackChannel();
 
-        $rows = $this->fetchDueRows($cutoff);
+        $oldest = date('Y-m-d H:i:s', (int) strtotime('-' . ($delayHours + self::LATE_WINDOW_HOURS) . ' hours'));
+
+        $rows = $this->fetchDueRows($cutoff, $oldest);
 
         $attempted = 0;
         foreach ($rows as $row) {
@@ -99,7 +108,7 @@ class SendAbandonedCartFallbackReminders
     /**
      * @return array<int, DueRow>
      */
-    private function fetchDueRows(string $cutoff): array
+    private function fetchDueRows(string $cutoff, string $oldest): array
     {
         $connection = $this->resourceConnection->getConnection();
         $logTable = $this->resourceConnection->getTableName('ordo_abandoned_cart_reminder_log');
@@ -129,6 +138,7 @@ class SendAbandonedCartFallbackReminders
             ->where('l.fallback_sent_at IS NULL')
             ->where('l.message_log_id IS NOT NULL')
             ->where('l.sent_at <= ?', $cutoff)
+            ->where('l.sent_at >= ?', $oldest)
             ->where('q.customer_id IS NOT NULL')
             // Placing the order deactivates the quote - a customer who already ordered must not
             // be told to "complete your order", same filter as the reminder email itself.

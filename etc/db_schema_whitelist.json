@@ -40,7 +40,8 @@
         },
         "index": {
             "ORDO_ABANDONED_CART_REMINDER_LOG_QUOTE_ID": true,
-            "ORDO_ABANDONED_CART_REMINDER_LOG_FALLBACK_SENT_AT_MESSAGE_LOG_ID": true
+            "ORDO_ABANDONED_CART_REMINDER_LOG_FALLBACK_SENT_AT_MESSAGE_LOG_ID": true,
+            "ORDO_ABANDONED_CART_REMINDER_LOG_FALLBACK_SENT_AT_SENT_AT": true
         },
         "constraint": {
             "PRIMARY": true

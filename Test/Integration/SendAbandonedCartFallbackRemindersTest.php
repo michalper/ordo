@@ -183,6 +183,22 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
         self::assertNull($this->loadFallbackSentAt($reminderLogId));
     }
 
+    public function testDoesNotFallBackForAReminderLongPastItsDueTime(): void
+    {
+        $this->createCustomerWithSmsPhone();
+        $this->createCartForCustomer();
+        $messageLogId = $this->insertMessageLog();
+        // Sent 60 hours ago: due 59 hours ago, past the 48-hour late window - e.g. a reminder
+        // from before the fallback was switched on.
+        $reminderLogId = $this->insertReminderLog($messageLogId, sentHoursAgo: 60);
+
+        $recordingSender = self::$objectManager->create(RecordingTwilioSmsSender::class);
+        $this->runCron($recordingSender);
+
+        self::assertSame([], $recordingSender->calls, 'A reminder far past its due time gets no fallback.');
+        self::assertNull($this->loadFallbackSentAt($reminderLogId));
+    }
+
     public function testDoesNotFallBackOnceTheCartHasBeenOrdered(): void
     {
         $this->createCustomerWithSmsPhone();
