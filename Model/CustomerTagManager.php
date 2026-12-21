@@ -23,6 +23,13 @@ use Ordo\Automation\Api\CustomerTagManagementInterface;
  */
 class CustomerTagManager implements CustomerTagManagementInterface
 {
+    /**
+     * Customers tagged or untagged per statement in syncTagForSet(): the tagging crons' first run
+     * on a large store adds tens of thousands of tags (41,808 in ~8 minutes one INSERT at a time
+     * on the 50k-customer test store).
+     */
+    private const int SYNC_CHUNK_SIZE = 1000;
+
     public function __construct(
         private readonly ResourceConnection $resourceConnection,
         private readonly EventManagerInterface $eventManager
@@ -213,9 +220,9 @@ class CustomerTagManager implements CustomerTagManagementInterface
     /**
      * Shared by the nightly "classify the whole customer base against one tag" crons
      * (TagChurnRiskCustomers, TagReorderCycleAtRiskCustomers, TagInactiveCustomers) - add the tag
-     * to every customer in $qualifyingIds who doesn't already have it (claim-before-count via
-     * addTagIfAbsent(), since the batch pre-check below is a plain SELECT with no lock and two
-     * overlapping cron runs could both pass it before either inserts), then remove it from
+     * to every customer in $qualifyingIds who doesn't already have it, SYNC_CHUNK_SIZE per INSERT
+     * (see addTagToChunk() for how two overlapping runs that both pass the unlocked pre-check
+     * below are kept from double-counting), then remove it from
      * anyone currently tagged who is no longer in $qualifyingIds (they've recovered/reordered
      * since the last run).
      *
@@ -228,16 +235,14 @@ class CustomerTagManager implements CustomerTagManagementInterface
     {
         // One query for the whole batch instead of one hasTag() call per candidate.
         $alreadyTagged = array_flip($this->getCustomerIdsWithTagFromSet($qualifyingIds, $tag));
+        $toTag = array_values(array_filter(
+            $qualifyingIds,
+            static fn (int $customerId): bool => !isset($alreadyTagged[$customerId])
+        ));
 
         $tagged = 0;
-        foreach ($qualifyingIds as $customerId) {
-            if (isset($alreadyTagged[$customerId])) {
-                continue;
-            }
-
-            if ($this->addTagIfAbsent($customerId, $tag)) {
-                $tagged++;
-            }
+        foreach (array_chunk($toTag, self::SYNC_CHUNK_SIZE) as $chunk) {
+            $tagged += $this->addTagToChunk($chunk, $tag);
         }
 
         // A flipped lookup set, not in_array() inside the loop below - in_array() against a
@@ -248,12 +253,64 @@ class CustomerTagManager implements CustomerTagManagementInterface
         $untagged = [];
         foreach ($this->getCustomerIdsWithTag($tag) as $customerId) {
             if (!isset($stillQualifyingLookup[$customerId])) {
-                $this->removeTag($customerId, $tag);
                 $untagged[] = $customerId;
             }
         }
+        $this->removeTagFromCustomers($untagged, $tag);
 
         return ['tagged' => $tagged, 'untagged' => $untagged];
+    }
+
+    /**
+     * Removes $tag from every customer in $customerIds, one DELETE per SYNC_CHUNK_SIZE customers.
+     *
+     * @param int[] $customerIds
+     */
+    private function removeTagFromCustomers(array $customerIds, string $tag): void
+    {
+        foreach (array_chunk($customerIds, self::SYNC_CHUNK_SIZE) as $chunk) {
+            $this->connection()->delete(
+                $this->table(),
+                ['tag = ?' => $tag, 'customer_id IN (?)' => $chunk]
+            );
+        }
+    }
+
+    /**
+     * One multi-row INSERT for the chunk, then the same ordo_customer_tag_added event
+     * addTagIfAbsent() fires, per customer. The statement is all-or-nothing: if an overlapping
+     * run tagged one of these customers in the meantime (unique customer_id + tag), nothing from
+     * it is kept and the chunk falls back to addTagIfAbsent() per customer, which claims exactly
+     * the ones still untagged - so no customer is counted or announced twice.
+     *
+     * @param int[] $chunk customers that did not carry $tag at the pre-check
+     * @return int how many customers this call tagged
+     */
+    private function addTagToChunk(array $chunk, string $tag): int
+    {
+        $addedAt = date('Y-m-d H:i:s');
+        try {
+            $this->connection()->insertArray(
+                $this->table(),
+                ['customer_id', 'tag', 'added_at'],
+                array_map(static fn (int $customerId): array => [$customerId, $tag, $addedAt], $chunk)
+            );
+        } catch (DuplicateException) {
+            $tagged = 0;
+            foreach ($chunk as $customerId) {
+                if ($this->addTagIfAbsent($customerId, $tag)) {
+                    $tagged++;
+                }
+            }
+
+            return $tagged;
+        }
+
+        foreach ($chunk as $customerId) {
+            $this->eventManager->dispatch('ordo_customer_tag_added', ['customer_id' => $customerId, 'tag' => $tag]);
+        }
+
+        return count($chunk);
     }
 
     /**

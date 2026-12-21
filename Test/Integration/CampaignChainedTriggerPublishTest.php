@@ -170,9 +170,12 @@ class CampaignChainedTriggerPublishTest extends TestCase
         $campaignResource->save($campaign);
         $this->campaignId = (int) $campaign->getEntityId();
 
-        $trigger = self::$objectManager->get(CampaignTriggerFactory::class)->create();
-        $trigger->setData(['campaign_id' => $this->campaignId, 'trigger_event' => $triggerEvent]);
-        self::$objectManager->get(CampaignTriggerResource::class)->save($trigger);
+        // tag_added as well: that trigger is queued only when an enabled campaign listens for it.
+        foreach ([$triggerEvent, 'tag_added'] as $event) {
+            $trigger = self::$objectManager->get(CampaignTriggerFactory::class)->create();
+            $trigger->setData(['campaign_id' => $this->campaignId, 'trigger_event' => $event]);
+            self::$objectManager->get(CampaignTriggerResource::class)->save($trigger);
+        }
 
         $action = self::$objectManager->get(CampaignActionFactory::class)->create();
         $action->setData([
