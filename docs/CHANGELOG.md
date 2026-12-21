@@ -13,6 +13,291 @@ release time. `## [Unreleased]` below stays empty.
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-21
+
+### Added
+
+- Segment audience size can be recalculated on demand without waiting for the hourly refresh: the
+  "Refresh" button on the segment edit page and the new "Recalculate Audience Size" action in the
+  segment list queue the recount and return immediately. It runs in the background one segment at
+  a time, the edit page shows "Recalculating..." until the new count is saved, and the list marks
+  segments that are being recalculated. Repeated requests for the same segment are merged, and a
+  segment counted in the last 5 minutes is not counted again. Needs the
+  `ordo.automation.segment.audience_size` queue consumer (started by Magento's cron consumer
+  runner by default).
+
+### Changed
+
+- Ad audience sync reads segment members' email addresses directly instead of loading each
+  member's full customer record, so syncing a large segment takes a handful of database queries
+  instead of thousands. The list sent to the ad platform is unchanged.
+- The nightly cleanups of old data (visitor events, sent message history, cron run history,
+  popups, notifications, survey prompts and segment bulk action records) now delete in small
+  batches of 1,000 rows and stop after two minutes per run, continuing the next night. A large
+  cleanup no longer locks the table for the whole delete.
+- Product recommendations (order success page, on-site recommendation blocks, recommendation
+  emails) no longer rank the whole order history on every page view. The store's best-seller list
+  is recalculated hourly in the background and read from there, so the success page stays fast on
+  big stores (about 11 s to under 0.1 s on 500k orders). A product that just started selling
+  joins the best-seller list at the next hourly run.
+- Campaign grid's "Attributed revenue" column is read straight from an index (about 80 ms instead
+  of 0.4-0.7 s for half a million attribution rows), and no longer counts orders it never shows.
+- Churn risk (the nightly churn-risk tagging and the `churn_risk_at_least` segment/campaign
+  condition) now reads order history one page of customers at a time instead of loading every
+  order of the store into memory at once - same results, far lower memory use on large stores.
+- The average customer lifetime value on the Ordo dashboard is now calculated by the database
+  instead of loading every customer's score first - same number, far less memory on large stores.
+- The Cohort Retention report opens instantly instead of taking about 12 seconds on large stores
+  (500k orders). Its numbers are now calculated every night instead of on every page load, so
+  orders placed today show up tomorrow, and right after an update the report stays empty until
+  the first nightly run.
+- Campaign sends to large audiences (segment sends, inactive customers, anniversaries), the retry
+  of failed sends and the resume of delayed campaign steps now stop after about 4 minutes per run
+  and continue on the next run, instead of one run going on for hours on a large store. Sends to
+  inactive customers and anniversaries now run hourly through the day (first run at the same time
+  as before) so that a large audience is finished the same day. When a provider keeps failing
+  (for example SMS is down), retries to it pause for the rest of the run after 10 failures in a
+  row, while retries to other channels go on.
+- The Ordo dashboard keeps the campaign results summary, the trigger performance table and the
+  loyalty tier counts for one minute, like its other counters, instead of adding up the whole
+  campaign and trigger history and counting customers on every page load.
+- Removed four database indexes that duplicated the start of another index (price watches by
+  customer and by visitor, order approvals by status, referrals by referrer). Every lookup they
+  served uses the longer index instead; saving a price watch, approval or referral now updates
+  fewer indexes. A test now fails if such a duplicate index is added again.
+- Exit intent and "searched, no results" are sent to the store once per browser tab session (per
+  search phrase), not on every page. They no longer queue campaign work when no active campaign
+  uses that trigger.
+- "Only N left" and "N people viewed this today" product widgets are now cacheable for a minute by
+  Varnish or the built-in page cache. The low-stock check also no longer loads the whole product
+  just to look up its id.
+- Deleting rows in bulk from the Message Log, Reorder Cycles, Price Watch Subscriptions and Push
+  Subscriptions grids no longer loads and deletes every selected row one by one. The selection is
+  deleted by id in batches of 1,000, so "select all" on a big table works: 300,000 message log
+  entries (and their open/click records) are now deleted in about 26 seconds instead of the page
+  running out of memory and deleting nothing.
+- Ordo dashboard no longer takes 20+ seconds on a new install. Until the nightly CLV job has
+  run once, the "Average projected CLV" card says "Not calculated yet" instead of working out every
+  customer's CLV on the spot. Likewise, a customer's RFM score (Customer 360, and percentile
+  conditions checked for one customer) stays empty until the nightly RFM job has run, instead of
+  ranking all customers on the spot.
+- Ordo's scheduled jobs now run in their own cron group, in a separate process. A long Ordo run
+  (a nightly recalculation, a large segment send) no longer delays Magento's own jobs such as
+  order confirmation emails and indexers, and Ordo's daily jobs are no longer skipped as "missed"
+  when they wait behind another job. Nothing to change if your server runs `bin/magento cron:run`;
+  if your crontab lists cron groups explicitly, add `--group=ordo`.
+- Price-drop and back-in-stock alerts: the check that runs every 15 minutes now finds the next
+  batch of watched products directly instead of reading through every subscription each time,
+  which kept the database busy on stores with many subscriptions.
+- "Refresh Now" for the shopping feeds (dashboard and Product Feed Health page) no longer makes the
+  admin wait while every store's catalog is walked (about 19 seconds for 24,000 products). It queues
+  the refresh to run in the background and opens the Product Feed Health page, which shows whether
+  it is queued, running or finished, with the result. A refresh that is already queued, running or
+  finished in the last five minutes is not started again.
+- Product feed generation (Google Merchant, Meta catalog, AI agent feed) no longer keeps every
+  product of every enabled feed in memory while it walks the catalogue: on a 20,000-product store
+  with all three feeds enabled peak memory drops from 412 MB to 264 MB. The feeds themselves are
+  byte-for-byte unchanged, except that a product whose text cannot be encoded as JSON is now left
+  out of the AI agent feed instead of making that whole feed empty.
+- The Product Performance report opens in a fraction of a second instead of about 14 seconds on
+  large stores (500k orders). Purchase counts are now added up in the background every 30 minutes
+  (like view counts already were) instead of on every page load, so a new order can take up to 30
+  minutes to show. Orders canceled later stop counting at the next run. After upgrading, the first
+  runs count the existing order history (about 15 seconds per 500k orders).
+- Product Performance report: counting new product views is much faster on busy stores. Views are
+  now saved in one go per batch instead of one database write per product.
+- Failed messages, push notifications and campaign steps that still failed after their last retry
+  are kept 90 days for investigation, then deleted every night in small batches (new setting under
+  System Health). Sends still being retried are not touched.
+- Reminder history (which reorder, cart, browsing, wishlist, offer expiry, credit limit, points
+  expiring and unpaid order reminders were already sent) is deleted after 90 days, every night in
+  small batches (new setting under System Health). Where a feature still needs a record to avoid
+  sending the same reminder twice, it is kept until that is no longer possible.
+- Product recommendation grids (emails, on-site content blocks, cross-sell) load all their
+  products in one database query instead of a full product load per product. Example: 3 products
+  went from 33 database queries to 3.
+- Reorder cycle calculation reads order history a page of customers at a time instead of all
+  two years of order lines at once, so the nightly job no longer runs out of memory on large
+  stores. The calculated cycles are unchanged.
+- Reorder Cycles grid opens in seconds instead of almost half a minute on a large store.
+  It now has a pager, and product names and reminder results are looked up only for the rows on
+  the page you are viewing. The Product, Reminders Sent, Last Reminder Sent and Reordered?
+  columns can no longer be used to sort the grid.
+- "Recalculate Now" on the Reorder Cycles grid no longer recalculates inside the page request
+  (15-19 seconds on a store with 500k orders). It queues the recalculation for a new background
+  queue consumer, `ordo.automation.background_job` (started by Magento's cron consumer runner; a
+  custom supervisor setup must add it), and the page shows "queued" / "running" and then when it
+  finished and how many cycles it recalculated. Clicking again while it is queued or running, or
+  within 5 minutes after it finished, does not queue it twice.
+- The Revenue Analytics report opens in a fraction of a second instead of 5-8 seconds on large
+  stores (500k orders). It no longer works out every customer's first order and every order's
+  campaign for the whole order history on each load - only for the orders on the page. The
+  Campaign, Coupon generated by and New Customer columns can no longer be sorted (sorting by them
+  meant that same whole-history calculation).
+- Exporting or erasing a customer's data no longer reads the whole review request history: that
+  history is now indexed by customer.
+- The RFM report opens in a fraction of a second instead of about 10 seconds on large stores
+  (500k orders). It now shows the scores calculated every night instead of recalculating the
+  whole order history on each load, and says when they were calculated (or that the first
+  calculation has not run yet). The R/F/M quintiles are now the same ones Customer 360 and the
+  RFM segment conditions use.
+- RFM percentile campaign conditions and the Customer 360 RFM score now look up only the one
+  customer being checked instead of loading every customer's stored score, so each check takes a
+  millisecond instead of reading tens of thousands of rows. Results are unchanged.
+- Faster per-customer order lookups on stores with many orders: inactive customers, customer
+  anniversaries, lifetime value and the abandonment reminders now read a new index on the orders
+  table instead of every order. On a store with 500,000 orders these lookups went from 0.8-4
+  seconds to under 0.2 seconds each run.
+- "Purchased product" and "purchased from category" segments are found much faster on stores with
+  a long order history: the order line table gets two lookup indexes, so these checks no longer
+  read every order line. Upgrading adds the indexes once (a few seconds per million order lines,
+  orders can still be placed meanwhile); no columns are changed.
+- The weekly sales rep digest no longer loads every tagged customer in full to read their name and
+  assigned rep: on a store with 35,000 tagged customers it now prepares the digests in a fraction
+  of a second with about 100 MB of memory, instead of 26 seconds and over 1 GB. The emails are
+  unchanged.
+- Delayed campaign steps: finding the steps that are due no longer reads every step that ever
+  ran (new index), and steps that already ran are deleted after 90 days (new setting under
+  System Health, "Delete finished delayed campaign steps after N days"). Steps still waiting are
+  never deleted.
+- The segment list's "Estimated Audience Size" column is now refreshed every hour instead of every
+  15 minutes, cutting the background database load of re-counting every segment by four. The
+  segment edit page's "Refresh" button still gives an up-to-the-moment count on demand. The
+  audience-size history kept for each segment now gets a new entry only when the size actually
+  changes, instead of one entry per segment every 15 minutes, so it no longer grows without limit.
+- Segment membership is now saved whenever a segment's audience size is counted (hourly, or when
+  you click Refresh next to the audience size), and the screens that need it read the saved list
+  instead of working it out again each time. On a large store the RFM grid's "Matching segments"
+  column, the Segment Overlap page and the segment bulk actions now respond in about two seconds
+  instead of seven to twenty. Their numbers are as of the segment's last count; the Overlap page
+  says so. A brand new segment shows "not calculated yet" on the Overlap page until its first
+  count, which starts automatically.
+- Segment broadcast campaigns now check each segment for new members at most once an hour instead
+  of re-working out the whole segment every five minutes. New members of a segment get the
+  broadcast up to an hour later than before.
+- Bulk actions on a segment now return straight away for any segment size; the members are worked
+  out in the background at the moment the action runs.
+- REST API: `GET /V1/ordo/segments/:id/customers` is now paged (`pageSize`, default 1000, up to
+  5000; `currentPage`, default 1) and returns members as of the segment's last count. A segment
+  that has never been counted answers with an error asking to retry, and its first count starts
+  automatically. Integrations that read every member in one call need to page through the results.
+- The Segment Overlap page is laid out like the rest of the module: the two segment pickers and the Compare button sit on one row, and the result shows as three cards (only in A, in both, only in B) instead of a bare bullet list.
+- The storefront check for new popups, notifications and surveys now slows down while there is
+  nothing to show: each empty answer doubles the wait, up to 8 times the configured interval
+  (2 minutes at the default 15 seconds), and it goes back to the configured interval as soon as
+  something arrives or the visitor opens another page. Far fewer server requests from idle tabs.
+- Storefront tracking no longer sends a "page view" request to the server on every page. Nothing
+  used those records, so each pageview now makes one request fewer and writes one row fewer. The
+  page view still goes to Google Tag Manager's data layer when that bridge is on.
+- Storefront pop-up/notification checks keep slowing down while there is nothing to show even as
+  the shopper moves between pages. Before, every new page started checking at full speed again.
+- Segment blast, customer inactive and anniversary campaigns no longer re-check every customer
+  one by one on every run - customers who already received the campaign are now skipped with
+  one lookup per thousand customers, so a large segment blast that stays enabled no longer puts
+  tens of thousands of database queries on every 5-minute run.
+- Storefront tracking queues at most one "check this visitor's tags" job per visitor at a time.
+  A shopper clicking through many products no longer adds one background job per click.
+- The storefront visitor event table drops two indexes that duplicated existing ones (the
+  customer and visitor lookups are served by the customer + date and visitor + date indexes).
+  Less disk space and less work on every tracked event; no query got slower.
+- Tags of anonymous visitors (who never logged in) are deleted 90 days after they were added,
+  every night in small batches (new setting under Tracking). Customer tags are not affected.
+- The daily win-back email job no longer loads every inactive customer's full record just to skip
+  the ones who already got their win-back email; it now loads only the customers it can still
+  email. Who gets an email, and what it says, is unchanged.
+
+### Fixed
+
+- Abandoned cart SMS/WhatsApp follow-up: switching it on no longer sends a follow-up for every
+  unopened cart reminder ever sent while the cart is still open. Only reminders that became due
+  in the last 48 hours get one. The cart reminder history is also cleaned up after 90 days with
+  the rest of the reminder history.
+- The abandoned-cart SMS/WhatsApp fallback no longer reaches customers who have already placed
+  the order from that cart - it used to send them "complete your order" anyway.
+- Every remaining Ordo admin grid and report (campaigns, segments, RFM, revenue analytics,
+  product performance, funnel, cohort, cron run log, admin action log, price watch, push
+  subscriptions and the rest - 26 in all) now loads one page of rows at a time and shows a pager.
+  They used to load the whole table on every visit, so on a large store the bigger ones (one row
+  per order or per customer) were slow or ran out of memory.
+- Product Feed Health grid: the Store column no longer declares a store filter that could only
+  ever be an empty dropdown.
+- Browse abandonment: with more than one reminder allowed per product, the follow-up reminder
+  never went out if the customer had viewed the product several times - each sent reminder was
+  counted once per view.
+- Campaigns started by another campaign's action (for example a "tag added" campaign reacting to
+  an "add tag" action) now run right away. Before, on a queue consumer that stays running, they
+  waited until the consumer process stopped, and were lost if it was stopped or crashed.
+- Checkout abandonment now follows each store view's own settings (on/off, delay, minimum
+  subtotal, maximum triggers) instead of the default store view's settings for every store, and
+  skips carts abandoned more than 30 days ago (new setting "Skip carts abandoned more than N
+  days ago", 0 = no limit), so turning it on does not contact customers about old carts.
+- Customer lifetime value: while the nightly recalculation was saving new values, the dashboard
+  and segments could briefly see no values or only part of them, and a failure halfway left them
+  partly empty until the next night. The new values now replace the old ones all at once.
+- On-site content blocks no longer show stale prices or content behind the full-page cache.
+  Pages showing a block are now refreshed when one of its products changes, or when the block
+  itself is saved or deleted, instead of waiting for a full cache flush.
+- Customer inactive campaigns: a customer who never came back got the same win-back campaign
+  again every time the refire cooldown passed (every 30 days by default). It now goes out once
+  per inactivity spell and only fires again after the customer has ordered again and gone
+  inactive once more, as the campaign builder already described.
+- The Purchase Funnel Report admin page (linked from the Ordo dashboard) shows its daily funnel
+  grid again - it used to show only a "Not registered handle" error.
+- Loyalty points expiry no longer takes points a customer earned recently. When old points had
+  already been spent on a reward, their expiry date used to remove fresh points instead; now only
+  old points that are still unspent expire. Expiry also runs much faster on large stores and can
+  no longer overlap with a customer redeeming points at the same moment.
+- Message Log grid now loads one page of rows at a time and shows a pager. It used to load the
+  whole log on every visit, which ran out of memory on a store with a few hundred thousand sent
+  messages. Its row count (and the Conversations grid's) no longer looks up every row's customer
+  unless you filter by customer.
+- The scheduled reorder cycle recalculation and product feed refresh no longer run at the same
+  time as the same work started with "Recalculate Now" / "Refresh Now" in the admin. Whichever
+  starts second waits for the next turn instead of doing the whole heavy job twice at once.
+- Order approval reminders now escalate when order approval is switched on for only some store
+  views. Held orders were already stopped per store view, but the reminder job only looked at
+  the default store view's settings, so if approval was off there, stale approvals in the other
+  stores were never escalated. Escalation timing, reminder cap and escalation chain are now also
+  read from each order's own store view.
+- Personalized on-site content blocks (recommendations) now show each logged-in customer their
+  own products on cached pages. Before, everyone saw the guest version behind Varnish or the
+  built-in page cache. The page stays cached; logged-in customers load their part with one small
+  request, and guests make no extra request.
+- Price-drop and back-in-stock alerts are retried after a failed send. If sending the alert
+  failed (for example the mail server was briefly unreachable), the watch already remembered the
+  new price or stock status, so the next scan saw nothing new and the alert was never sent. A
+  failed send now puts the watch back exactly as it was, and the next scan sends it again.
+- Shopping feeds for catalogues bigger than a couple of thousand products were cut off at 64 KB,
+  so the served feed was broken XML while the feed health grid still showed the run as a
+  success. The cached feed now holds the whole catalogue.
+- Product Feed Health grid: the Store column shows the website, store and store view on separate
+  lines instead of raw `<br/>&nbsp;` markup.
+- Free gift records are now removed together with their cart line, both when the customer
+  removes the gift from the cart and when Magento deletes old carts. Before, they stayed in the
+  database forever; records already left behind are removed once on upgrade.
+- Product recommendations in campaign emails now always show the current price. The background
+  process that sends campaigns kept every recommended product in memory for as long as it ran, so
+  a price changed after it started was not reflected (and its memory use kept growing with every
+  product it had ever recommended).
+- Recurring-schedule campaigns now run at the time the admin typed, in the store's own timezone -
+  "every Monday at 08:00" used to be read as 08:00 UTC, so a store in Warsaw got it at 09:00 or
+  10:00 local time (and a schedule near midnight could land on the wrong day). The field is now
+  labeled "store timezone", like the one-off scheduled date, and its hint no longer claims that a
+  minute off the 5-minute grid never runs.
+- Segment bulk actions (add a tag, add points) no longer skip most of a batch after the
+  background worker is killed mid-run (out of memory, deploy, forced restart). The whole batch of
+  up to 500 customers was marked as done before any of them was processed, so when the queue
+  retried the batch, every customer the crashed run never reached was silently skipped. Customers
+  are now marked in small groups of 50 just before they are processed, so a crash can affect at
+  most one such group.
+- An email using "send at the customer's best time" no longer gets postponed forever when that
+  best time falls inside quiet hours - it now waits for the best time once, then goes out when
+  quiet hours end.
+- Deleting a campaign now also deletes its records of which customers it already reached through
+  the inactivity, anniversary and segment blast triggers; records left behind by campaigns
+  deleted earlier are removed once on upgrade. Anniversary records from before last year are
+  deleted nightly, since only the current year is ever checked.
+
 ## [1.20.0] - 2026-12-18
 
 ### Added

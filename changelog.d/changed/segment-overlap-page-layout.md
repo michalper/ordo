@@ -1,1 +1,0 @@
-- The Segment Overlap page is laid out like the rest of the module: the two segment pickers and the Compare button sit on one row, and the result shows as three cards (only in A, in both, only in B) instead of a bare bullet list.
