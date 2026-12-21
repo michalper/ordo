@@ -8,6 +8,7 @@ use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 
 /**
  * One step earlier in the funnel than Cron\SendAbandonedCartReminders: finds registered
@@ -49,9 +50,16 @@ class SendBrowseAbandonmentReminders extends AbstractCappedTriggerDispatchCron
         ResourceConnection $resourceConnection,
         CampaignDispatcher $campaignDispatcher,
         CronRunLogger $cronRunLogger,
-        ReminderLogStore $reminderLogStore
+        ReminderLogStore $reminderLogStore,
+        RunTimeBudget $runTimeBudget
     ) {
-        parent::__construct($resourceConnection, $campaignDispatcher, $cronRunLogger, $reminderLogStore);
+        parent::__construct(
+            $resourceConnection,
+            $campaignDispatcher,
+            $cronRunLogger,
+            $reminderLogStore,
+            $runTimeBudget
+        );
     }
 
     protected function isEnabled(): bool

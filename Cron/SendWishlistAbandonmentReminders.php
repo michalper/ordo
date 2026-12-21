@@ -9,6 +9,7 @@ use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 
 /**
  * The wishlist-funnel counterpart to Cron\SendBrowseAbandonmentReminders, same "claim before
@@ -54,9 +55,16 @@ class SendWishlistAbandonmentReminders extends AbstractCappedTriggerDispatchCron
         ResourceConnection $resourceConnection,
         CampaignDispatcher $campaignDispatcher,
         CronRunLogger $cronRunLogger,
-        ReminderLogStore $reminderLogStore
+        ReminderLogStore $reminderLogStore,
+        RunTimeBudget $runTimeBudget
     ) {
-        parent::__construct($resourceConnection, $campaignDispatcher, $cronRunLogger, $reminderLogStore);
+        parent::__construct(
+            $resourceConnection,
+            $campaignDispatcher,
+            $cronRunLogger,
+            $reminderLogStore,
+            $runTimeBudget
+        );
     }
 
     protected function isEnabled(): bool

@@ -7,6 +7,7 @@ use Magento\Framework\App\ResourceConnection;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 
 /**
  * Shared scan/claim/dispatch skeleton for the (customer_id, event_key) funnel crons
@@ -25,14 +26,21 @@ use Ordo\Automation\Model\Cron\ReminderLogStore;
  * dispatched now; the customer's other due items in the same run are logged as handled without
  * dispatching, so they don't come back on a later run either. fetchDueRows() returns rows newest
  * first for this.
+ *
+ * Nothing is scanned or claimed while no enabled campaign listens for the trigger: the run would
+ * only write "handled" log rows for dispatches nobody receives. With a listener, a run takes no new
+ * customers after RUN_SECONDS; their rows aren't claimed and are due again on the next run.
  */
 abstract class AbstractCappedTriggerDispatchCron
 {
+    private const int RUN_SECONDS = 240;
+
     public function __construct(
         protected readonly ResourceConnection $resourceConnection,
         private readonly CampaignDispatcher $campaignDispatcher,
         private readonly CronRunLogger $cronRunLogger,
-        private readonly ReminderLogStore $reminderLogStore
+        private readonly ReminderLogStore $reminderLogStore,
+        private readonly RunTimeBudget $runTimeBudget
     ) {
     }
 
@@ -65,7 +73,7 @@ abstract class AbstractCappedTriggerDispatchCron
 
     public function execute(): void
     {
-        if (!$this->isEnabled()) {
+        if (!$this->isEnabled() || !$this->campaignDispatcher->hasCampaignsForTrigger($this->triggerCode())) {
             return;
         }
 
@@ -77,8 +85,10 @@ abstract class AbstractCappedTriggerDispatchCron
         $runStartedAt = date('Y-m-d H:i:s');
 
         $rows = $this->fetchDueRows();
+        $deadline = $this->runTimeBudget->deadline(self::RUN_SECONDS);
 
         $dispatched = 0;
+        $outOfTime = false;
         $coveredByThisRun = 0;
         /** @var list<int> $dispatchedCustomers */
         $dispatchedCustomers = [];
@@ -86,6 +96,14 @@ abstract class AbstractCappedTriggerDispatchCron
             $customerId = (int) $row['customer_id'];
             $eventKey = (string) $row['event_key'];
             $alreadyDispatchedThisRun = in_array($customerId, $dispatchedCustomers, true);
+
+            // Out of time: no new customers, but the remaining items of customers already
+            // dispatched this run are still logged - left unclaimed, they would come back next
+            // run as a second trigger for the same customer.
+            if (!$alreadyDispatchedThisRun && ($outOfTime || $this->runTimeBudget->isPast($deadline))) {
+                $outOfTime = true;
+                continue;
+            }
 
             try {
                 // Claim (log) BEFORE dispatching, not after - a crash between a successful
@@ -146,10 +164,11 @@ abstract class AbstractCappedTriggerDispatchCron
         }
 
         $this->cronRunLogger->logSummary(sprintf(
-            'dispatched %d %s triggers (%d more items covered by a trigger already sent to the same customer)',
+            'dispatched %d %s triggers (%d more items covered by a trigger already sent to the same customer)%s',
             $dispatched,
             $this->triggerLabel(),
-            $coveredByThisRun
+            $coveredByThisRun,
+            $outOfTime ? ', continuing next run' : ''
         ));
     }
 }
