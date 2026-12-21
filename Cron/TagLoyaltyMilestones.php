@@ -63,10 +63,9 @@ class TagLoyaltyMilestones
      * One pass over every customer's own order frequency (already computed in bulk by
      * RfmCalculator for the order_frequency_at_least condition), tagging every milestone
      * threshold a customer has reached, not just the highest - a customer with 12 orders has
-     * earned both the 1st-order and 5th-order badges too, not only a "reached 10" one. Batched
-     * per milestone level (one getCustomerIdsWithTagFromSet() call for the whole candidate list),
-     * same "one query for the batch, not one per customer" shape as
-     * TagReorderCycleAtRiskCustomers - this can run over the whole customer base.
+     * earned both the 1st-order and 5th-order badges too, not only a "reached 10" one. Tagged in
+     * bulk per milestone level (CustomerTagManager::addTagToCustomers()) - this can run over the
+     * whole customer base.
      */
     private function tagOrderCountMilestones(): int
     {
@@ -85,23 +84,10 @@ class TagLoyaltyMilestones
                 continue;
             }
 
-            $tag = $this->orderCountTag($milestone);
-            $alreadyTagged = array_flip(
-                $this->customerTagManager->getCustomerIdsWithTagFromSet($qualifyingIds, $tag)
+            $tagged += $this->customerTagManager->addTagToCustomers(
+                $qualifyingIds,
+                $this->orderCountTag($milestone)
             );
-
-            foreach ($qualifyingIds as $customerId) {
-                // addTagIfAbsent(), not addTag() - see TagInactiveCustomers' identical fix/
-                // comment: the pre-check above is a plain SELECT with no lock, so two
-                // overlapping cron runs could both pass it before either inserts.
-                if (isset($alreadyTagged[$customerId])) {
-                    continue;
-                }
-
-                if ($this->customerTagManager->addTagIfAbsent($customerId, $tag)) {
-                    $tagged++;
-                }
-            }
         }
 
         return $tagged;
@@ -123,20 +109,10 @@ class TagLoyaltyMilestones
                 continue;
             }
 
-            $tag = $this->tierTag($tier);
-            $alreadyTagged = array_flip(
-                $this->customerTagManager->getCustomerIdsWithTag($tag)
+            $tagged += $this->customerTagManager->addTagToCustomers(
+                $this->customerScoreManager->getCustomerIdsWithScoreAtLeast($threshold),
+                $this->tierTag($tier)
             );
-
-            foreach ($this->customerScoreManager->getCustomerIdsWithScoreAtLeast($threshold) as $customerId) {
-                if (isset($alreadyTagged[$customerId])) {
-                    continue;
-                }
-
-                if ($this->customerTagManager->addTagIfAbsent($customerId, $tag)) {
-                    $tagged++;
-                }
-            }
         }
 
         return $tagged;

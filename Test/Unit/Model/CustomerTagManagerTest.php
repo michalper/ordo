@@ -532,6 +532,46 @@ class CustomerTagManagerTest extends TestCase
         self::assertSame([5, 6, 8], $claimed);
     }
 
+    /**
+     * The add-only half, for tags never taken away (loyalty milestones): customers who already
+     * carry the tag are left out, the rest are written in one INSERT and announced, nothing is
+     * removed.
+     */
+    public function testAddTagToCustomersAddsOnlyThoseWithoutTheTag(): void
+    {
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->expects(self::once())->method('insertArray')->willReturnCallback(
+            static function (string $table, array $columns, array $rows): int {
+                self::assertSame([4, 9], array_column($rows, 0));
+
+                return count($rows);
+            }
+        );
+        $connection->expects(self::never())->method('delete');
+
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnArgument(0);
+
+        $events = [];
+        $eventManager = $this->createStub(EventManagerInterface::class);
+        $eventManager->method('dispatch')->willReturnCallback(
+            static function (string $name, array $data) use (&$events): void {
+                $events[] = $data['customer_id'];
+            }
+        );
+
+        $manager = $this->getMockBuilder(CustomerTagManager::class)
+            ->onlyMethods(['getCustomerIdsWithTagFromSet'])
+            ->setConstructorArgs([$resourceConnection, $eventManager])
+            ->getMock();
+        $manager->expects(self::once())->method('getCustomerIdsWithTagFromSet')
+            ->with([2, 4, 9], 'milestone_order_1')->willReturn([2]);
+
+        self::assertSame(2, $manager->addTagToCustomers([2, 4, 9], 'milestone_order_1'));
+        self::assertSame([4, 9], $events);
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testSyncTagForSetWritesNothingWhenEveryoneIsAlreadyTaggedAndStillQualifies(): void
     {
