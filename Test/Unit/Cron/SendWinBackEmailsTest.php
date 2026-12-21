@@ -22,6 +22,7 @@ use Ordo\Automation\Model\ConsentTopic;
 use Ordo\Automation\Model\CustomerMapBuilder;
 use Ordo\Automation\Model\CustomerStoreResolver;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\Email\PendingMessageIdHolder;
 use Ordo\Automation\Model\CustomerTagManager;
 use Ordo\Automation\Model\TriggerOutcomeLogger;
@@ -89,6 +90,19 @@ class SendWinBackEmailsTest extends TestCase
         return $resolver;
     }
 
+    private function makeRunTimeBudget(bool ...$pastPerCheck): RunTimeBudget
+    {
+        $budget = $this->createStub(RunTimeBudget::class);
+        $budget->method('deadline')->willReturn(1000);
+        // The listed answers in order, then out of time for good (a real deadline never un-passes).
+        $neverPast = $pastPerCheck === [];
+        $budget->method('isPast')->willReturnCallback(static function () use (&$pastPerCheck, $neverPast): bool {
+            return $neverPast ? false : (array_shift($pastPerCheck) ?? true);
+        });
+
+        return $budget;
+    }
+
     private function makeWorkingTransportBuilder(): TransportBuilder
     {
         $transportBuilder = $this->createStub(TransportBuilder::class);
@@ -134,7 +148,8 @@ class SendWinBackEmailsTest extends TestCase
             $this->makeConsentManager(),
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->makeRunTimeBudget()
         ))->execute();
     }
 
@@ -197,7 +212,8 @@ class SendWinBackEmailsTest extends TestCase
             $consentManager,
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->makeRunTimeBudget()
         ))->execute();
     }
 
@@ -249,7 +265,8 @@ class SendWinBackEmailsTest extends TestCase
             $consentManager,
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->makeRunTimeBudget()
         ))->execute();
     }
 
@@ -286,7 +303,8 @@ class SendWinBackEmailsTest extends TestCase
             $this->makeConsentManager(),
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->makeRunTimeBudget()
         ))->execute();
     }
 
@@ -314,7 +332,8 @@ class SendWinBackEmailsTest extends TestCase
             $this->makeConsentManager(),
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->makeRunTimeBudget()
         ))->execute();
     }
 
@@ -353,7 +372,8 @@ class SendWinBackEmailsTest extends TestCase
             $this->makeConsentManager(),
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->makeRunTimeBudget()
         ))->execute();
     }
 
@@ -375,7 +395,235 @@ class SendWinBackEmailsTest extends TestCase
             $this->makeConsentManager(),
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->makeRunTimeBudget()
         );
+    }
+
+    public function testLoadsAndSendsInBatchesOfFiveHundred(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isLifecycleEmailsEnabled')->willReturn(true);
+
+        $candidates = range(1, 1001);
+        $tagManager = $this->createStub(CustomerTagManager::class);
+        $tagManager->method('getCustomerIdsWithTag')->willReturn($candidates);
+        $tagManager->method('getCustomerIdsWithTagFromSet')->willReturn([]);
+        $tagManager->method('addTagIfAbsent')->willReturn(true);
+
+        $batches = [];
+        $customerMapBuilder = $this->createMock(CustomerMapBuilder::class);
+        $customerMapBuilder->expects(self::exactly(3))->method('build')->willReturnCallback(
+            function (array $ids) use (&$batches): array {
+                $batches[] = $ids;
+                $map = [];
+                foreach ($ids as $id) {
+                    $customer = $this->createStub(CustomerInterface::class);
+                    $customer->method('getFirstname')->willReturn('Jan');
+                    $customer->method('getEmail')->willReturn('jan' . $id . '@example.com');
+                    $map[$id] = $customer;
+                }
+
+                return $map;
+            }
+        );
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')->with(self::stringContains('sent 1001 win-back emails'));
+
+        (new SendWinBackEmails(
+            $config,
+            $tagManager,
+            $customerMapBuilder,
+            $this->makeEmailSender($this->makeWorkingTransportBuilder()),
+            $this->makeConsentManager(),
+            $this->createStub(TriggerOutcomeLogger::class),
+            $this->makeCronRunLogger($logger),
+            $this->makeCustomerStoreResolver(),
+            $this->makeRunTimeBudget()
+        ))->execute();
+
+        self::assertSame([range(1, 500), range(501, 1000), [1001]], $batches);
+    }
+
+    public function testStopsBetweenBatchesWhenOutOfTimeAndLeavesTheRestUnclaimed(): void
+    {
+        // Three batches. 500 customers within the budget, then out of time: one more check and
+        // the run ends, it doesn't go on to check the third batch.
+        $pastAnswers = array_fill(0, 500, false);
+        $budget = $this->createMock(RunTimeBudget::class);
+        $budget->method('deadline')->willReturn(1000);
+        $budget->expects(self::exactly(501))->method('isPast')->willReturnCallback(
+            static function () use (&$pastAnswers): bool {
+                return array_shift($pastAnswers) ?? true;
+            }
+        );
+
+        $config = $this->createStub(Config::class);
+        $config->method('isLifecycleEmailsEnabled')->willReturn(true);
+
+        $tagManager = $this->createMock(CustomerTagManager::class);
+        $tagManager->method('getCustomerIdsWithTag')->willReturn(range(1, 1200));
+        $tagManager->method('getCustomerIdsWithTagFromSet')->willReturn([]);
+        $tagManager->expects(self::exactly(500))->method('addTagIfAbsent')->willReturnCallback(
+            static function (int $customerId): bool {
+                self::assertLessThanOrEqual(500, $customerId);
+
+                return true;
+            }
+        );
+
+        $customerMapBuilder = $this->createMock(CustomerMapBuilder::class);
+        $customerMapBuilder->expects(self::once())->method('build')->with(range(1, 500))->willReturnCallback(
+            function (array $ids): array {
+                $map = [];
+                foreach ($ids as $id) {
+                    $customer = $this->createStub(CustomerInterface::class);
+                    $customer->method('getFirstname')->willReturn('Jan');
+                    $customer->method('getEmail')->willReturn('c' . $id . '@example.com');
+                    $map[$id] = $customer;
+                }
+
+                return $map;
+            }
+        );
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')
+            ->with(self::stringContains('sent 500 win-back emails, continuing next run'));
+
+        (new SendWinBackEmails(
+            $config,
+            $tagManager,
+            $customerMapBuilder,
+            $this->makeEmailSender($this->makeWorkingTransportBuilder()),
+            $this->makeConsentManager(),
+            $this->createStub(TriggerOutcomeLogger::class),
+            $this->makeCronRunLogger($logger),
+            $this->makeCustomerStoreResolver(),
+            $budget
+        ))->execute();
+    }
+
+    public function testStopsInsideABatchWhenSendsAreSlowAndLeavesTheRestUnclaimed(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isLifecycleEmailsEnabled')->willReturn(true);
+
+        $tagManager = $this->createMock(CustomerTagManager::class);
+        $tagManager->method('getCustomerIdsWithTag')->willReturn([1, 2, 3]);
+        $tagManager->method('getCustomerIdsWithTagFromSet')->willReturn([]);
+        $tagManager->expects(self::once())->method('addTagIfAbsent')->with(1)->willReturn(true);
+
+        $customers = [];
+        foreach ([1, 2, 3] as $id) {
+            $customer = $this->createStub(CustomerInterface::class);
+            $customer->method('getFirstname')->willReturn('Jan');
+            $customer->method('getId')->willReturn($id);
+            $customer->method('getEmail')->willReturn('c' . $id . '@example.com');
+            $customers[$id] = $customer;
+        }
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')
+            ->with(self::stringContains('sent 1 win-back emails, continuing next run'));
+
+        (new SendWinBackEmails(
+            $config,
+            $tagManager,
+            $this->makeCustomerMapBuilder(array_values($customers)),
+            $this->makeEmailSender($this->makeWorkingTransportBuilder()),
+            $this->makeConsentManager(),
+            $this->createStub(TriggerOutcomeLogger::class),
+            $this->makeCronRunLogger($logger),
+            $this->makeCustomerStoreResolver(),
+            // customer 1 within the budget, out of time before customer 2
+            $this->makeRunTimeBudget(false, true)
+        ))->execute();
+    }
+
+    public function testSendsWithTheCustomersNameAndLogsTheSend(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isLifecycleEmailsEnabled')->willReturn(true);
+
+        $tagManager = $this->createStub(CustomerTagManager::class);
+        $tagManager->method('getCustomerIdsWithTag')->willReturn([5]);
+        $tagManager->method('getCustomerIdsWithTagFromSet')->willReturn([]);
+        $tagManager->method('addTagIfAbsent')->willReturn(true);
+
+        $customer = $this->createStub(CustomerInterface::class);
+        $customer->method('getId')->willReturn(5);
+        $customer->method('getFirstname')->willReturn('Anna');
+        $customer->method('getEmail')->willReturn('anna@example.com');
+
+        $transportBuilder = $this->createMock(TransportBuilder::class);
+        foreach (['setTemplateIdentifier', 'setTemplateOptions', 'setFromByScope', 'addTo'] as $method) {
+            $transportBuilder->method($method)->willReturnSelf();
+        }
+        $transportBuilder->expects(self::once())->method('setTemplateVars')
+            ->with(self::callback(static fn (array $vars): bool => ($vars['customer_name'] ?? null) === 'Anna'))
+            ->willReturnSelf();
+        $transportBuilder->method('getTransport')->willReturn($this->createStub(TransportInterface::class));
+
+        $outcomeLogger = $this->createMock(TriggerOutcomeLogger::class);
+        $outcomeLogger->expects(self::once())->method('logSent')->with(TriggerOutcomeLogger::TRIGGER_WIN_BACK, 5);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')->with('Ordo_Automation: sent 1 win-back emails.');
+
+        (new SendWinBackEmails(
+            $config,
+            $tagManager,
+            $this->makeCustomerMapBuilder([$customer]),
+            $this->makeEmailSender($transportBuilder),
+            $this->makeConsentManager(),
+            $outcomeLogger,
+            $this->makeCronRunLogger($logger),
+            $this->makeCustomerStoreResolver(),
+            $this->makeRunTimeBudget()
+        ))->execute();
+    }
+
+    public function testASkippedCustomerDoesNotStopTheRestOfTheBatch(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isLifecycleEmailsEnabled')->willReturn(true);
+
+        // 1: no customer record, 2: opted out, 3: claimed by an overlapping run,
+        // 4: no consent answer at all (treated as allowed, same as before), 5: plain send.
+        $tagManager = $this->createStub(CustomerTagManager::class);
+        $tagManager->method('getCustomerIdsWithTag')->willReturn([1, 2, 3, 4, 5]);
+        $tagManager->method('getCustomerIdsWithTagFromSet')->willReturn([]);
+        $tagManager->method('addTagIfAbsent')->willReturnCallback(static fn (int $id): bool => $id !== 3);
+
+        $customers = [];
+        foreach ([2, 3, 4, 5] as $id) {
+            $customer = $this->createStub(CustomerInterface::class);
+            $customer->method('getId')->willReturn($id);
+            $customer->method('getFirstname')->willReturn('Jan');
+            $customer->method('getEmail')->willReturn('c' . $id . '@example.com');
+            $customers[] = $customer;
+        }
+        $consentManager = $this->createStub(ConsentManager::class);
+        $consentManager->method('hasTopicConsentForCustomers')->willReturn([1 => true, 2 => false, 3 => true, 5 => true]);
+
+        $sentTo = [];
+        $outcomeLogger = $this->createStub(TriggerOutcomeLogger::class);
+        $outcomeLogger->method('logSent')->willReturnCallback(
+            static function (string $trigger, int $customerId) use (&$sentTo): void {
+                $sentTo[] = $customerId;
+            }
+        );
+
+        (new SendWinBackEmails(
+            $config,
+            $tagManager,
+            $this->makeCustomerMapBuilder($customers),
+            $this->makeEmailSender($this->makeWorkingTransportBuilder()),
+            $consentManager,
+            $outcomeLogger,
+            $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
+            $this->makeCustomerStoreResolver(),
+            $this->makeRunTimeBudget()
+        ))->execute();
+
+        self::assertSame([4, 5], $sentTo);
     }
 }
