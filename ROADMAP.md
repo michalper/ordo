@@ -249,7 +249,8 @@ loyalty report monthly totals (ADR 0131), CLV recompute in one pass (ADR 0132), 
 reorder/offer reminder batches, bulk customer tags (ADR 0133), credit limit alert candidates,
 loyalty milestone bulk tags, review request scan only with a listening campaign (ADR 0134),
 browse/wishlist abandonment scans only with a listening campaign (ADR 0135), stalled payment
-reminder max age and time budget.
+reminder max age and time budget, batched `tag_added` queue messages (ADR 0136), campaign outcome
+log prune with a per-campaign rollup (ADR 0137).
 
 Measured, no change needed: condition thresholds in SQL (slower than the current PHP check), GDPR
 erase indexes (tables are pruned, erasure is rare), RFM paging (as fast as one query), `in_array`
@@ -257,13 +258,7 @@ in `AbstractCappedTriggerDispatchCron` (0.9 s at 50k rows), attribution recalcul
 per run), anniversary/inactive-customer scans (0.3-1.4 s), REST customer tags endpoint (20k ids in
 0.3 s).
 
-Open:
-
-- **`tag_added` publishes one queue message per customer** when a campaign listens for it: a bulk
-  tag on 50k customers still takes ~8 minutes. Batch the messages.
-- **Campaign outcome log has no prune** (needs a decision): it is append-only and the dashboard
-  summary still aggregates it live (~1 s at ~900k rows, behind a 60 s cache). Pruning needs
-  per-campaign rollups first, so historic totals don't change.
+Nothing open.
 
 ## Documentation
 
