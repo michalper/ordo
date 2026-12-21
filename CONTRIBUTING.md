@@ -100,6 +100,8 @@ directly once your PR is up.
   conflicting on the changelog.
 - After adding a translation to the `i18n/*.csv` files, run `php Test/Tools/i18n-sort.php`: the files
   are kept sorted (and checked by a unit test), so parallel PRs don't conflict on their last lines.
+- After adding a cron job to `etc/crontab.xml`, run `php Test/Tools/crontab-sort.php`: jobs are kept
+  sorted by name (and checked by a unit test), so parallel PRs that each add a job don't conflict.
 - Update `Test/Mftf/SCENARIOS.md` if you add or close a scenario gap it tracks, and `ROADMAP.md` if you complete
   or add a roadmap item.
 
