@@ -3,12 +3,15 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Integration;
 
+use Magento\Cron\Model\ConfigInterface as CronConfig;
 use Magento\Framework\App\Bootstrap;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\ObjectManagerInterface;
+use Ordo\Automation\Cron\RefreshCampaignStats;
 use Ordo\Automation\Model\Campaign;
 use Ordo\Automation\Model\CampaignFactory;
 use Ordo\Automation\Model\ResourceModel\Campaign as CampaignResource;
+use Ordo\Automation\Model\Campaign\CampaignStatsCounter;
 use Ordo\Automation\Model\ResourceModel\CampaignComparison\Grid\Collection;
 use PHPUnit\Framework\TestCase;
 
@@ -156,8 +159,13 @@ class CampaignComparisonGridCollectionTest extends TestCase
         $this->customerIds[] = $customerId;
     }
 
+    /**
+     * Recounts the campaign the way Cron\RefreshCampaignStats does, then reads the grid row.
+     */
     private function rowForCampaign(Collection $collection, int $campaignId): ?\Magento\Framework\DataObject
     {
+        self::$objectManager->create(CampaignStatsCounter::class)->recount($campaignId);
+
         foreach ($collection->getItems() as $item) {
             if ((int) $item->getData('entity_id') === $campaignId) {
                 return $item;
@@ -259,5 +267,27 @@ class CampaignComparisonGridCollectionTest extends TestCase
             'avg_converted_clv must average (100 + 50) / 2 = 75 - customer 555006 counted once '
             . 'despite converting twice, and the never-converted customer 555008 excluded entirely.'
         );
+    }
+
+    public function testTheGridShowsTheStoredTotalsAndDoesNotCountSendsLiveBetweenCronRuns(): void
+    {
+        $campaignId = $this->createCampaign();
+        $this->logOutcome($campaignId, 555009, converted: false);
+        self::$objectManager->create(RefreshCampaignStats::class)->execute();
+
+        // A send logged after the cron ran shows up only on its next run.
+        $this->logOutcome($campaignId, 555010, converted: false);
+        $row = null;
+        foreach (self::$objectManager->create(Collection::class)->getItems() as $item) {
+            if ((int) $item->getData('entity_id') === $campaignId) {
+                $row = $item;
+            }
+        }
+
+        self::assertNotNull($row);
+        self::assertSame(1, (int) $row->getData('sent'));
+
+        $job = self::$objectManager->get(CronConfig::class)->getJobs()['ordo']['ordo_automation_refresh_campaign_stats'] ?? null;
+        self::assertIsArray($job, 'cron job is registered in the ordo group');
     }
 }
