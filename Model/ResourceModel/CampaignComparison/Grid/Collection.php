@@ -31,6 +31,9 @@ use Psr\Log\LoggerInterface;
  * already-stored projection, not recomputed here) across the DISTINCT customers this campaign
  * converted - null, not 0, when a campaign has converted nobody yet, since 0 would misleadingly
  * read as "converts low-value customers" rather than "no data yet."
+ *
+ * All four are counted per campaign by Model\Campaign\CampaignStatsCounter and stored in
+ * ordo_campaign_stats by an hourly cron (docs/adr/0130), so they can be up to about an hour old.
  */
 class Collection extends SearchResult
 {
@@ -67,65 +70,23 @@ class Collection extends SearchResult
     {
         parent::_initSelect();
 
-        $connection = $this->campaignComparisonResourceConnection->getConnection();
-        $outcomeLogTable = $this->campaignComparisonResourceConnection->getTableName('ordo_campaign_outcome_log');
-        $attributionTable = $this->campaignComparisonResourceConnection->getTableName('ordo_campaign_attribution');
-        $clvScoreTable = $this->campaignComparisonResourceConnection->getTableName('ordo_customer_clv_score');
-
-        $outcomeStats = $connection->select()
-            ->from($outcomeLogTable, [
-                'campaign_id',
-                'sent' => new \Zend_Db_Expr('COUNT(*)'),
-                'converted' => new \Zend_Db_Expr('SUM(CASE WHEN acted_at IS NOT NULL THEN 1 ELSE 0 END)'),
-            ])
-            ->group('campaign_id');
-
-        $revenueStats = $connection->select()
-            ->from($attributionTable, [
-                'campaign_id',
-                'attributed_revenue' => new \Zend_Db_Expr('SUM(attributed_revenue)'),
-            ])
-            ->group('campaign_id');
-
-        // Distinct (campaign_id, customer_id) first, THEN join to clv_score and average - a
-        // customer converted more than once by the same campaign must only count once toward
-        // that campaign's average, not once per conversion.
-        $convertedCustomers = $connection->select()
-            ->distinct()
-            ->from($outcomeLogTable, ['campaign_id', 'customer_id'])
-            ->where('acted_at IS NOT NULL');
-
-        $clvStats = $connection->select()
-            ->from(['cc' => new \Zend_Db_Expr('(' . $convertedCustomers->assemble() . ')')], ['campaign_id'])
-            ->joinInner(['clv' => $clvScoreTable], 'clv.customer_id = cc.customer_id', [])
-            ->columns(['avg_converted_clv' => new \Zend_Db_Expr('AVG(clv.clv_score)')])
-            ->group('cc.campaign_id');
-
+        // Stored per campaign by Cron\RefreshCampaignStats (docs/adr/0130); aggregating the
+        // outcome and attribution logs here cost seconds per load once they held ~1M rows.
         $this->getSelect()
             ->joinLeft(
-                ['outcome' => new \Zend_Db_Expr('(' . $outcomeStats->assemble() . ')')],
-                'outcome.campaign_id = main_table.entity_id',
-                []
-            )
-            ->joinLeft(
-                ['revenue' => new \Zend_Db_Expr('(' . $revenueStats->assemble() . ')')],
-                'revenue.campaign_id = main_table.entity_id',
-                []
-            )
-            ->joinLeft(
-                ['clvstats' => new \Zend_Db_Expr('(' . $clvStats->assemble() . ')')],
-                'clvstats.campaign_id = main_table.entity_id',
+                ['stats' => $this->campaignComparisonResourceConnection->getTableName('ordo_campaign_stats')],
+                'stats.campaign_id = main_table.entity_id',
                 []
             )
             ->columns([
-                'sent' => new \Zend_Db_Expr('COALESCE(outcome.sent, 0)'),
-                'converted' => new \Zend_Db_Expr('COALESCE(outcome.converted, 0)'),
+                'sent' => new \Zend_Db_Expr('COALESCE(stats.sent, 0)'),
+                'converted' => new \Zend_Db_Expr('COALESCE(stats.converted, 0)'),
                 'conversion_rate' => new \Zend_Db_Expr(
-                    'CASE WHEN COALESCE(outcome.sent, 0) > 0'
-                    . ' THEN ROUND((outcome.converted / outcome.sent) * 100, 1) ELSE 0 END'
+                    'CASE WHEN COALESCE(stats.sent, 0) > 0'
+                    . ' THEN ROUND((stats.converted / stats.sent) * 100, 1) ELSE 0 END'
                 ),
-                'revenue' => new \Zend_Db_Expr('COALESCE(revenue.attributed_revenue, 0)'),
-                'avg_converted_clv' => 'clvstats.avg_converted_clv',
+                'revenue' => new \Zend_Db_Expr('COALESCE(stats.revenue, 0)'),
+                'avg_converted_clv' => 'stats.avg_converted_clv',
             ]);
     }
 }

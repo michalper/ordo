@@ -101,6 +101,11 @@
         </job>
         <!-- "Bought together" index for product recommendations (Model\Recommendation\CoPurchaseIndex),
              rebuilt SKU by SKU within a 4-minute budget per run, carrying on where the last run stopped. -->
+        <!-- Per-campaign totals for the campaign comparison report (Model\Campaign\CampaignStatsCounter),
+             oldest first within a 4-minute budget per run. -->
+        <job name="ordo_automation_refresh_campaign_stats" instance="Ordo\Automation\Cron\RefreshCampaignStats" method="execute">
+            <schedule>15 * * * *</schedule>
+        </job>
         <job name="ordo_automation_refresh_co_purchase_index" instance="Ordo\Automation\Cron\RefreshCoPurchaseIndex" method="execute">
             <schedule>25 * * * *</schedule>
         </job>

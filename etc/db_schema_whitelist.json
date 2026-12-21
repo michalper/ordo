@@ -595,6 +595,23 @@
             "ORDO_PRODUCT_PERFORMANCE_SKU": true
         }
     },
+    "ordo_campaign_stats": {
+        "column": {
+            "campaign_id": true,
+            "sent": true,
+            "converted": true,
+            "revenue": true,
+            "avg_converted_clv": true,
+            "refreshed_at": true
+        },
+        "index": {
+            "ORDO_CAMPAIGN_STATS_REFRESHED_AT": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "ORDO_CAMPAIGN_STATS_CAMPAIGN_ID_ORDO_CAMPAIGN_ENTITY_ID": true
+        }
+    },
     "ordo_funnel_daily_stats": {
         "column": {
             "entity_id": true,
