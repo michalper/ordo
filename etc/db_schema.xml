@@ -764,6 +764,17 @@
         </index>
     </table>
 
+    <table name="ordo_loyalty_points_monthly" resource="default" engine="innodb" comment="Per-month loyalty point totals for the loyalty points report (docs/adr/0131), rebuilt hourly from ordo_loyalty_points_ledger by Cron\RefreshLoyaltyPointsMonthly so the report grid never aggregates the ledger itself.">
+        <column xsi:type="date" name="month" nullable="false" comment="First day of the month"/>
+        <column xsi:type="bigint" name="earned" padding="20" unsigned="false" nullable="false" default="0" comment="Points earned in the month"/>
+        <column xsi:type="bigint" name="redeemed" padding="20" unsigned="false" nullable="false" default="0" comment="Points redeemed in the month, positive"/>
+        <column xsi:type="bigint" name="expired" padding="20" unsigned="false" nullable="false" default="0" comment="Points expired in the month, positive"/>
+        <column xsi:type="bigint" name="net" padding="20" unsigned="false" nullable="false" default="0" comment="Sum of all point changes in the month"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="month"/>
+        </constraint>
+    </table>
+
     <table name="ordo_funnel_daily_stats" resource="default" engine="innodb" comment="Daily per-stage distinct-customer counts for the purchase funnel report (docs/adr/0031), kept current by Cron\CalculateFunnelMetrics reading ordo_visitor_event before PruneVisitorEvents deletes it, plus completed_order_visitors from sales_order (docs/adr/0129) so the report grid never aggregates the order history itself.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="date" name="date" nullable="false" comment="Calendar day these counts cover"/>

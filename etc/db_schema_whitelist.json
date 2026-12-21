@@ -612,6 +612,18 @@
             "ORDO_CAMPAIGN_STATS_CAMPAIGN_ID_ORDO_CAMPAIGN_ENTITY_ID": true
         }
     },
+    "ordo_loyalty_points_monthly": {
+        "column": {
+            "month": true,
+            "earned": true,
+            "redeemed": true,
+            "expired": true,
+            "net": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
     "ordo_funnel_daily_stats": {
         "column": {
             "entity_id": true,

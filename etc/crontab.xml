@@ -109,6 +109,10 @@
         <job name="ordo_automation_refresh_co_purchase_index" instance="Ordo\Automation\Cron\RefreshCoPurchaseIndex" method="execute">
             <schedule>25 * * * *</schedule>
         </job>
+        <!-- Monthly totals for the loyalty points report (Model\Loyalty\LoyaltyMonthlyTotals). -->
+        <job name="ordo_automation_refresh_loyalty_points_monthly" instance="Ordo\Automation\Cron\RefreshLoyaltyPointsMonthly" method="execute">
+            <schedule>35 * * * *</schedule>
+        </job>
         <job name="ordo_automation_refresh_product_feed" instance="Ordo\Automation\Cron\RefreshProductFeed" method="execute">
             <schedule>0 */6 * * *</schedule>
         </job>
