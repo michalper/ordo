@@ -217,7 +217,7 @@ class CampaignOutcomeLoggerTest extends TestCase
     {
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
-        $connection->method('fetchAll')->willReturn([
+        $connection->method('fetchAll')->willReturnOnConsecutiveCalls([
             [
                 'campaign_id' => '5',
                 'variant' => 'a',
@@ -232,7 +232,7 @@ class CampaignOutcomeLoggerTest extends TestCase
                 'converted' => '0',
                 'revenue' => null,
             ],
-        ]);
+        ], []);
 
         $resourceConnection = $this->createStub(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
@@ -265,6 +265,120 @@ class CampaignOutcomeLoggerTest extends TestCase
         );
     }
 
+    /**
+     * Pruned sends (docs/adr/0137) add to "sent" of their campaign and variant - also for a
+     * campaign/variant whose sends were all pruned - and never to "converted".
+     */
+    public function testGetStatsAddsPrunedSendsFromTheRollup(): void
+    {
+        $rollupConditions = [];
+        $rollupSelect = $this->createStub(Select::class);
+        $rollupSelect->method('from')->willReturnSelf();
+        $rollupSelect->method('where')->willReturnCallback(
+            function (string $cond, $value) use (&$rollupConditions, $rollupSelect) {
+                $rollupConditions[] = [$cond, $value];
+
+                return $rollupSelect;
+            }
+        );
+
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturnOnConsecutiveCalls($this->makeSelect(), $rollupSelect);
+        $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [['campaign_id' => '5', 'variant' => 'a', 'sent' => '4', 'converted' => '1', 'revenue' => '100']],
+            [
+                ['campaign_id' => '5', 'variant' => 'a', 'sent' => '6'],
+                ['campaign_id' => '9', 'variant' => '', 'sent' => '3'],
+            ]
+        );
+
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
+
+        self::assertSame(
+            [
+                [
+                    'campaign_id' => 5,
+                    'variant' => 'a',
+                    'sent' => 10,
+                    'converted' => 1,
+                    'conversion_rate' => 10.0,
+                    'revenue' => 100.0,
+                ],
+                [
+                    'campaign_id' => 9,
+                    'variant' => null,
+                    'sent' => 3,
+                    'converted' => 0,
+                    'conversion_rate' => 0.0,
+                    'revenue' => 0.0,
+                ],
+            ],
+            (new CampaignOutcomeLogger($resourceConnection))->getStats()
+        );
+        self::assertSame([['is_holdout = ?', 0]], $rollupConditions);
+    }
+
+    public function testGetHoldoutStatsAddsPrunedHoldoutRowsFromTheRollup(): void
+    {
+        $rollupConditions = [];
+        $rollupFrom = [];
+        $rollupSelect = $this->createStub(Select::class);
+        $rollupSelect->method('from')->willReturnCallback(
+            function ($name, $cols) use (&$rollupFrom, $rollupSelect) {
+                $rollupFrom = [$name, $cols];
+
+                return $rollupSelect;
+            }
+        );
+        $rollupSelect->method('where')->willReturnCallback(
+            function (string $cond, $value) use (&$rollupConditions, $rollupSelect) {
+                $rollupConditions[] = [$cond, $value];
+
+                return $rollupSelect;
+            }
+        );
+        $select = $this->createStub(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('group')->willReturnSelf();
+        $select->method('where')->willReturnSelf();
+
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturnOnConsecutiveCalls($select, $rollupSelect);
+        $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [['campaign_id' => '5', 'holdout_count' => '20', 'holdout_converted' => '2']],
+            [
+                ['campaign_id' => '5', 'variant' => '', 'sent' => '20'],
+                ['campaign_id' => '8', 'variant' => '', 'sent' => '4'],
+            ]
+        );
+
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
+
+        self::assertSame(
+            [
+                5 => [
+                    'campaign_id' => 5,
+                    'holdout_count' => 40,
+                    'holdout_converted' => 2,
+                    'holdout_conversion_rate' => 5.0,
+                ],
+                8 => [
+                    'campaign_id' => 8,
+                    'holdout_count' => 4,
+                    'holdout_converted' => 0,
+                    'holdout_conversion_rate' => 0.0,
+                ],
+            ],
+            (new CampaignOutcomeLogger($resourceConnection))->getHoldoutStats()
+        );
+        self::assertSame(['ordo_campaign_outcome_rollup', ['campaign_id', 'variant', 'sent']], $rollupFrom);
+        self::assertSame([['is_holdout = ?', 1]], $rollupConditions);
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testGetStatsWithCampaignIdFiltersTheQuery(): void
     {
@@ -292,6 +406,8 @@ class CampaignOutcomeLoggerTest extends TestCase
         self::assertSame([], $logger->getStats(5));
 
         self::assertSame(5, $seenWhereConditions['o.campaign_id = ?'] ?? null);
+        // the rollup of pruned sends is read for the same campaign only
+        self::assertSame(5, $seenWhereConditions['campaign_id = ?'] ?? null);
     }
 
     /**
@@ -494,10 +610,10 @@ class CampaignOutcomeLoggerTest extends TestCase
 
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($select);
-        $connection->method('fetchAll')->willReturn([
+        $connection->method('fetchAll')->willReturnOnConsecutiveCalls([
             ['campaign_id' => '5', 'holdout_count' => '20', 'holdout_converted' => '2'],
             ['campaign_id' => '7', 'holdout_count' => '0', 'holdout_converted' => '0'],
-        ]);
+        ], []);
 
         $resourceConnection = $this->createStub(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);

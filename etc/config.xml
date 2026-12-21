@@ -9,6 +9,7 @@
                 <admin_warning>1</admin_warning>
                 <scheduled_action_retention_days>90</scheduled_action_retention_days>
                 <reminder_log_retention_days>90</reminder_log_retention_days>
+                <campaign_outcome_retention_days>365</campaign_outcome_retention_days>
             </health>
             <owner_summary>
                 <!-- Off by default: it emails someone, so the owner opts in. -->

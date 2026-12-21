@@ -49,6 +49,9 @@
         <job name="ordo_automation_prune_anniversary_trigger_claims" instance="Ordo\Automation\Cron\PruneAnniversaryTriggerClaims" method="execute">
             <schedule>15 5 * * *</schedule>
         </job>
+        <job name="ordo_automation_prune_campaign_outcome_log" instance="Ordo\Automation\Cron\PruneCampaignOutcomeLog" method="execute">
+            <schedule>25 5 * * *</schedule>
+        </job>
         <job name="ordo_automation_prune_cron_run_log" instance="Ordo\Automation\Cron\PruneCronRunLog" method="execute">
             <schedule>45 4 * * *</schedule>
         </job>

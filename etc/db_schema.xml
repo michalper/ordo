@@ -1387,6 +1387,21 @@
             <column name="order_id"/>
             <column name="campaign_id"/>
         </index>
+        <!-- Cron\PruneCampaignOutcomeLog: rows older than the retention, oldest first. -->
+        <index referenceId="ORDO_CAMPAIGN_OUTCOME_LOG_SENT_AT" indexType="btree">
+            <column name="sent_at"/>
+        </index>
+    </table>
+    <table name="ordo_campaign_outcome_rollup" resource="default" engine="innodb" comment="Sends pruned from ordo_campaign_outcome_log by Cron\PruneCampaignOutcomeLog (only ones that never converted), counted per campaign, variant and holdout flag, so all-time totals stay the same after the prune (docs/adr/0137). No foreign key: outcome rows of a deleted campaign are pruned too.">
+        <column xsi:type="int" name="campaign_id" padding="10" unsigned="true" nullable="false" comment="ordo_campaign.entity_id"/>
+        <column xsi:type="varchar" name="variant" nullable="false" length="32" default="" comment="Split-test variant key, empty string for none (the outcome log's null)"/>
+        <column xsi:type="boolean" name="is_holdout" nullable="false" default="0" comment="Same as ordo_campaign_outcome_log.is_holdout"/>
+        <column xsi:type="int" name="sent" padding="10" unsigned="true" nullable="false" default="0" comment="Pruned sends - none of them converted"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="campaign_id"/>
+            <column name="variant"/>
+            <column name="is_holdout"/>
+        </constraint>
     </table>
 
     <table name="ordo_campaign_attribution" resource="default" engine="innodb" comment="Multi-touch revenue attribution split for a placed order across every campaign click-through (ordo_message_log_event TYPE_CLICKED row) recorded for that customer within the configurable attribution window (Helper\Config::getAttributionWindowDays()). Additive to, not a replacement for, the existing first-plausible-match single-touch conversion tracking in ordo_campaign_outcome_log (see that tables own comment) - this table answers a different question, how much of the order total each touched campaign should be credited with, using equal-weight linear attribution across every distinct campaign touched (Model\Campaign\AttributionCalculator - see its own docblock for why linear was chosen over first/last-touch/time-decay). Recomputed idempotently by Cron\ComputeCampaignAttribution, one row per order_id+campaign_id pair.">

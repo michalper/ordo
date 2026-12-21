@@ -10,7 +10,8 @@ use Magento\Framework\Stdlib\DateTime\DateTime;
  * Recounts one campaign's row of ordo_campaign_stats, the totals the campaign comparison report
  * shows (docs/adr/0130). Same definitions the report used to compute live:
  *  - sent / converted: ordo_campaign_outcome_log rows of the campaign, all variants and holdouts,
- *    and those with acted_at set;
+ *    plus the sends pruned into ordo_campaign_outcome_rollup (docs/adr/0137), and those with
+ *    acted_at set;
  *  - revenue: ordo_campaign_attribution.attributed_revenue (deduplicated per order and campaign,
  *    unlike outcome_log.order_id);
  *  - avg_converted_clv: average CLV score of the distinct customers the campaign converted.
@@ -64,6 +65,15 @@ class CampaignStatsCounter
                 ])
                 ->where('campaign_id = ?', $campaignId)
         );
+        // Sends pruned from the log (docs/adr/0137) still count; none of them converted.
+        $prunedSent = (int) $connection->fetchOne(
+            $connection->select()
+                ->from(
+                    $this->resourceConnection->getTableName('ordo_campaign_outcome_rollup'),
+                    [new \Zend_Db_Expr('COALESCE(SUM(sent), 0)')]
+                )
+                ->where('campaign_id = ?', $campaignId)
+        );
         $revenue = $connection->fetchOne(
             $connection->select()
                 ->from(
@@ -92,7 +102,8 @@ class CampaignStatsCounter
             $this->resourceConnection->getTableName('ordo_campaign_stats'),
             [
                 'campaign_id' => $campaignId,
-                'sent' => is_array($outcome) && is_numeric($outcome['sent'] ?? null) ? (int) $outcome['sent'] : 0,
+                'sent' => $prunedSent
+                    + (is_array($outcome) && is_numeric($outcome['sent'] ?? null) ? (int) $outcome['sent'] : 0),
                 'converted' => is_array($outcome) && is_numeric($outcome['converted'] ?? null)
                     ? (int) $outcome['converted']
                     : 0,
