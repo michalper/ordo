@@ -9,6 +9,7 @@ use Magento\Framework\DB\Select;
 use Ordo\Automation\Api\Campaign\BulkResolvableConditionInterface;
 use Ordo\Automation\Api\Campaign\ConditionInterface;
 use Ordo\Automation\Model\Campaign\ConditionPool;
+use Ordo\Automation\Model\ChurnRisk\ChurnRiskCalculator;
 use Ordo\Automation\Model\Condition\GroupWalker;
 use Ordo\Automation\Model\Condition\SetGroupCombineStrategy;
 use Ordo\Automation\Model\ReorderCycle\ReorderCycleDriftCalculator;
@@ -51,6 +52,8 @@ class SegmentMemberResolverTest extends TestCase
     private array $disabledSegmentIds = [];
     private LoggerInterface&\PHPUnit\Framework\MockObject\MockObject $logger;
     private ReorderCycleDriftCalculator&\PHPUnit\Framework\MockObject\MockObject $reorderCycleDriftCalculator;
+
+    private ChurnRiskCalculator&\PHPUnit\Framework\MockObject\MockObject $churnRiskCalculator;
     private ConditionPool&\PHPUnit\Framework\MockObject\MockObject $conditionPool;
     private SegmentWebsiteCollectionFactory&\PHPUnit\Framework\MockObject\MockObject $segmentWebsiteCollectionFactory;
     private ResourceConnection&\PHPUnit\Framework\MockObject\MockObject $resourceConnection;
@@ -76,6 +79,7 @@ class SegmentMemberResolverTest extends TestCase
         });
         $this->logger = $this->createMock(LoggerInterface::class);
         $this->reorderCycleDriftCalculator = $this->createMock(ReorderCycleDriftCalculator::class);
+        $this->churnRiskCalculator = $this->createMock(ChurnRiskCalculator::class);
         $this->conditionPool = $this->createMock(ConditionPool::class);
         $this->conditionPool->method('get')->willReturnCallback(
             fn (string $type) => $this->conditionsByType[$type] ?? null
@@ -110,7 +114,8 @@ class SegmentMemberResolverTest extends TestCase
             $this->reorderCycleDriftCalculator,
             $this->conditionPool,
             $this->segmentWebsiteCollectionFactory,
-            $this->resourceConnection
+            $this->resourceConnection,
+            $this->churnRiskCalculator
         );
     }
 
@@ -721,10 +726,11 @@ class SegmentMemberResolverTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testBeginBatchResetsBothCalculatorsSnapshotsOnce(): void
+    public function testBeginBatchResetsEveryCalculatorsSnapshotOnce(): void
     {
         $this->rfmCalculator->expects(self::once())->method('resetSnapshotCache');
         $this->reorderCycleDriftCalculator->expects(self::once())->method('resetSnapshotCache');
+        $this->churnRiskCalculator->expects(self::once())->method('resetSnapshotCache');
 
         $this->resolver->beginBatch();
     }
@@ -771,6 +777,7 @@ class SegmentMemberResolverTest extends TestCase
     {
         $this->rfmCalculator->expects(self::exactly(2))->method('resetSnapshotCache');
         $this->reorderCycleDriftCalculator->expects(self::exactly(2))->method('resetSnapshotCache');
+        $this->churnRiskCalculator->expects(self::exactly(2))->method('resetSnapshotCache');
 
         $this->resolver->beginBatch();
         $this->resolver->endBatch();

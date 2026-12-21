@@ -6,6 +6,7 @@ namespace Ordo\Automation\Model\Segment;
 use Magento\Framework\App\ResourceConnection;
 use Ordo\Automation\Api\Campaign\BulkResolvableConditionInterface;
 use Ordo\Automation\Model\Campaign\ConditionPool;
+use Ordo\Automation\Model\ChurnRisk\ChurnRiskCalculator;
 use Ordo\Automation\Model\Condition\GroupWalker;
 use Ordo\Automation\Model\Condition\SetGroupCombineStrategy;
 use Ordo\Automation\Model\ReorderCycle\ReorderCycleDriftCalculator;
@@ -70,7 +71,8 @@ class SegmentMemberResolver
         private readonly ReorderCycleDriftCalculator $reorderCycleDriftCalculator,
         private readonly ConditionPool $conditionPool,
         private readonly SegmentWebsiteCollectionFactory $segmentWebsiteCollectionFactory,
-        private readonly ResourceConnection $resourceConnection
+        private readonly ResourceConnection $resourceConnection,
+        private readonly ChurnRiskCalculator $churnRiskCalculator
     ) {
     }
 
@@ -82,7 +84,7 @@ class SegmentMemberResolver
      * batch keep the existing reset-per-top-level-call behavior. Always pair with endBatch()
      * (try/finally) so a thrown resolve can't leave a long-lived process serving a stale snapshot.
      *
-     * The snapshots themselves live on RfmCalculator/ReorderCycleDriftCalculator, not here - once
+     * The snapshots themselves live on RfmCalculator/ReorderCycleDriftCalculator/ChurnRiskCalculator, not here - once
      * the RFM/drift segment conditions (Campaign\Condition\RecencyDaysAtMost and siblings) became
      * independently resolvable via ConditionPool instead of hardcoded resolver methods on this
      * class, they started calling those calculators directly too, so the cache has to live where
@@ -106,6 +108,7 @@ class SegmentMemberResolver
     {
         $this->rfmCalculator->resetSnapshotCache();
         $this->reorderCycleDriftCalculator->resetSnapshotCache();
+        $this->churnRiskCalculator->resetSnapshotCache();
     }
 
     /**
