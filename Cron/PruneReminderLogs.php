@@ -17,7 +17,11 @@ use Ordo\Automation\Model\Cron\CronRunLogger;
  * "already reminded" logs. Each log also stops a second send, so a table is pruned only past the
  * point where its feature could pick the same thing up again:
  *
- * - reorder, offer expiry: the send day is one fixed date, never matched again later.
+ * - offer expiry: the send day is one fixed date, never matched again later.
+ * - reorder: a cycle stays due every day after its expected date for as long as the customer
+ *   doesn't reorder; only the reminder sent since the last order stops a repeat. So only rows that
+ *   no longer guard their cycle (it was deleted, or the customer ordered again since) are deleted,
+ *   using the same condition as ReorderCycle\Collection::addNotRemindedSinceLastOrderFilter().
  * - checkout and cart abandonment: Magento deletes a cart untouched for "Quote Lifetime" days, and a cart
  *   that is touched again counts as newly abandoned anyway - never older than that lifetime.
  * - browse abandonment: the views it reacts to are kept for the tracking retention - never older.
@@ -81,7 +85,7 @@ class PruneReminderLogs
         $quoteLifetime = $this->maxAcrossStores(fn (?int $storeId): int => $this->quoteLifetimeDays($storeId));
 
         return [
-            'ordo_reorder_reminder_log' => ['sent_at', 0, null],
+            'ordo_reorder_reminder_log' => ['sent_at', 0, $this->reorderReminderNoLongerGuardsItsCycle()],
             'ordo_offer_reminder_log' => ['sent_at', 0, null],
             'ordo_checkout_abandoned_reminder_log' => ['sent_at', $quoteLifetime, null],
             'ordo_abandoned_cart_reminder_log' => ['sent_at', $quoteLifetime, null],
@@ -107,6 +111,20 @@ class PruneReminderLogs
         $value = $this->scopeConfig->getValue(self::QUOTE_LIFETIME_DAYS, ScopeInterface::SCOPE_STORE, $storeId);
 
         return is_numeric($value) ? (int) $value : 0;
+    }
+
+    private function reorderReminderNoLongerGuardsItsCycle(): string
+    {
+        $connection = $this->resourceConnection->getConnection();
+        $logTable = $connection->quoteIdentifier($this->resourceConnection->getTableName('ordo_reorder_reminder_log'));
+
+        return sprintf(
+            'NOT EXISTS (SELECT 1 FROM %s AS c WHERE c.entity_id = %s.reorder_cycle_id'
+                . ' AND %s.sent_at >= DATE_ADD(c.last_order_date, INTERVAL 1 DAY))',
+            $connection->quoteIdentifier($this->resourceConnection->getTableName('ordo_reorder_cycle')),
+            $logTable,
+            $logTable
+        );
     }
 
     private function orderNoLongerPendingPayment(): string
