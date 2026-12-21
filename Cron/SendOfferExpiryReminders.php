@@ -10,6 +10,7 @@ use Ordo\Automation\Model\ConsentTopic;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\CustomerMapBuilder;
 use Ordo\Automation\Model\CustomerStoreResolver;
 use Ordo\Automation\Model\Offer;
@@ -39,7 +40,8 @@ class SendOfferExpiryReminders extends AbstractBatchClaimedReminderCron
         ConsentManager $consentManager,
         TriggerOutcomeLogger $triggerOutcomeLogger,
         CronRunLogger $cronRunLogger,
-        CustomerStoreResolver $customerStoreResolver
+        CustomerStoreResolver $customerStoreResolver,
+        RunTimeBudget $runTimeBudget
     ) {
         parent::__construct(
             $config,
@@ -50,7 +52,8 @@ class SendOfferExpiryReminders extends AbstractBatchClaimedReminderCron
             $consentManager,
             $triggerOutcomeLogger,
             $cronRunLogger,
-            $customerStoreResolver
+            $customerStoreResolver,
+            $runTimeBudget
         );
     }
 
