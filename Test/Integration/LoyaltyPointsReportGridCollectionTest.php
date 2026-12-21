@@ -6,6 +6,8 @@ namespace Ordo\Automation\Test\Integration;
 use Magento\Framework\App\Bootstrap;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\ObjectManagerInterface;
+use Ordo\Automation\Cron\RefreshLoyaltyPointsMonthly;
+use Ordo\Automation\Model\Loyalty\LoyaltyMonthlyTotals;
 use Ordo\Automation\Model\LoyaltyPointsManager;
 use Ordo\Automation\Model\ResourceModel\LoyaltyPointsReport\Grid\Collection;
 use PHPUnit\Framework\TestCase;
@@ -47,6 +49,11 @@ class LoyaltyPointsReportGridCollectionTest extends TestCase
     }
 
     protected function tearDown(): void
+    {
+        $this->deleteLedgerRows();
+    }
+
+    private function deleteLedgerRows(): void
     {
         if ($this->ledgerIds === []) {
             return;
@@ -94,6 +101,8 @@ class LoyaltyPointsReportGridCollectionTest extends TestCase
         // (0 earned has no meaningful rate), not 0.
         $this->insertLedgerRow($customer1, LoyaltyPointsManager::TYPE_EXPIRE, -5, monthsAgo: 35);
 
+        self::$objectManager->create(RefreshLoyaltyPointsMonthly::class)->execute();
+
         /** @var Collection $collection */
         $collection = self::$objectManager->create(Collection::class);
         $rows = $collection->getItems();
@@ -140,5 +149,36 @@ class LoyaltyPointsReportGridCollectionTest extends TestCase
             $rowC->getData('redemption_rate'),
             'Zero earned in a month must leave redemption_rate null, not a divide-by-zero or a misleading 0.'
         );
+    }
+
+    public function testTheReportFollowsTheLedgerOnlyAfterARebuildIncludingRemovedRows(): void
+    {
+        $month = date('Y-m-01', (int) strtotime('-38 months'));
+        $this->insertLedgerRow(900003, LoyaltyPointsManager::TYPE_EARN, 70, monthsAgo: 38);
+        $totals = self::$objectManager->create(LoyaltyMonthlyTotals::class);
+        $totals->recount();
+
+        // Not counted live: a later earn shows up only after the next rebuild.
+        $this->insertLedgerRow(900003, LoyaltyPointsManager::TYPE_EARN, 5, monthsAgo: 38);
+        self::assertSame(70, $this->earnedIn($month));
+
+        $totals->recount();
+        self::assertSame(75, $this->earnedIn($month));
+
+        // Ledger rows removed (customer erasure) leave the totals on the next rebuild.
+        $this->deleteLedgerRows();
+        $totals->recount();
+        self::assertNull($this->earnedIn($month));
+    }
+
+    private function earnedIn(string $month): ?int
+    {
+        foreach (self::$objectManager->create(Collection::class)->getItems() as $row) {
+            if ($row->getData('month') === $month) {
+                return (int) $row->getData('earned');
+            }
+        }
+
+        return null;
     }
 }

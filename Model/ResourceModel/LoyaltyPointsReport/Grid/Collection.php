@@ -9,7 +9,6 @@ use Magento\Framework\Data\Collection\EntityFactoryInterface;
 use Magento\Framework\DB\Select;
 use Magento\Framework\Event\ManagerInterface;
 use Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult;
-use Ordo\Automation\Model\LoyaltyPointsManager;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -34,6 +33,9 @@ use Psr\Log\LoggerInterface;
  * (most months, right after this feature ships) reads 0%, not null, since "nobody redeemed yet"
  * is meaningfully different from "nobody earned anything to redeem against" (a month with zero
  * earned keeps redemption_rate null, since 0/0 has no meaningful rate at all).
+ *
+ * The per-month sums come from ordo_loyalty_points_monthly, rebuilt hourly from the ledger
+ * (docs/adr/0131), so the report can be up to about an hour behind the ledger.
  */
 class Collection extends SearchResult
 {
@@ -71,23 +73,12 @@ class Collection extends SearchResult
         parent::_initSelect();
 
         $connection = $this->loyaltyPointsReportResourceConnection->getConnection();
-        $ledgerTable = $this->loyaltyPointsReportResourceConnection->getTableName('ordo_loyalty_points_ledger');
-
-        $monthly = $connection->select()
-            ->from($ledgerTable, [
-                'month' => new \Zend_Db_Expr("DATE_FORMAT(created_at, '%Y-%m-01')"),
-                'earned' => new \Zend_Db_Expr(
-                    "SUM(CASE WHEN type = '" . LoyaltyPointsManager::TYPE_EARN . "' THEN points_delta ELSE 0 END)"
-                ),
-                'redeemed' => new \Zend_Db_Expr(
-                    "SUM(CASE WHEN type = '" . LoyaltyPointsManager::TYPE_REDEEM . "' THEN -points_delta ELSE 0 END)"
-                ),
-                'expired' => new \Zend_Db_Expr(
-                    "SUM(CASE WHEN type = '" . LoyaltyPointsManager::TYPE_EXPIRE . "' THEN -points_delta ELSE 0 END)"
-                ),
-                'net' => new \Zend_Db_Expr('SUM(points_delta)'),
-            ])
-            ->group('month');
+        // Monthly totals stored by Cron\RefreshLoyaltyPointsMonthly (docs/adr/0131); grouping the
+        // whole ledger here cost ~1.6 s per load at ~500k ledger rows.
+        $monthly = $connection->select()->from(
+            $this->loyaltyPointsReportResourceConnection->getTableName('ordo_loyalty_points_monthly'),
+            ['month', 'earned', 'redeemed', 'expired', 'net']
+        );
 
         $withRunningTotal = $connection->select()
             ->from(

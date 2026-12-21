@@ -25,7 +25,7 @@ use Psr\Log\LoggerInterface;
  * order). The real SQL (a MySQL SUM() OVER window function) is only meaningfully verified against
  * a real database - LoyaltyPointsReportGridCollectionTest (Test/Integration) does that; this
  * proves the query is actually ASSEMBLED the way the class's own docblock claims (right table,
- * right columns, right grouping, the running-total select wrapping the monthly one).
+ * right columns, the running-total select wrapping the monthly one).
  */
 class CollectionTest extends TestCase
 {
@@ -34,7 +34,7 @@ class CollectionTest extends TestCase
         ObjectManager::setInstance($this->createStub(ObjectManagerInterface::class));
     }
 
-    public function testInitSelectBuildsTheMonthlyAggregateThenWrapsItWithARunningTotal(): void
+    public function testInitSelectReadsTheStoredMonthlyTotalsThenWrapsThemWithARunningTotal(): void
     {
         $mainSelect = $this->createMock(Select::class);
         $mainFromCalls = [];
@@ -57,7 +57,7 @@ class CollectionTest extends TestCase
                 return $monthlySelect;
             }
         );
-        $monthlySelect->expects(self::once())->method('group')->with('month')->willReturnSelf();
+        $monthlySelect->expects(self::never())->method('group');
         $monthlySelect->method('assemble')->willReturn('MONTHLY_SQL');
 
         $runningTotalSelect = $this->createMock(Select::class);
@@ -82,17 +82,11 @@ class CollectionTest extends TestCase
 
         $finalFromArgs = end($mainFromCalls);
 
+        // Stored monthly totals (docs/adr/0131), not an aggregate over the ledger.
         self::assertSame(
-            $this->loyaltyPointsLedgerTable(),
-            $monthlyFromArgs[0],
-            'The monthly aggregate must read from ordo_loyalty_points_ledger.'
+            ['ordo_loyalty_points_monthly', ['month', 'earned', 'redeemed', 'expired', 'net']],
+            array_slice($monthlyFromArgs, 0, 2)
         );
-        $monthlyCols = $monthlyFromArgs[1];
-        self::assertSame(["DATE_FORMAT(created_at, '%Y-%m-01')"], [(string) $monthlyCols['month']]);
-        self::assertStringContainsString("type = 'earn'", (string) $monthlyCols['earned']);
-        self::assertStringContainsString("type = 'redeem'", (string) $monthlyCols['redeemed']);
-        self::assertStringContainsString("type = 'expire'", (string) $monthlyCols['expired']);
-        self::assertSame('SUM(points_delta)', (string) $monthlyCols['net']);
 
         self::assertSame('(MONTHLY_SQL)', (string) $runningTotalFromArgs[0]['m']);
         $runningCols = $runningTotalFromArgs[1];
@@ -105,11 +99,6 @@ class CollectionTest extends TestCase
         self::assertStringContainsString('NULLIF(m.earned, 0)', (string) $runningCols['redemption_rate']);
 
         self::assertSame('(RUNNING_TOTAL_SQL)', (string) $finalFromArgs[0]['main_table']);
-    }
-
-    private function loyaltyPointsLedgerTable(): string
-    {
-        return 'ordo_loyalty_points_ledger';
     }
 
     private function buildAndConstruct(AdapterInterface $connection): Collection
