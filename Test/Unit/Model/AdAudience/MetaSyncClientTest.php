@@ -52,6 +52,65 @@ class MetaSyncClientTest extends TestCase
         self::assertSame('meta-token', $calls[0]['body']['access_token']);
     }
 
+    /**
+     * Meta takes at most 10,000 users per call; a bigger list must go out as numbered batches of
+     * one replace session, only the last one flagged, or the audience is never replaced at all.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testSyncSendsAListOverTheLimitAsBatchesOfOneReplaceSession(): void
+    {
+        $calls = [];
+        $this->curl->method('post')->willReturnCallback(function (string $url, string $body) use (&$calls) {
+            $calls[] = json_decode($body, true);
+        });
+        $this->curl->method('getStatus')->willReturn(200);
+        $this->curl->method('getBody')->willReturnOnConsecutiveCalls(
+            json_encode(['num_invalid_entries' => 1]),
+            '{}',
+            json_encode(['num_invalid_entries' => 2])
+        );
+        $hashes = array_map(static fn (int $i): string => 'hash' . $i, range(1, 20001));
+
+        $this->logger->expects(self::once())->method('warning')
+            ->with(self::stringContains('rejected 3 of 20001 entries'));
+
+        $this->client->sync('existing_audience_id', $hashes);
+
+        self::assertCount(3, $calls);
+        self::assertSame([10000, 10000, 1], array_map(static fn (array $c): int => count($c['payload']['data']), $calls));
+        self::assertSame(['hash1'], $calls[0]['payload']['data'][0]);
+        self::assertSame(['hash20001'], $calls[2]['payload']['data'][0]);
+        $sessionId = $calls[0]['session']['session_id'];
+        self::assertIsInt($sessionId);
+        self::assertGreaterThan(0, $sessionId);
+        foreach ($calls as $i => $call) {
+            self::assertSame([
+                'session_id' => $sessionId,
+                'batch_seq' => $i + 1,
+                'last_batch_flag' => $i === 2,
+                'estimated_num_total' => 20001,
+            ], $call['session']);
+        }
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testSyncOfAnEmptyListStillSendsTheOneBatchThatEmptiesTheAudience(): void
+    {
+        $calls = [];
+        $this->curl->method('post')->willReturnCallback(function (string $url, string $body) use (&$calls) {
+            $calls[] = json_decode($body, true);
+        });
+        $this->curl->method('getStatus')->willReturn(200);
+        $this->curl->method('getBody')->willReturn('{}');
+
+        $this->client->sync('existing_audience_id', []);
+
+        self::assertCount(1, $calls);
+        self::assertSame([], $calls[0]['payload']['data']);
+        self::assertSame(1, $calls[0]['session']['batch_seq']);
+        self::assertTrue($calls[0]['session']['last_batch_flag']);
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testSyncCreatesAudienceFirstWhenNoExternalIdGiven(): void
     {

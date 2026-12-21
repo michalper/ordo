@@ -6,35 +6,28 @@ namespace Ordo\Automation\Model\Recommendation;
 use Magento\Framework\App\ResourceConnection;
 
 /**
- * "Customers who bought X also bought Y" — classic co-purchase affinity, computed live via raw
- * SQL (no separate ledger/materialized table), same style as CalculateReorderCycle/RfmCalculator.
+ * "Customers who bought X also bought Y" — classic co-purchase affinity.
  *
  * Algorithm:
  *  1. Look up the target customer's own purchased SKUs.
  *  2. If they've never ordered, skip straight to the best-sellers fallback (step 4).
- *  3. Find OTHER customers who bought any of those SKUs, then find what SKUs THOSE customers
- *     also bought (excluding the target's own SKUs), ranked by how many distinct other
- *     customers bought each one.
+ *  3. Read the SKUs most often bought together with any of their own SKUs from the precomputed
+ *     "bought together" index (CoPurchaseIndex, rebuilt by Cron\RefreshCoPurchaseIndex),
+ *     excluding their own SKUs, ranked by how many sampled buyers bought each one.
  *  4. If step 3 doesn't produce enough SKUs, pad the result with the store's overall
  *     best-sellers (by total qty ordered), excluding SKUs already picked or already owned. The
  *     ranking is precomputed by a cron (see BestSellerRanking), never scanned in this call.
  *
- * The "other customers" set in step 3 is deliberately capped at self::MAX_OTHER_CUSTOMERS —
- * without a bound, a customer who bought a very popular SKU (e.g. a common accessory) could pull
- * in a huge share of the entire customer base before the query even gets to counting co-purchased
- * SKUs, turning a "recommend 4 products" request into a full-table scan. Capping it keeps the
- * query's cost bounded independent of how many people bought the seed SKUs, matching this
- * module's existing convention of explicitly bounding cross-customer scans (see
- * CalculateReorderCycle::LOOKBACK_ORDERS_PER_SKU for the same reasoning applied to per-SKU order
- * history).
+ * Neither step 3 nor step 4 touches the order history of other customers inside the call: both
+ * used to be live aggregates and cost seconds per storefront request on a big store
+ * (docs/adr/0128).
  */
 class ProductRecommender
 {
-    private const int MAX_OTHER_CUSTOMERS = 500;
-
     public function __construct(
         private readonly ResourceConnection $resourceConnection,
-        private readonly BestSellerRanking $bestSellerRanking
+        private readonly BestSellerRanking $bestSellerRanking,
+        private readonly CoPurchaseIndex $coPurchaseIndex
     ) {
     }
 
@@ -52,7 +45,7 @@ class ProductRecommender
 
         $recommended = [];
         if ($ownSkus !== []) {
-            $recommended = $this->coPurchasedSkus($customerId, $ownSkus, $limit);
+            $recommended = $this->coPurchaseIndex->relatedSkus($ownSkus, $limit);
         }
 
         if (count($recommended) < $limit) {
@@ -84,54 +77,6 @@ class ProductRecommender
             ->where('o.customer_id = ?', $customerId)
             ->where('o.state != ?', 'canceled')
             ->distinct(true);
-
-        return array_map('strval', $connection->fetchCol($select));
-    }
-
-    /**
-     * @param string[] $ownSkus
-     * @return string[]
-     */
-    private function coPurchasedSkus(int $customerId, array $ownSkus, int $limit): array
-    {
-        $connection = $this->resourceConnection->getConnection();
-        $orderTable = $this->resourceConnection->getTableName('sales_order');
-        $orderItemTable = $this->resourceConnection->getTableName('sales_order_item');
-
-        // Other customers who bought at least one of the target customer's own SKUs, capped at
-        // MAX_OTHER_CUSTOMERS (see class docblock for why this bound exists).
-        $otherCustomersSelect = $connection->select()
-            ->from(['o' => $orderTable], [])
-            ->joinInner(['oi' => $orderItemTable], 'oi.order_id = o.entity_id', [])
-            ->where('o.customer_id IS NOT NULL')
-            ->where('o.customer_id != ?', $customerId)
-            ->where('o.state != ?', 'canceled')
-            ->where('oi.sku IN (?)', $ownSkus)
-            ->distinct(true)
-            ->columns('o.customer_id')
-            ->order('o.customer_id ASC')
-            ->limit(self::MAX_OTHER_CUSTOMERS);
-
-        $otherCustomerIds = array_map('intval', $connection->fetchCol($otherCustomersSelect));
-        if ($otherCustomerIds === []) {
-            return [];
-        }
-
-        // What those other customers also bought, excluding the target's own SKUs, ranked by
-        // how many distinct other customers bought each one.
-        $select = $connection->select()
-            ->from(['o' => $orderTable], [])
-            ->joinInner(
-                ['oi' => $orderItemTable],
-                'oi.order_id = o.entity_id',
-                ['sku' => 'oi.sku', 'affinity' => 'COUNT(DISTINCT o.customer_id)']
-            )
-            ->where('o.customer_id IN (?)', $otherCustomerIds)
-            ->where('o.state != ?', 'canceled')
-            ->where('oi.sku NOT IN (?)', $ownSkus)
-            ->group('oi.sku')
-            ->order('affinity DESC')
-            ->limit($limit);
 
         return array_map('strval', $connection->fetchCol($select));
     }

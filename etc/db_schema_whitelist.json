@@ -568,6 +568,20 @@
             "PRIMARY": true
         }
     },
+    "ordo_product_co_purchase": {
+        "column": {
+            "sku": true,
+            "related_sku": true,
+            "buyers": true,
+            "refreshed_at": true
+        },
+        "index": {
+            "ORDO_PRODUCT_CO_PURCHASE_REFRESHED_AT": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
     "ordo_product_performance": {
         "column": {
             "entity_id": true,
