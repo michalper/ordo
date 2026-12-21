@@ -2286,13 +2286,7 @@ parameters:
 		-
 			message: '#^Cannot cast mixed to float\.$#'
 			identifier: cast.double
-			count: 2
-			path: Model/CreditLimitCalculator.php
-
-		-
-			message: '#^Parameter \#1 \$callback of function array_map expects \(callable\(mixed\)\: mixed\)\|null, ''intval'' given\.$#'
-			identifier: argument.type
-			count: 1
+			count: 3
 			path: Model/CreditLimitCalculator.php
 
 		-

@@ -251,7 +251,7 @@ class CreditLimitCalculatorTest extends TestCase
         self::assertSame([5 => 850.5, 9 => 0.0], $calculator->getUsedCreditForCustomers([5, 9]));
     }
 
-    public function testGetCustomerIdsWithCreditLimitReturnsEmptyWhenAttributeMissing(): void
+    public function testGetCreditLimitsByCustomerReturnsEmptyWhenAttributeMissing(): void
     {
         $connection = $this->makeConnectionMock();
         $connection->method('fetchOne')->willReturn(false);
@@ -262,14 +262,21 @@ class CreditLimitCalculatorTest extends TestCase
 
         $calculator = new CreditLimitCalculator($resourceConnection, $this->createStub(CustomerRepositoryInterface::class));
 
-        self::assertSame([], $calculator->getCustomerIdsWithCreditLimit());
+        self::assertSame([], $calculator->getCreditLimitsByCustomer());
     }
 
-    public function testGetCustomerIdsWithCreditLimitReturnsIntArray(): void
+    public function testGetCreditLimitsByCustomerReturnsLimitPerCustomerId(): void
     {
-        $connection = $this->makeConnectionMock();
+        $select = $this->createMock(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('where')->willReturnSelf();
+        // Customer id first, then the limit - fetchPairs() keys on the first column.
+        $select->expects(self::once())->method('joinInner')
+            ->with(self::anything(), self::anything(), ['entity_id', 'value'])->willReturnSelf();
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
         $connection->method('fetchOne')->willReturn('9');
-        $connection->method('fetchCol')->willReturn(['1', '3']);
+        $connection->method('fetchPairs')->willReturn(['01' => '5000.0000', '3' => '250.5000']);
 
         $resourceConnection = $this->createStub(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
@@ -277,6 +284,6 @@ class CreditLimitCalculatorTest extends TestCase
 
         $calculator = new CreditLimitCalculator($resourceConnection, $this->createStub(CustomerRepositoryInterface::class));
 
-        self::assertSame([1, 3], $calculator->getCustomerIdsWithCreditLimit());
+        self::assertSame([1 => 5000.0, 3 => 250.5], $calculator->getCreditLimitsByCustomer());
     }
 }

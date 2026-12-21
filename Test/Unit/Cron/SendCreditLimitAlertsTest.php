@@ -138,9 +138,80 @@ class SendCreditLimitAlertsTest extends TestCase
         $config->method('isCreditLimitAlertEnabled')->willReturn(false);
 
         $calculator = $this->createMock(CreditLimitCalculator::class);
-        $calculator->expects(self::never())->method('getCustomerIdsWithCreditLimit');
+        $calculator->expects(self::never())->method('getCreditLimitsByCustomer');
 
         $this->makeCron($config, $calculator, $this->createStub(ResourceConnection::class))->execute();
+    }
+
+    /**
+     * Only customers over the warning threshold get their customer record, consent and "already
+     * alerted" state loaded - not every customer with a credit limit.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteLoadsOnlyCustomersOverTheThreshold(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isCreditLimitAlertEnabled')->willReturn(true);
+        $config->method('getCreditLimitWarningThreshold')->willReturn(80);
+        $config->method('getCreditLimitAlertCooldownDays')->willReturn(7);
+
+        // 5: 85.0555% (warning), 6: 10%, 7: nothing owed (a 1.00 limit, so owing even 1.00 would
+        // already be over it), 8: 79.99% (just under), 9: 120% (over limit).
+        $calculator = $this->createMock(CreditLimitCalculator::class);
+        $calculator->method('getCreditLimitsByCustomer')
+            ->willReturn([5 => 1000.0, 6 => 1000.0, 7 => 1.0, 8 => 10000.0, 9 => 1000.0]);
+        $calculator->expects(self::once())->method('getUsedCreditForCustomers')->with([5, 6, 7, 8, 9])
+            ->willReturn([5 => 850.555, 6 => 100.0, 8 => 7999.0, 9 => 1200.0]);
+
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
+        $this->stubFetchOne($connection, 0);
+        $inserted = [];
+        $connection->expects(self::exactly(2))->method('insert')->willReturnCallback(
+            static function (string $table, array $row) use (&$inserted): int {
+                $inserted[] = [$row['customer_id'], $row['threshold_percent'], $row['utilization_percent']];
+
+                return 1;
+            }
+        );
+
+        $resourceConnection = $this->createMock(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
+
+        $customers = [];
+        foreach ([5, 9] as $id) {
+            $customer = $this->createStub(CustomerInterface::class);
+            $customer->method('getId')->willReturn($id);
+            $customer->method('getFirstname')->willReturn('Jan');
+            $customer->method('getEmail')->willReturn('c' . $id . '@example.com');
+            $customers[$id] = $customer;
+        }
+        $customerMapBuilder = $this->createMock(CustomerMapBuilder::class);
+        $customerMapBuilder->expects(self::once())->method('build')->with([5, 9])->willReturn($customers);
+
+        $consentManager = $this->createMock(ConsentManager::class);
+        $consentManager->expects(self::once())->method('hasTopicConsentForCustomers')
+            ->with([5, 9], ConsentChannel::Email, ConsentTopic::AccountUpdates)
+            ->willReturn([5 => true, 9 => true]);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')->with(self::stringContains('sent 2 credit limit alerts'));
+
+        (new SendCreditLimitAlerts(
+            $config,
+            $calculator,
+            $customerMapBuilder,
+            $this->createStub(ReminderEmailSender::class),
+            $this->makeReminderLogStore($resourceConnection),
+            $this->createStub(SalesRepEmailContext::class),
+            $consentManager,
+            $this->createStub(TriggerOutcomeLogger::class),
+            $this->makeCronRunLogger($logger),
+            $this->makeCustomerStoreResolver()
+        ))->execute();
+
+        self::assertSame([[5, 80, 85.06], [9, 100, 120.0]], $inserted);
     }
 
     public function testExecuteLogsZeroSentWhenNoCustomersHaveACreditLimit(): void
@@ -150,7 +221,7 @@ class SendCreditLimitAlertsTest extends TestCase
         $config->method('getCreditLimitWarningThreshold')->willReturn(80);
 
         $calculator = $this->createStub(CreditLimitCalculator::class);
-        $calculator->method('getCustomerIdsWithCreditLimit')->willReturn([]);
+        $calculator->method('getCreditLimitsByCustomer')->willReturn([]);
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')->with(self::stringContains('0 credit limit alerts'));
@@ -167,17 +238,13 @@ class SendCreditLimitAlertsTest extends TestCase
         $config->method('getCreditLimitAlertCooldownDays')->willReturn(7);
 
         $calculator = $this->createMock(CreditLimitCalculator::class);
-        $calculator->method('getCustomerIdsWithCreditLimit')->willReturn([5]);
+        $calculator->method('getCreditLimitsByCustomer')->willReturn([5 => 1000.0]);
         $calculator->method('getUsedCreditForCustomers')->willReturn([5 => 500.0]);
-        $calculator->method('getCreditLimitFromCustomer')->willReturn(1000.0);
 
-        // The batch "already alerted" pre-filter (fetchExistingIdGroupPairs()) still runs for
-        // every customer with a credit limit regardless of their own band, same as the
-        // consent/used-credit batches above it - this customer is simply below threshold
-        // (band === null), so claim()/insert must never be reached either way.
+        // Below the threshold, so this customer is not a candidate: no customer record, consent
+        // or "already alerted" lookup is made for them, and nothing is claimed or sent.
         $connection = $this->createMock(AdapterInterface::class);
-        $connection->method('select')->willReturn($this->makeSelect());
-        $this->stubFetchAll($connection, []);
+        $connection->expects(self::never())->method('select');
         $connection->expects(self::never())->method('fetchOne');
         $connection->expects(self::never())->method('insert');
 
@@ -197,9 +264,8 @@ class SendCreditLimitAlertsTest extends TestCase
         $config->method('getCreditLimitAlertCooldownDays')->willReturn(7);
 
         $calculator = $this->createMock(CreditLimitCalculator::class);
-        $calculator->method('getCustomerIdsWithCreditLimit')->willReturn([5]);
+        $calculator->method('getCreditLimitsByCustomer')->willReturn([5 => 1000.0]);
         $calculator->method('getUsedCreditForCustomers')->willReturn([5 => 850.0]);
-        $calculator->method('getCreditLimitFromCustomer')->willReturn(1000.0);
 
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
@@ -229,9 +295,8 @@ class SendCreditLimitAlertsTest extends TestCase
         $config->method('getCreditLimitAlertCooldownDays')->willReturn(7);
 
         $calculator = $this->createMock(CreditLimitCalculator::class);
-        $calculator->method('getCustomerIdsWithCreditLimit')->willReturn([5]);
+        $calculator->method('getCreditLimitsByCustomer')->willReturn([5 => 1000.0]);
         $calculator->method('getUsedCreditForCustomers')->willReturn([5 => 850.0]);
-        $calculator->method('getCreditLimitFromCustomer')->willReturn(1000.0);
 
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
@@ -281,9 +346,8 @@ class SendCreditLimitAlertsTest extends TestCase
         $config->method('getCreditLimitAlertCooldownDays')->willReturn(7);
 
         $calculator = $this->createMock(CreditLimitCalculator::class);
-        $calculator->method('getCustomerIdsWithCreditLimit')->willReturn([5]);
+        $calculator->method('getCreditLimitsByCustomer')->willReturn([5 => 1000.0]);
         $calculator->method('getUsedCreditForCustomers')->willReturn([5 => 1200.0]);
-        $calculator->method('getCreditLimitFromCustomer')->willReturn(1000.0);
 
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
@@ -314,9 +378,8 @@ class SendCreditLimitAlertsTest extends TestCase
         $config->method('getCreditLimitAlertCooldownDays')->willReturn(7);
 
         $calculator = $this->createMock(CreditLimitCalculator::class);
-        $calculator->method('getCustomerIdsWithCreditLimit')->willReturn([5]);
+        $calculator->method('getCreditLimitsByCustomer')->willReturn([5 => 1000.0]);
         $calculator->method('getUsedCreditForCustomers')->willReturn([5 => 1200.0]);
-        $calculator->method('getCreditLimitFromCustomer')->willReturn(1000.0);
 
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
@@ -339,9 +402,8 @@ class SendCreditLimitAlertsTest extends TestCase
         $config->method('getCreditLimitAlertCooldownDays')->willReturn(7);
 
         $calculator = $this->createMock(CreditLimitCalculator::class);
-        $calculator->method('getCustomerIdsWithCreditLimit')->willReturn([5]);
+        $calculator->method('getCreditLimitsByCustomer')->willReturn([5 => 1000.0]);
         $calculator->method('getUsedCreditForCustomers')->willReturn([5 => 850.0]);
-        $calculator->method('getCreditLimitFromCustomer')->willReturn(1000.0);
 
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
@@ -394,9 +456,8 @@ class SendCreditLimitAlertsTest extends TestCase
         $config->method('getCreditLimitAlertCooldownDays')->willReturn(7);
 
         $calculator = $this->createMock(CreditLimitCalculator::class);
-        $calculator->method('getCustomerIdsWithCreditLimit')->willReturn([5]);
+        $calculator->method('getCreditLimitsByCustomer')->willReturn([5 => 1000.0]);
         $calculator->method('getUsedCreditForCustomers')->willReturn([5 => 850.0]);
-        $calculator->expects(self::never())->method('getCreditLimitFromCustomer');
 
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
