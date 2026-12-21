@@ -233,17 +233,7 @@ class CustomerTagManager implements CustomerTagManagementInterface
      */
     public function syncTagForSet(array $qualifyingIds, string $tag): array
     {
-        // One query for the whole batch instead of one hasTag() call per candidate.
-        $alreadyTagged = array_flip($this->getCustomerIdsWithTagFromSet($qualifyingIds, $tag));
-        $toTag = array_values(array_filter(
-            $qualifyingIds,
-            static fn (int $customerId): bool => !isset($alreadyTagged[$customerId])
-        ));
-
-        $tagged = 0;
-        foreach (array_chunk($toTag, self::SYNC_CHUNK_SIZE) as $chunk) {
-            $tagged += $this->addTagToChunk($chunk, $tag);
-        }
+        $tagged = $this->addTagToCustomers($qualifyingIds, $tag);
 
         // A flipped lookup set, not in_array() inside the loop below - in_array() against a
         // plain array is O(n) per check, so checking every previously-tagged customer against it
@@ -259,6 +249,31 @@ class CustomerTagManager implements CustomerTagManagementInterface
         $this->removeTagFromCustomers($untagged, $tag);
 
         return ['tagged' => $tagged, 'untagged' => $untagged];
+    }
+
+    /**
+     * Adds $tag to every customer in $customerIds who doesn't carry it yet, SYNC_CHUNK_SIZE per
+     * INSERT, firing ordo_customer_tag_added for each one added - the add-only half of
+     * syncTagForSet(), for tags that are never taken away (TagLoyaltyMilestones).
+     *
+     * @param int[] $customerIds
+     * @return int how many customers were tagged by this call
+     */
+    public function addTagToCustomers(array $customerIds, string $tag): int
+    {
+        // One query for the whole batch instead of one hasTag() call per candidate.
+        $alreadyTagged = array_flip($this->getCustomerIdsWithTagFromSet($customerIds, $tag));
+        $toTag = array_values(array_filter(
+            $customerIds,
+            static fn (int $customerId): bool => !isset($alreadyTagged[$customerId])
+        ));
+
+        $tagged = 0;
+        foreach (array_chunk($toTag, self::SYNC_CHUNK_SIZE) as $chunk) {
+            $tagged += $this->addTagToChunk($chunk, $tag);
+        }
+
+        return $tagged;
     }
 
     /**
