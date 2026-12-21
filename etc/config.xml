@@ -3,6 +3,7 @@
     <default>
         <ordo_automation>
             <health>
+                <exhausted_retry_retention_days>90</exhausted_retry_retention_days>
                 <!-- On by default: it only reads, and an install whose cron or queue consumers
                      stopped is exactly the one whose owner doesn't know yet. -->
                 <admin_warning>1</admin_warning>

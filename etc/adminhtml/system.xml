@@ -10,6 +10,11 @@
             <resource>Ordo_Automation::config</resource>
             <group id="health" translate="label" type="text" sortOrder="1" showInDefault="1" showInWebsite="0" showInStore="0">
                 <label>System Health</label>
+                <field id="exhausted_retry_retention_days" translate="label comment" type="text" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Delete failed sends that ran out of retries after N days</label>
+                    <comment>A message, push notification or campaign step that still failed after its last retry is kept this many days for investigation, then deleted every night in small batches. Default 90.</comment>
+                    <validate>validate-digits validate-greater-than-zero</validate>
+                </field>
                 <field id="admin_warning" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>Warn when scheduled jobs or queues stop</label>
                     <comment>Shows a message at the top of the admin when Ordo's scheduled jobs haven't run for 30 minutes, or its queued campaign work has waited more than 15 minutes. Without them no reminder or campaign is sent.</comment>

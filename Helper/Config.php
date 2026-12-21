@@ -288,6 +288,7 @@ class Config
     private const string XML_PATH_QUIET_HOURS_END_HOUR = 'ordo_channels/quiet_hours/end_hour';
 
     private const string XML_PATH_MESSAGE_LOG_RETENTION_DAYS = 'ordo_channels/message_log/retention_days';
+    private const string XML_PATH_EXHAUSTED_RETRY_RETENTION_DAYS = 'ordo_automation/health/exhausted_retry_retention_days';
 
     public function __construct(
         private readonly ScopeConfigInterface $scopeConfig,
@@ -1943,6 +1944,15 @@ class Config
     public function getFrequencyCapWindowHours(?int $storeId = null): int
     {
         return $this->intConfig(self::XML_PATH_FREQUENCY_CAP_WINDOW_HOURS, 24, $storeId);
+    }
+
+    /**
+     * Days a retry row that ran out of attempts is kept (Cron\PruneExhaustedRetries).
+     * Installation-wide, at least 1.
+     */
+    public function getExhaustedRetryRetentionDays(): int
+    {
+        return max(1, $this->intConfig(self::XML_PATH_EXHAUSTED_RETRY_RETENTION_DAYS, 90, null));
     }
 
     public function getMessageLogRetentionDays(?int $storeId = null): int
