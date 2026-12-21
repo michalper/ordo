@@ -11,6 +11,7 @@ use Ordo\Automation\Cron\ScanReviewRequestDue;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Psr\Log\LoggerInterface;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -71,6 +72,65 @@ class ScanReviewRequestDueTest extends TestCase
         $this->makeCron($config, $resourceConnection)->execute();
     }
 
+    /**
+     * No campaign uses the trigger: no order is read or claimed, so a campaign added later still
+     * gets every order inside the max-age window.
+     */
+    public function testExecuteDoesNothingWhenNoCampaignListens(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isReviewRequestEnabled')->willReturn(true);
+
+        $resourceConnection = $this->createMock(ResourceConnection::class);
+        $resourceConnection->expects(self::never())->method('getConnection');
+
+        $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+
+        $this->makeCron($config, $resourceConnection, $dispatcher, hasListeners: false)->execute();
+    }
+
+    /**
+     * The budget is checked before every order: once it runs out the rest is left unclaimed for
+     * the next run, and the summary says so.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteStopsWhenOutOfTimeAndLeavesTheRestForTheNextRun(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isReviewRequestEnabled')->willReturn(true);
+        $config->method('getReviewRequestDelayDays')->willReturn(14);
+
+        $connection = $this->makeConnection([
+            ['order_id' => 41, 'customer_id' => 5],
+            ['order_id' => 42, 'customer_id' => 6],
+            ['order_id' => 43, 'customer_id' => 7],
+            ['order_id' => 44, 'customer_id' => 8],
+        ]);
+        $connection->expects(self::exactly(2))->method('insert');
+
+        $budget = $this->createMock(RunTimeBudget::class);
+        $budget->expects(self::once())->method('deadline')->with(240)->willReturn(1000);
+        $budget->expects(self::exactly(3))->method('isPast')->with(1000)
+            ->willReturnOnConsecutiveCalls(false, false, true);
+
+        $dispatched = [];
+        $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('dispatch')->willReturnCallback(
+            static function (string $trigger, array $context) use (&$dispatched): void {
+                $dispatched[] = $context['order_id'];
+            }
+        );
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')
+            ->with('Ordo_Automation: dispatched 2 review request triggers, continuing next run.');
+
+        $this->makeCron($config, $this->makeResourceConnection($connection), $dispatcher, $logger, $budget)->execute();
+
+        self::assertSame([41, 42], $dispatched);
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testExecuteDispatchesTriggerForDueOrder(): void
     {
@@ -93,7 +153,7 @@ class ScanReviewRequestDueTest extends TestCase
             ]);
 
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::once())->method('info')->with(self::stringContains('1 review request triggers'));
+        $logger->expects(self::once())->method('info')->with('Ordo_Automation: dispatched 1 review request triggers.');
 
         $this->makeCron($config, $resourceConnection, $dispatcher, $logger)->execute();
     }
@@ -219,18 +279,36 @@ class ScanReviewRequestDueTest extends TestCase
         self::assertEqualsWithDelta($expected, strtotime((string) $whereCalls['o.created_at >= ?']), 60);
     }
 
+    /**
+     * @param CampaignDispatcher|null $dispatcher a campaign listens for review_request_due unless
+     *   the test configured hasCampaignsForTrigger() itself
+     */
     private function makeCron(
         Config $config,
         ResourceConnection $resourceConnection,
         ?CampaignDispatcher $dispatcher = null,
-        ?LoggerInterface $logger = null
+        ?LoggerInterface $logger = null,
+        ?RunTimeBudget $runTimeBudget = null,
+        bool $hasListeners = true
     ): ScanReviewRequestDue {
+        $dispatcher ??= $this->createStub(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturnCallback(
+            static fn (string $trigger): bool => $hasListeners
+                && $trigger === CampaignTriggerInterface::TRIGGER_REVIEW_REQUEST_DUE
+        );
+
+        if ($runTimeBudget === null) {
+            $runTimeBudget = $this->createStub(RunTimeBudget::class);
+            $runTimeBudget->method('isPast')->willReturn(false);
+        }
+
         return new ScanReviewRequestDue(
             $config,
             $resourceConnection,
-            $dispatcher ?? $this->createStub(CampaignDispatcher::class),
+            $dispatcher,
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
-            new ReminderLogStore($resourceConnection)
+            new ReminderLogStore($resourceConnection),
+            $runTimeBudget
         );
     }
 }

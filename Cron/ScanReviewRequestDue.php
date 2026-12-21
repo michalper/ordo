@@ -9,6 +9,7 @@ use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 
 /**
  * Finds registered customers' completed orders (`sales_order.status = 'complete'`, `customer_id`
@@ -31,18 +32,29 @@ class ScanReviewRequestDue
 {
     private const string LOG_TABLE = 'ordo_review_request_log';
 
+    /**
+     * Per-run time budget. Orders not reached aren't claimed and are due again on the next run.
+     */
+    private const int RUN_SECONDS = 240;
+
     public function __construct(
         private readonly Config $config,
         private readonly ResourceConnection $resourceConnection,
         private readonly CampaignDispatcher $campaignDispatcher,
         private readonly CronRunLogger $cronRunLogger,
-        private readonly ReminderLogStore $reminderLogStore
+        private readonly ReminderLogStore $reminderLogStore,
+        private readonly RunTimeBudget $runTimeBudget
     ) {
     }
 
     public function execute(): void
     {
-        if (!$this->config->isReviewRequestEnabled()) {
+        // No campaign uses the trigger: nothing would happen for any order, so don't claim them
+        // either. Claiming costs ~5 ms per order - ~90 s for the ~19k orders the first run after
+        // switching the feature on finds in its window on the 50k-customer test store.
+        if (!$this->config->isReviewRequestEnabled()
+            || !$this->campaignDispatcher->hasCampaignsForTrigger(CampaignTriggerInterface::TRIGGER_REVIEW_REQUEST_DUE)
+        ) {
             return;
         }
 
@@ -70,9 +82,16 @@ class ScanReviewRequestDue
 
         /** @var array<int, ReviewRequestDueRow> $rows */
         $rows = $connection->fetchAll($select);
+        $deadline = $this->runTimeBudget->deadline(self::RUN_SECONDS);
 
         $dispatched = 0;
+        $outOfTime = false;
         foreach ($rows as $row) {
+            if ($this->runTimeBudget->isPast($deadline)) {
+                $outOfTime = true;
+                break;
+            }
+
             $orderId = (int) $row['order_id'];
             $customerId = (int) $row['customer_id'];
 
@@ -112,6 +131,11 @@ class ScanReviewRequestDue
             }
         }
 
-        $this->cronRunLogger->logSummary(sprintf('dispatched %d review request triggers', $dispatched));
+        $this->cronRunLogger->logSummary(sprintf(
+            $outOfTime
+                ? 'dispatched %d review request triggers, continuing next run'
+                : 'dispatched %d review request triggers',
+            $dispatched
+        ));
     }
 }
