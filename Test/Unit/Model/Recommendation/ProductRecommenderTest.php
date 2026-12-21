@@ -7,105 +7,88 @@ use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
 use Ordo\Automation\Model\Recommendation\BestSellerRanking;
+use Ordo\Automation\Model\Recommendation\CoPurchaseIndex;
 use Ordo\Automation\Model\Recommendation\ProductRecommender;
 use PHPUnit\Framework\TestCase;
 
 class ProductRecommenderTest extends TestCase
 {
-    /** @var int[] */
-    private array $limitCalls = [];
+    /** @var list<array{0: string[], 1: int}> what the co-purchase index was asked for */
+    private array $indexCalls = [];
 
-    private function makeSelect(): Select
+    /**
+     * @param string[] $ownSkus what the customer's own order lookup returns
+     */
+    private function makeConnection(array $ownSkus): AdapterInterface
     {
         $select = $this->createStub(Select::class);
         $select->method('from')->willReturnSelf();
         $select->method('joinInner')->willReturnSelf();
         $select->method('where')->willReturnSelf();
         $select->method('distinct')->willReturnSelf();
-        $select->method('columns')->willReturnSelf();
-        $select->method('group')->willReturnSelf();
-        $select->method('order')->willReturnSelf();
-        $select->method('limit')->willReturnCallback(function ($count) use ($select) {
-            $this->limitCalls[] = $count;
-            return $select;
-        });
 
-        return $select;
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchCol')->willReturn($ownSkus);
+
+        return $connection;
     }
 
     /**
+     * @param string[] $related what the co-purchase index returns
      * @param string[] $bestSellers the stored best-seller ranking
      */
-    private function makeRecommender(AdapterInterface $connection, array $bestSellers = []): ProductRecommender
-    {
+    private function makeRecommender(
+        AdapterInterface $connection,
+        array $related = [],
+        array $bestSellers = [],
+        ?BestSellerRanking $bestSellerRanking = null
+    ): ProductRecommender {
         $resourceConnection = $this->createStub(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
         $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
 
-        $bestSellerRanking = $this->createStub(BestSellerRanking::class);
-        $bestSellerRanking->method('getRankedSkus')->willReturn($bestSellers);
+        if ($bestSellerRanking === null) {
+            $bestSellerRanking = $this->createStub(BestSellerRanking::class);
+            $bestSellerRanking->method('getRankedSkus')->willReturn($bestSellers);
+        }
 
-        return new ProductRecommender($resourceConnection, $bestSellerRanking);
-    }
+        $coPurchaseIndex = $this->createStub(CoPurchaseIndex::class);
+        $coPurchaseIndex->method('relatedSkus')->willReturnCallback(
+            function (array $seedSkus, int $limit) use ($related): array {
+                $this->indexCalls[] = [$seedSkus, $limit];
 
-    public function testCoPurchaseSignalIsUsedWhenAvailable(): void
-    {
-        $this->limitCalls = [];
-        $connection = $this->createStub(AdapterInterface::class);
-        $connection->method('select')->willReturn($this->makeSelect());
-        $connection->method('fetchCol')->willReturnOnConsecutiveCalls(
-            ['SKU-A'],                     // own SKUs
-            [101, 102],                    // other customers who also bought SKU-A
-            ['SKU-B', 'SKU-C', 'SKU-D', 'SKU-E'] // co-purchased SKUs, ranked
+                return $related;
+            }
         );
 
-        $recommender = $this->makeRecommender($connection);
+        return new ProductRecommender($resourceConnection, $bestSellerRanking, $coPurchaseIndex);
+    }
+
+    public function testCoPurchaseSignalIsReadFromTheIndexForTheCustomersOwnSkus(): void
+    {
+        $recommender = $this->makeRecommender(
+            $this->makeConnection(['SKU-A', 'SKU-Q']),
+            ['SKU-B', 'SKU-C', 'SKU-D', 'SKU-E']
+        );
 
         self::assertSame(['SKU-B', 'SKU-C', 'SKU-D', 'SKU-E'], $recommender->getRecommendedSkus(42, 4));
+        self::assertSame([[['SKU-A', 'SKU-Q'], 4]], $this->indexCalls);
     }
 
     public function testBestSellerFallbackFillsGapWhenNoCoPurchaseSignal(): void
     {
-        $this->limitCalls = [];
-        $connection = $this->createStub(AdapterInterface::class);
-        $connection->method('select')->willReturn($this->makeSelect());
-        $connection->method('fetchCol')->willReturnOnConsecutiveCalls(
-            ['SKU-A'], // own SKUs
-            []         // no other customers bought SKU-A -> no co-purchase signal
-        );
-
-        $recommender = $this->makeRecommender($connection, ['SKU-X', 'SKU-Y', 'SKU-Z', 'SKU-W']);
+        $recommender = $this->makeRecommender($this->makeConnection(['SKU-A']), [], ['SKU-X', 'SKU-Y', 'SKU-Z', 'SKU-W']);
 
         self::assertSame(['SKU-X', 'SKU-Y', 'SKU-Z', 'SKU-W'], $recommender->getRecommendedSkus(42, 4));
     }
 
-    public function testZeroOrderCustomerGetsPureBestSellerFallback(): void
+    public function testZeroOrderCustomerGetsPureBestSellerFallbackWithoutAskingTheIndex(): void
     {
-        $this->limitCalls = [];
-        $connection = $this->createStub(AdapterInterface::class);
-        $connection->method('select')->willReturn($this->makeSelect());
-        $connection->method('fetchCol')->willReturn([]); // no orders at all
-
-        $recommender = $this->makeRecommender($connection, ['SKU-X', 'SKU-Y', 'SKU-Z', 'SKU-W']);
+        $recommender = $this->makeRecommender($this->makeConnection([]), ['SKU-NEVER'], ['SKU-X', 'SKU-Y', 'SKU-Z', 'SKU-W']);
 
         self::assertSame(['SKU-X', 'SKU-Y', 'SKU-Z', 'SKU-W'], $recommender->getRecommendedSkus(42, 4));
-    }
-
-    public function testOtherCustomersScanIsBounded(): void
-    {
-        $this->limitCalls = [];
-        $connection = $this->createStub(AdapterInterface::class);
-        $connection->method('select')->willReturn($this->makeSelect());
-        $connection->method('fetchCol')->willReturnOnConsecutiveCalls(
-            ['SKU-A'],
-            [101, 102],
-            ['SKU-B']
-        );
-
-        $recommender = $this->makeRecommender($connection);
-        $recommender->getRecommendedSkus(42, 4);
-
-        self::assertContains(500, $this->limitCalls);
+        self::assertSame([], $this->indexCalls);
     }
 
     public function testReturnsEmptyArrayWhenLimitIsZeroOrLess(): void
@@ -113,9 +96,7 @@ class ProductRecommenderTest extends TestCase
         $connection = $this->createMock(AdapterInterface::class);
         $connection->expects(self::never())->method('select');
 
-        $recommender = $this->makeRecommender($connection);
-
-        self::assertSame([], $recommender->getRecommendedSkus(42, 0));
+        self::assertSame([], $this->makeRecommender($connection)->getRecommendedSkus(42, 0));
     }
 
     /**
@@ -125,44 +106,31 @@ class ProductRecommenderTest extends TestCase
      */
     public function testFallsBackToBestSellersWhenCustomerIdIsZeroOrLess(): void
     {
-        $this->limitCalls = [];
         $connection = $this->createMock(AdapterInterface::class);
         $connection->expects(self::never())->method('fetchCol');
 
-        $recommender = $this->makeRecommender($connection, ['SKU-X', 'SKU-Y']);
+        $recommender = $this->makeRecommender($connection, [], ['SKU-X', 'SKU-Y']);
 
         self::assertSame(['SKU-X', 'SKU-Y'], $recommender->getRecommendedSkus(0, 4));
     }
 
     public function testBestSellerPaddingSkipsOwnAndAlreadyRecommendedSkus(): void
     {
-        $connection = $this->createStub(AdapterInterface::class);
-        $connection->method('select')->willReturn($this->makeSelect());
-        $connection->method('fetchCol')->willReturnOnConsecutiveCalls(
-            ['SKU-A'],   // own SKUs
-            [101],       // other customers who also bought SKU-A
-            ['SKU-B']    // co-purchased SKUs
+        $recommender = $this->makeRecommender(
+            $this->makeConnection(['SKU-A']),
+            ['SKU-B'],
+            ['SKU-A', 'SKU-B', 'SKU-X', 'SKU-Y', 'SKU-Z']
         );
-
-        $recommender = $this->makeRecommender($connection, ['SKU-A', 'SKU-B', 'SKU-X', 'SKU-Y', 'SKU-Z']);
 
         self::assertSame(['SKU-B', 'SKU-X', 'SKU-Y'], $recommender->getRecommendedSkus(42, 3));
     }
 
     public function testStoredRankingIsNotReadWhenCoPurchaseFillsTheLimit(): void
     {
-        $connection = $this->createStub(AdapterInterface::class);
-        $connection->method('select')->willReturn($this->makeSelect());
-        $connection->method('fetchCol')->willReturnOnConsecutiveCalls(['SKU-A'], [101], ['SKU-B', 'SKU-C']);
-
         $bestSellerRanking = $this->createMock(BestSellerRanking::class);
         $bestSellerRanking->expects(self::never())->method('getRankedSkus');
 
-        $resourceConnection = $this->createStub(ResourceConnection::class);
-        $resourceConnection->method('getConnection')->willReturn($connection);
-        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
-
-        $recommender = new ProductRecommender($resourceConnection, $bestSellerRanking);
+        $recommender = $this->makeRecommender($this->makeConnection(['SKU-A']), ['SKU-B', 'SKU-C'], [], $bestSellerRanking);
 
         self::assertSame(['SKU-B', 'SKU-C'], $recommender->getRecommendedSkus(42, 2));
     }
