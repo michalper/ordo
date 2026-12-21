@@ -62,7 +62,8 @@ class SendCreditLimitAlerts
         $candidates = [];
         foreach ($limits as $customerId => $limit) {
             $used = $usedCreditByCustomer[$customerId] ?? 0.0;
-            $utilization = $limit > 0.0 ? round(($used / $limit) * 100, 2) : 0.0;
+            // $limit is always > 0: getCreditLimitsByCustomer() returns only positive limits.
+            $utilization = round(($used / $limit) * 100, 2);
             $band = $this->resolveBand($utilization, $warningThreshold);
             if ($band !== null) {
                 $candidates[$customerId] = [

@@ -267,7 +267,14 @@ class CreditLimitCalculatorTest extends TestCase
 
     public function testGetCreditLimitsByCustomerReturnsLimitPerCustomerId(): void
     {
-        $connection = $this->makeConnectionMock();
+        $select = $this->createMock(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('where')->willReturnSelf();
+        // Customer id first, then the limit - fetchPairs() keys on the first column.
+        $select->expects(self::once())->method('joinInner')
+            ->with(self::anything(), self::anything(), ['entity_id', 'value'])->willReturnSelf();
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
         $connection->method('fetchOne')->willReturn('9');
         $connection->method('fetchPairs')->willReturn(['01' => '5000.0000', '3' => '250.5000']);
 

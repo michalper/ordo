@@ -155,12 +155,13 @@ class SendCreditLimitAlertsTest extends TestCase
         $config->method('getCreditLimitWarningThreshold')->willReturn(80);
         $config->method('getCreditLimitAlertCooldownDays')->willReturn(7);
 
-        // 5: 85% (warning), 6: 10%, 7: nothing owed, 8: 79.99% (just under), 9: 120% (over limit).
+        // 5: 85.0555% (warning), 6: 10%, 7: nothing owed (a 1.00 limit, so owing even 1.00 would
+        // already be over it), 8: 79.99% (just under), 9: 120% (over limit).
         $calculator = $this->createMock(CreditLimitCalculator::class);
         $calculator->method('getCreditLimitsByCustomer')
-            ->willReturn([5 => 1000.0, 6 => 1000.0, 7 => 1000.0, 8 => 10000.0, 9 => 1000.0]);
+            ->willReturn([5 => 1000.0, 6 => 1000.0, 7 => 1.0, 8 => 10000.0, 9 => 1000.0]);
         $calculator->expects(self::once())->method('getUsedCreditForCustomers')->with([5, 6, 7, 8, 9])
-            ->willReturn([5 => 850.0, 6 => 100.0, 8 => 7999.0, 9 => 1200.0]);
+            ->willReturn([5 => 850.555, 6 => 100.0, 8 => 7999.0, 9 => 1200.0]);
 
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
@@ -168,7 +169,7 @@ class SendCreditLimitAlertsTest extends TestCase
         $inserted = [];
         $connection->expects(self::exactly(2))->method('insert')->willReturnCallback(
             static function (string $table, array $row) use (&$inserted): int {
-                $inserted[] = [$row['customer_id'], $row['threshold_percent']];
+                $inserted[] = [$row['customer_id'], $row['threshold_percent'], $row['utilization_percent']];
 
                 return 1;
             }
@@ -210,7 +211,7 @@ class SendCreditLimitAlertsTest extends TestCase
             $this->makeCustomerStoreResolver()
         ))->execute();
 
-        self::assertSame([[5, 80], [9, 100]], $inserted);
+        self::assertSame([[5, 80, 85.06], [9, 100, 120.0]], $inserted);
     }
 
     public function testExecuteLogsZeroSentWhenNoCustomersHaveACreditLimit(): void
