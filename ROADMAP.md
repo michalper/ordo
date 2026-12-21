@@ -240,24 +240,27 @@ is concentrated in multi-store; PHP 8.3 and Hyvä were mostly already fine or tr
 
 ## Large-store performance (audit, December 2026)
 
-Remaining items from the audit of work that grows with store data (50k customers / 500k orders).
-Done so far: reorder reminder prune guard, churn-risk segment cache, co-purchase index (ADR 0128),
-Meta audience batches, funnel completed orders (ADR 0129), campaign comparison totals (ADR 0130),
-loyalty report monthly totals (ADR 0131). Each item below: measure on the seeded sandbox first,
-skip it if the problem doesn't reproduce.
+Audit of work that grows with store data (50k customers / 500k orders). Each item was measured on
+the seeded sandbox first and skipped when the problem didn't reproduce.
 
-- **CLV recompute pages with OFFSET** (`ClvCalculator::computeClvForAllCustomers()`): every page
-  re-groups the orders it skips. Switch to keyset paging on `customer_id`.
-- **Condition thresholds evaluated in PHP** where SQL could filter (segment/campaign conditions
-  loading whole candidate sets).
-- **Uncapped reminder crons and win-back customer loads**: some scans have no per-run cap or time
-  budget and load customers one by one. Shared keyset generator + `RunTimeBudget`.
-- **GDPR erase lookups by `customer_id`**: check every table erasure deletes from has an index on it.
-- **Customer tags written row by row** (`CustomerTagManager`): batch inserts/deletes.
-- **`in_array` over a growing list** in `AbstractCappedTriggerDispatchCron`: use a keyed lookup.
-- **Attribution recalculation rescans** the same orders on every run (`AttributionCalculator`).
-- **Anniversary / inactive-customer scans**: not yet verified as slow.
-- **REST customer tags endpoint returns all rows unpaged**: not yet verified.
+Done: reorder reminder prune guard, churn-risk segment cache, co-purchase index (ADR 0128), Meta
+audience batches, funnel completed orders (ADR 0129), campaign comparison totals (ADR 0130),
+loyalty report monthly totals (ADR 0131), CLV recompute in one pass (ADR 0132), win-back batches,
+reorder/offer reminder batches, bulk customer tags (ADR 0133), credit limit alert candidates,
+loyalty milestone bulk tags, review request scan only with a listening campaign (ADR 0134),
+browse/wishlist abandonment scans only with a listening campaign (ADR 0135), stalled payment
+reminder max age and time budget.
+
+Measured, no change needed: condition thresholds in SQL (slower than the current PHP check), GDPR
+erase indexes (tables are pruned, erasure is rare), RFM paging (as fast as one query), `in_array`
+in `AbstractCappedTriggerDispatchCron` (0.9 s at 50k rows), attribution recalculation (0.4-1.4 s
+per run), anniversary/inactive-customer scans (0.3-1.4 s), REST customer tags endpoint (20k ids in
+0.3 s).
+
+Open:
+
+- **`tag_added` publishes one queue message per customer** when a campaign listens for it: a bulk
+  tag on 50k customers still takes ~8 minutes. Batch the messages.
 - **Campaign outcome log has no prune** (needs a decision): it is append-only and the dashboard
   summary still aggregates it live (~1 s at ~900k rows, behind a 60 s cache). Pruning needs
   per-campaign rollups first, so historic totals don't change.
