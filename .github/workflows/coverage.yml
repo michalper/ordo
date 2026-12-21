@@ -279,12 +279,16 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
 
+      # Whole-module run (the 69% average in infection.json5): only on main, not on pull requests
+      # (ADR 0127). It takes 20-28 minutes and was the last check every PR waited for, while the
+      # changed-lines step below already holds new code to a stricter 80%. On main it still runs
+      # after every merge and still gates the release (trigger-release needs mutation-testing).
       - name: Run Infection
+        if: ${{ github.event_name != 'pull_request' }}
         run: vendor/bin/infection --threads="$(nproc)" --logger-github --no-interaction
 
-      # Uploaded before the changed-lines run below, which would overwrite infection-summary.log.
       - name: Upload mutation testing log
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: infection-report
@@ -293,8 +297,9 @@ jobs:
             infection-summary.log
           retention-days: 30
 
-      # Separate, stricter gate on just the lines this PR adds or changes (ADR 0101). The whole-repo
-      # minMsi above only stops the average from dropping, so a PR whose new code has weak tests
+      # Separate, stricter gate on just the lines this PR adds or changes (ADR 0101), and since
+      # ADR 0127 the only mutation run on a PR. The whole-repo minMsi only stops the average from
+      # dropping, so a PR whose new code has weak tests
       # still passes as long as the rest of the codebase carries it. 80 was picked from the 18 most
       # recent merged PRs that touched PHP: median ~80%; three of the weakest (50-68%), checked by
       # hand, each had at least one real untested branch. A mutant that genuinely can't be killed
