@@ -263,10 +263,10 @@ class CustomerTagManager implements CustomerTagManagementInterface
     {
         // One query for the whole batch instead of one hasTag() call per candidate.
         $alreadyTagged = array_flip($this->getCustomerIdsWithTagFromSet($customerIds, $tag));
-        $toTag = array_values(array_filter(
+        $toTag = array_filter(
             $customerIds,
             static fn (int $customerId): bool => !isset($alreadyTagged[$customerId])
-        ));
+        );
 
         $tagged = 0;
         foreach (array_chunk($toTag, self::SYNC_CHUNK_SIZE) as $chunk) {

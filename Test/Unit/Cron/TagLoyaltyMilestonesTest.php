@@ -113,7 +113,7 @@ class TagLoyaltyMilestonesTest extends TestCase
     {
         $rfmCalculator = $this->createStub(RfmCalculator::class);
         $rfmCalculator->method('getAggregatesForAllCustomers')->willReturn([
-            3 => ['frequency' => 1, 'monetary' => 0.0, 'recency_days' => 1],
+            3 => ['frequency' => 5, 'monetary' => 0.0, 'recency_days' => 1],
         ]);
 
         $scoreManager = $this->createStub(CustomerScoreManager::class);
@@ -121,10 +121,11 @@ class TagLoyaltyMilestonesTest extends TestCase
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')
-            ->with('Ordo_Automation: tagged 5 new loyalty milestone(s).');
+            ->with('Ordo_Automation: tagged 7 new loyalty milestone(s).');
 
+        // Calls in order: 1st order, 5th order, Silver, Gold.
         $calls = [];
-        $this->runCron($rfmCalculator, $scoreManager, $this->tiers(100, 200), $calls, $logger, 0, 2, 3);
+        $this->runCron($rfmCalculator, $scoreManager, $this->tiers(100, 200), $calls, $logger, 2, 1, 3, 1);
     }
 
     private function tiers(?int $silver, ?int $gold): LoyaltyTierCalculator
