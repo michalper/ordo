@@ -129,7 +129,8 @@ class SendStalledPaymentRemindersTest extends TestCase
         $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
 
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::once())->method('info')->with(self::stringContains('1 stalled payment reminder'));
+        $logger->expects(self::once())->method('info')
+            ->with('Ordo_Automation: sent 1 stalled payment reminder(s).');
 
         $this->makeCron($config, $resourceConnection, $logger)->execute();
     }
@@ -326,7 +327,19 @@ class SendStalledPaymentRemindersTest extends TestCase
     #[AllowMockObjectsWithoutExpectations]
     public function testFetchesOnlyOrdersThatBecameDueWithinTheMaxAge(): void
     {
-        $whereCalls = $this->runAndCaptureWhereCalls(leadHours: 24, maxAgeDays: 30);
+        [$whereCalls, $fromCalls, $joinLeftCalls] = $this->runAndCaptureSelectCalls(leadHours: 24, maxAgeDays: 30);
+
+        self::assertSame(
+            [[
+                ['o' => 'sales_order'],
+                ['order_id' => 'entity_id', 'customer_id' => 'customer_id', 'increment_id' => 'increment_id'],
+            ]],
+            $fromCalls
+        );
+        self::assertSame(
+            [[['l' => 'ordo_stalled_payment_reminder_log'], 'l.order_id = o.entity_id', []]],
+            $joinLeftCalls
+        );
 
         self::assertSame(
             [
@@ -339,14 +352,14 @@ class SendStalledPaymentRemindersTest extends TestCase
             array_column($whereCalls, 0)
         );
         self::assertSame('pending_payment', $whereCalls[0][1]);
-        self::assertEqualsWithDelta(time() - 24 * 3600, strtotime((string) $whereCalls[2][1]), 60);
-        self::assertEqualsWithDelta(time() - 24 * 3600 - 30 * 86400, strtotime((string) $whereCalls[4][1]), 60);
+        self::assertEqualsWithDelta(time() - 24 * 3600, strtotime((string) $whereCalls[2][1]), 2);
+        self::assertEqualsWithDelta(time() - 24 * 3600 - 30 * 86400, strtotime((string) $whereCalls[4][1]), 2);
     }
 
     #[AllowMockObjectsWithoutExpectations]
     public function testMaxAgeZeroMeansNoAgeLimit(): void
     {
-        $whereCalls = $this->runAndCaptureWhereCalls(leadHours: 24, maxAgeDays: 0);
+        [$whereCalls] = $this->runAndCaptureSelectCalls(leadHours: 24, maxAgeDays: 0);
 
         self::assertNotContains('o.created_at >= ?', array_column($whereCalls, 0));
     }
@@ -363,6 +376,7 @@ class SendStalledPaymentRemindersTest extends TestCase
         $connection->method('fetchAll')->willReturn([
             ['order_id' => 10, 'customer_id' => 5, 'increment_id' => '000000010'],
             ['order_id' => 11, 'customer_id' => 5, 'increment_id' => '000000011'],
+            ['order_id' => 12, 'customer_id' => 5, 'increment_id' => '000000012'],
         ]);
         $this->stubFetchOne($connection, 0);
         $connection->expects(self::once())->method('insert')
@@ -387,9 +401,10 @@ class SendStalledPaymentRemindersTest extends TestCase
     }
 
     /**
-     * @return list<array{0: string, 1: mixed}>
+     * @return array{0: list<array{0: string, 1: mixed}>, 1: list<array<int, mixed>>, 2: list<array<int, mixed>>}
+     *   where(), from() and joinLeft() calls, in order
      */
-    private function runAndCaptureWhereCalls(int $leadHours, int $maxAgeDays): array
+    private function runAndCaptureSelectCalls(int $leadHours, int $maxAgeDays): array
     {
         $config = $this->createStub(Config::class);
         $config->method('isStalledPaymentReminderEnabled')->willReturn(true);
@@ -397,9 +412,23 @@ class SendStalledPaymentRemindersTest extends TestCase
         $config->method('getStalledPaymentMaxAgeDays')->willReturn($maxAgeDays);
 
         $whereCalls = [];
+        $fromCalls = [];
+        $joinLeftCalls = [];
         $select = $this->createStub(Select::class);
-        $select->method('from')->willReturnSelf();
-        $select->method('joinLeft')->willReturnSelf();
+        $select->method('from')->willReturnCallback(
+            function (...$args) use (&$fromCalls, $select) {
+                $fromCalls[] = array_slice($args, 0, 2);
+
+                return $select;
+            }
+        );
+        $select->method('joinLeft')->willReturnCallback(
+            function (...$args) use (&$joinLeftCalls, $select) {
+                $joinLeftCalls[] = array_slice($args, 0, 3);
+
+                return $select;
+            }
+        );
         $select->method('where')->willReturnCallback(
             function (string $cond, $value = null) use (&$whereCalls, $select) {
                 $whereCalls[] = [$cond, $value];
@@ -418,7 +447,7 @@ class SendStalledPaymentRemindersTest extends TestCase
 
         $this->makeCron($config, $resourceConnection)->execute();
 
-        return $whereCalls;
+        return [$whereCalls, $fromCalls, $joinLeftCalls];
     }
 
     private function makeBudget(): RunTimeBudget
