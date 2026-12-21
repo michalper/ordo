@@ -588,6 +588,7 @@
             "product_view_visitors": true,
             "cart_add_visitors": true,
             "checkout_start_visitors": true,
+            "completed_order_visitors": true,
             "updated_at": true
         },
         "constraint": {

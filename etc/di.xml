@@ -273,6 +273,12 @@
         </arguments>
     </type>
 
+    <type name="Ordo\Automation\Model\ResourceModel\FunnelReport\Grid\Collection">
+        <arguments>
+            <argument name="mainTable" xsi:type="string">ordo_funnel_daily_stats</argument>
+            <argument name="identifierName" xsi:type="string">entity_id</argument>
+        </arguments>
+    </type>
     <type name="Ordo\Automation\Model\ResourceModel\ScoreRule\Grid\Collection">
         <arguments>
             <argument name="mainTable" xsi:type="string">ordo_score_rule</argument>

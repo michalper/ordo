@@ -13,21 +13,22 @@ use Magento\Sales\Model\Order\PaymentFactory;
 use Magento\Sales\Model\OrderFactory;
 use Magento\Sales\Model\ResourceModel\Order as OrderResource;
 use Magento\Store\Model\StoreManagerInterface;
+use Ordo\Automation\Model\Funnel\CompletedOrderCounter;
 use Ordo\Automation\Model\ResourceModel\FunnelReport\Grid\Collection;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Real DI/DB coverage for Model\ResourceModel\FunnelReport\Grid\Collection's live sales_order join,
- * drop-off-rate math, and addFieldToFilter() ambiguous-column override - found via the
+ * Real DI/DB coverage for Model\ResourceModel\FunnelReport\Grid\Collection's completed-order stage
+ * (counted from sales_order by Model\Funnel\CompletedOrderCounter), drop-off-rate math and date
+ * filter - found via the
  * 2026-11-14 full-sweep audit (Test/Mftf/SCENARIOS.md §42): only ever covered by Test/Unit, and
  * the underlying ordo_funnel_daily_stats table's own populator (Cron\CalculateFunnelMetrics)
  * already has Test/Integration/CalculateFunnelMetricsTest.php, but nothing exercises this grid's
  * own code at all.
  *
- * Both the live join (the "date" alias collides between main_table and the live sales_order
- * subquery - exactly what the addFieldToFilter() override exists to resolve) and the ROUND()/
- * NULLIF() drop-off math can only be proven correct against a real query planner and a real
- * division-by-zero guard, not a mocked adapter.
+ * Both the completed-order count (a real GROUP BY written back with UPDATE ... JOIN) and the
+ * ROUND()/NULLIF() drop-off math can only be proven correct against a real database, not a mocked
+ * adapter.
  *
  * Run from the Magento root: vendor/bin/phpunit --bootstrap app/bootstrap.php
  * vendor/michalper/ordo/Test/Integration/FunnelReportGridCollectionTest.php
@@ -176,21 +177,42 @@ class FunnelReportGridCollectionTest extends TestCase
         return null;
     }
 
-    public function testLiveJoinsDistinctCompletedOrderCustomersAndComputesDropOffRates(): void
+    public function testCountsDistinctCompletedOrderCustomersAndComputesDropOffRates(): void
     {
         $date = date('Y-m-d', strtotime('-10 days'));
-        $this->seedDailyStats($date, productViewVisitors: 10, cartAddVisitors: 4, checkoutStartVisitors: 2);
+        // Counted on top of whatever orders the dev database already has that day, so the test
+        // holds on a seeded sandbox as well as on CI's empty store.
+        $resource = self::$objectManager->get(ResourceConnection::class);
+        $before = (int) $resource->getConnection()->fetchOne(
+            $resource->getConnection()->select()
+                ->from($resource->getTableName('sales_order'), [new \Zend_Db_Expr('COUNT(DISTINCT customer_id)')])
+                ->where('customer_id IS NOT NULL')
+                ->where('state != ?', Order::STATE_CANCELED)
+                ->where('DATE(created_at) = ?', $date)
+        );
+        // Stage sizes chosen so every drop-off rate is a round number once one customer is added.
+        $checkoutStarts = 2 * ($before + 1);
+        $this->seedDailyStats(
+            $date,
+            productViewVisitors: 5 * $checkoutStarts,
+            cartAddVisitors: 2 * $checkoutStarts,
+            checkoutStartVisitors: $checkoutStarts
+        );
 
         // Two orders for the SAME customer on this day must still count as one completed-order
         // visitor (COUNT(DISTINCT customer_id)) - a naive COUNT(*) would double it.
         $repeatCustomerId = $this->createCustomer();
         $this->createOrder($repeatCustomerId, $date);
         $this->createOrder($repeatCustomerId, $date);
-        // A canceled order must be excluded from the live join entirely.
+        // A canceled order must be excluded entirely.
         $this->createOrder($this->createCustomer(), $date, Order::STATE_CANCELED);
         // A guest order (no customer_id) must be excluded too - every stage is scoped to
         // customer_id IS NOT NULL (docs/adr/0031).
         $this->createOrder(null, $date);
+
+        // The funnel cron's own recount window covers this day.
+        self::$objectManager->create(CompletedOrderCounter::class)
+            ->recount(date('Y-m-d', strtotime('-' . CompletedOrderCounter::RECOUNT_DAYS . ' days')));
 
         /** @var Collection $collection */
         $collection = self::$objectManager->create(Collection::class);
@@ -198,7 +220,7 @@ class FunnelReportGridCollectionTest extends TestCase
         $row = $this->findRow($rows, $date);
 
         self::assertNotNull($row);
-        self::assertSame(1, (int) $row->getData('completed_order_visitors'));
+        self::assertSame($before + 1, (int) $row->getData('completed_order_visitors'));
         self::assertSame(60.0, (float) $row->getData('cart_add_drop_off_rate'));
         self::assertSame(50.0, (float) $row->getData('checkout_start_drop_off_rate'));
         self::assertSame(50.0, (float) $row->getData('completed_order_drop_off_rate'));
@@ -240,7 +262,7 @@ class FunnelReportGridCollectionTest extends TestCase
         );
     }
 
-    public function testDateFieldFilterResolvesTheAmbiguousColumnAgainstMainTableOnly(): void
+    public function testDateFieldFilterKeepsOnlyThatDay(): void
     {
         $matchingDate = date('Y-m-d', strtotime('-13 days'));
         $otherDate = date('Y-m-d', strtotime('-14 days'));
@@ -249,8 +271,6 @@ class FunnelReportGridCollectionTest extends TestCase
 
         /** @var Collection $collection */
         $collection = self::$objectManager->create(Collection::class);
-        // Would throw SQLSTATE 23000 "Column 'date' in where clause is ambiguous" without the
-        // addFieldToFilter() override, since the live "orders" join also has its own "date" alias.
         $collection->addFieldToFilter('date', $matchingDate);
         $rows = $collection->getItems();
 
