@@ -329,7 +329,13 @@ class SendStalledPaymentRemindersTest extends TestCase
         $whereCalls = $this->runAndCaptureWhereCalls(leadHours: 24, maxAgeDays: 30);
 
         self::assertSame(
-            ['o.state = ?', 'o.customer_id IS NOT NULL', 'o.created_at <= ?', 'l.entity_id IS NULL', 'o.created_at >= ?'],
+            [
+                'o.state = ?',
+                'o.customer_id IS NOT NULL',
+                'o.created_at <= ?',
+                'l.entity_id IS NULL',
+                'o.created_at >= ?',
+            ],
             array_column($whereCalls, 0)
         );
         self::assertSame('pending_payment', $whereCalls[0][1]);

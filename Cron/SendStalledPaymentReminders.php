@@ -127,8 +127,9 @@ class SendStalledPaymentReminders
         }
 
         $this->cronRunLogger->logSummary(sprintf(
-            $outOfTime ? 'sent %d stalled payment reminder(s), continuing next run' : 'sent %d stalled payment reminder(s)',
-            $sent
+            'sent %d stalled payment reminder(s)%s',
+            $sent,
+            $outOfTime ? ', continuing next run' : ''
         ));
     }
 
