@@ -458,6 +458,7 @@
         },
         "index": {
             "ORDO_CAMPAIGN_SCHEDULED_ACTION_RUN_AT_EXECUTED_AT": true,
+            "ORDO_CAMPAIGN_SCHEDULED_ACTION_EXECUTED_AT_RUN_AT": true,
             "ORDO_CAMPAIGN_SCHEDULED_ACTION_CAMPAIGN_ID_CSTR_ID_EXECUTED_AT": true
         },
         "constraint": {
