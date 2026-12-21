@@ -56,13 +56,6 @@ class ClvCalculator
 
     private const int CLV_CACHE_TTL_SECONDS = 60;
 
-    /**
-     * Same rationale as RfmCalculator::SCAN_PAGE_SIZE - bounds the SQL round-trip size for the
-     * whole-customer-base scan, not the final in-memory array (which a whole-base ranking
-     * inherently needs regardless).
-     */
-    private const int SCAN_PAGE_SIZE = 5000;
-
     public function __construct(
         private readonly ResourceConnection $resourceConnection,
         private readonly DateTime $dateTime,
@@ -135,39 +128,33 @@ class ClvCalculator
         $connection = $this->resourceConnection->getConnection();
         $orderTable = $this->resourceConnection->getTableName('sales_order');
 
+        // One grouped pass, rows read one at a time (docs/adr/0132). Paging re-ran the full
+        // GROUP BY for every page (~38 s instead of ~7 s on 500k orders), and the result
+        // holds every customer anyway.
+        $statement = $connection->query(
+            $connection->select()
+                ->from($orderTable, [
+                    'customer_id' => 'customer_id',
+                    'frequency' => 'COUNT(*)',
+                    'monetary' => 'SUM(base_grand_total)',
+                    'first_order_at' => 'MIN(created_at)',
+                ])
+                ->where('state != ?', 'canceled')
+                ->where('customer_id IS NOT NULL')
+                ->group('customer_id')
+        );
+
         $scores = [];
-        $offset = 0;
-
-        do {
-            $rows = $connection->fetchAll(
-                $connection->select()
-                    ->from($orderTable, [
-                        'customer_id' => 'customer_id',
-                        'frequency' => 'COUNT(*)',
-                        'monetary' => 'SUM(base_grand_total)',
-                        'first_order_at' => 'MIN(created_at)',
-                    ])
-                    ->where('state != ?', 'canceled')
-                    ->where('customer_id IS NOT NULL')
-                    ->group('customer_id')
-                    ->order('customer_id ASC')
-                    ->limit(self::SCAN_PAGE_SIZE, $offset)
+        while (is_array($row = $statement->fetch())) {
+            // frequency (COUNT(*) per group) is always >= 1 and first_order_at
+            // (MIN(created_at), a NOT NULL column) always set here — no zero-guard needed,
+            // unlike getProjectedClv()'s single-customer query, which CAN come back empty.
+            $scores[(int) $row['customer_id']] = $this->projectClv(
+                (int) $row['frequency'],
+                (float) $row['monetary'],
+                (string) $row['first_order_at']
             );
-
-            /** @var array<string, mixed> $row */
-            foreach ($rows as $row) {
-                // frequency (COUNT(*) per group) is always >= 1 and first_order_at
-                // (MIN(created_at), a NOT NULL column) always set here — no zero-guard needed,
-                // unlike getProjectedClv()'s single-customer query, which CAN come back empty.
-                $scores[(int) $row['customer_id']] = $this->projectClv(
-                    (int) $row['frequency'],
-                    (float) $row['monetary'],
-                    (string) $row['first_order_at']
-                );
-            }
-
-            $offset += self::SCAN_PAGE_SIZE;
-        } while (count($rows) === self::SCAN_PAGE_SIZE);
+        }
 
         return $scores;
     }

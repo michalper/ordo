@@ -13,6 +13,17 @@ use PHPUnit\Framework\TestCase;
 
 class ClvCalculatorTest extends TestCase
 {
+    /**
+     * @param list<array<string, string>> $rows
+     */
+    private function statementOf(array $rows): \Zend_Db_Statement_Interface
+    {
+        $statement = $this->createStub(\Zend_Db_Statement_Interface::class);
+        $statement->method('fetch')->willReturnOnConsecutiveCalls(...[...$rows, false]);
+
+        return $statement;
+    }
+
     private function makeSelect(): Select
     {
         $select = $this->createStub(Select::class);
@@ -83,19 +94,48 @@ class ClvCalculatorTest extends TestCase
 
         $connection = $this->createStub(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
-        $connection->method('fetchAll')->willReturn([
+        $connection->method('query')->willReturn($this->statementOf([
             [
                 'customer_id' => '42',
                 'frequency' => '4',
                 'monetary' => '400.00',
                 'first_order_at' => $oneYearAgo,
             ],
-        ]);
+        ]));
 
         $calculator = $this->makeCalculator($connection, $now, 3);
         $scores = $calculator->computeClvForAllCustomers();
 
         self::assertEqualsWithDelta(1200.0, $scores[42], 1.0);
+    }
+
+    public function testComputeClvForAllCustomersReadsOneGroupedQueryWithoutPaging(): void
+    {
+        $select = $this->createMock(Select::class);
+        $select->expects(self::once())->method('from')->with(
+            'sales_order',
+            ['customer_id' => 'customer_id', 'frequency' => 'COUNT(*)', 'monetary' => 'SUM(base_grand_total)', 'first_order_at' => 'MIN(created_at)']
+        )->willReturnSelf();
+        $whereCalls = [];
+        $select->method('where')->willReturnCallback(function (mixed ...$args) use (&$whereCalls, $select): Select {
+            $whereCalls[] = array_slice($args, 0, 2);
+
+            return $select;
+        });
+        $select->expects(self::once())->method('group')->with('customer_id')->willReturnSelf();
+        $select->expects(self::never())->method('limit');
+        $select->expects(self::never())->method('limitPage');
+
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->expects(self::once())->method('query')->with($select)->willReturn($this->statementOf([
+            ['customer_id' => '7', 'frequency' => '1', 'monetary' => '10.00', 'first_order_at' => '2023-01-01 00:00:00'],
+            ['customer_id' => '9', 'frequency' => '2', 'monetary' => '20.00', 'first_order_at' => '2023-01-01 00:00:00'],
+        ]));
+        $connection->expects(self::never())->method('fetchAll');
+
+        self::assertSame([7, 9], array_keys($this->makeCalculator($connection)->computeClvForAllCustomers()));
+        self::assertSame([['state != ?', 'canceled'], ['customer_id IS NOT NULL', null]], $whereCalls);
     }
 
     /**
@@ -143,17 +183,15 @@ class ClvCalculatorTest extends TestCase
 
         $connection = $this->createStub(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
-        $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
-            [],
+        $connection->method('fetchAll')->willReturn([]);
+        $connection->method('query')->willReturn($this->statementOf([
             [
-                [
-                    'customer_id' => '42',
-                    'frequency' => '4',
-                    'monetary' => '400.00',
-                    'first_order_at' => $oneYearAgo,
-                ],
-            ]
-        );
+                'customer_id' => '42',
+                'frequency' => '4',
+                'monetary' => '400.00',
+                'first_order_at' => $oneYearAgo,
+            ],
+        ]));
 
         $calculator = $this->makeCalculator($connection, $now, 3);
         $scores = $calculator->getClvScores();
@@ -181,14 +219,14 @@ class ClvCalculatorTest extends TestCase
 
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
-        $connection->method('fetchAll')->willReturn([
+        $connection->method('query')->willReturn($this->statementOf([
             [
                 'customer_id' => '42',
                 'frequency' => '4',
                 'monetary' => '400.00',
                 'first_order_at' => $oneYearAgo,
             ],
-        ]);
+        ]));
         $connection->expects(self::once())->method('delete')->with('ordo_customer_clv_score');
         $connection->expects(self::once())->method('insertMultiple')->with(
             'ordo_customer_clv_score',
@@ -220,9 +258,9 @@ class ClvCalculatorTest extends TestCase
     {
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
-        $connection->method('fetchAll')->willReturn([
+        $connection->method('query')->willReturn($this->statementOf([
             ['customer_id' => '42', 'frequency' => '4', 'monetary' => '400.00', 'first_order_at' => '2023-01-01 00:00:00'],
-        ]);
+        ]));
         $connection->expects(self::once())->method('beginTransaction');
         $connection->expects(self::once())->method('delete')->with('ordo_customer_clv_score');
         $failure = new \RuntimeException('insert failed');
@@ -242,7 +280,7 @@ class ClvCalculatorTest extends TestCase
     {
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
-        $connection->method('fetchAll')->willReturn([]);
+        $connection->method('query')->willReturn($this->statementOf([]));
         $connection->expects(self::once())->method('beginTransaction');
         $connection->expects(self::once())->method('delete')->with('ordo_customer_clv_score');
         $connection->expects(self::never())->method('insertMultiple');
