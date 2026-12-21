@@ -27,12 +27,16 @@ class RefreshCoPurchaseIndexTest extends TestCase
     /** @var string[] */
     private array $refreshed = [];
 
+    /** how many SKUs the cron pulled from skusAfter() */
+    private int $pulled = 0;
+
     /** @var string|null the cursor skusAfter() was started from */
     private ?string $startedAfter = null;
 
     protected function setUp(): void
     {
         $this->refreshed = [];
+        $this->pulled = 0;
         $this->startedAfter = null;
         $this->index = $this->createMock(CoPurchaseIndex::class);
         $this->index->method('refreshSku')->willReturnCallback(function (string $sku): int {
@@ -62,7 +66,7 @@ class RefreshCoPurchaseIndexTest extends TestCase
 
     public function testARunOutOfTimeSavesWhereItStoppedAndKeepsTheRows(): void
     {
-        $this->stubSkus(['A', 'B', 'C']);
+        $this->stubSkus(['A', 'B', 'C', 'D']);
         $this->flagManager->method('getFlagData')->willReturn(null);
         $this->flagManager->expects(self::once())->method('saveFlag')
             ->with(RefreshCoPurchaseIndex::FLAG_CODE, ['cursor' => 'B', 'cycle_started_at' => self::NOW]);
@@ -73,6 +77,8 @@ class RefreshCoPurchaseIndexTest extends TestCase
         $this->makeCron(true, 2)->execute();
 
         self::assertSame(['A', 'B'], $this->refreshed);
+        // It stops reading SKUs right there instead of running through the rest of the store.
+        self::assertSame(3, $this->pulled);
     }
 
     public function testARunOutOfTimeBeforeTheFirstSkuNeverFinishesTheCycle(): void
@@ -139,7 +145,10 @@ class RefreshCoPurchaseIndexTest extends TestCase
     {
         $this->index->method('skusAfter')->willReturnCallback(function (string $after) use ($skus): \Generator {
             $this->startedAfter = $after;
-            yield from $skus;
+            foreach ($skus as $sku) {
+                $this->pulled++;
+                yield $sku;
+            }
         });
     }
 

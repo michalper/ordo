@@ -42,20 +42,23 @@ class CoPurchaseIndexTest extends TestCase
             array_values(array_filter($this->whereCalls(), static fn (array $w): bool => $w[0] === 'sku > ?'))
         );
         self::assertContains(['limit', 500], $this->selectCalls);
+        self::assertContains(['distinct', true], $this->selectCalls);
+        self::assertContains(['from', ['sales_order_item', ['sku']]], $this->selectCalls);
     }
 
     public function testSkusAfterStopsAfterAShortPage(): void
     {
-        $this->connection->expects(self::once())->method('fetchCol')->willReturn(['A', 'B']);
+        $this->connection->expects(self::once())->method('fetchCol')->willReturn(['A', null, 'B']);
 
         self::assertSame(['A', 'B'], iterator_to_array($this->makeIndex()->skusAfter(''), false));
     }
 
     public function testRefreshSkuStoresTheRelatedSkusRankedByDistinctBuyers(): void
     {
-        $this->connection->method('fetchCol')->willReturn(['7', '8', '9']);
+        $this->connection->method('fetchCol')->willReturn(['7', '8', null, '9']);
         $this->connection->expects(self::once())->method('fetchAll')
-            ->with(self::callback(static fn (string $sql): bool => substr_count($sql, ' UNION ALL ') === 2))
+            // Every per-buyer part keeps its own ORDER BY/LIMIT, so each one is parenthesised.
+            ->with('(PART) UNION ALL (PART) UNION ALL (PART)')
             ->willReturn([
                 ['customer_id' => 7, 'sku' => 'SEED'],
                 ['customer_id' => 7, 'sku' => 'B'],
@@ -63,6 +66,9 @@ class CoPurchaseIndexTest extends TestCase
                 ['customer_id' => 7, 'sku' => 'C'],
                 ['customer_id' => 8, 'sku' => 'C'],
                 ['customer_id' => 8, 'sku' => str_repeat('L', 65)], // too long for the column
+                ['customer_id' => 8, 'sku' => str_repeat('M', 64)], // exactly fits
+                ['sku' => 'NO-BUYER'],
+                ['customer_id' => 9, 'sku' => ['not', 'a', 'sku']],
                 ['customer_id' => 9, 'sku' => 'A'],
                 ['customer_id' => 9, 'sku' => 'B'],
             ]);
@@ -75,12 +81,13 @@ class CoPurchaseIndexTest extends TestCase
                 ['sku' => 'SEED', 'related_sku' => 'B', 'buyers' => 2, 'refreshed_at' => self::NOW],
                 ['sku' => 'SEED', 'related_sku' => 'C', 'buyers' => 2, 'refreshed_at' => self::NOW],
                 ['sku' => 'SEED', 'related_sku' => 'A', 'buyers' => 1, 'refreshed_at' => self::NOW],
+                ['sku' => 'SEED', 'related_sku' => str_repeat('M', 64), 'buyers' => 1, 'refreshed_at' => self::NOW],
             ],
             ['buyers', 'refreshed_at']
         );
         $this->connection->expects(self::once())->method('commit');
 
-        self::assertSame(3, $this->makeIndex()->refreshSku('SEED'));
+        self::assertSame(4, $this->makeIndex()->refreshSku('SEED'));
         // Sampled buyers come from the SKU's latest order lines, bounded; each buyer's own
         // history is bounded too and read newest order first.
         self::assertContains(['limit', 200], $this->selectCalls);
@@ -89,6 +96,18 @@ class CoPurchaseIndexTest extends TestCase
         self::assertContains(['order', 'o.entity_id DESC'], $this->selectCalls);
         self::assertContains(['o.customer_id = ?', 7], $this->whereCalls());
         self::assertContains(['o.customer_id = ?', 9], $this->whereCalls());
+        self::assertContains(['from', [['o' => 'sales_order'], ['customer_id']]], $this->selectCalls);
+        self::assertContains(['joinInner', [['oi' => 'sales_order_item'], 'oi.order_id = o.entity_id', ['sku']]], $this->selectCalls);
+    }
+
+    public function testRefreshSkuAcceptsASkuOfExactlyTheColumnLength(): void
+    {
+        $sku = str_repeat('S', 64);
+        $this->connection->method('fetchCol')->willReturn([]);
+        $this->connection->expects(self::once())->method('delete')
+            ->with('ordo_product_co_purchase', ['sku = ?' => $sku]);
+
+        self::assertSame(0, $this->makeIndex()->refreshSku($sku));
     }
 
     public function testRefreshSkuKeepsOnlyTheStrongestRelatedSkus(): void
@@ -152,7 +171,7 @@ class CoPurchaseIndexTest extends TestCase
 
     public function testRelatedSkusSumsBuyersAcrossSeedsLeavingTheSeedsOut(): void
     {
-        $this->connection->expects(self::once())->method('fetchCol')->willReturn(['X', 7]);
+        $this->connection->expects(self::once())->method('fetchCol')->willReturn(['X', null, 7]);
 
         self::assertSame(['X', '7'], $this->makeIndex()->relatedSkus(['A', 'B'], 3));
         self::assertContains(['from', ['ordo_product_co_purchase', ['related_sku', 'score' => 'SUM(buyers)']]], $this->selectCalls);
@@ -184,6 +203,7 @@ class CoPurchaseIndexTest extends TestCase
     private function makeSelect(): Select
     {
         $select = $this->createStub(Select::class);
+        $select->method('__toString')->willReturn('PART');
         foreach (['distinct', 'from', 'joinInner', 'order', 'limit', 'group'] as $method) {
             $select->method($method)->willReturnCallback(function (mixed ...$args) use ($method, $select): Select {
                 // PHPUnit passes defaulted parameters along too, e.g. limit(500) arrives as (500, null).
