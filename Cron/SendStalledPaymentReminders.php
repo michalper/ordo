@@ -12,6 +12,7 @@ use Ordo\Automation\Model\ConsentTopic;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\CustomerMapBuilder;
 use Ordo\Automation\Model\CustomerStoreResolver;
 
@@ -32,6 +33,11 @@ class SendStalledPaymentReminders
     private const string XML_PATH_EMAIL_TEMPLATE = 'ordo_stalled_payment_reminder';
     private const string REMINDER_LOG_TABLE = 'ordo_stalled_payment_reminder_log';
 
+    /**
+     * Per-run time budget. Orders not reached aren't claimed and are due again on the next run.
+     */
+    private const int RUN_SECONDS = 240;
+
     public function __construct(
         private readonly Config $config,
         private readonly ResourceConnection $resourceConnection,
@@ -40,7 +46,8 @@ class SendStalledPaymentReminders
         private readonly ReminderLogStore $reminderLogStore,
         private readonly ConsentManager $consentManager,
         private readonly CustomerStoreResolver $customerStoreResolver,
-        private readonly CronRunLogger $cronRunLogger
+        private readonly CronRunLogger $cronRunLogger,
+        private readonly RunTimeBudget $runTimeBudget
     ) {
     }
 
@@ -68,8 +75,15 @@ class SendStalledPaymentReminders
             ConsentTopic::AccountUpdates
         );
 
+        $deadline = $this->runTimeBudget->deadline(self::RUN_SECONDS);
         $sent = 0;
+        $outOfTime = false;
         foreach ($orders as $order) {
+            if ($this->runTimeBudget->isPast($deadline)) {
+                $outOfTime = true;
+                break;
+            }
+
             $customerId = $order['customer_id'];
             if (!isset($customerMap[$customerId]) || !($consentByCustomer[$customerId] ?? true)) {
                 continue;
@@ -112,7 +126,11 @@ class SendStalledPaymentReminders
             }
         }
 
-        $this->cronRunLogger->logSummary(sprintf('sent %d stalled payment reminder(s)', $sent));
+        $this->cronRunLogger->logSummary(sprintf(
+            'sent %d stalled payment reminder(s)%s',
+            $sent,
+            $outOfTime ? ', continuing next run' : ''
+        ));
     }
 
     /**
@@ -129,22 +147,30 @@ class SendStalledPaymentReminders
         $orderTable = $this->resourceConnection->getTableName('sales_order');
         $logTable = $this->resourceConnection->getTableName(self::REMINDER_LOG_TABLE);
 
-        $cutoff = date('Y-m-d H:i:s', (int) strtotime('-' . $this->config->getStalledPaymentLeadHours() . ' hours'));
+        $leadHours = $this->config->getStalledPaymentLeadHours();
+        $maxAgeDays = $this->config->getStalledPaymentMaxAgeDays();
+        $cutoff = date('Y-m-d H:i:s', (int) strtotime('-' . $leadHours . ' hours'));
+
+        $select = $connection->select()
+            ->from(['o' => $orderTable], [
+                'order_id' => 'entity_id',
+                'customer_id' => 'customer_id',
+                'increment_id' => 'increment_id',
+            ])
+            ->joinLeft(['l' => $logTable], 'l.order_id = o.entity_id', [])
+            ->where('o.state = ?', Order::STATE_PENDING_PAYMENT)
+            ->where('o.customer_id IS NOT NULL')
+            ->where('o.created_at <= ?', $cutoff)
+            ->where('l.entity_id IS NULL');
+        if ($maxAgeDays > 0) {
+            // Orders that became due long ago (e.g. years of old pending-payment orders, the
+            // first time the feature is switched on) are left alone.
+            $oldestDue = date('Y-m-d H:i:s', time() - $leadHours * 3600 - $maxAgeDays * 86400);
+            $select->where('o.created_at >= ?', $oldestDue);
+        }
 
         /** @var array<int, array{order_id: int|string, customer_id: int|string, increment_id: string}> $rows */
-        $rows = $connection->fetchAll(
-            $connection->select()
-                ->from(['o' => $orderTable], [
-                    'order_id' => 'entity_id',
-                    'customer_id' => 'customer_id',
-                    'increment_id' => 'increment_id',
-                ])
-                ->joinLeft(['l' => $logTable], 'l.order_id = o.entity_id', [])
-                ->where('o.state = ?', Order::STATE_PENDING_PAYMENT)
-                ->where('o.customer_id IS NOT NULL')
-                ->where('o.created_at <= ?', $cutoff)
-                ->where('l.entity_id IS NULL')
-        );
+        $rows = $connection->fetchAll($select);
 
         return array_map(
             static fn (array $row): array => [

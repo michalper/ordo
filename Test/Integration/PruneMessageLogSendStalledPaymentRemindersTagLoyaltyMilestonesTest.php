@@ -301,6 +301,19 @@ class PruneMessageLogSendStalledPaymentRemindersTagLoyaltyMilestonesTest extends
         self::assertEmpty($recordingBuilder->calls['to'] ?? [], 'An order only 1 hour old must not be reminded yet (lead_hours=24).');
     }
 
+    public function testSendStalledPaymentRemindersIgnoresAnOrderThatBecameDueTooLongAgo(): void
+    {
+        $customerId = $this->createCustomer();
+        // 40 days in pending payment: due 39 days ago, past the default 30-day max age.
+        $orderId = $this->createPendingPaymentOrderHoursAgo($customerId, hoursAgo: 40 * 24);
+
+        [$cron, $recordingBuilder] = $this->makeCronWithRecordingTransport($this->makeStalledPaymentConfig());
+        $cron->execute();
+
+        self::assertEmpty($recordingBuilder->calls['to'] ?? [], 'An order due 39 days ago must not be reminded (max_age_days=30).');
+        self::assertSame(0, $this->reminderLogCountForOrder($orderId));
+    }
+
     // --- Cron\TagLoyaltyMilestones ------------------------------------------------------------
 
     public function testTagLoyaltyMilestonesTagsACustomerWithARealOrderCountMilestone(): void
