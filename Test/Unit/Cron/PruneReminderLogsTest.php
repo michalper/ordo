@@ -121,6 +121,18 @@ class PruneReminderLogsTest extends TestCase
         self::assertDateNear(strtotime('-31 days'), $this->deleteCalls[2][1]['sent_at < ?']);
     }
 
+    public function testReorderLogFollowsTheRetentionDownToOneDayAndReliesOnItsGuardInstead(): void
+    {
+        // The reorder log needs no age floor of its own: its guard keeps every row that still
+        // stops a repeat, so even a one-day retention prunes it at one day.
+        $this->makeCron(1, [0, 0, 0, 0, 0, 0, 0, 0, 0], $this->createStub(LoggerInterface::class))->execute();
+
+        [$table, $where] = $this->deleteCalls[0];
+        self::assertSame('ordo_reorder_reminder_log', $table);
+        self::assertDateNear(strtotime('-1 day'), $where['sent_at < ?']);
+        self::assertSame(self::REORDER_GUARD, $where[0]);
+    }
+
     /**
      * @param list<int> $deleted
      */
