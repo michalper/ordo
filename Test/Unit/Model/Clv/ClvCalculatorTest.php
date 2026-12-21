@@ -129,7 +129,8 @@ class ClvCalculatorTest extends TestCase
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($select);
         $connection->expects(self::once())->method('query')->with($select)->willReturn($this->statementOf([
-            ['customer_id' => '7', 'frequency' => '1', 'monetary' => '10.00', 'first_order_at' => '2023-01-01 00:00:00'],
+            // Zero-padded on purpose: the id must come back as the int 7, not the string key '07'.
+            ['customer_id' => '07', 'frequency' => '1', 'monetary' => '10.00', 'first_order_at' => '2023-01-01 00:00:00'],
             ['customer_id' => '9', 'frequency' => '2', 'monetary' => '20.00', 'first_order_at' => '2023-01-01 00:00:00'],
         ]));
         $connection->expects(self::never())->method('fetchAll');
