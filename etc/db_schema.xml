@@ -1081,6 +1081,18 @@
             <column name="customer_id"/>
             <column name="acted_at"/>
         </index>
+        <!-- Cron\PruneTriggerOutcomeLog: rows older than the retention, oldest first. -->
+        <index referenceId="ORDO_TRIGGER_OUTCOME_LOG_SENT_AT" indexType="btree">
+            <column name="sent_at"/>
+        </index>
+    </table>
+
+    <table name="ordo_trigger_outcome_rollup" resource="default" engine="innodb" comment="Sends pruned from ordo_trigger_outcome_log by Cron PruneTriggerOutcomeLog (only ones that never led to an order), counted per trigger, so the dashboard totals stay the same after the prune (docs/adr/0137)">
+        <column xsi:type="varchar" name="trigger_type" nullable="false" length="32" comment="Same as ordo_trigger_outcome_log.trigger_type"/>
+        <column xsi:type="int" name="sent" padding="10" unsigned="true" nullable="false" default="0" comment="Pruned sends - none of them led to an order"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="trigger_type"/>
+        </constraint>
     </table>
 
     <table name="ordo_quote_gift_item" resource="default" engine="innodb" comment="Marks a quote_item as a customer-selected free gift, so it can be identified/removed without guessing from price alone">

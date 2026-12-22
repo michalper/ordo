@@ -856,7 +856,17 @@
         },
         "index": {
             "ORDO_TRIGGER_OUTCOME_LOG_TRIGGER_TYPE_CUSTOMER_ID": true,
-            "ORDO_TRIGGER_OUTCOME_LOG_CUSTOMER_ID_ACTED_AT": true
+            "ORDO_TRIGGER_OUTCOME_LOG_CUSTOMER_ID_ACTED_AT": true,
+            "ORDO_TRIGGER_OUTCOME_LOG_SENT_AT": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
+    "ordo_trigger_outcome_rollup": {
+        "column": {
+            "trigger_type": true,
+            "sent": true
         },
         "constraint": {
             "PRIMARY": true

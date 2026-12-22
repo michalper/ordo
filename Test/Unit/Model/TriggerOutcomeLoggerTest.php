@@ -77,6 +77,12 @@ class TriggerOutcomeLoggerTest extends TestCase
             ],
         ]);
 
+        // Win-back has live and pruned sends, offer expiry only pruned ones.
+        $connection->expects(self::once())->method('fetchPairs')->willReturn([
+            TriggerOutcomeLogger::TRIGGER_WIN_BACK => '6',
+            TriggerOutcomeLogger::TRIGGER_OFFER_EXPIRY => '3',
+        ]);
+
         $resourceConnection = $this->createStub(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
         $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
@@ -85,12 +91,16 @@ class TriggerOutcomeLoggerTest extends TestCase
         $stats = $logger->getStats();
 
         self::assertSame(
-            ['sent' => 4, 'responded' => 1, 'response_rate' => 25.0, 'recovered_revenue' => 149.99],
+            ['sent' => 10, 'responded' => 1, 'response_rate' => 10.0, 'recovered_revenue' => 149.99],
             $stats[TriggerOutcomeLogger::TRIGGER_WIN_BACK]
         );
         self::assertSame(
             ['sent' => 0, 'responded' => 0, 'response_rate' => 0.0, 'recovered_revenue' => 0.0],
             $stats[TriggerOutcomeLogger::TRIGGER_REORDER_REMINDER]
+        );
+        self::assertSame(
+            ['sent' => 3, 'responded' => 0, 'response_rate' => 0.0, 'recovered_revenue' => 0.0],
+            $stats[TriggerOutcomeLogger::TRIGGER_OFFER_EXPIRY]
         );
         self::assertCount(5, $stats);
     }
