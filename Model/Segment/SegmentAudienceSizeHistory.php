@@ -8,10 +8,11 @@ use Ordo\Automation\Model\ResourceModel\Segment\SegmentAudienceSizeHistory as Se
 
 /**
  * One append-only snapshot row each time SegmentAudienceSizeRecalculator::recalculateAll() sees a
- * segment's size change (not every pass - see that class) - closes the "how has this segment grown/shrunk over the last 3 months"
- * ROADMAP.md gap, where ordo_segment.estimated_audience_size/audience_size_computed_at only ever
- * held the latest snapshot (each recalculation overwrites the previous one in place). No admin
- * trend view yet - a natural follow-up once there is real history to show.
+ * segment's size change (not every pass - see that class) - closes the "how has this segment
+ * grown/shrunk over the last 3 months" ROADMAP.md gap, where
+ * ordo_segment.estimated_audience_size/audience_size_computed_at only ever held the latest
+ * snapshot (each recalculation overwrites the previous one in place). No admin trend view yet - a
+ * natural follow-up once there is real history to show.
  */
 class SegmentAudienceSizeHistory extends AbstractModel
 {

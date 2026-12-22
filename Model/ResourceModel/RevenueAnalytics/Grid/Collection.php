@@ -186,7 +186,8 @@ class Collection extends SearchResult
         return [
             'campaign_name' => new \Zend_Db_Expr(sprintf(
                 '(SELECT campaign.name FROM %s AS campaign WHERE campaign.entity_id ='
-                . ' (SELECT MIN(outcome.campaign_id) FROM %s AS outcome WHERE outcome.order_id = main_table.entity_id))',
+                . ' (SELECT MIN(outcome.campaign_id) FROM %s AS outcome'
+                . ' WHERE outcome.order_id = main_table.entity_id))',
                 $table('ordo_campaign'),
                 $table('ordo_campaign_outcome_log')
             )),

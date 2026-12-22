@@ -50,7 +50,13 @@ class CohortRetentionTableBuilder
         $lastCustomerId = 0;
 
         do {
-            /** @var array<int, array{customer_id: string, first_order_id: string, cohort_month: string}> $firstOrders */
+            /**
+             * @var array<int, array{
+             *     customer_id: string,
+             *     first_order_id: string,
+             *     cohort_month: string
+             * }> $firstOrders
+             */
             $firstOrders = $connection->fetchAll(
                 $connection->select()
                     ->from($this->table('sales_order'), [

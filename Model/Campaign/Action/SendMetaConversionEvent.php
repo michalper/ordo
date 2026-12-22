@@ -57,7 +57,9 @@ class SendMetaConversionEvent implements ActionInterface
         // Settings are read for the order's own store view - this runs in the queue consumer/cron,
         // where the ambient scope is the default store.
         $order = $this->orderContextResolver->resolveOrder($context);
-        $storeId = $order instanceof OrderInterface && $order->getStoreId() !== null ? (int) $order->getStoreId() : null;
+        $storeId = $order instanceof OrderInterface && $order->getStoreId() !== null
+            ? (int) $order->getStoreId()
+            : null;
 
         if (!$this->config->isMetaCapiEnabled($storeId)) {
             $this->logger->debug(

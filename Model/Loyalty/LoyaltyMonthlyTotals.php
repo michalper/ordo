@@ -46,7 +46,11 @@ class LoyaltyMonthlyTotals
         try {
             $connection->delete($monthlyTable);
             $connection->query(
-                $connection->insertFromSelect($monthly, $monthlyTable, ['month', 'earned', 'redeemed', 'expired', 'net'])
+                $connection->insertFromSelect(
+                    $monthly,
+                    $monthlyTable,
+                    ['month', 'earned', 'redeemed', 'expired', 'net']
+                )
             );
             $months = (int) $connection->fetchOne(
                 $connection->select()->from($monthlyTable, [new \Zend_Db_Expr('COUNT(*)')])

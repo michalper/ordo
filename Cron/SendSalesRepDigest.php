@@ -132,7 +132,15 @@ class SendSalesRepDigest
         $grouped = array_fill_keys($tags, []);
         $statement = $connection->query($select);
         while ($row = $statement->fetch()) {
-            /** @var array{customer_id: string, tag: string, firstname: string|null, lastname: string|null, rep_email: string} $row */
+            /**
+             * @var array{
+             *     customer_id: string,
+             *     tag: string,
+             *     firstname: string|null,
+             *     lastname: string|null,
+             *     rep_email: string
+             * } $row
+             */
             $grouped[$row['tag']][$row['rep_email']][] = [
                 'name' => trim($row['firstname'] . ' ' . $row['lastname']) . " (#{$row['customer_id']})",
             ];

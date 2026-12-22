@@ -57,8 +57,13 @@ class SegmentBulkActionPublisher
      * @param int[] $customerIds
      * @param string $batchId the bulk action's batch_id; all of its chunks share it
      */
-    public function publish(int $segmentId, string $actionType, array $params, array $customerIds, string $batchId): void
-    {
+    public function publish(
+        int $segmentId,
+        string $actionType,
+        array $params,
+        array $customerIds,
+        string $batchId
+    ): void {
         foreach (array_chunk(array_values($customerIds), self::CHUNK_SIZE) as $chunk) {
             $payload = $this->serializer->serialize([
                 'segment_id' => $segmentId,

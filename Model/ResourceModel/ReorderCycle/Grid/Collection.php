@@ -161,7 +161,13 @@ class Collection extends SearchResult
     {
         $connection = $this->resourceConnection->getConnection();
 
-        /** @var array<int, array{reminders_sent: string, last_reminder_sent_at: string|null, reordered: string}> $stats */
+        /**
+         * @var array<int, array{
+         *     reminders_sent: string,
+         *     last_reminder_sent_at: string|null,
+         *     reordered: string
+         * }> $stats
+         */
         $stats = $connection->fetchAssoc(
             $connection->select()
                 ->from(

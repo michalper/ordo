@@ -174,7 +174,10 @@ class LoyaltyPointsManager
             }
             $customerIds = $connection->fetchCol($select);
 
-            foreach (array_unique(array_map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0, $customerIds)) as $customerId) {
+            $dueCustomerIds = array_unique(
+                array_map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0, $customerIds)
+            );
+            foreach ($dueCustomerIds as $customerId) {
                 if (!$this->expireForCustomer($customerId, $cutoff)) {
                     $leftForNextRun[$customerId] = true;
                 }
@@ -202,7 +205,8 @@ class LoyaltyPointsManager
 
         if (!(bool) $connection->fetchOne('SELECT GET_LOCK(?, 5)', [$lockName])) {
             $this->logger->warning(sprintf(
-                'Ordo_Automation: could not acquire the points lock for customer #%d - their points expire on the next run.',
+                'Ordo_Automation: could not acquire the points lock for customer #%d'
+                . ' - their points expire on the next run.',
                 $customerId
             ));
             return false;
@@ -243,7 +247,11 @@ class LoyaltyPointsManager
                 }
 
                 if ($expiredIds !== []) {
-                    $connection->update($table, ['expired_at' => date('Y-m-d H:i:s')], ['entity_id IN (?)' => $expiredIds]);
+                    $connection->update(
+                        $table,
+                        ['expired_at' => date('Y-m-d H:i:s')],
+                        ['entity_id IN (?)' => $expiredIds]
+                    );
                 }
                 $connection->commit();
             } catch (\Throwable $e) {
