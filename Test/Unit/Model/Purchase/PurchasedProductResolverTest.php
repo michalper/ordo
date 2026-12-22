@@ -102,16 +102,52 @@ class PurchasedProductResolverTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testHasPurchasedInCategoryReturnsFalseWhenSubtreeHasNoProducts(): void
+    public function testHasPurchasedInCategoryLooksForOneMatchingOrderLineInOneQuery(): void
     {
+        $calls = [];
+        $select = $this->createStub(Select::class);
+        foreach (['from', 'joinInner', 'where', 'limit'] as $method) {
+            $select->method($method)->willReturnCallback(
+                static function (mixed ...$args) use (&$calls, $select, $method): Select {
+                    $calls[$method][] = array_slice($args, 0, 2);
+
+                    return $select;
+                }
+            );
+        }
         $connection = $this->createMock(AdapterInterface::class);
-        $connection->method('select')->willReturn($this->stubSelect());
-        // First fetchCol is the category-subtree scan (empty here means "target category doesn't
-        // even resolve itself", including via a self-match) - hasPurchasedInCategory() must bail
-        // out on an empty product set rather than running a WHERE product_id IN () query, which
-        // most DB adapters treat as always-false anyway but is worth short-circuiting explicitly.
-        $connection->method('fetchCol')->willReturn([]);
-        $connection->expects(self::never())->method('fetchOne');
+        $connection->expects(self::once())->method('select')->willReturn($select);
+        $connection->expects(self::never())->method('fetchCol');
+        $connection->expects(self::once())->method('fetchOne')->with($select)->willReturn('1');
+
+        $resolver = new PurchasedProductResolver($this->stubResourceConnection($connection));
+
+        self::assertTrue($resolver->hasPurchasedInCategory(42, 15));
+        self::assertSame(['o' => 'sales_order'], $calls['from'][0][0] ?? null);
+        self::assertSame([
+            [['oi' => 'sales_order_item'], 'oi.order_id = o.entity_id'],
+            [['assigned' => 'catalog_category_product'], 'assigned.product_id = oi.product_id'],
+            [['descendant' => 'catalog_category_entity'], 'descendant.entity_id = assigned.category_id'],
+            [
+                ['target' => 'catalog_category_entity'],
+                "descendant.path = target.path OR descendant.path LIKE CONCAT(target.path, '/%')",
+            ],
+        ], $calls['joinInner'] ?? null);
+        self::assertSame(
+            [['o.customer_id = ?', 42], ['o.state != ?', 'canceled'], ['target.entity_id = ?', 15]],
+            $calls['where'] ?? null
+        );
+        self::assertSame(1, $calls['limit'][0][0] ?? null);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testHasPurchasedInCategoryReturnsFalseWithoutAMatch(): void
+    {
+        $select = $this->stubSelect();
+        $select->method('limit')->willReturnSelf();
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchOne')->willReturn(false);
 
         $resolver = new PurchasedProductResolver($this->stubResourceConnection($connection));
 
@@ -121,8 +157,7 @@ class PurchasedProductResolverTest extends TestCase
     #[AllowMockObjectsWithoutExpectations]
     public function testGetCustomerIdsWhoPurchasedInCategoryReturnsEmptyWhenSubtreeHasNoProducts(): void
     {
-        // Bulk-method equivalent of testHasPurchasedInCategoryReturnsFalseWhenSubtreeHasNoProducts:
-        // a genuinely valid category id whose subtree resolves to zero product ids must short-circuit
+        // A genuinely valid category id whose subtree resolves to zero product ids must short-circuit
         // to [] without ever running the customer-ids query.
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->stubSelect());
@@ -132,21 +167,6 @@ class PurchasedProductResolverTest extends TestCase
         $resolver = new PurchasedProductResolver($this->stubResourceConnection($connection));
 
         self::assertSame([], $resolver->getCustomerIdsWhoPurchasedInCategory(15));
-    }
-
-    #[AllowMockObjectsWithoutExpectations]
-    public function testHasPurchasedInCategoryReturnsTrueWhenCountIsPositive(): void
-    {
-        $connection = $this->createMock(AdapterInterface::class);
-        $connection->method('select')->willReturn($this->stubSelect());
-        // Two fetchCol calls inside getProductIdsInCategorySubtree(): the subtree's own category
-        // ids, then the product ids assigned to them.
-        $connection->method('fetchCol')->willReturnOnConsecutiveCalls([15, 16], [100, 101]);
-        $connection->method('fetchOne')->willReturn('1');
-
-        $resolver = new PurchasedProductResolver($this->stubResourceConnection($connection));
-
-        self::assertTrue($resolver->hasPurchasedInCategory(42, 15));
     }
 
     #[AllowMockObjectsWithoutExpectations]

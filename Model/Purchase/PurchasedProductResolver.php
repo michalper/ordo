@@ -19,6 +19,10 @@ use Magento\Framework\App\ResourceConnection;
  */
 class PurchasedProductResolver
 {
+    /** Join condition: the "descendant" category is the "target" category or below it. */
+    private const string IN_SUBTREE =
+        "descendant.path = target.path OR descendant.path LIKE CONCAT(target.path, '/%')";
+
     public function __construct(
         private readonly ResourceConnection $resourceConnection
     ) {
@@ -89,6 +93,10 @@ class PurchasedProductResolver
     }
 
     /**
+     * One query that starts from the customer's own orders and stops at the first match, so the
+     * cost depends on how much the customer bought, not on how many products the category has.
+     * See getProductIdsInCategorySubtree() for how the path column defines the subtree.
+     *
      * @return bool true if $customerId has a non-canceled order line item for any product that
      *  belongs to $categoryId or any of its subcategories
      */
@@ -98,30 +106,42 @@ class PurchasedProductResolver
             return false;
         }
 
-        $productIds = $this->getProductIdsInCategorySubtree($categoryId);
-        if ($productIds === []) {
-            return false;
-        }
-
         $connection = $this->resourceConnection->getConnection();
+        $categoryTable = $this->resourceConnection->getTableName('catalog_category_entity');
 
-        $count = $connection->fetchOne(
+        $found = $connection->fetchOne(
             $connection->select()
                 ->from(
                     ['o' => $this->resourceConnection->getTableName('sales_order')],
-                    ['count' => new \Zend_Db_Expr('COUNT(*)')]
+                    ['found' => new \Zend_Db_Expr('1')]
                 )
                 ->joinInner(
                     ['oi' => $this->resourceConnection->getTableName('sales_order_item')],
                     'oi.order_id = o.entity_id',
                     []
                 )
+                ->joinInner(
+                    ['assigned' => $this->resourceConnection->getTableName('catalog_category_product')],
+                    'assigned.product_id = oi.product_id',
+                    []
+                )
+                ->joinInner(
+                    ['descendant' => $categoryTable],
+                    'descendant.entity_id = assigned.category_id',
+                    []
+                )
+                ->joinInner(
+                    ['target' => $categoryTable],
+                    self::IN_SUBTREE,
+                    []
+                )
                 ->where('o.customer_id = ?', $customerId)
                 ->where('o.state != ?', 'canceled')
-                ->where('oi.product_id IN (?)', $productIds)
+                ->where('target.entity_id = ?', $categoryId)
+                ->limit(1)
         );
 
-        return (int) $count > 0;
+        return (int) $found === 1;
     }
 
     /**
@@ -186,7 +206,7 @@ class PurchasedProductResolver
             ->from(['target' => $categoryTable], [])
             ->joinInner(
                 ['descendant' => $categoryTable],
-                "descendant.path = target.path OR descendant.path LIKE CONCAT(target.path, '/%')",
+                self::IN_SUBTREE,
                 ['entity_id' => 'descendant.entity_id']
             )
             ->where('target.entity_id = ?', $categoryId);
