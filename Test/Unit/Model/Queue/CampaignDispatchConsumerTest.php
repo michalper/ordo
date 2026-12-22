@@ -13,6 +13,7 @@ use Ordo\Automation\Model\Queue\CampaignDispatchGuard;
 use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 use Ordo\Automation\Model\ResourceModel\CampaignDispatchDeadLetter as CampaignDispatchDeadLetterResource;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -330,5 +331,41 @@ class CampaignDispatchConsumerTest extends TestCase
             new CampaignDispatchGuard(),
             $campaignPublisher
         )->execute('raw-message');
+    }
+
+    /**
+     * Only the bulk queue's handler sends chained triggers back to the bulk queue.
+     */
+    #[DataProvider('handlerProvider')]
+    public function testChainedTriggersReturnToTheQueueTheMessageCameFrom(string $handler, bool $fromBulk): void
+    {
+        $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->expects(self::exactly(3))->method('dispatch');
+        $serializer = $this->createStub(SerializerInterface::class);
+        $serializer->method('serialize')->willReturn('single');
+        $serializer->method('unserialize')->willReturnMap([
+            ['batch', ['trigger_event' => 'tag_added', 'contexts' => [['customer_id' => 1], ['customer_id' => 2]]]],
+            ['one', ['trigger_event' => 'tag_added', 'context' => ['customer_id' => 3]]],
+        ]);
+        $publisher = $this->createMock(CampaignDispatchPublisher::class);
+        $publisher->expects(self::exactly(3))->method('flushDeferred')->with($fromBulk);
+
+        $consumer = $this->makeConsumer(
+            $dispatcher,
+            $serializer,
+            $this->createStub(LoggerInterface::class),
+            new CampaignDispatchGuard(),
+            $publisher
+        );
+        $consumer->$handler('batch');
+        $consumer->$handler('one');
+    }
+
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function handlerProvider(): array
+    {
+        return ['main queue' => ['execute', false], 'bulk queue' => ['executeBulk', true]];
     }
 }

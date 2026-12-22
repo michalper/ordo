@@ -4,6 +4,8 @@
     <exchange name="magento">
         <binding id="OrdoAutomationCampaignDispatch" topic="ordo.automation.campaign.dispatch"
                  destination="ordo.automation.campaign.dispatch"/>
+        <binding id="OrdoAutomationCampaignDispatchBulk" topic="ordo.automation.campaign.dispatch_bulk"
+                 destination="ordo.automation.campaign.dispatch_bulk"/>
         <binding id="OrdoAutomationVisitorAggregate" topic="ordo.automation.visitor.aggregate"
                  destination="ordo.automation.visitor.aggregate"/>
         <binding id="OrdoAutomationSegmentBulkAction" topic="ordo.automation.segment.bulk_action"

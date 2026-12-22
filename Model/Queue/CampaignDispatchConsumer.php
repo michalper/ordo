@@ -37,6 +37,20 @@ class CampaignDispatchConsumer
 
     public function execute(string $message): void
     {
+        $this->consume($message, false);
+    }
+
+    /**
+     * Handler of the bulk queue (CampaignDispatchPublisher::BULK_TOPIC): same work, but triggers
+     * caused by these messages are published back to the bulk queue.
+     */
+    public function executeBulk(string $message): void
+    {
+        $this->consume($message, true);
+    }
+
+    private function consume(string $message, bool $fromBulk): void
+    {
         try {
             $decoded = $this->serializer->unserialize($message);
         } catch (\Throwable $e) {
@@ -60,13 +74,13 @@ class CampaignDispatchConsumer
                     'trigger_event' => $triggerEvent,
                     'context' => $context,
                 ]);
-                $this->dispatchOne($triggerEvent, $context, $singleMessage);
+                $this->dispatchOne($triggerEvent, $context, $singleMessage, $fromBulk);
             }
 
             return;
         }
 
-        $this->dispatchOne($triggerEvent, $this->contextOf($decoded['context'] ?? []), $message);
+        $this->dispatchOne($triggerEvent, $this->contextOf($decoded['context'] ?? []), $message, $fromBulk);
     }
 
     /**
@@ -88,7 +102,7 @@ class CampaignDispatchConsumer
      * @param string $message the single-context message to dead-letter on failure, so a retry
      *   re-runs only this context, not the rest of a batch
      */
-    private function dispatchOne(string $triggerEvent, array $context, string $message): void
+    private function dispatchOne(string $triggerEvent, array $context, string $message, bool $fromBulk): void
     {
         // See CampaignDispatchPublisher's class doc: a campaign action running inside this
         // dispatch() call (e.g. add_tag) can itself trigger a new publish() back onto this same
@@ -101,14 +115,14 @@ class CampaignDispatchConsumer
             $this->deadLetter($message, $triggerEvent, $e);
         } finally {
             $this->dispatchGuard->setConsuming(false);
-            $this->flushChainedPublishes();
+            $this->flushChainedPublishes($fromBulk);
         }
     }
 
-    private function flushChainedPublishes(): void
+    private function flushChainedPublishes(bool $fromBulk): void
     {
         try {
-            $this->campaignDispatchPublisher->flushDeferred();
+            $this->campaignDispatchPublisher->flushDeferred($fromBulk);
         } catch (\Throwable $e) {
             $this->logger->error(sprintf(
                 'Ordo_Automation: failed to publish chained campaign triggers: %s',
