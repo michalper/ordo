@@ -19,6 +19,8 @@ use Magento\Framework\App\ResourceConnection;
  */
 class CampaignOutcomeLogger implements OutcomeLoggerInterface
 {
+    use CreditsSendsToOrderTrait;
+
     private const int DEFAULT_LOOKBACK_DAYS = 30;
 
     public function __construct(
@@ -134,24 +136,10 @@ class CampaignOutcomeLogger implements OutcomeLoggerInterface
      */
     public function markActed(int $customerId, int $orderId, int $lookbackDays = self::DEFAULT_LOOKBACK_DAYS): void
     {
-        $connection = $this->resourceConnection->getConnection();
-        $table = $this->resourceConnection->getTableName('ordo_campaign_outcome_log');
-        $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$lookbackDays} days"));
-        $placedAt = $connection->select()
-            ->from($this->resourceConnection->getTableName('sales_order'), ['created_at'])
-            ->where('entity_id = ?', $orderId);
-
-        $connection->update(
-            $table,
-            ['acted_at' => date('Y-m-d H:i:s'), 'order_id' => $orderId],
-            [
-                'customer_id = ?' => $customerId,
-                'acted_at IS NULL',
-                'sent_at >= ?' => $cutoff,
-                '(trigger_order_id IS NULL OR trigger_order_id <> ?)' => $orderId,
-                sprintf('(sent_at <= (%s) OR trigger_order_id < %d)', $placedAt, $orderId),
-            ]
-        );
+        $this->creditSends('ordo_campaign_outcome_log', $customerId, $orderId, $lookbackDays, [
+            '(trigger_order_id IS NULL OR trigger_order_id <> ?)' => $orderId,
+            sprintf('(%s OR trigger_order_id < %d)', $this->sentBeforeOrder($orderId), $orderId),
+        ]);
     }
 
     /**

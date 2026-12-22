@@ -18,6 +18,8 @@ use Magento\Framework\App\ResourceConnection;
  */
 class TriggerOutcomeLogger implements OutcomeLoggerInterface
 {
+    use CreditsSendsToOrderTrait;
+
     public const TRIGGER_REORDER_REMINDER = 'reorder_reminder';
     public const TRIGGER_OFFER_EXPIRY = 'offer_expiry';
     public const TRIGGER_CREDIT_LIMIT_ALERT = 'credit_limit_alert';
@@ -60,23 +62,9 @@ class TriggerOutcomeLogger implements OutcomeLoggerInterface
      */
     public function markActed(int $customerId, int $orderId, int $lookbackDays = self::DEFAULT_LOOKBACK_DAYS): void
     {
-        $connection = $this->resourceConnection->getConnection();
-        $table = $this->resourceConnection->getTableName('ordo_trigger_outcome_log');
-        $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$lookbackDays} days"));
-        $placedAt = $connection->select()
-            ->from($this->resourceConnection->getTableName('sales_order'), ['created_at'])
-            ->where('entity_id = ?', $orderId);
-
-        $connection->update(
-            $table,
-            ['acted_at' => date('Y-m-d H:i:s'), 'order_id' => $orderId],
-            [
-                'customer_id = ?' => $customerId,
-                'acted_at IS NULL',
-                'sent_at >= ?' => $cutoff,
-                sprintf('sent_at <= (%s)', $placedAt),
-            ]
-        );
+        $this->creditSends('ordo_trigger_outcome_log', $customerId, $orderId, $lookbackDays, [
+            $this->sentBeforeOrder($orderId),
+        ]);
     }
 
     /**
