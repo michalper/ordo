@@ -150,7 +150,7 @@
      * the server-side popup frequency cap would drop it anyway. dataLayer still gets every one.
      */
     function track(eventType, eventKey) {
-        if (ONCE_PER_SESSION_EVENT_TYPES.indexOf(eventType) === -1 || firstTimeThisSession(eventType, eventKey)) {
+        if (!ONCE_PER_SESSION_EVENT_TYPES.includes(eventType) || firstTimeThisSession(eventType, eventKey)) {
             var body = new URLSearchParams({
                 visitor_id: getVisitorId(),
                 event_type: eventType
@@ -1152,7 +1152,7 @@
                         done.setAttribute('role', 'status');
                         done.textContent = currentScript.dataset.emailCaptureConfirmText ||
                             'Check your inbox to confirm your subscription.';
-                        banner.replaceChild(done, form);
+                        form.replaceWith(done);
                     } else if (data?.ok) {
                         dismissEmailCapture(banner);
                     } else {

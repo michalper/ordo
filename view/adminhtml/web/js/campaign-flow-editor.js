@@ -464,7 +464,7 @@ function orderNodeIdsByWiring(exportedData, domOrderIds) {
     }
 
     return ordered.concat(domOrderIds.filter(function (id) {
-        return ordered.indexOf(id) === -1;
+        return !ordered.includes(id);
     }));
 }
 
@@ -1159,10 +1159,10 @@ define([
                         values = {},
                         params;
 
-                    $inner.children('[data-field]').add($inner.children('.ordo-flow-fields').find('[data-field]'))
-                        .each(function () {
-                            collectFieldValue($(this), values);
-                        });
+                    collectFieldValues(
+                        $inner.children('[data-field]').add($inner.children('.ordo-flow-fields').find('[data-field]')),
+                        values
+                    );
                     params = nodeFieldValuesToParams(
                         kind === 'condition' && type === 'group',
                         fieldsFor(kind, type),
@@ -2100,13 +2100,21 @@ define([
             }
 
             /**
+             * @param {jQuery} $fields
+             * @param {Object} row
+             */
+            function collectFieldValues($fields, row) {
+                $fields.each(function () {
+                    collectFieldValue($(this), row);
+                });
+            }
+
+            /**
              * @param {jQuery} $node
              * @param {Object} row
              */
             function collectNodeFields($node, row) {
-                $node.find('[data-field]').each(function () {
-                    collectFieldValue($(this), row);
-                });
+                collectFieldValues($node.find('[data-field]'), row);
             }
 
             function collectRows(kind) {

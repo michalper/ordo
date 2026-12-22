@@ -6,14 +6,24 @@
  * POLL_TIMEOUT_MS (then it says to check back later). Same backoff and timer idiom as
  * segment-audience-size.js.
  */
+
+/**
+ * @param {jQuery} $panel
+ * @param {String} text
+ */
+function setBackgroundJobText($panel, text) {
+    $panel.find('[data-background-job-text]').text(text);
+}
+
 define([
     'jquery',
+    'Ordo_Automation/js/job-status-client',
     'domReady!'
-], function ($) {
+], function ($, jobStatusClient) {
     'use strict';
 
     // 3 polls at 3 s, 3 at 5 s, then every 10 s.
-    var POLL_DELAYS_MS = [3000, 3000, 3000, 5000, 5000, 5000, 10000],
+    const POLL_DELAYS_MS = [3000, 3000, 3000, 5000, 5000, 5000, 10000],
         POLL_TIMEOUT_MS = 600000,
         MSG_QUEUED = 'Queued - it runs in the background, you can leave this page.',
         MSG_RUNNING = 'Running in the background...',
@@ -31,16 +41,8 @@ define([
             now: function () {
                 return Date.now();
             }
-        },
-        activePoll = null;
-
-    /**
-     * @param {String} status
-     * @return {Boolean}
-     */
-    function isPending(status) {
-        return status === 'queued' || status === 'running';
-    }
+        };
+    let activePoll = null;
 
     /**
      * @param {Number} attempt 0-based poll number
@@ -71,34 +73,12 @@ define([
     }
 
     /**
-     * @param {jQuery} $panel
-     * @param {String} text
-     */
-    function setText($panel, text) {
-        $panel.find('[data-background-job-text]').text(text);
-    }
-
-    /**
-     * @param {jQuery} $panel
-     * @return {Promise<?Object>} the parsed status, or null on any failure
-     */
-    function fetchStatus($panel) {
-        return fetch($panel.data('backgroundJobStatusUrl'), {credentials: 'same-origin'})
-            .then(function (response) {
-                return response.ok ? response.json() : null;
-            })
-            .catch(function () {
-                return null;
-            });
-    }
-
-    /**
-     * @param {Object} poll {$panel, startedAt, attempt, timer, stopped}
+     * @param {Object} poll {$panel, statusUrl, startedAt, attempt, timer, stopped}
      * @return {Promise<String>} how polling ended: done/failed/timeout/stopped
      */
     function pollOnce(poll) {
         if (timers.now() - poll.startedAt >= POLL_TIMEOUT_MS) {
-            setText(poll.$panel, MSG_STILL_RUNNING);
+            setBackgroundJobText(poll.$panel, MSG_STILL_RUNNING);
             activePoll = null;
 
             return Promise.resolve('timeout');
@@ -107,22 +87,22 @@ define([
         return new Promise(function (resolve) {
             poll.timer = timers.setTimeout(resolve, pollDelay(poll.attempt));
         }).then(function () {
-            return poll.stopped ? null : fetchStatus(poll.$panel);
+            return poll.stopped ? null : jobStatusClient.fetchStatus(poll.statusUrl);
         }).then(function (data) {
             if (poll.stopped) {
-                return 'stopped';
+                return Promise.resolve('stopped');
             }
 
             if (!data) {
-                setText(poll.$panel, MSG_STATUS_UNKNOWN);
+                setBackgroundJobText(poll.$panel, MSG_STATUS_UNKNOWN);
                 activePoll = null;
 
-                return 'failed';
+                return Promise.resolve('failed');
             }
 
-            setText(poll.$panel, statusText(data));
+            setBackgroundJobText(poll.$panel, statusText(data));
 
-            if (isPending(data.status)) {
+            if (jobStatusClient.isPending(data.status)) {
                 poll.attempt++;
 
                 return pollOnce(poll);
@@ -130,7 +110,7 @@ define([
 
             activePoll = null;
 
-            return 'done';
+            return Promise.resolve('done');
         });
     }
 
@@ -153,6 +133,7 @@ define([
 
         activePoll = {
             $panel: $panel,
+            statusUrl: $panel.data('backgroundJobStatusUrl'),
             startedAt: timers.now(),
             attempt: 0,
             timer: null,
@@ -169,20 +150,18 @@ define([
      * @return {?Promise<String>}
      */
     function init($panel) {
-        var data;
-
         if (!$panel.length) {
             return null;
         }
 
-        data = {
+        const data = {
             status: String($panel.data('backgroundJobStatus') || ''),
             finished_at: $panel.data('backgroundJobFinishedAt') || null,
             result: $panel.data('backgroundJobResult') || null
         };
-        setText($panel, statusText(data));
+        setBackgroundJobText($panel, statusText(data));
 
-        return isPending(data.status) ? startPolling($panel) : null;
+        return jobStatusClient.isPending(data.status) ? startPolling($panel) : null;
     }
 
     $(window).on('pagehide beforeunload', stopPolling);
