@@ -39,6 +39,9 @@
         <!-- Step 3: the real welcome email itself - welcome_email.html's own greeting line,
              which only a real TransportBuilder send from inside SendWelcomeEmail could have
              delivered to this exact address. -->
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\QueueConsumerHelper" method="drainQueueWithRetry" stepKey="runEmailConsumer">
+            <argument name="topic">ordo.automation.email</argument>
+        </helper>
         <helper class="\Ordo\Automation\Test\Mftf\Helper\MailHogHelper" method="seeTextInLatestEmail" stepKey="seeWelcomeEmailGreeting">
             <argument name="expectedText">Thanks for creating an account</argument>
             <argument name="toAddress">{{CustomerEntityOne.email}}</argument>

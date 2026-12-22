@@ -7,8 +7,8 @@ use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Framework\Event;
 use Magento\Framework\Event\Observer as EventObserver;
 use Ordo\Automation\Helper\Config;
-use Ordo\Automation\Model\Cron\ReminderEmailSender;
 use Ordo\Automation\Model\CustomerTagManager;
+use Ordo\Automation\Model\Queue\QueuedEmailPublisher;
 use Ordo\Automation\Observer\SendWelcomeEmail;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -23,8 +23,8 @@ class SendWelcomeEmailTest extends TestCase
         $tagManager = $this->createMock(CustomerTagManager::class);
         $tagManager->expects(self::never())->method('addTag');
 
-        $sender = $this->createMock(ReminderEmailSender::class);
-        $sender->expects(self::never())->method('send');
+        $sender = $this->createMock(QueuedEmailPublisher::class);
+        $sender->expects(self::never())->method('publish');
 
         $observer = $this->createStub(EventObserver::class);
 
@@ -49,8 +49,8 @@ class SendWelcomeEmailTest extends TestCase
         $tagManager = $this->createMock(CustomerTagManager::class);
         $tagManager->expects(self::once())->method('addTag')->with(42, SendWelcomeEmail::TAG_NEW_CUSTOMER);
 
-        $sender = $this->createMock(ReminderEmailSender::class);
-        $sender->expects(self::once())->method('send')
+        $sender = $this->createMock(QueuedEmailPublisher::class);
+        $sender->expects(self::once())->method('publish')
             ->with('ordo_welcome_email', ['customer_name' => 'Jan'], 'jan@example.com', 'Jan');
 
         $this->makeObserver($config, $tagManager, $sender)->execute($observer);
@@ -69,8 +69,8 @@ class SendWelcomeEmailTest extends TestCase
         $tagManager = $this->createMock(CustomerTagManager::class);
         $tagManager->expects(self::never())->method('addTag');
 
-        $sender = $this->createMock(ReminderEmailSender::class);
-        $sender->expects(self::never())->method('send');
+        $sender = $this->createMock(QueuedEmailPublisher::class);
+        $sender->expects(self::never())->method('publish');
 
         $this->makeObserver($config, $tagManager, $sender)->execute($observer);
     }
@@ -89,8 +89,8 @@ class SendWelcomeEmailTest extends TestCase
         $observer = $this->createStub(EventObserver::class);
         $observer->method('getEvent')->willReturn($event);
 
-        $sender = $this->createStub(ReminderEmailSender::class);
-        $sender->method('send')->willThrowException(new \RuntimeException('smtp down'));
+        $sender = $this->createStub(QueuedEmailPublisher::class);
+        $sender->method('publish')->willThrowException(new \RuntimeException('smtp down'));
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('error');
@@ -128,8 +128,8 @@ class SendWelcomeEmailTest extends TestCase
         $tagManager = $this->createStub(CustomerTagManager::class);
         $tagManager->method('addTag')->willThrowException(new \RuntimeException('duplicate entry'));
 
-        $sender = $this->createMock(ReminderEmailSender::class);
-        $sender->expects(self::once())->method('send')
+        $sender = $this->createMock(QueuedEmailPublisher::class);
+        $sender->expects(self::once())->method('publish')
             ->with('ordo_welcome_email', ['customer_name' => 'Jan'], 'jan@example.com', 'Jan');
 
         $logger = $this->createMock(LoggerInterface::class);
@@ -143,7 +143,7 @@ class SendWelcomeEmailTest extends TestCase
     private function makeObserver(
         Config $config,
         CustomerTagManager $tagManager,
-        ReminderEmailSender $sender
+        QueuedEmailPublisher $sender
     ): SendWelcomeEmail {
         return new SendWelcomeEmail(
             $config,

@@ -4012,48 +4012,6 @@ parameters:
 			path: Observer/RedeemReferralCode.php
 
 		-
-			message: '#^Cannot call method getEmail\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: Observer/SendWelcomeEmail.php
-
-		-
-			message: '#^Cannot call method getFirstname\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 2
-			path: Observer/SendWelcomeEmail.php
-
-		-
-			message: '#^Cannot call method getId\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 4
-			path: Observer/SendWelcomeEmail.php
-
-		-
-			message: '#^Cannot cast mixed to int\.$#'
-			identifier: cast.int
-			count: 1
-			path: Observer/SendWelcomeEmail.php
-
-		-
-			message: '#^Parameter \#2 \.\.\.\$values of function sprintf expects bool\|float\|int\|string\|null, mixed given\.$#'
-			identifier: argument.type
-			count: 2
-			path: Observer/SendWelcomeEmail.php
-
-		-
-			message: '#^Parameter \#3 \$toAddress of method Ordo\\Automation\\Model\\Cron\\ReminderEmailSender\:\:send\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: Observer/SendWelcomeEmail.php
-
-		-
-			message: '#^Parameter \#4 \$toName of method Ordo\\Automation\\Model\\Cron\\ReminderEmailSender\:\:send\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: Observer/SendWelcomeEmail.php
-
-		-
 			message: '#^Cannot call method getId\(\) on mixed\.$#'
 			identifier: method.nonObject
 			count: 4
