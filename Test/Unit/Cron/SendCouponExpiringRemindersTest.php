@@ -110,6 +110,17 @@ class SendCouponExpiringRemindersTest extends TestCase
         $this->cron(3)->execute();
     }
 
+    public function testNothingIsQueuedWhenAnotherRunClaimedEveryCoupon(): void
+    {
+        $this->rows([['coupon_id' => '4', 'customer_id' => '274', 'expires_at' => '2026-12-20 13:00:00', 'code' => 'TAKEN']]);
+        $this->claims(0);
+        $this->publisher->expects(self::never())->method('publishMany');
+        $this->logger->expects(self::once())->method('info')
+            ->with('Ordo_Automation: queued 0 coupon expiring triggers.');
+
+        $this->cron(3)->execute();
+    }
+
     public function testAFailedPublishReleasesTheClaimsForTheNextRun(): void
     {
         $this->rows([
