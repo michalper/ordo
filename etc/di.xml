@@ -538,4 +538,10 @@
             </argument>
         </arguments>
     </type>
+    <type name="Ordo\Automation\Model\Queue\LoadedCustomerReleaser">
+        <arguments>
+            <!-- The instance Magento\Customer's own resource model keeps its copies in. -->
+            <argument name="customerSnapshot" xsi:type="object">EavVersionControlSnapshot</argument>
+        </arguments>
+    </type>
 </config>

@@ -59,7 +59,8 @@ class PushSubscriptionSender
                 function () use ($subscription, $payload): void {
                     $this->pushSender->send($subscription, $payload);
                 },
-                static fn (Throwable $e): bool => !$e instanceof SubscriptionGoneException
+                static fn (Throwable $e): bool => !$e instanceof SubscriptionGoneException,
+                self::CHANNEL
             );
             $this->messageLogWriter->recordSent(self::CHANNEL, $customerId, $endpoint, null, $campaignId, $variant);
         } catch (SubscriptionGoneException) {

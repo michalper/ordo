@@ -54,7 +54,7 @@ class CampaignDispatchPublisherTest extends TestCase
         (new CampaignDispatchPublisher($publisher, $serializer, new CampaignDispatchGuard()))
             ->publishMany('tag_added', $contexts);
 
-        self::assertSame([CampaignDispatchPublisher::TOPIC], array_values(array_unique(array_column($published, 0))));
+        self::assertSame([CampaignDispatchPublisher::BULK_TOPIC], array_values(array_unique(array_column($published, 0))));
         $bodies = array_column($published, 1);
         self::assertSame(['tag_added'], array_values(array_unique(array_column($bodies, 'trigger_event'))));
         self::assertSame([500, 500, 1], array_map(static fn (array $b): int => count($b['contexts']), $bodies));
@@ -71,7 +71,7 @@ class CampaignDispatchPublisherTest extends TestCase
 
         $campaignDispatchPublisher = new CampaignDispatchPublisher($publisher, $serializer, $guard);
 
-        $publisher->expects(self::once())->method('publish')->with(CampaignDispatchPublisher::TOPIC, 'batch');
+        $publisher->expects(self::once())->method('publish')->with(CampaignDispatchPublisher::BULK_TOPIC, 'batch');
         $campaignDispatchPublisher->publishMany('tag_added', [['customer_id' => 1, 'tag' => 'vip']]);
         $guard->setConsuming(false);
         $campaignDispatchPublisher->flushDeferred();
@@ -121,6 +121,26 @@ class CampaignDispatchPublisherTest extends TestCase
 
         $campaignPublisher->flushDeferred();
         self::assertCount(2, $published, 'A second flush must not publish the same payloads again.');
+    }
+
+    /**
+     * What a bulk message's own actions trigger stays on the bulk queue: 50k chained tag_added
+     * messages on the main queue would hold back order_placed just the same.
+     */
+    public function testFlushAfterABulkMessagePublishesToTheBulkQueue(): void
+    {
+        $publisher = $this->createMock(PublisherInterface::class);
+        $publisher->expects(self::once())->method('publish')
+            ->with(CampaignDispatchPublisher::BULK_TOPIC, 'chained');
+        $serializer = $this->createStub(SerializerInterface::class);
+        $serializer->method('serialize')->willReturn('chained');
+        $guard = new CampaignDispatchGuard();
+        $campaignPublisher = new CampaignDispatchPublisher($publisher, $serializer, $guard);
+
+        $guard->setConsuming(true);
+        $campaignPublisher->publish('tag_added', ['customer_id' => 1]);
+        $guard->setConsuming(false);
+        $campaignPublisher->flushDeferred(true);
     }
 
     /**
