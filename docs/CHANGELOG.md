@@ -13,6 +13,69 @@ release time. `## [Unreleased]` below stays empty.
 
 ## [Unreleased]
 
+## [1.22.0] - 2026-12-22
+
+### Added
+
+- Reminder sends (reorder, offer expiry, credit limit, order approval, win-back) that led to no order
+  are deleted after the same number of days as campaign sends (default 365). The dashboard's sent
+  counts and response rates stay the same.
+
+### Changed
+
+- Placing an order that needs approval no longer waits for the approval email to be sent; it goes
+  out through the `ordo.automation.email` queue.
+- The hourly best-seller ranking for product recommendations is read from stored sales totals
+  instead of adding up every order line again.
+- Tagging many customers at once no longer holds back campaigns started by a new order or
+  registration: bulk triggers now wait in their own queue,
+  `ordo.automation.campaign.dispatch_bulk`. If you list queue consumers by hand (in `env.php` or a
+  process manager), add this one; with Magento's default setup there is nothing to do.
+- Abandoned cart reminders, checkout abandonment triggers and the cart SMS/WhatsApp fallback stop
+  after 4 minutes per run and continue on the next one, so a large backlog no longer holds up the
+  other scheduled jobs. Checkout abandonment no longer uses up a cart's reminder when no campaign
+  listens for it.
+- Coupon and loyalty points expiry reminders are handed to the bulk campaign queue in batches
+  instead of running every campaign inside the scheduled job, so many reminders due at once no
+  longer hold up other jobs. They are not used up while no campaign listens for them.
+- When the email, SMS, WhatsApp, push or webhook provider is down, campaign sends no longer hold up
+  the queue: after 10 failed sends in a row each further one gets a single quick attempt and goes
+  to the existing retry list, until the provider answers again.
+- SMS, WhatsApp, push, webhook, ad audience and conversion requests give up after 5 seconds when the
+  provider does not answer at all, instead of 30 to 60 seconds per message.
+- Price drop and back in stock alerts check every subscription on each run, for up to 4 minutes,
+  instead of only 200 per run. With many subscriptions a short sale could end before its turn came.
+  The "Subscriptions scanned per cron run" setting is now "Subscriptions scanned per batch".
+- Campaigns with the "purchased from category" condition check each customer with one small query
+  instead of loading every product of the category, which matters most for top-level categories.
+- Four long recalculations (segment sizes, campaign statistics, the "bought together" index and the
+  product feed) run in their own cron group, `ordo_recalculation`, so they no longer hold up
+  reminders and campaign steps. If your crontab lists cron groups explicitly, add
+  `--group=ordo_recalculation`.
+- The Reorder Cycles grid no longer reads every past order line of the listed products to show
+  their names. It shows the name from the most recent order.
+- Finding customers who are late with a repeat order no longer loads every reorder cycle of the store
+  into memory.
+- Resetting cached RFM scores for all customers at once no longer loads every customer into memory,
+  and choosing the action with nothing selected shows a message instead of an error page.
+- A product feed content block based on a cart price rule remembers its products for 10 minutes
+  instead of searching the catalog for every page view and every email recipient. After you edit
+  the rule, the block can show the old products for up to 10 minutes; flushing the cache updates
+  it at once.
+- The segment "Add Tag" bulk action tags 50 customers at a time instead of one by one, and the
+  campaigns it starts wait in the bulk queue, not in front of new orders.
+- Registration no longer waits for the welcome email: it is sent in the background by a new queue,
+  `ordo.automation.email`, usually within a minute. If you list queue consumers by hand (in
+  `env.php` or a process manager), add this one or the email will not be sent; with Magento's
+  default setup there is nothing to do.
+
+### Fixed
+
+- The campaign queue process no longer uses more memory with every customer it handles, so a
+  campaign for tens of thousands of customers cannot run out of memory half way.
+- Shipping, invoicing or otherwise saving an older order no longer counts as a conversion of a
+  campaign or reminder sent after that order was placed.
+
 ## [1.21.2] - 2026-12-21
 
 ### Changed
