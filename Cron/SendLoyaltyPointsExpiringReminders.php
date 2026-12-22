@@ -10,6 +10,7 @@ use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\LoyaltyPointsManager;
+use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 
 /**
  * `Cron\ExpireLoyaltyPoints` silently ages out old earn rows with zero customer-facing notice
@@ -52,7 +53,8 @@ class SendLoyaltyPointsExpiringReminders
         private readonly ResourceConnection $resourceConnection,
         private readonly CampaignDispatcher $campaignDispatcher,
         private readonly CronRunLogger $cronRunLogger,
-        private readonly ReminderLogStore $reminderLogStore
+        private readonly ReminderLogStore $reminderLogStore,
+        private readonly CampaignDispatchPublisher $publisher
     ) {
     }
 
@@ -62,6 +64,13 @@ class SendLoyaltyPointsExpiringReminders
         $warningDays = $this->config->getLoyaltyPointsExpiryWarningDays();
 
         if (!$this->config->isLoyaltyPointsEnabled() || $expiryDays <= 0 || $warningDays <= 0) {
+            return;
+        }
+
+        // With no campaign listening, a claim would only use up the warning (docs/adr/0135).
+        if (!$this->campaignDispatcher->hasCampaignsForTrigger(
+            CampaignTriggerInterface::TRIGGER_LOYALTY_POINTS_EXPIRING
+        )) {
             return;
         }
 
@@ -84,48 +93,67 @@ class SendLoyaltyPointsExpiringReminders
         /** @var array<int, LoyaltyPointsExpiringRow> $rows */
         $rows = $connection->fetchAll($select);
 
-        $dispatched = 0;
+        $queued = 0;
+        foreach (array_chunk($rows, CampaignDispatchPublisher::BATCH_SIZE) as $chunk) {
+            $queued += $this->claimAndPublish($chunk);
+        }
+
+        $this->cronRunLogger->logSummary(sprintf('queued %d loyalty points expiring triggers', $queued));
+    }
+
+    /**
+     * Claims before publishing, so a ledger row is never warned about twice; when publishing fails
+     * the claims are given back and the next run tries again. claim() re-checks under a lock - the
+     * select's own r.entity_id IS NULL filter is only a pre-filter for two overlapping runs.
+     *
+     * @param LoyaltyPointsExpiringRow[] $rows
+     * @return int how many rows were queued
+     */
+    private function claimAndPublish(array $rows): int
+    {
+        $contexts = [];
         foreach ($rows as $row) {
             $ledgerId = (int) $row['ledger_id'];
             $customerId = (int) $row['customer_id'];
-            $atRiskPoints = (int) $row['points_delta'];
-
-            try {
-                // Claim (log) BEFORE dispatching, not after - a crash between a successful
-                // dispatch and the log write must never cause a duplicate trigger on the next
-                // tick. If the dispatch itself then fails, the claim is rolled back so this row
-                // is retried next run. claim() (not a plain insert()) re-checks "already logged
-                // for this row" atomically - two overlapping runs can both pass the select's own
-                // r.entity_id IS NULL filter before either inserts, so the select alone is only a
-                // pre-filter, not the actual guard against a double-dispatch.
-                $claimed = $this->reminderLogStore->claimAndRun(
-                    self::LOG_TABLE,
-                    ['ledger_id = ?' => $ledgerId],
-                    [
-                        'ledger_id' => $ledgerId,
-                        'customer_id' => $customerId,
-                        'dispatched_at' => date('Y-m-d H:i:s'),
-                    ],
-                    function () use ($customerId, $atRiskPoints): void {
-                        $this->campaignDispatcher->dispatch(
-                            CampaignTriggerInterface::TRIGGER_LOYALTY_POINTS_EXPIRING,
-                            ['customer_id' => $customerId, 'at_risk_points' => $atRiskPoints]
-                        );
-                    }
-                );
-            } catch (\Throwable $e) {
-                $this->cronRunLogger->logFailure(
-                    sprintf('dispatch loyalty_points_expiring trigger for ledger row #%d', $ledgerId),
-                    $e
-                );
-                continue;
-            }
-
+            $claimed = $this->reminderLogStore->claim(
+                self::LOG_TABLE,
+                ['ledger_id = ?' => $ledgerId],
+                [
+                    'ledger_id' => $ledgerId,
+                    'customer_id' => $customerId,
+                    'dispatched_at' => date('Y-m-d H:i:s'),
+                ]
+            );
             if ($claimed) {
-                $dispatched++;
+                $contexts[$ledgerId] = [
+                    'customer_id' => $customerId,
+                    'at_risk_points' => (int) $row['points_delta'],
+                ];
             }
         }
 
-        $this->cronRunLogger->logSummary(sprintf('dispatched %d loyalty points expiring triggers', $dispatched));
+        if ($contexts === []) {
+            return 0;
+        }
+
+        try {
+            $this->publisher->publishMany(
+                CampaignTriggerInterface::TRIGGER_LOYALTY_POINTS_EXPIRING,
+                array_values($contexts)
+            );
+        } catch (\Throwable $e) {
+            $this->resourceConnection->getConnection()->delete(
+                $this->resourceConnection->getTableName(self::LOG_TABLE),
+                ['ledger_id IN (?)' => array_keys($contexts)]
+            );
+            $this->cronRunLogger->logFailure(
+                sprintf('queue %d loyalty points expiring triggers', count($contexts)),
+                $e
+            );
+
+            return 0;
+        }
+
+        return count($contexts);
     }
 }

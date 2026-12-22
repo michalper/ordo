@@ -11,9 +11,10 @@ use Ordo\Automation\Cron\SendLoyaltyPointsExpiringReminders;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
-use Psr\Log\LoggerInterface;
-use PHPUnit\Framework\TestCase;
+use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 class SendLoyaltyPointsExpiringRemindersTest extends TestCase
 {
@@ -94,7 +95,7 @@ class SendLoyaltyPointsExpiringRemindersTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testExecuteDispatchesTriggerForDueLedgerRow(): void
+    public function testExecuteQueuesTriggerForDueLedgerRow(): void
     {
         $config = $this->createStub(Config::class);
         $config->method('isLoyaltyPointsEnabled')->willReturn(true);
@@ -108,22 +109,21 @@ class SendLoyaltyPointsExpiringRemindersTest extends TestCase
 
         $resourceConnection = $this->makeResourceConnection($connection);
 
-        $dispatcher = $this->createMock(CampaignDispatcher::class);
-        $dispatcher->expects(self::once())->method('dispatch')
+        $publisher = $this->createMock(CampaignDispatchPublisher::class);
+        $publisher->expects(self::once())->method('publishMany')
             ->with(CampaignTriggerInterface::TRIGGER_LOYALTY_POINTS_EXPIRING, [
-                'customer_id' => 5,
-                'at_risk_points' => 150,
+                ['customer_id' => 5, 'at_risk_points' => 150],
             ]);
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')
             ->with(self::stringContains('1 loyalty points expiring triggers'));
 
-        $this->makeCron($config, $resourceConnection, $dispatcher, $logger)->execute();
+        $this->makeCron($config, $resourceConnection, $publisher, $logger)->execute();
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testExecuteLogsErrorAndRollsBackClaimWhenDispatchThrows(): void
+    public function testExecuteLogsErrorAndRollsBackClaimWhenPublishingThrows(): void
     {
         $config = $this->createStub(Config::class);
         $config->method('isLoyaltyPointsEnabled')->willReturn(true);
@@ -134,17 +134,21 @@ class SendLoyaltyPointsExpiringRemindersTest extends TestCase
             ['ledger_id' => 42, 'customer_id' => 5, 'points_delta' => 150],
         ]);
         $connection->expects(self::once())->method('insert');
-        $connection->expects(self::once())->method('delete');
+        $connection->expects(self::once())->method('delete')
+            ->with('ordo_loyalty_points_expiring_reminder_log', ['ledger_id IN (?)' => [42]]);
 
         $resourceConnection = $this->makeResourceConnection($connection);
 
-        $dispatcher = $this->createMock(CampaignDispatcher::class);
-        $dispatcher->method('dispatch')->willThrowException(new \RuntimeException('dispatch failed'));
+        $publisher = $this->createMock(CampaignDispatchPublisher::class);
+        $publisher->method('publishMany')->willThrowException(new \RuntimeException('queue down'));
 
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::once())->method('error');
+        $logger->expects(self::once())->method('error')
+            ->with(self::stringContains('queue 1 loyalty points expiring triggers'));
+        $logger->expects(self::once())->method('info')
+            ->with(self::stringContains('0 loyalty points expiring triggers'));
 
-        $this->makeCron($config, $resourceConnection, $dispatcher, $logger)->execute();
+        $this->makeCron($config, $resourceConnection, $publisher, $logger)->execute();
     }
 
     /**
@@ -153,7 +157,7 @@ class SendLoyaltyPointsExpiringRemindersTest extends TestCase
      * re-check must make the losing run skip instead of inserting a second log row.
      */
     #[AllowMockObjectsWithoutExpectations]
-    public function testExecuteDoesNotDispatchWhenLedgerRowWasAlreadyClaimed(): void
+    public function testExecuteDoesNotQueueWhenLedgerRowWasAlreadyClaimed(): void
     {
         $config = $this->createStub(Config::class);
         $config->method('isLoyaltyPointsEnabled')->willReturn(true);
@@ -168,18 +172,18 @@ class SendLoyaltyPointsExpiringRemindersTest extends TestCase
 
         $resourceConnection = $this->makeResourceConnection($connection);
 
-        $dispatcher = $this->createMock(CampaignDispatcher::class);
-        $dispatcher->expects(self::never())->method('dispatch');
+        $publisher = $this->createMock(CampaignDispatchPublisher::class);
+        $publisher->expects(self::never())->method('publishMany');
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')
             ->with(self::stringContains('0 loyalty points expiring triggers'));
 
-        $this->makeCron($config, $resourceConnection, $dispatcher, $logger)->execute();
+        $this->makeCron($config, $resourceConnection, $publisher, $logger)->execute();
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testExecuteDispatchesNothingWhenNoRowsFound(): void
+    public function testExecuteQueuesNothingWhenNoRowsFound(): void
     {
         $config = $this->createStub(Config::class);
         $config->method('isLoyaltyPointsEnabled')->willReturn(true);
@@ -191,28 +195,78 @@ class SendLoyaltyPointsExpiringRemindersTest extends TestCase
 
         $resourceConnection = $this->makeResourceConnection($connection);
 
-        $dispatcher = $this->createMock(CampaignDispatcher::class);
-        $dispatcher->expects(self::never())->method('dispatch');
+        $publisher = $this->createMock(CampaignDispatchPublisher::class);
+        $publisher->expects(self::never())->method('publishMany');
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')
             ->with(self::stringContains('0 loyalty points expiring triggers'));
 
-        $this->makeCron($config, $resourceConnection, $dispatcher, $logger)->execute();
+        $this->makeCron($config, $resourceConnection, $publisher, $logger)->execute();
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteClaimsAndQueuesInBatches(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isLoyaltyPointsEnabled')->willReturn(true);
+        $config->method('getLoyaltyPointsExpiryDays')->willReturn(30);
+        $config->method('getLoyaltyPointsExpiryWarningDays')->willReturn(5);
+
+        $rows = [];
+        for ($id = 1; $id <= 501; $id++) {
+            $rows[] = ['ledger_id' => $id, 'customer_id' => $id, 'points_delta' => 10];
+        }
+        $sizes = [];
+        $publisher = $this->createStub(CampaignDispatchPublisher::class);
+        $publisher->method('publishMany')->willReturnCallback(
+            function (string $trigger, array $contexts) use (&$sizes): void {
+                $sizes[] = count($contexts);
+            }
+        );
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')
+            ->with(self::stringContains('queued 501 loyalty points expiring triggers'));
+
+        $this->makeCron($config, $this->makeResourceConnection($this->makeConnection($rows)), $publisher, $logger)
+            ->execute();
+
+        self::assertSame([500, 1], $sizes);
+    }
+
+    public function testExecuteReadsNothingWhenNoCampaignListens(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isLoyaltyPointsEnabled')->willReturn(true);
+        $config->method('getLoyaltyPointsExpiryDays')->willReturn(30);
+        $config->method('getLoyaltyPointsExpiryWarningDays')->willReturn(5);
+
+        $resourceConnection = $this->createMock(ResourceConnection::class);
+        $resourceConnection->expects(self::never())->method('getConnection');
+
+        $this->makeCron($config, $resourceConnection, hasCampaign: false)->execute();
     }
 
     private function makeCron(
         Config $config,
         ResourceConnection $resourceConnection,
-        ?CampaignDispatcher $dispatcher = null,
-        ?LoggerInterface $logger = null
+        ?CampaignDispatchPublisher $publisher = null,
+        ?LoggerInterface $logger = null,
+        bool $hasCampaign = true
     ): SendLoyaltyPointsExpiringReminders {
+        $dispatcher = $this->createStub(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturnCallback(
+            static fn (string $trigger): bool => $hasCampaign
+                && $trigger === CampaignTriggerInterface::TRIGGER_LOYALTY_POINTS_EXPIRING
+        );
+
         return new SendLoyaltyPointsExpiringReminders(
             $config,
             $resourceConnection,
-            $dispatcher ?? $this->createStub(CampaignDispatcher::class),
+            $dispatcher,
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
-            new ReminderLogStore($resourceConnection)
+            new ReminderLogStore($resourceConnection),
+            $publisher ?? $this->createStub(CampaignDispatchPublisher::class)
         );
     }
 }

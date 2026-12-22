@@ -25,9 +25,12 @@ use Ordo\Automation\Model\CampaignFactory;
 use Ordo\Automation\Model\CampaignTriggerFactory;
 use Ordo\Automation\Model\CouponGenerator;
 use Ordo\Automation\Model\CustomerTagManager;
+use Ordo\Automation\Model\Queue\CampaignDispatchConsumer;
+use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 use Ordo\Automation\Model\ResourceModel\Campaign\Action as CampaignActionResource;
-use Ordo\Automation\Model\ResourceModel\Campaign as CampaignResource;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger as CampaignTriggerResource;
+use Ordo\Automation\Model\ResourceModel\Campaign as CampaignResource;
+use Ordo\Automation\Test\Integration\Fixture\RecordingPublisher;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -96,17 +99,16 @@ class CouponExpiryTest extends TestCase
         $code = self::$objectManager->get(CouponGenerator::class)
             ->generate($this->ruleId, 'ITEST', validDays: 10, customerId: $this->customerId);
         $tags = self::$objectManager->get(CustomerTagManager::class);
-        $cron = self::$objectManager->get(SendCouponExpiringReminders::class);
 
-        $cron->execute();
+        $this->runCronAndConsume();
         self::assertFalse($tags->hasTag($this->customerId, $tag), '10 days left is outside the default 3-day window');
 
         $this->moveExpiry($code, '+2 days');
-        $cron->execute();
+        $this->runCronAndConsume();
         self::assertTrue($tags->hasTag($this->customerId, $tag), '2 days left is inside it');
 
         $tags->removeTag($this->customerId, $tag);
-        $cron->execute();
+        $this->runCronAndConsume();
         self::assertFalse($tags->hasTag($this->customerId, $tag), 'at most one reminder per coupon');
     }
 
@@ -195,5 +197,22 @@ class CouponExpiryTest extends TestCase
         self::$objectManager->get(CacheInterface::class)->clean([CampaignDispatcher::CACHE_TAG]);
 
         return $campaignId;
+    }
+
+    /**
+     * The cron queues the trigger on the bulk queue; the message is consumed right here, by the
+     * real consumer, instead of going through the queue tables.
+     */
+    private function runCronAndConsume(): void
+    {
+        $queue = new RecordingPublisher();
+        self::$objectManager->create(SendCouponExpiringReminders::class, [
+            'publisher' => self::$objectManager->create(CampaignDispatchPublisher::class, ['publisher' => $queue]),
+        ])->execute();
+
+        foreach ($queue->published as $message) {
+            self::assertSame(CampaignDispatchPublisher::BULK_TOPIC, $message['topic']);
+            self::$objectManager->get(CampaignDispatchConsumer::class)->executeBulk($message['body']);
+        }
     }
 }

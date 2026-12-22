@@ -23,9 +23,12 @@ use Ordo\Automation\Model\CampaignFactory;
 use Ordo\Automation\Model\CampaignTriggerFactory;
 use Ordo\Automation\Model\CustomerTagManager;
 use Ordo\Automation\Model\LoyaltyPointsManager;
-use Ordo\Automation\Model\ResourceModel\Campaign as CampaignResource;
+use Ordo\Automation\Model\Queue\CampaignDispatchConsumer;
+use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 use Ordo\Automation\Model\ResourceModel\Campaign\Action as CampaignActionResource;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger as CampaignTriggerResource;
+use Ordo\Automation\Model\ResourceModel\Campaign as CampaignResource;
+use Ordo\Automation\Test\Integration\Fixture\RecordingPublisher;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -146,7 +149,7 @@ class SendLoyaltyPointsExpiringRemindersTest extends TestCase
         // less than 30 days old but at least 25 days old), so 27 days ago qualifies.
         $this->createLedgerRow($customerId, 150, daysAgo: 27);
 
-        self::$objectManager->create(SendLoyaltyPointsExpiringReminders::class)->execute();
+        $this->runCronAndConsume();
 
         self::assertTrue(
             $this->tagManager->hasTag($customerId, $resultTag),
@@ -162,11 +165,11 @@ class SendLoyaltyPointsExpiringRemindersTest extends TestCase
         $customerId = $this->createCustomer();
         $this->createLedgerRow($customerId, 150, daysAgo: 27);
 
-        self::$objectManager->create(SendLoyaltyPointsExpiringReminders::class)->execute();
+        $this->runCronAndConsume();
         self::assertTrue($this->tagManager->hasTag($customerId, $resultTag));
 
         $this->tagManager->removeTag($customerId, $resultTag);
-        self::$objectManager->create(SendLoyaltyPointsExpiringReminders::class)->execute();
+        $this->runCronAndConsume();
 
         self::assertFalse(
             $this->tagManager->hasTag($customerId, $resultTag),
@@ -183,7 +186,7 @@ class SendLoyaltyPointsExpiringRemindersTest extends TestCase
         // Only 10 days old - well inside the 30-day expiry, nowhere near the 5-day warning window.
         $this->createLedgerRow($customerId, 150, daysAgo: 10);
 
-        self::$objectManager->create(SendLoyaltyPointsExpiringReminders::class)->execute();
+        $this->runCronAndConsume();
 
         self::assertFalse($this->tagManager->hasTag($customerId, $resultTag), 'A too-fresh row is not due yet.');
     }
@@ -198,7 +201,7 @@ class SendLoyaltyPointsExpiringRemindersTest extends TestCase
         // not a warning.
         $this->createLedgerRow($customerId, 150, daysAgo: 35);
 
-        self::$objectManager->create(SendLoyaltyPointsExpiringReminders::class)->execute();
+        $this->runCronAndConsume();
 
         self::assertFalse(
             $this->tagManager->hasTag($customerId, $resultTag),
@@ -221,7 +224,7 @@ class SendLoyaltyPointsExpiringRemindersTest extends TestCase
             ['entity_id = ?' => $ledgerId]
         );
 
-        self::$objectManager->create(SendLoyaltyPointsExpiringReminders::class)->execute();
+        $this->runCronAndConsume();
 
         self::assertFalse(
             $this->tagManager->hasTag($customerId, $resultTag),
@@ -307,5 +310,22 @@ class SendLoyaltyPointsExpiringRemindersTest extends TestCase
         );
 
         return $ledgerId;
+    }
+
+    /**
+     * The cron queues the trigger on the bulk queue; the message is consumed right here, by the
+     * real consumer, instead of going through the queue tables.
+     */
+    private function runCronAndConsume(): void
+    {
+        $queue = new RecordingPublisher();
+        self::$objectManager->create(SendLoyaltyPointsExpiringReminders::class, [
+            'publisher' => self::$objectManager->create(CampaignDispatchPublisher::class, ['publisher' => $queue]),
+        ])->execute();
+
+        foreach ($queue->published as $message) {
+            self::assertSame(CampaignDispatchPublisher::BULK_TOPIC, $message['topic']);
+            self::$objectManager->get(CampaignDispatchConsumer::class)->executeBulk($message['body']);
+        }
     }
 }
