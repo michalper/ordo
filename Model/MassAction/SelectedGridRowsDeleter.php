@@ -37,6 +37,31 @@ class SelectedGridRowsDeleter
      */
     public function delete(AbstractDb $resource): int
     {
+        $ids = $this->getSelectedIds();
+        $connection = $resource->getConnection();
+        if ($connection === false) {
+            throw new LocalizedException(__('This grid does not support deleting rows in bulk.'));
+        }
+
+        $deleted = 0;
+        foreach (array_chunk($ids, self::CHUNK_SIZE) as $chunk) {
+            $deleted += $connection->delete(
+                $resource->getMainTable(),
+                [$resource->getIdFieldName() . ' IN (?)' => $chunk]
+            );
+        }
+
+        return $deleted;
+    }
+
+    /**
+     * The ids of the selected rows, for a mass action that does something else than delete them.
+     *
+     * @return list<int>
+     * @throws LocalizedException when nothing was selected
+     */
+    public function getSelectedIds(): array
+    {
         $selected = $this->request->getParam(Filter::SELECTED_PARAM);
         $excluded = $this->request->getParam(Filter::EXCLUDED_PARAM);
         $selectAll = $excluded === 'false';
@@ -59,24 +84,10 @@ class SelectedGridRowsDeleter
             throw new LocalizedException(__('This grid does not support deleting rows in bulk.'));
         }
 
-        $ids = array_values(array_unique(array_map(
+        return array_values(array_unique(array_map(
             static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0,
             $searchResult->getAllIds()
         )));
-        $connection = $resource->getConnection();
-        if ($connection === false) {
-            throw new LocalizedException(__('This grid does not support deleting rows in bulk.'));
-        }
-
-        $deleted = 0;
-        foreach (array_chunk($ids, self::CHUNK_SIZE) as $chunk) {
-            $deleted += $connection->delete(
-                $resource->getMainTable(),
-                [$resource->getIdFieldName() . ' IN (?)' => $chunk]
-            );
-        }
-
-        return $deleted;
     }
 
     private function isNonEmptyArray(mixed $value): bool

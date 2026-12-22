@@ -3,54 +3,67 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Controller\Adminhtml\Rfm;
 
+use Magento\Backend\App\Action\Context;
 use Magento\Backend\Model\View\Result\Redirect;
-use Magento\Framework\DataObject;
-use Magento\Ui\Component\MassAction\Filter;
+use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\Phrase;
 use Ordo\Automation\Controller\Adminhtml\Rfm\MassDelete;
-use Ordo\Automation\Model\ResourceModel\Rfm\Grid\Collection as RfmGridCollection;
-use Ordo\Automation\Model\ResourceModel\Rfm\Grid\CollectionFactory as RfmGridCollectionFactory;
+use Ordo\Automation\Model\MassAction\SelectedGridRowsDeleter;
 use Ordo\Automation\Model\Rfm\RfmCalculator;
 use Ordo\Automation\Test\Unit\Controller\AbstractAdminActionTestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 
-/**
- * Unlike every other MassDelete test in this module, the collection here can't be built as a
- * real AbstractCollection via MakesRealCollectionTrait: Rfm\Grid\Collection's own constructor
- * (see its docblock) requires a live ResourceConnection and calls _initSelect() against it, which
- * needs a real database. getIterator() (Collection implements IteratorAggregate) is stubbed
- * directly instead - this test only needs foreach($collection as $customer) to yield the two
- * DataObject stand-ins below, not a real query.
- */
+#[AllowMockObjectsWithoutExpectations]
 class MassDeleteTest extends AbstractAdminActionTestCase
 {
-    #[AllowMockObjectsWithoutExpectations]
     public function testExecuteResetsCachedScoreForEverySelectedCustomer(): void
     {
         $context = $this->makeContext();
+        $rows = $this->createStub(SelectedGridRowsDeleter::class);
+        $rows->method('getSelectedIds')->willReturn([5, 9]);
+        $calculator = $this->createMock(RfmCalculator::class);
+        $calculator->expects(self::once())->method('resetScoresForCustomers')->with([5, 9]);
+
+        $message = null;
+        $this->messageManager->expects(self::once())->method('addSuccessMessage')->willReturnCallback(
+            function (mixed $text) use (&$message) {
+                $message = $text;
+
+                return $this->messageManager;
+            }
+        );
+        $this->messageManager->expects(self::never())->method('addErrorMessage');
+
+        $this->executeAndAssertRedirect($context, $rows, $calculator);
+
+        self::assertInstanceOf(Phrase::class, $message);
+        self::assertSame([2], $message->getArguments());
+    }
+
+    public function testExecuteShowsAnErrorAndResetsNothingWhenNothingWasSelected(): void
+    {
+        $context = $this->makeContext();
+        $rows = $this->createStub(SelectedGridRowsDeleter::class);
+        $rows->method('getSelectedIds')->willThrowException(new LocalizedException(__('An item needs to be selected.')));
+        $calculator = $this->createMock(RfmCalculator::class);
+        $calculator->expects(self::never())->method('resetScoresForCustomers');
+
+        $this->messageManager->expects(self::once())->method('addErrorMessage')
+            ->with('An item needs to be selected.');
+        $this->messageManager->expects(self::never())->method('addSuccessMessage');
+
+        $this->executeAndAssertRedirect($context, $rows, $calculator);
+    }
+
+    private function executeAndAssertRedirect(
+        Context $context,
+        SelectedGridRowsDeleter $rows,
+        RfmCalculator $calculator
+    ): void {
         $redirect = $this->createMock(Redirect::class);
-        $redirect->method('setPath')->willReturnSelf();
+        $redirect->expects(self::once())->method('setPath')->with('*/*/')->willReturnSelf();
         $this->resultRedirectFactory->method('create')->willReturn($redirect);
 
-        $customerA = $this->createStub(DataObject::class);
-        $customerA->method('getData')->willReturn(5);
-        $customerB = $this->createStub(DataObject::class);
-        $customerB->method('getData')->willReturn(9);
-
-        $collection = $this->createMock(RfmGridCollection::class);
-        $collection->method('getIterator')->willReturn(new \ArrayIterator([$customerA, $customerB]));
-
-        $filter = $this->createMock(Filter::class);
-        $filter->expects(self::once())->method('getCollection')->willReturn($collection);
-
-        $rfmGridCollectionFactory = $this->createStub(RfmGridCollectionFactory::class);
-        $rfmGridCollectionFactory->method('create')->willReturn($this->createStub(RfmGridCollection::class));
-
-        $rfmCalculator = $this->createMock(RfmCalculator::class);
-        $rfmCalculator->expects(self::once())->method('resetScoresForCustomers')->with([5, 9]);
-
-        $this->messageManager->expects(self::once())->method('addSuccessMessage');
-
-        $controller = new MassDelete($context, $filter, $rfmGridCollectionFactory, $rfmCalculator);
-        $controller->execute();
+        self::assertSame($redirect, (new MassDelete($context, $rows, $calculator))->execute());
     }
 }

@@ -1219,6 +1219,23 @@ class RfmCalculatorTest extends TestCase
         self::assertSame(2, $calculator->resetScoresForCustomers([5, 9]));
     }
 
+    public function testResetScoresForCustomersDeletesALongListInChunks(): void
+    {
+        $chunks = [];
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('delete')->willReturnCallback(
+            static function (string $table, array $where) use (&$chunks): int {
+                $ids = $where['customer_id IN (?)'] ?? [];
+                $chunks[] = $ids;
+
+                return is_array($ids) ? count($ids) : 0;
+            }
+        );
+
+        self::assertSame(1001, $this->makeCalculator($connection)->resetScoresForCustomers(range(1, 1001)));
+        self::assertSame([range(1, 1000), [1001]], $chunks);
+    }
+
     public function testResetScoresForCustomersIsANoOpForAnEmptyList(): void
     {
         $connection = $this->createMock(AdapterInterface::class);

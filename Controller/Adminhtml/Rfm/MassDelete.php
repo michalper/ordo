@@ -6,8 +6,8 @@ namespace Ordo\Automation\Controller\Adminhtml\Rfm;
 use Magento\Backend\App\Action;
 use Magento\Backend\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
-use Magento\Ui\Component\MassAction\Filter;
-use Ordo\Automation\Model\ResourceModel\Rfm\Grid\CollectionFactory as RfmGridCollectionFactory;
+use Magento\Framework\Exception\LocalizedException;
+use Ordo\Automation\Model\MassAction\SelectedGridRowsDeleter;
 use Ordo\Automation\Model\Rfm\RfmCalculator;
 
 /**
@@ -31,8 +31,7 @@ class MassDelete extends Action implements HttpPostActionInterface
 
     public function __construct(
         Context $context,
-        private readonly Filter $filter,
-        private readonly RfmGridCollectionFactory $rfmGridCollectionFactory,
+        private readonly SelectedGridRowsDeleter $selectedGridRows,
         private readonly RfmCalculator $rfmCalculator
     ) {
         parent::__construct($context);
@@ -41,15 +40,14 @@ class MassDelete extends Action implements HttpPostActionInterface
     public function execute()
     {
         $resultRedirect = $this->resultRedirectFactory->create();
-        $collection = $this->filter->getCollection($this->rfmGridCollectionFactory->create());
 
-        $customerIds = [];
-        foreach ($collection as $customer) {
-            /** @var \Magento\Framework\DataObject $customer */
-            $entityId = $customer->getData('entity_id');
-            if (is_int($entityId) || is_string($entityId)) {
-                $customerIds[] = (int) $entityId;
-            }
+        try {
+            // Only the ids: "select all" can mean every customer of the store.
+            $customerIds = $this->selectedGridRows->getSelectedIds();
+        } catch (LocalizedException $e) {
+            $this->messageManager->addErrorMessage($e->getMessage());
+
+            return $resultRedirect->setPath('*/*/');
         }
 
         $this->rfmCalculator->resetScoresForCustomers($customerIds);

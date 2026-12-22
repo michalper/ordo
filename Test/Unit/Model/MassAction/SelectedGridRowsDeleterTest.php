@@ -77,6 +77,15 @@ class SelectedGridRowsDeleterTest extends TestCase
         self::assertSame([['pfx_ordo_thing', ['row_id IN (?)' => [0]]]], $this->deletes);
     }
 
+    public function testSelectedIdsAreReadWithoutDeletingAnything(): void
+    {
+        $deleter = $this->makeDeleter(['excluded' => 'false'], $this->makeSearchResult(['4', '9', '4', '12']));
+        $this->filter->expects(self::once())->method('prepareComponent')->with($this->component);
+
+        self::assertSame([4, 9, 12], $deleter->getSelectedIds());
+        self::assertSame([], $this->deletes);
+    }
+
     public function testNothingToDeleteRunsNoDelete(): void
     {
         $deleter = $this->makeDeleter(['excluded' => 'false'], $this->makeSearchResult([]));
