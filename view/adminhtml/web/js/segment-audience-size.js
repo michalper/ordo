@@ -18,8 +18,9 @@
  */
 define([
     'jquery',
+    'Ordo_Automation/js/job-status-client',
     'domReady!'
-], function ($) {
+], function ($, jobStatusClient) {
     'use strict';
 
     // 3 polls at 3 s, 3 at 5 s, then every 10 s.
@@ -43,14 +44,6 @@ define([
         },
         isDirty = false,
         activePoll = null;
-
-    /**
-     * @param {String} status
-     * @return {Boolean}
-     */
-    function isPending(status) {
-        return status === 'queued' || status === 'running';
-    }
 
     /**
      * @param {Number} attempt 0-based poll number
@@ -94,24 +87,7 @@ define([
     }
 
     /**
-     * @param {jQuery} $panel
-     * @return {Promise<?Object>} the parsed status, or null on any failure
-     */
-    function fetchStatus($panel) {
-        var url = $panel.data('audienceSizeStatusUrl')
-            + '?segment_id=' + encodeURIComponent($panel.data('segmentId'));
-
-        return fetch(url, {credentials: 'same-origin'})
-            .then(function (response) {
-                return response.ok ? response.json() : null;
-            })
-            .catch(function () {
-                return null;
-            });
-    }
-
-    /**
-     * @param {Object} poll {$panel, baseline, startedAt, attempt, timer, stopped}
+     * @param {Object} poll {$panel, statusUrl, baseline, startedAt, attempt, timer, stopped}
      * @return {Promise<String>} how polling ended: done/failed/timeout/stopped
      */
     function pollOnce(poll) {
@@ -124,29 +100,29 @@ define([
         return new Promise(function (resolve) {
             poll.timer = timers.setTimeout(resolve, pollDelay(poll.attempt));
         }).then(function () {
-            return poll.stopped ? null : fetchStatus(poll.$panel);
+            return poll.stopped ? null : jobStatusClient.fetchStatus(poll.statusUrl);
         }).then(function (data) {
             if (poll.stopped) {
-                return 'stopped';
+                return Promise.resolve('stopped');
             }
 
-            if (data && isPending(data.status)) {
+            if (data && jobStatusClient.isPending(data.status)) {
                 poll.attempt++;
 
                 return pollOnce(poll);
             }
 
-            if (data && data.computed_at && data.computed_at !== poll.baseline) {
+            if (data?.computed_at && data.computed_at !== poll.baseline) {
                 renderStored(poll.$panel, data);
                 finish(poll.$panel, null);
 
-                return 'done';
+                return Promise.resolve('done');
             }
 
             // Idle again without a newer count: the recount failed (or the segment is gone).
             finish(poll.$panel, MSG_FAILED);
 
-            return 'failed';
+            return Promise.resolve('failed');
         });
     }
 
@@ -164,6 +140,8 @@ define([
 
         activePoll = {
             $panel: $panel,
+            statusUrl: $panel.data('audienceSizeStatusUrl')
+                + '?segment_id=' + encodeURIComponent($panel.data('segmentId')),
             baseline: $panel.data('audienceSizeComputedAt') || '',
             startedAt: timers.now(),
             attempt: 0,
@@ -212,20 +190,20 @@ define([
                 return null;
             })
             .then(function (data) {
-                if (data && isPending(data.status)) {
+                if (data && jobStatusClient.isPending(data.status)) {
                     return startPolling($panel);
                 }
 
-                if (data && data.status === 'idle') {
+                if (data?.status === 'idle') {
                     renderStored($panel, data);
                     finish($panel, null);
 
-                    return 'done';
+                    return Promise.resolve('done');
                 }
 
                 finish($panel, MSG_FAILED);
 
-                return 'failed';
+                return Promise.resolve('failed');
             });
     }
 
@@ -259,7 +237,7 @@ define([
             computed_at: $panel.data('audienceSizeComputedAt') || null
         });
 
-        return isPending($panel.data('audienceSizeStatus')) ? startPolling($panel) : null;
+        return jobStatusClient.isPending($panel.data('audienceSizeStatus')) ? startPolling($panel) : null;
     }
 
     $('[data-audience-size-refresh]').on('click', function () {
