@@ -11,6 +11,7 @@ use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Queue\CampaignDispatchConsumer;
 use Ordo\Automation\Model\Queue\CampaignDispatchGuard;
 use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
+use Ordo\Automation\Model\Queue\LoadedCustomerReleaser;
 use Ordo\Automation\Model\ResourceModel\CampaignDispatchDeadLetter as CampaignDispatchDeadLetterResource;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -21,12 +22,14 @@ class CampaignDispatchConsumerTest extends TestCase
 {
     private CampaignDispatchDeadLetterFactory $deadLetterFactory;
     private CampaignDispatchDeadLetterResource $deadLetterResource;
+    private LoadedCustomerReleaser $loadedCustomerReleaser;
 
     protected function setUp(): void
     {
         $this->deadLetterFactory = $this->createStub(CampaignDispatchDeadLetterFactory::class);
         $this->deadLetterFactory->method('create')->willReturn($this->createStub(CampaignDispatchDeadLetter::class));
         $this->deadLetterResource = $this->createStub(CampaignDispatchDeadLetterResource::class);
+        $this->loadedCustomerReleaser = $this->createStub(LoadedCustomerReleaser::class);
     }
 
     private function makeConsumer(
@@ -43,7 +46,8 @@ class CampaignDispatchConsumerTest extends TestCase
             $dispatchGuard,
             $this->deadLetterFactory,
             $this->deadLetterResource,
-            $campaignDispatchPublisher ?? $this->createStub(CampaignDispatchPublisher::class)
+            $campaignDispatchPublisher ?? $this->createStub(CampaignDispatchPublisher::class),
+            $this->loadedCustomerReleaser
         );
     }
 
@@ -367,5 +371,39 @@ class CampaignDispatchConsumerTest extends TestCase
     public static function handlerProvider(): array
     {
         return ['main queue' => ['execute', false], 'bulk queue' => ['executeBulk', true]];
+    }
+
+    /**
+     * A failed dispatch releases its customer too; a visitor-only context has none to release.
+     */
+    public function testReleasesEachCustomerFromMemoryOnceDispatched(): void
+    {
+        $dispatcher = $this->createStub(CampaignDispatcher::class);
+        $dispatcher->method('dispatch')->willReturnCallback(static function (string $event, array $context): void {
+            if (($context['customer_id'] ?? null) === '2') {
+                throw new \RuntimeException('boom');
+            }
+        });
+        $serializer = $this->createStub(SerializerInterface::class);
+        $serializer->method('serialize')->willReturn('single');
+        $serializer->method('unserialize')->willReturn([
+            'trigger_event' => 'tag_added',
+            'contexts' => [['customer_id' => 1], ['customer_id' => '2'], ['visitor_id' => 'v1']],
+        ]);
+        $released = [];
+        $this->loadedCustomerReleaser->method('release')->willReturnCallback(
+            static function (int $customerId) use (&$released): void {
+                $released[] = $customerId;
+            }
+        );
+
+        $this->makeConsumer(
+            $dispatcher,
+            $serializer,
+            $this->createStub(LoggerInterface::class),
+            new CampaignDispatchGuard()
+        )->execute('batch');
+
+        self::assertSame([1, 2], $released);
     }
 }
