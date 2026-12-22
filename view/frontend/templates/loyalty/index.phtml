@@ -73,7 +73,10 @@ $referral = $viewModel->getReferral();
                         <td data-th="<?= $escaper->escapeHtmlAttr(__('Description')) ?>" class="lg:border-b lg:p-2">
                             <?= $escaper->escapeHtml($row['description']) ?>
                         </td>
-                        <td data-th="<?= $escaper->escapeHtmlAttr(__('Points')) ?>" class="lg:border-b lg:p-2 lg:text-right">
+                        <td
+                            data-th="<?= $escaper->escapeHtmlAttr(__('Points')) ?>"
+                            class="lg:border-b lg:p-2 lg:text-right"
+                        >
                             <?= $escaper->escapeHtml(($row['points'] > 0 ? '+' : '') . $row['points']) ?>
                         </td>
                     </tr>
@@ -90,7 +93,11 @@ $referral = $viewModel->getReferral();
         <strong><?= $escaper->escapeHtml(__('Refer a Friend')) ?></strong>
     </div>
     <div class="block-content">
-        <p class="lg:mb-2"><?= $escaper->escapeHtml(__('Share your link with friends. When they sign up through it, they are counted as referred by you.')) ?></p>
+        <p class="lg:mb-2">
+            <?= $escaper->escapeHtml(__(
+                'Share your link with friends. When they sign up through it, they are counted as referred by you.'
+            )) ?>
+        </p>
         <p class="lg:mb-2">
             <?= $escaper->escapeHtml(__('Your code:')) ?>
             <strong class="ordo-referral-code"><?= $escaper->escapeHtml($referral['code']) ?></strong>

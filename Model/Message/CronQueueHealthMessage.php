@@ -42,14 +42,16 @@ class CronQueueHealthMessage implements MessageInterface
         $problems = [];
         if ($this->isCronStalled()) {
             $problems[] = (string) __(
-                'none of its scheduled jobs has run in the last %1 minutes. Check that the Magento cron job is running.',
+                'none of its scheduled jobs has run in the last %1 minutes.'
+                    . ' Check that the Magento cron job is running.',
                 CronQueueHealth::CRON_STALE_AFTER_MINUTES
             );
         }
         $stuck = $this->stuckMessages();
         if ($stuck > 0) {
             $problems[] = (string) __(
-                '%1 queued campaign tasks have waited more than %2 minutes. Check that the queue consumers are running.',
+                '%1 queued campaign tasks have waited more than %2 minutes.'
+                    . ' Check that the queue consumers are running.',
                 $stuck,
                 CronQueueHealth::QUEUE_STUCK_AFTER_MINUTES
             );

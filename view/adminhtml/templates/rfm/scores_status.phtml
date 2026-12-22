@@ -13,12 +13,11 @@ $computedAt = $viewModel->getScoresComputedAt();
 <?php if ($computedAt === null): ?>
     <div class="message message-notice notice">
         <div><?= $escaper->escapeHtml(__(
-            'RFM scores have not been calculated yet. They are calculated every night, and this report fills in after the first run.'
+            'RFM scores have not been calculated yet.'
+            . ' They are calculated every night, and this report fills in after the first run.'
         )) ?></div>
     </div>
 <?php else: ?>
-    <p class="ordo-listing-intro"><?= $escaper->escapeHtml(__(
-        'Scores as of %1.',
-        $block->formatDate($computedAt, \IntlDateFormatter::MEDIUM, true)
-    )) ?></p>
+    <?php $scoresDate = $block->formatDate($computedAt, \IntlDateFormatter::MEDIUM, true); ?>
+    <p class="ordo-listing-intro"><?= $escaper->escapeHtml(__('Scores as of %1.', $scoresDate)) ?></p>
 <?php endif; ?>
