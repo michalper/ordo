@@ -12,6 +12,7 @@ use Ordo\Automation\Cron\SendCheckoutAbandonmentReminders;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -88,15 +89,21 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         ResourceConnection $resourceConnection,
         ?CampaignDispatcher $dispatcher = null,
         ?LoggerInterface $logger = null,
-        ?StoreManagerInterface $storeManager = null
+        ?StoreManagerInterface $storeManager = null,
+        bool $hasCampaign = true,
+        ?RunTimeBudget $runTimeBudget = null
     ): SendCheckoutAbandonmentReminders {
+        $dispatcher ??= $this->createStub(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn($hasCampaign);
+
         return new SendCheckoutAbandonmentReminders(
             $config,
             $resourceConnection,
-            $dispatcher ?? $this->createStub(CampaignDispatcher::class),
+            $dispatcher,
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
             new ReminderLogStore($resourceConnection),
-            $storeManager ?? $this->makeStoreManager()
+            $storeManager ?? $this->makeStoreManager(),
+            $runTimeBudget ?? $this->createStub(RunTimeBudget::class)
         );
     }
 
@@ -284,5 +291,68 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
 
         $this->makeCron($this->makeConfig(), $this->makeResourceConnection($connection), $dispatcher, $logger)
             ->execute();
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteReadsNoCartsWhenNoCampaignListens(): void
+    {
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->expects(self::never())->method('select');
+
+        $this->makeCron($this->makeConfig(), $this->makeResourceConnection($connection), hasCampaign: false)
+            ->execute();
+    }
+
+    /**
+     * Time runs out after the first cart: the second one is not claimed and the second store's
+     * carts are not even read, so both are due again on the next run.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteStopsWhenTheRunIsOutOfTime(): void
+    {
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
+        $connection->expects(self::once())->method('fetchAll')->willReturn([
+            ['quote_id' => 10, 'customer_id' => 5, 'subtotal' => 150.0, 'reminders_sent' => 0],
+            ['quote_id' => 11, 'customer_id' => 6, 'subtotal' => 150.0, 'reminders_sent' => 0],
+            ['quote_id' => 12, 'customer_id' => 7, 'subtotal' => 150.0, 'reminders_sent' => 0],
+        ]);
+        $this->stubFetchOne($connection, 0);
+        $connection->expects(self::once())->method('insert');
+        $budget = $this->createMock(RunTimeBudget::class);
+        $budget->expects(self::once())->method('deadline')->with(240)->willReturn(1000);
+        // Once per store and once per cart until it says stop, then nothing asks again.
+        $budget->expects(self::exactly(4))->method('isPast')->with(1000)->willReturnOnConsecutiveCalls(false, false, true, true);
+
+        $this->makeCron(
+            $this->makeConfig(),
+            $this->makeResourceConnection($connection),
+            storeManager: $this->makeStoreManager([1, 2, 3]),
+            runTimeBudget: $budget
+        )->execute();
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteCountsTheTriggersOfEveryStore(): void
+    {
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
+        $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [
+                ['quote_id' => 10, 'customer_id' => 5, 'subtotal' => 150.0, 'reminders_sent' => 0],
+                ['quote_id' => 11, 'customer_id' => 6, 'subtotal' => 150.0, 'reminders_sent' => 0],
+            ],
+            [['quote_id' => 12, 'customer_id' => 7, 'subtotal' => 150.0, 'reminders_sent' => 0]]
+        );
+        $this->stubFetchOne($connection, 0);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')->with(self::stringContains('dispatched 3 checkout_abandoned'));
+
+        $this->makeCron(
+            $this->makeConfig(),
+            $this->makeResourceConnection($connection),
+            logger: $logger,
+            storeManager: $this->makeStoreManager([1, 2])
+        )->execute();
     }
 }
