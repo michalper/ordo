@@ -29,10 +29,16 @@ use Magento\Framework\Serialize\SerializerInterface;
  * The buffer is flushed per message, not at process shutdown: the consumer is a long-lived
  * process (thousands of messages per run), so a shutdown-time publish held every chained trigger
  * back until the process exited, lost them all on a crash or kill, and grew with every message.
+ *
+ * Bulk work has its own queue (BULK_TOPIC, ADR 0138): a tag added to 50k customers must not hold
+ * back the order_placed message of a customer who just checked out. Whatever a bulk message's own
+ * actions trigger stays on the bulk queue too.
  */
 class CampaignDispatchPublisher
 {
     public const TOPIC = 'ordo.automation.campaign.dispatch';
+
+    public const string BULK_TOPIC = 'ordo.automation.campaign.dispatch_bulk';
 
     /**
      * Contexts per message in publishMany(). One DB-queue publish costs ~11 ms, so a bulk tag on
@@ -42,11 +48,11 @@ class CampaignDispatchPublisher
     public const int BATCH_SIZE = 500;
 
     /**
-     * Payloads published while a message was being consumed, waiting for flushDeferred().
+     * [topic, payload] published while a message was being consumed, waiting for flushDeferred().
      *
-     * @var array<int, string|bool> SerializerInterface::serialize()'s own return type
+     * @var array<int, array{string, string|bool}> SerializerInterface::serialize()'s own return type
      */
-    private array $deferredPayloads = [];
+    private array $deferred = [];
 
     public function __construct(
         private readonly PublisherInterface $publisher,
@@ -60,7 +66,7 @@ class CampaignDispatchPublisher
      */
     public function publish(string $triggerEvent, array $context): void
     {
-        $this->publishPayload($this->serializer->serialize([
+        $this->publishPayload(self::TOPIC, $this->serializer->serialize([
             'trigger_event' => $triggerEvent,
             'context' => $context,
         ]));
@@ -68,7 +74,7 @@ class CampaignDispatchPublisher
 
     /**
      * Same trigger for many contexts (e.g. one tag added to many customers): BATCH_SIZE contexts
-     * per message instead of one message each. CampaignDispatchConsumer dispatches them one by
+     * per message instead of one message each, on the bulk queue. CampaignDispatchConsumer dispatches them one by
      * one, exactly as if each had been published on its own.
      *
      * @param array<int, array<string, mixed>> $contexts
@@ -76,35 +82,38 @@ class CampaignDispatchPublisher
     public function publishMany(string $triggerEvent, array $contexts): void
     {
         foreach (array_chunk($contexts, self::BATCH_SIZE) as $chunk) {
-            $this->publishPayload($this->serializer->serialize([
+            $this->publishPayload(self::BULK_TOPIC, $this->serializer->serialize([
                 'trigger_event' => $triggerEvent,
                 'contexts' => $chunk,
             ]));
         }
     }
 
-    private function publishPayload(string|bool $payload): void
+    private function publishPayload(string $topic, string|bool $payload): void
     {
         if ($this->dispatchGuard->isConsuming()) {
-            $this->deferredPayloads[] = $payload;
+            $this->deferred[] = [$topic, $payload];
             return;
         }
 
-        $this->publisher->publish(self::TOPIC, $payload);
+        $this->publisher->publish($topic, $payload);
     }
 
     /**
      * Publishes everything buffered while the current message was being consumed. The buffer is
      * emptied before publishing, so a failure part-way never re-publishes the same payload with
      * the next message.
+     *
+     * @param bool $fromBulk the finished message came from the bulk queue, so everything it
+     *   triggered goes back there
      */
-    public function flushDeferred(): void
+    public function flushDeferred(bool $fromBulk = false): void
     {
-        $payloads = $this->deferredPayloads;
-        $this->deferredPayloads = [];
+        $deferred = $this->deferred;
+        $this->deferred = [];
 
-        foreach ($payloads as $payload) {
-            $this->publisher->publish(self::TOPIC, $payload);
+        foreach ($deferred as [$topic, $payload]) {
+            $this->publisher->publish($fromBulk ? self::BULK_TOPIC : $topic, $payload);
         }
     }
 }
