@@ -315,18 +315,44 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         $connection->expects(self::once())->method('fetchAll')->willReturn([
             ['quote_id' => 10, 'customer_id' => 5, 'subtotal' => 150.0, 'reminders_sent' => 0],
             ['quote_id' => 11, 'customer_id' => 6, 'subtotal' => 150.0, 'reminders_sent' => 0],
+            ['quote_id' => 12, 'customer_id' => 7, 'subtotal' => 150.0, 'reminders_sent' => 0],
         ]);
         $this->stubFetchOne($connection, 0);
         $connection->expects(self::once())->method('insert');
         $budget = $this->createMock(RunTimeBudget::class);
         $budget->expects(self::once())->method('deadline')->with(240)->willReturn(1000);
-        $budget->method('isPast')->with(1000)->willReturnOnConsecutiveCalls(false, false, true, true);
+        // Once per store and once per cart until it says stop, then nothing asks again.
+        $budget->expects(self::exactly(4))->method('isPast')->with(1000)->willReturnOnConsecutiveCalls(false, false, true, true);
 
         $this->makeCron(
             $this->makeConfig(),
             $this->makeResourceConnection($connection),
-            storeManager: $this->makeStoreManager([1, 2]),
+            storeManager: $this->makeStoreManager([1, 2, 3]),
             runTimeBudget: $budget
+        )->execute();
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteCountsTheTriggersOfEveryStore(): void
+    {
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
+        $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [
+                ['quote_id' => 10, 'customer_id' => 5, 'subtotal' => 150.0, 'reminders_sent' => 0],
+                ['quote_id' => 11, 'customer_id' => 6, 'subtotal' => 150.0, 'reminders_sent' => 0],
+            ],
+            [['quote_id' => 12, 'customer_id' => 7, 'subtotal' => 150.0, 'reminders_sent' => 0]]
+        );
+        $this->stubFetchOne($connection, 0);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')->with(self::stringContains('dispatched 3 checkout_abandoned'));
+
+        $this->makeCron(
+            $this->makeConfig(),
+            $this->makeResourceConnection($connection),
+            logger: $logger,
+            storeManager: $this->makeStoreManager([1, 2])
         )->execute();
     }
 }

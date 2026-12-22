@@ -759,7 +759,7 @@ class SendAbandonedCartRemindersTest extends TestCase
         $connection->method('select')->willReturn($this->makeSelect());
         // The carts of the first store, then their items - nothing for the second store.
         $connection->expects(self::exactly(2))->method('fetchAll')->willReturnOnConsecutiveCalls(
-            [['entity_id' => 10] + $row, ['entity_id' => 11] + $row],
+            [['entity_id' => 10] + $row, ['entity_id' => 11] + $row, ['entity_id' => 12] + $row],
             []
         );
         $this->stubFetchOne($connection, 0);
@@ -769,8 +769,67 @@ class SendAbandonedCartRemindersTest extends TestCase
         $resourceConnection->method('getConnection')->willReturn($connection);
         $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
 
+        $budget = $this->createMock(RunTimeBudget::class);
+        $budget->expects(self::once())->method('deadline')->with(240)->willReturn(1000);
+        // Once per store and once per cart until it says stop, then nothing asks again.
+        $budget->expects(self::exactly(4))->method('isPast')->with(1000)->willReturnOnConsecutiveCalls(false, false, true, true);
+
+        $this->makeCron(
+            $config,
+            $resourceConnection,
+            storeManager: $this->makeStoreManagerWithStores([1, 2, 3]),
+            runTimeBudget: $budget
+        )->execute();
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteCountsTheRemindersOfEveryStore(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isAbandonedCartEnabled')->willReturn(true);
+        $config->method('getAbandonedCartDelayMinutes')->willReturn(120);
+        $config->method('getAbandonedCartMaxReminders')->willReturn(1);
+
+        $row = [
+            'customer_id' => 5,
+            'customer_email' => 'jan@example.com',
+            'customer_firstname' => 'Jan',
+            'subtotal' => 150.0,
+            'store_id' => 1,
+        ];
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
+        // Carts, then their items, for each store.
+        $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [['entity_id' => 10] + $row, ['entity_id' => 11] + $row],
+            [],
+            [['entity_id' => 12] + $row],
+            []
+        );
+        $this->stubFetchOne($connection, 0);
+
+        $resourceConnection = $this->createMock(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')->with(self::stringContains('sent 3 abandoned cart reminders'));
+
+        $this->makeCron(
+            $config,
+            $resourceConnection,
+            logger: $logger,
+            storeManager: $this->makeStoreManagerWithStores([1, 2])
+        )->execute();
+    }
+
+    /**
+     * @param list<int> $storeIds
+     */
+    private function makeStoreManagerWithStores(array $storeIds): StoreManagerInterface
+    {
         $stores = [];
-        foreach ([1, 2] as $storeId) {
+        foreach ($storeIds as $storeId) {
             $store = $this->createStub(Store::class);
             $store->method('getId')->willReturn($storeId);
             $stores[] = $store;
@@ -778,10 +837,6 @@ class SendAbandonedCartRemindersTest extends TestCase
         $storeManager = $this->createStub(StoreManagerInterface::class);
         $storeManager->method('getStores')->willReturn($stores);
 
-        $budget = $this->createMock(RunTimeBudget::class);
-        $budget->expects(self::once())->method('deadline')->with(240)->willReturn(1000);
-        $budget->method('isPast')->with(1000)->willReturnOnConsecutiveCalls(false, false, true, true);
-
-        $this->makeCron($config, $resourceConnection, storeManager: $storeManager, runTimeBudget: $budget)->execute();
+        return $storeManager;
     }
 }

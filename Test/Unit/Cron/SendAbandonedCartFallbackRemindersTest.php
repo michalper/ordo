@@ -396,6 +396,7 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
         $connection->method('fetchAll')->willReturn([
             ['log_entity_id' => 42, 'customer_id' => 5] + $row,
             ['log_entity_id' => 43, 'customer_id' => 6] + $row,
+            ['log_entity_id' => 44, 'customer_id' => 7] + $row,
         ]);
         $connection->expects(self::once())->method('update')->willReturn(1);
 
@@ -404,7 +405,7 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
 
         $budget = $this->createMock(RunTimeBudget::class);
         $budget->expects(self::once())->method('deadline')->with(240)->willReturn(1000);
-        $budget->method('isPast')->with(1000)->willReturnOnConsecutiveCalls(false, true);
+        $budget->expects(self::exactly(2))->method('isPast')->with(1000)->willReturnOnConsecutiveCalls(false, true);
 
         (new SendAbandonedCartFallbackReminders(
             $this->makeConfig(enabled: true, channel: AbandonedCartFallbackChannel::SMS),
