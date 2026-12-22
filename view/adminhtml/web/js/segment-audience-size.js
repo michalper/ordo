@@ -87,6 +87,35 @@ define([
     }
 
     /**
+     * @param {Object} poll see pollOnce()
+     * @param {?Object} data the status endpoint's answer, null when it failed
+     * @return {String} done/failed/stopped, or 'pending' to poll again
+     */
+    function handleAnswer(poll, data) {
+        if (poll.stopped) {
+            return 'stopped';
+        }
+
+        if (data && jobStatusClient.isPending(data.status)) {
+            poll.attempt++;
+
+            return 'pending';
+        }
+
+        if (data?.computed_at && data.computed_at !== poll.baseline) {
+            renderStored(poll.$panel, data);
+            finish(poll.$panel, null);
+
+            return 'done';
+        }
+
+        // Idle again without a newer count: the recount failed (or the segment is gone).
+        finish(poll.$panel, MSG_FAILED);
+
+        return 'failed';
+    }
+
+    /**
      * @param {Object} poll {$panel, statusUrl, baseline, startedAt, attempt, timer, stopped}
      * @return {Promise<String>} how polling ended: done/failed/timeout/stopped
      */
@@ -97,33 +126,7 @@ define([
             return Promise.resolve('timeout');
         }
 
-        return new Promise(function (resolve) {
-            poll.timer = timers.setTimeout(resolve, pollDelay(poll.attempt));
-        }).then(function () {
-            return poll.stopped ? null : jobStatusClient.fetchStatus(poll.statusUrl);
-        }).then(function (data) {
-            if (poll.stopped) {
-                return Promise.resolve('stopped');
-            }
-
-            if (data && jobStatusClient.isPending(data.status)) {
-                poll.attempt++;
-
-                return pollOnce(poll);
-            }
-
-            if (data?.computed_at && data.computed_at !== poll.baseline) {
-                renderStored(poll.$panel, data);
-                finish(poll.$panel, null);
-
-                return Promise.resolve('done');
-            }
-
-            // Idle again without a newer count: the recount failed (or the segment is gone).
-            finish(poll.$panel, MSG_FAILED);
-
-            return Promise.resolve('failed');
-        });
+        return jobStatusClient.nextPoll(poll, timers, pollDelay(poll.attempt), handleAnswer, pollOnce);
     }
 
     /**
@@ -191,19 +194,22 @@ define([
             })
             .then(function (data) {
                 if (data && jobStatusClient.isPending(data.status)) {
-                    return startPolling($panel);
+                    return 'pending';
                 }
 
                 if (data?.status === 'idle') {
                     renderStored($panel, data);
                     finish($panel, null);
 
-                    return Promise.resolve('done');
+                    return 'done';
                 }
 
                 finish($panel, MSG_FAILED);
 
-                return Promise.resolve('failed');
+                return 'failed';
+            })
+            .then(function (outcome) {
+                return outcome === 'pending' ? startPolling($panel) : outcome;
             });
     }
 

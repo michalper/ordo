@@ -188,6 +188,28 @@ QUnit.module('Ordo_Automation/js/background-job-status', function () {
         });
     });
 
+    QUnit.test('a request failing after a pending answer ends polling, and polling can start again', function (assert) {
+        const api = loadModule(MODULE_PATH, panelHtml());
+        const clock = instantTimers(api);
+        const calls = stubFetch([
+            {status: 'running', finished_at: null, result: null},
+            function () { return Promise.reject(new Error('network')); },
+            {status: 'idle', finished_at: '2026-01-01 12:00:00', result: ''}
+        ]);
+
+        return api.startPolling(panel()).then(function (outcome) {
+            assert.strictEqual(outcome, 'failed');
+            assert.strictEqual(calls.length, 2, 'no further request after the failure');
+            assert.deepEqual(clock.delays, [3000, 3000]);
+            assert.strictEqual(statusText(), 'Could not load the status - reload the page to check.');
+
+            return api.startPolling(panel());
+        }).then(function (outcome) {
+            assert.strictEqual(outcome, 'done');
+            assert.strictEqual(statusText(), 'Last run from this page: 2026-01-01 12:00:00 UTC');
+        });
+    });
+
     QUnit.test('a non-OK status response is treated as a failure too', function (assert) {
         const api = loadModule(MODULE_PATH, panelHtml());
         instantTimers(api);
