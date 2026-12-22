@@ -10,6 +10,7 @@ use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 
 /**
  * A stronger, later-funnel signal than Cron\SendAbandonedCartReminders' own "cart_abandoned":
@@ -40,13 +41,17 @@ class SendCheckoutAbandonmentReminders
 {
     private const string LOG_TABLE = 'ordo_checkout_abandoned_reminder_log';
 
+    /** The cron group runs its jobs one after another; carts not reached are due again next run. */
+    private const int RUN_SECONDS = 240;
+
     public function __construct(
         private readonly Config $config,
         private readonly ResourceConnection $resourceConnection,
         private readonly CampaignDispatcher $campaignDispatcher,
         private readonly CronRunLogger $cronRunLogger,
         private readonly ReminderLogStore $reminderLogStore,
-        private readonly StoreManagerInterface $storeManager
+        private readonly StoreManagerInterface $storeManager,
+        private readonly RunTimeBudget $runTimeBudget
     ) {
     }
 
@@ -57,15 +62,24 @@ class SendCheckoutAbandonmentReminders
      */
     public function execute(): void
     {
+        // With no campaign listening a claimed cart would only use up its reminder (docs/adr/0135).
+        if (!$this->campaignDispatcher->hasCampaignsForTrigger(CampaignTriggerInterface::TRIGGER_CHECKOUT_ABANDONED)) {
+            return;
+        }
+
+        $deadline = $this->runTimeBudget->deadline(self::RUN_SECONDS);
         $dispatched = 0;
         foreach ($this->storeManager->getStores() as $store) {
-            $dispatched += $this->dispatchForStore((int) $store->getId());
+            if ($this->runTimeBudget->isPast($deadline)) {
+                break;
+            }
+            $dispatched += $this->dispatchForStore((int) $store->getId(), $deadline);
         }
 
         $this->cronRunLogger->logSummary(sprintf('dispatched %d checkout_abandoned trigger(s)', $dispatched));
     }
 
-    private function dispatchForStore(int $storeId): int
+    private function dispatchForStore(int $storeId, int $deadline): int
     {
         if (!$this->config->isCheckoutAbandonmentEnabled($storeId)) {
             return 0;
@@ -76,6 +90,10 @@ class SendCheckoutAbandonmentReminders
 
         $dispatched = 0;
         foreach ($rows as $row) {
+            if ($this->runTimeBudget->isPast($deadline)) {
+                break;
+            }
+
             $quoteId = (int) $row['quote_id'];
             $logRow = ['quote_id' => $quoteId, 'sent_at' => date('Y-m-d H:i:s')];
 

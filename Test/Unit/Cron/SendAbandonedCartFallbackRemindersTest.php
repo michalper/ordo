@@ -11,6 +11,7 @@ use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Campaign\Action\SendSms;
 use Ordo\Automation\Model\Campaign\Action\SendWhatsApp;
 use Ordo\Automation\Model\Config\Source\AbandonedCartFallbackChannel;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -64,7 +65,8 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $this->makeResourceConnection($connection),
             $this->createStub(SendSms::class),
             $this->createStub(SendWhatsApp::class),
-            $this->makeCronRunLogger($this->createStub(LoggerInterface::class))
+            $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
+            $this->createStub(RunTimeBudget::class)
         );
 
         $cron->execute();
@@ -94,7 +96,8 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $this->makeResourceConnection($connection),
             $this->createStub(SendSms::class),
             $this->createStub(SendWhatsApp::class),
-            $this->makeCronRunLogger($this->createStub(LoggerInterface::class))
+            $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
+            $this->createStub(RunTimeBudget::class)
         ))->execute();
 
         self::assertEqualsWithDelta(strtotime('-24 hours'), strtotime((string) $conditions['l.sent_at <= ?']), 5);
@@ -140,7 +143,8 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $this->makeResourceConnection($connection),
             $sendSms,
             $sendWhatsApp,
-            $this->makeCronRunLogger($logger)
+            $this->makeCronRunLogger($logger),
+            $this->createStub(RunTimeBudget::class)
         );
 
         $cron->execute();
@@ -180,7 +184,8 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $this->makeResourceConnection($connection),
             $sendSms,
             $sendWhatsApp,
-            $this->makeCronRunLogger($this->createStub(LoggerInterface::class))
+            $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
+            $this->createStub(RunTimeBudget::class)
         );
 
         $cron->execute();
@@ -217,7 +222,8 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $this->makeResourceConnection($connection),
             $sendSms,
             $sendWhatsApp,
-            $this->makeCronRunLogger($this->createStub(LoggerInterface::class))
+            $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
+            $this->createStub(RunTimeBudget::class)
         );
 
         $cron->execute();
@@ -257,7 +263,8 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $this->makeResourceConnection($connection),
             $sendSms,
             $this->createStub(SendWhatsApp::class),
-            $this->makeCronRunLogger($logger)
+            $this->makeCronRunLogger($logger),
+            $this->createStub(RunTimeBudget::class)
         );
 
         $cron->execute();
@@ -306,7 +313,8 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $this->makeResourceConnection($connection),
             $sendSms,
             $this->createStub(SendWhatsApp::class),
-            $this->makeCronRunLogger($logger)
+            $this->makeCronRunLogger($logger),
+            $this->createStub(RunTimeBudget::class)
         );
 
         $cron->execute();
@@ -339,7 +347,8 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $this->makeResourceConnection($connection),
             $this->createStub(SendSms::class),
             $this->createStub(SendWhatsApp::class),
-            $this->makeCronRunLogger($this->createStub(LoggerInterface::class))
+            $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
+            $this->createStub(RunTimeBudget::class)
         );
 
         $cron->execute();
@@ -367,9 +376,43 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $this->makeResourceConnection($connection),
             $sendSms,
             $this->createStub(SendWhatsApp::class),
-            $this->makeCronRunLogger($logger)
+            $this->makeCronRunLogger($logger),
+            $this->createStub(RunTimeBudget::class)
         );
 
         $cron->execute();
+    }
+
+    /**
+     * Time runs out after the first fallback: the second reminder is neither claimed nor sent,
+     * so it is due again on the next run.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteStopsWhenTheRunIsOutOfTime(): void
+    {
+        $row = ['customer_email' => 'jan@example.com', 'customer_firstname' => 'Jan', 'subtotal' => 150.0];
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
+        $connection->method('fetchAll')->willReturn([
+            ['log_entity_id' => 42, 'customer_id' => 5] + $row,
+            ['log_entity_id' => 43, 'customer_id' => 6] + $row,
+        ]);
+        $connection->expects(self::once())->method('update')->willReturn(1);
+
+        $sendSms = $this->createMock(SendSms::class);
+        $sendSms->expects(self::once())->method('execute')->with(['customer_id' => 5]);
+
+        $budget = $this->createMock(RunTimeBudget::class);
+        $budget->expects(self::once())->method('deadline')->with(240)->willReturn(1000);
+        $budget->method('isPast')->with(1000)->willReturnOnConsecutiveCalls(false, true);
+
+        (new SendAbandonedCartFallbackReminders(
+            $this->makeConfig(enabled: true, channel: AbandonedCartFallbackChannel::SMS),
+            $this->makeResourceConnection($connection),
+            $sendSms,
+            $this->createStub(SendWhatsApp::class),
+            $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
+            $budget
+        ))->execute();
     }
 }

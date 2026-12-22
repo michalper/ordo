@@ -9,6 +9,7 @@ use Ordo\Automation\Model\Campaign\Action\SendSms;
 use Ordo\Automation\Model\Campaign\Action\SendWhatsApp;
 use Ordo\Automation\Model\Config\Source\AbandonedCartFallbackChannel;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\MessageLogEvent;
 
 /**
@@ -47,12 +48,16 @@ class SendAbandonedCartFallbackReminders
      */
     private const int LATE_WINDOW_HOURS = 48;
 
+    /** The cron group runs its jobs one after another; carts not reached are due again next run. */
+    private const int RUN_SECONDS = 240;
+
     public function __construct(
         private readonly Config $config,
         private readonly ResourceConnection $resourceConnection,
         private readonly SendSms $sendSms,
         private readonly SendWhatsApp $sendWhatsApp,
-        private readonly CronRunLogger $cronRunLogger
+        private readonly CronRunLogger $cronRunLogger,
+        private readonly RunTimeBudget $runTimeBudget
     ) {
     }
 
@@ -70,8 +75,13 @@ class SendAbandonedCartFallbackReminders
 
         $rows = $this->fetchDueRows($cutoff, $oldest);
 
+        $deadline = $this->runTimeBudget->deadline(self::RUN_SECONDS);
         $attempted = 0;
         foreach ($rows as $row) {
+            if ($this->runTimeBudget->isPast($deadline)) {
+                break;
+            }
+
             // Claim first, same "must never re-attempt on the next tick regardless of outcome"
             // reasoning as the fixed reminder's own claim-before-send - a fallback send action's
             // own consent/frequency-cap checks may legitimately no-op it, and that's still a

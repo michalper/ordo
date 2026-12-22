@@ -14,6 +14,7 @@ use Ordo\Automation\Model\ConsentTopic;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\Email\MessageIdGenerator;
 use Ordo\Automation\Model\Sms\MessageLogWriter;
 
@@ -44,6 +45,9 @@ class SendAbandonedCartReminders
     private const string XML_PATH_EMAIL_TEMPLATE = 'ordo_abandoned_cart_reminder';
     private const string LOG_TABLE = 'ordo_abandoned_cart_reminder_log';
 
+    /** The cron group runs its jobs one after another; carts not reached are due again next run. */
+    private const int RUN_SECONDS = 240;
+
     public function __construct(
         private readonly Config $config,
         private readonly ResourceConnection $resourceConnection,
@@ -55,7 +59,8 @@ class SendAbandonedCartReminders
         private readonly MessageLogWriter $messageLogWriter,
         private readonly ReminderLogStore $reminderLogStore,
         private readonly StoreManagerInterface $storeManager,
-        private readonly CartRestoreToken $cartRestoreToken
+        private readonly CartRestoreToken $cartRestoreToken,
+        private readonly RunTimeBudget $runTimeBudget
     ) {
     }
 
@@ -66,15 +71,19 @@ class SendAbandonedCartReminders
      */
     public function execute(): void
     {
+        $deadline = $this->runTimeBudget->deadline(self::RUN_SECONDS);
         $sent = 0;
         foreach ($this->storeManager->getStores() as $store) {
-            $sent += $this->sendForStore((int) $store->getId());
+            if ($this->runTimeBudget->isPast($deadline)) {
+                break;
+            }
+            $sent += $this->sendForStore((int) $store->getId(), $deadline);
         }
 
         $this->cronRunLogger->logSummary(sprintf('sent %d abandoned cart reminders', $sent));
     }
 
-    private function sendForStore(int $storeId): int
+    private function sendForStore(int $storeId, int $deadline): int
     {
         if (!$this->config->isAbandonedCartEnabled($storeId)) {
             return 0;
@@ -147,6 +156,10 @@ class SendAbandonedCartReminders
 
         $sent = 0;
         foreach ($rows as $row) {
+            if ($this->runTimeBudget->isPast($deadline)) {
+                break;
+            }
+
             // A registered customer (guest quotes have no customer_id and aren't covered by the
             // consent register at all) who opted out of email must never receive THIS fixed
             // reminder - it's sent directly via ReminderEmailSender, bypassing the campaign engine's

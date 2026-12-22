@@ -13,13 +13,14 @@ use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Cron\SendAbandonedCartReminders;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\AbandonedCart\CartRestoreToken;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\ConsentChannel;
 use Ordo\Automation\Model\ConsentManager;
 use Ordo\Automation\Model\ConsentTopic;
-use Ordo\Automation\Model\AbandonedCart\CartRestoreToken;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\Email\MessageIdGenerator;
 use Ordo\Automation\Model\Email\PendingMessageIdHolder;
 use Ordo\Automation\Model\Sms\MessageLogWriter;
@@ -227,7 +228,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             $this->createStub(MessageLogWriter::class),
             new ReminderLogStore($resourceConnection),
             $storeManager,
-            $this->makeCartRestoreToken()
+            $this->makeCartRestoreToken(),
+            $this->createStub(RunTimeBudget::class)
         ))->execute();
 
         self::assertContains(['q.store_id = ?', 2], $whereCalls);
@@ -354,7 +356,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             $this->createStub(MessageLogWriter::class),
             new ReminderLogStore($resourceConnection),
             $this->makeStoreManagerStub(),
-            $this->makeCartRestoreToken()
+            $this->makeCartRestoreToken(),
+            $this->createStub(RunTimeBudget::class)
         ))->execute();
     }
 
@@ -431,7 +434,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             $messageLogWriter,
             new ReminderLogStore($resourceConnection),
             $this->makeStoreManagerStub(),
-            $this->makeCartRestoreToken()
+            $this->makeCartRestoreToken(),
+            $this->createStub(RunTimeBudget::class)
         ))->execute();
     }
 
@@ -511,7 +515,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             $this->createStub(MessageLogWriter::class),
             new ReminderLogStore($resourceConnection),
             $this->makeStoreManagerStub(),
-            $this->makeCartRestoreToken()
+            $this->makeCartRestoreToken(),
+            $this->createStub(RunTimeBudget::class)
         ))->execute();
     }
 
@@ -617,7 +622,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             $this->createStub(MessageLogWriter::class),
             new ReminderLogStore($resourceConnection),
             $this->makeStoreManagerStub(),
-            $this->makeCartRestoreToken()
+            $this->makeCartRestoreToken(),
+            $this->createStub(RunTimeBudget::class)
         ))->execute();
     }
 
@@ -693,7 +699,9 @@ class SendAbandonedCartRemindersTest extends TestCase
         Config $config,
         ResourceConnection $resourceConnection,
         ?CampaignDispatcher $dispatcher = null,
-        ?LoggerInterface $logger = null
+        ?LoggerInterface $logger = null,
+        ?StoreManagerInterface $storeManager = null,
+        ?RunTimeBudget $runTimeBudget = null
     ): SendAbandonedCartReminders {
         return new SendAbandonedCartReminders(
             $config,
@@ -711,8 +719,9 @@ class SendAbandonedCartRemindersTest extends TestCase
             $this->createStub(MessageIdGenerator::class),
             $this->createStub(MessageLogWriter::class),
             new ReminderLogStore($resourceConnection),
-            $this->makeStoreManagerStub(),
-            $this->makeCartRestoreToken()
+            $storeManager ?? $this->makeStoreManagerStub(),
+            $this->makeCartRestoreToken(),
+            $runTimeBudget ?? $this->createStub(RunTimeBudget::class)
         );
     }
 
@@ -725,5 +734,54 @@ class SendAbandonedCartRemindersTest extends TestCase
         $token->method('restoreUrl')->willReturnCallback(fn (int $quoteId) => 'restore-' . $quoteId);
 
         return $token;
+    }
+
+    /**
+     * Time runs out after the first cart: the second one is not claimed and the second store's
+     * carts are not even read, so both are due again on the next run.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteStopsWhenTheRunIsOutOfTime(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isAbandonedCartEnabled')->willReturn(true);
+        $config->method('getAbandonedCartDelayMinutes')->willReturn(120);
+        $config->method('getAbandonedCartMaxReminders')->willReturn(1);
+
+        $row = [
+            'customer_id' => 5,
+            'customer_email' => 'jan@example.com',
+            'customer_firstname' => 'Jan',
+            'subtotal' => 150.0,
+            'store_id' => 1,
+        ];
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
+        // The carts of the first store, then their items - nothing for the second store.
+        $connection->expects(self::exactly(2))->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [['entity_id' => 10] + $row, ['entity_id' => 11] + $row],
+            []
+        );
+        $this->stubFetchOne($connection, 0);
+        $connection->expects(self::once())->method('insert');
+
+        $resourceConnection = $this->createMock(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
+
+        $stores = [];
+        foreach ([1, 2] as $storeId) {
+            $store = $this->createStub(Store::class);
+            $store->method('getId')->willReturn($storeId);
+            $stores[] = $store;
+        }
+        $storeManager = $this->createStub(StoreManagerInterface::class);
+        $storeManager->method('getStores')->willReturn($stores);
+
+        $budget = $this->createMock(RunTimeBudget::class);
+        $budget->expects(self::once())->method('deadline')->with(240)->willReturn(1000);
+        $budget->method('isPast')->with(1000)->willReturnOnConsecutiveCalls(false, false, true, true);
+
+        $this->makeCron($config, $resourceConnection, storeManager: $storeManager, runTimeBudget: $budget)->execute();
     }
 }
