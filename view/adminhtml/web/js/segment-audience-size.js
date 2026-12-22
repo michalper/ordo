@@ -126,15 +126,7 @@ define([
             return Promise.resolve('timeout');
         }
 
-        return new Promise(function (resolve) {
-            poll.timer = timers.setTimeout(resolve, pollDelay(poll.attempt));
-        }).then(function () {
-            return poll.stopped ? null : jobStatusClient.fetchStatus(poll.statusUrl);
-        }).then(function (data) {
-            return handleAnswer(poll, data);
-        }).then(function (outcome) {
-            return outcome === 'pending' ? pollOnce(poll) : outcome;
-        });
+        return jobStatusClient.nextPoll(poll, timers, pollDelay(poll.attempt), handleAnswer, pollOnce);
     }
 
     /**
