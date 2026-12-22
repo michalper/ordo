@@ -102,4 +102,66 @@ class SendRetrierTest extends TestCase
         self::assertSame('ok', $result);
         self::assertSame(2, $calls);
     }
+
+    /**
+     * Provider down: the first 10 sends get all three attempts, every later one a single attempt,
+     * until a send works again. Another channel is not affected.
+     */
+    public function testAChannelThatKeepsFailingGetsOneAttemptUntilASendWorks(): void
+    {
+        $retrier = new SendRetrier(1);
+        $limit = SendRetrier::MAX_CONSECUTIVE_FAILURES;
+
+        self::assertSame(array_fill(0, $limit, 3), $this->failingAttempts($retrier, 'email', $limit));
+        self::assertSame([1, 1], $this->failingAttempts($retrier, 'email', 2));
+        self::assertSame([3], $this->failingAttempts($retrier, 'sms', 1));
+
+        self::assertSame('ok', $retrier->attempt(static fn (): string => 'ok', channel: 'email'));
+        self::assertSame([3], $this->failingAttempts($retrier, 'email', 1));
+    }
+
+    /**
+     * An opted-out number is an answer from a working provider, not an outage.
+     */
+    public function testPermanentFailuresDoNotCountAsAnOutage(): void
+    {
+        $retrier = new SendRetrier(1);
+        for ($i = 0; $i < SendRetrier::MAX_CONSECUTIVE_FAILURES; $i++) {
+            try {
+                $retrier->attempt(static fn () => throw new \DomainException('gone'), static fn (): bool => false, 'sms');
+            } catch (\DomainException) {
+                continue;
+            }
+        }
+
+        self::assertSame([3], $this->failingAttempts($retrier, 'sms', 1));
+    }
+
+    public function testSendsWithoutAChannelAreNeverLimited(): void
+    {
+        $sends = SendRetrier::MAX_CONSECUTIVE_FAILURES + 1;
+
+        self::assertSame(array_fill(0, $sends, 3), $this->failingAttempts(new SendRetrier(1), '', $sends));
+    }
+
+    /**
+     * @return int[] attempts made by each of $sends failing sends
+     */
+    private function failingAttempts(SendRetrier $retrier, string $channel, int $sends): array
+    {
+        $attempts = [];
+        for ($i = 0; $i < $sends; $i++) {
+            $calls = 0;
+            try {
+                $retrier->attempt(function () use (&$calls): never {
+                    $calls++;
+                    throw new \RuntimeException('down');
+                }, channel: $channel);
+            } catch (\RuntimeException) {
+                $attempts[] = $calls;
+            }
+        }
+
+        return $attempts;
+    }
 }
