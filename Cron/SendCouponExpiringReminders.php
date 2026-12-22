@@ -9,6 +9,7 @@ use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 
 /**
  * Reminds a customer of an unused Ordo coupon before its "valid for N days" runs out: dispatches
@@ -37,7 +38,8 @@ class SendCouponExpiringReminders
         private readonly ResourceConnection $resourceConnection,
         private readonly CampaignDispatcher $campaignDispatcher,
         private readonly CronRunLogger $cronRunLogger,
-        private readonly TimezoneInterface $timezone
+        private readonly TimezoneInterface $timezone,
+        private readonly CampaignDispatchPublisher $publisher
     ) {
     }
 
@@ -45,6 +47,11 @@ class SendCouponExpiringReminders
     {
         $daysBefore = $this->config->getCouponExpiryReminderDaysBefore();
         if ($daysBefore <= 0) {
+            return;
+        }
+
+        // With no campaign listening, a claim would only use up the reminder (docs/adr/0135).
+        if (!$this->campaignDispatcher->hasCampaignsForTrigger(CampaignTriggerInterface::TRIGGER_COUPON_EXPIRING)) {
             return;
         }
 
@@ -68,7 +75,27 @@ class SendCouponExpiringReminders
         /** @var array<int, CouponExpiringRow> $rows */
         $rows = $connection->fetchAll($select);
 
-        $dispatched = 0;
+        $queued = 0;
+        foreach (array_chunk($rows, CampaignDispatchPublisher::BATCH_SIZE) as $chunk) {
+            $queued += $this->claimAndPublish($chunk, $now);
+        }
+
+        $this->cronRunLogger->logSummary(sprintf('queued %d coupon expiring triggers', $queued));
+    }
+
+    /**
+     * Claims before publishing, so a coupon is never reminded about twice; when publishing fails
+     * the claims are given back and the next run tries again.
+     *
+     * @param CouponExpiringRow[] $rows
+     * @return int how many coupons were queued
+     */
+    private function claimAndPublish(array $rows, int $now): int
+    {
+        $connection = $this->resourceConnection->getConnection();
+        $table = $this->resourceConnection->getTableName(self::TABLE);
+
+        $contexts = [];
         foreach ($rows as $row) {
             $couponId = (int) $row['coupon_id'];
             $claimed = $connection->update(
@@ -80,25 +107,32 @@ class SendCouponExpiringReminders
                 continue;
             }
 
-            try {
-                $this->campaignDispatcher->dispatch(CampaignTriggerInterface::TRIGGER_COUPON_EXPIRING, [
-                    'customer_id' => (int) $row['customer_id'],
-                    'coupon_code' => $row['code'],
-                    'coupon_expires_at' => $this->timezone->formatDate(
-                        $this->timezone->date(new \DateTime($row['expires_at'], new \DateTimeZone('UTC'))),
-                        \IntlDateFormatter::MEDIUM
-                    ),
-                ]);
-                $dispatched++;
-            } catch (\Throwable $e) {
-                $connection->update($table, ['reminded_at' => null], ['coupon_id = ?' => $couponId]);
-                $this->cronRunLogger->logFailure(
-                    sprintf('dispatch coupon_expiring trigger for coupon #%d', $couponId),
-                    $e
-                );
-            }
+            $contexts[$couponId] = [
+                'customer_id' => (int) $row['customer_id'],
+                'coupon_code' => $row['code'],
+                'coupon_expires_at' => $this->timezone->formatDate(
+                    $this->timezone->date(new \DateTime($row['expires_at'], new \DateTimeZone('UTC'))),
+                    \IntlDateFormatter::MEDIUM
+                ),
+            ];
         }
 
-        $this->cronRunLogger->logSummary(sprintf('dispatched %d coupon expiring triggers', $dispatched));
+        if ($contexts === []) {
+            return 0;
+        }
+
+        try {
+            $this->publisher->publishMany(
+                CampaignTriggerInterface::TRIGGER_COUPON_EXPIRING,
+                array_values($contexts)
+            );
+        } catch (\Throwable $e) {
+            $connection->update($table, ['reminded_at' => null], ['coupon_id IN (?)' => array_keys($contexts)]);
+            $this->cronRunLogger->logFailure(sprintf('queue %d coupon expiring triggers', count($contexts)), $e);
+
+            return 0;
+        }
+
+        return count($contexts);
     }
 }

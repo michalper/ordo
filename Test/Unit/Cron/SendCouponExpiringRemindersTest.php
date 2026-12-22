@@ -11,6 +11,7 @@ use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Cron\SendCouponExpiringReminders;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
+use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -22,7 +23,7 @@ class SendCouponExpiringRemindersTest extends TestCase
     use MakesCronRunLoggerTrait;
 
     private AdapterInterface&MockObject $connection;
-    private CampaignDispatcher&MockObject $dispatcher;
+    private CampaignDispatchPublisher&MockObject $publisher;
     private LoggerInterface&MockObject $logger;
 
     /** @var array<int, array{mixed, mixed}> */
@@ -55,7 +56,7 @@ class SendCouponExpiringRemindersTest extends TestCase
 
         $this->connection = $this->createMock(AdapterInterface::class);
         $this->connection->method('select')->willReturn($select);
-        $this->dispatcher = $this->createMock(CampaignDispatcher::class);
+        $this->publisher = $this->createMock(CampaignDispatchPublisher::class);
         $this->logger = $this->createMock(LoggerInterface::class);
     }
 
@@ -63,12 +64,14 @@ class SendCouponExpiringRemindersTest extends TestCase
     {
         $this->rows([['coupon_id' => '4', 'customer_id' => '274', 'expires_at' => '2026-12-20 13:00:00', 'code' => 'QAEXP-1']]);
         $this->claims(1);
-        $this->dispatcher->expects(self::once())->method('dispatch')->with(
+        $this->publisher->expects(self::once())->method('publishMany')->with(
             CampaignTriggerInterface::TRIGGER_COUPON_EXPIRING,
-            self::identicalTo(['customer_id' => 274, 'coupon_code' => 'QAEXP-1', 'coupon_expires_at' => '2026-12-20'])
+            self::identicalTo([
+                ['customer_id' => 274, 'coupon_code' => 'QAEXP-1', 'coupon_expires_at' => '2026-12-20'],
+            ])
         );
         $this->logger->expects(self::once())->method('info')
-            ->with('Ordo_Automation: dispatched 1 coupon expiring triggers.');
+            ->with('Ordo_Automation: queued 1 coupon expiring triggers.');
 
         $this->cron(3)->execute();
 
@@ -97,44 +100,87 @@ class SendCouponExpiringRemindersTest extends TestCase
         $this->connection->method('update')->willReturnCallback(
             static fn ($table, $bind, $where): int => $where['coupon_id = ?'] === 4 ? 0 : 1
         );
-        $this->dispatcher->expects(self::once())->method('dispatch')->with(
+        $this->publisher->expects(self::once())->method('publishMany')->with(
             CampaignTriggerInterface::TRIGGER_COUPON_EXPIRING,
-            self::callback(static fn (array $context): bool => $context['coupon_code'] === 'FREE')
+            self::callback(static fn (array $contexts): bool => array_column($contexts, 'coupon_code') === ['FREE'])
         );
         $this->logger->expects(self::once())->method('info')
-            ->with('Ordo_Automation: dispatched 1 coupon expiring triggers.');
+            ->with('Ordo_Automation: queued 1 coupon expiring triggers.');
 
         $this->cron(3)->execute();
     }
 
-    public function testAFailedDispatchReleasesTheClaimForTheNextRun(): void
+    public function testNothingIsQueuedWhenAnotherRunClaimedEveryCoupon(): void
+    {
+        $this->rows([['coupon_id' => '4', 'customer_id' => '274', 'expires_at' => '2026-12-20 13:00:00', 'code' => 'TAKEN']]);
+        $this->claims(0);
+        $this->publisher->expects(self::never())->method('publishMany');
+        $this->logger->expects(self::once())->method('info')
+            ->with('Ordo_Automation: queued 0 coupon expiring triggers.');
+
+        $this->cron(3)->execute();
+    }
+
+    public function testAFailedPublishReleasesTheClaimsForTheNextRun(): void
     {
         $this->rows([
             ['coupon_id' => '4', 'customer_id' => '274', 'expires_at' => '2026-12-20 13:00:00', 'code' => 'A'],
             ['coupon_id' => '5', 'customer_id' => '275', 'expires_at' => '2026-12-20 13:00:00', 'code' => 'B'],
         ]);
         $this->claims(1);
-        $this->dispatcher->expects(self::exactly(2))->method('dispatch')->willReturnCallback(
-            function (string $trigger, array $context): void {
-                if ($context['coupon_code'] === 'A') {
-                    throw new \RuntimeException('queue down');
-                }
-            }
-        );
-        $this->logger->expects(self::once())->method('error');
+        $this->publisher->method('publishMany')->willThrowException(new \RuntimeException('queue down'));
+        $this->logger->expects(self::once())->method('error')
+            ->with(self::stringContains('queue 2 coupon expiring triggers'));
         $this->logger->expects(self::once())->method('info')
-            ->with('Ordo_Automation: dispatched 1 coupon expiring triggers.');
+            ->with('Ordo_Automation: queued 0 coupon expiring triggers.');
 
         $this->cron(3)->execute();
 
-        self::assertContains(['ordo_coupon_expiry', ['reminded_at' => null], ['coupon_id = ?' => 4]], $this->updates);
-        self::assertNotContains(['ordo_coupon_expiry', ['reminded_at' => null], ['coupon_id = ?' => 5]], $this->updates);
+        self::assertSame(
+            ['ordo_coupon_expiry', ['reminded_at' => null], ['coupon_id IN (?)' => [4, 5]]],
+            $this->updates[2]
+        );
+    }
+
+    public function testCouponsAreClaimedAndQueuedInBatches(): void
+    {
+        $rows = [];
+        for ($id = 1; $id <= 501; $id++) {
+            $rows[] = [
+                'coupon_id' => (string) $id,
+                'customer_id' => '274',
+                'expires_at' => '2026-12-20 13:00:00',
+                'code' => 'C' . $id,
+            ];
+        }
+        $this->rows($rows);
+        $this->claims(1);
+        $sizes = [];
+        $this->publisher->method('publishMany')->willReturnCallback(
+            function (string $trigger, array $contexts) use (&$sizes): void {
+                $sizes[] = count($contexts);
+            }
+        );
+        $this->logger->expects(self::once())->method('info')
+            ->with('Ordo_Automation: queued 501 coupon expiring triggers.');
+
+        $this->cron(3)->execute();
+
+        self::assertSame([500, 1], $sizes);
+    }
+
+    public function testNothingIsReadWhenNoCampaignListens(): void
+    {
+        $this->connection->expects(self::never())->method('fetchAll');
+        $this->publisher->expects(self::never())->method('publishMany');
+
+        $this->cron(3, hasCampaign: false)->execute();
     }
 
     public function testZeroDaysTurnsTheReminderOff(): void
     {
         $this->connection->expects(self::never())->method('fetchAll');
-        $this->dispatcher->expects(self::never())->method('dispatch');
+        $this->publisher->expects(self::never())->method('publishMany');
 
         $this->cron(0)->execute();
     }
@@ -166,7 +212,7 @@ class SendCouponExpiringRemindersTest extends TestCase
         });
     }
 
-    private function cron(int $daysBefore): SendCouponExpiringReminders
+    private function cron(int $daysBefore, bool $hasCampaign = true): SendCouponExpiringReminders
     {
         $config = $this->createStub(Config::class);
         $config->method('getCouponExpiryReminderDaysBefore')->willReturn($daysBefore);
@@ -179,12 +225,19 @@ class SendCouponExpiringRemindersTest extends TestCase
         $timezone->method('date')->willReturnCallback(fn (\DateTimeInterface $date) => $date);
         $timezone->method('formatDate')->willReturnCallback(fn (\DateTimeInterface $date) => $date->format('Y-m-d'));
 
+        $dispatcher = $this->createStub(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturnCallback(
+            static fn (string $trigger): bool => $hasCampaign
+                && $trigger === CampaignTriggerInterface::TRIGGER_COUPON_EXPIRING
+        );
+
         return new SendCouponExpiringReminders(
             $config,
             $resourceConnection,
-            $this->dispatcher,
+            $dispatcher,
             $this->makeCronRunLogger($this->logger),
-            $timezone
+            $timezone,
+            $this->publisher
         );
     }
 }
