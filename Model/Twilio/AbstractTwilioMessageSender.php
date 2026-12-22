@@ -4,11 +4,13 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\Twilio;
 
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Http\JsonApiClient;
 use Ordo\Automation\Model\RateLimit\OutboundRateLimiter;
 use Psr\Log\LoggerInterface;
 use Twilio\Exceptions\RestException;
 use Twilio\Exceptions\TwilioException;
 use Twilio\Http\Client as TwilioHttpClient;
+use Twilio\Http\CurlClient;
 use Twilio\Rest\Client;
 
 /**
@@ -152,11 +154,11 @@ abstract class AbstractTwilioMessageSender
     /**
      * Seam for tests: *SenderTest overrides this to inject a fake Twilio\Http\Client so it can
      * drive the real SDK request-building/error-parsing logic without a real network call,
-     * rather than hand-mocking Twilio\Rest\Client's large generated class graph. Returning null
-     * here (the production default) lets the SDK fall back to its own CurlClient.
+     * rather than hand-mocking Twilio\Rest\Client's large generated class graph. The
+     * production client is the SDK's own CurlClient, giving up early on a connection that does not open.
      */
-    protected function makeHttpClient(): ?TwilioHttpClient
+    protected function makeHttpClient(): TwilioHttpClient
     {
-        return null;
+        return new CurlClient([CURLOPT_CONNECTTIMEOUT => JsonApiClient::CONNECT_TIMEOUT_SECONDS]);
     }
 }

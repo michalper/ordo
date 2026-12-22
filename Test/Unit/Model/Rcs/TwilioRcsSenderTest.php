@@ -12,6 +12,7 @@ use Psr\Log\LoggerInterface;
 use Twilio\AuthStrategy\AuthStrategy;
 use Twilio\Exceptions\TwilioException;
 use Twilio\Http\Client as TwilioHttpClient;
+use Twilio\Http\CurlClient;
 use Twilio\Http\Response as TwilioHttpResponse;
 
 /**
@@ -182,7 +183,7 @@ class TwilioRcsSenderTest extends TestCase
         $this->makeSenderWithFakeHttpClient($httpClient)->send('+15551234567', 'hello there');
     }
 
-    public function testMakeHttpClientDefaultsToNullLettingSdkUseItsOwnClient(): void
+    public function testUsesTheSdkClient(): void
     {
         $this->logger->expects(self::never())->method('error');
 
@@ -190,7 +191,7 @@ class TwilioRcsSenderTest extends TestCase
 
         $method = new \ReflectionMethod($sender, 'makeHttpClient');
 
-        self::assertNull($method->invoke($sender));
+        self::assertInstanceOf(CurlClient::class, $method->invoke($sender));
     }
 
     /**

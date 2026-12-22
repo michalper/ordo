@@ -14,6 +14,7 @@ use Psr\Log\LoggerInterface;
 use Twilio\AuthStrategy\AuthStrategy;
 use Twilio\Exceptions\TwilioException;
 use Twilio\Http\Client as TwilioHttpClient;
+use Twilio\Http\CurlClient;
 use Twilio\Http\Response as TwilioHttpResponse;
 
 /**
@@ -205,7 +206,7 @@ class TwilioSmsSenderTest extends TestCase
         $this->makeSenderWithFakeHttpClient($httpClient)->send('+15551234567', 'hello there');
     }
 
-    public function testMakeHttpClientDefaultsToNullLettingSdkUseItsOwnClient(): void
+    public function testTheSdkClientGivesUpEarlyOnAConnectionThatDoesNotOpen(): void
     {
         $this->logger->expects(self::never())->method('error');
 
@@ -213,7 +214,11 @@ class TwilioSmsSenderTest extends TestCase
 
         $method = new \ReflectionMethod($sender, 'makeHttpClient');
 
-        self::assertNull($method->invoke($sender));
+        $httpClient = $method->invoke($sender);
+        self::assertInstanceOf(CurlClient::class, $httpClient);
+        $options = $httpClient->options('GET', 'https://api.twilio.com/');
+        self::assertSame(5, $options[CURLOPT_CONNECTTIMEOUT] ?? null);
+        self::assertSame(CurlClient::DEFAULT_TIMEOUT, $options[CURLOPT_TIMEOUT] ?? null);
     }
 
     /**

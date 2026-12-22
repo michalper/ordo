@@ -28,6 +28,12 @@ use RuntimeException;
  */
 class JsonApiClient
 {
+    /**
+     * How long a sender waits for an outbound connection to open. A provider that is down often
+     * does not answer at all, and without this every message waits out the full request timeout.
+     */
+    public const int CONNECT_TIMEOUT_SECONDS = 5;
+
     private const int TIMEOUT_SECONDS = 30;
 
     // Same reasoning/value as Model\Push\PushSender's own cap: an arbitrary host's response text
@@ -79,6 +85,7 @@ class JsonApiClient
     ): array {
         $curl = $this->curlFactory->create();
         $curl->setTimeout(self::TIMEOUT_SECONDS);
+        $curl->setOption(CURLOPT_CONNECTTIMEOUT, self::CONNECT_TIMEOUT_SECONDS);
         $curl->setOption(CURLOPT_FOLLOWLOCATION, false);
         if ($pinnedIp !== null) {
             $this->pinConnection($curl, $url, $pinnedIp);
@@ -119,6 +126,7 @@ class JsonApiClient
     {
         $curl = $this->curlFactory->create();
         $curl->setTimeout(self::TIMEOUT_SECONDS);
+        $curl->setOption(CURLOPT_CONNECTTIMEOUT, self::CONNECT_TIMEOUT_SECONDS);
         $curl->setOption(CURLOPT_FOLLOWLOCATION, false);
         foreach ($headers as $name => $value) {
             $curl->addHeader($name, $value);

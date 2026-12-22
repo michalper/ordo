@@ -69,6 +69,22 @@ class PushSenderTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testSendGivesUpEarlyOnAConnectionThatDoesNotOpen(): void
+    {
+        $options = [];
+        $this->curl->method('setOption')->willReturnCallback(
+            function (int $option, mixed $value) use (&$options): void {
+                $options[$option] = $value;
+            }
+        );
+        $this->curl->method('getStatus')->willReturn(201);
+
+        $this->sender->send($this->subscription, '{}');
+
+        self::assertSame(5, $options[CURLOPT_CONNECTTIMEOUT] ?? null);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testSendPostsEncryptedBodyWithExpectedHeaders(): void
     {
         $capturedHeaders = [];
