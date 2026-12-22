@@ -35,3 +35,14 @@ scan. On the large-store seed (500k orders, ~1.5M order lines) that is about 11 
 - The fallback ranking can be up to an hour old. A product that starts selling now joins the
   best-sellers at the next run instead of immediately.
 - MFTF tests that expect a just-placed order to show up as a best-seller run the cron job first.
+
+## Update: ranked from stored totals
+
+The hourly job still summed every order line (11 s on the large-store seed, growing with the order
+history). `ordo_product_performance.purchase_count` already holds the same number per SKU, kept
+current from new and canceled orders. The job now brings those totals up to date and ranks them,
+which takes about 0.1 s. The top 200 was the same set of products on the seed.
+
+Ties are now broken by the SKU's newest order line instead of the newest non-canceled order date.
+A product whose newest order line belongs to a canceled order can therefore rank above another with
+exactly the same number of units sold.

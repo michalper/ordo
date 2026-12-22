@@ -7,15 +7,16 @@ use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\FlagManager;
 
 /**
- * The store-wide best-seller ranking ProductRecommender pads its recommendations with. Computing
- * it is a `GROUP BY oi.sku` / `SUM(oi.qty_ordered)` over the whole order history, so it is
+ * The store-wide best-seller ranking ProductRecommender pads its recommendations with. It ranks
+ * the units ordered per SKU that Model\ProductPerformance\PurchaseCountUpdater keeps in
+ * ordo_product_performance (canceled orders excluded), so no order history is summed here. It is
  * computed by Cron\RefreshBestSellerRanking and stored in Magento's `flag` table; storefront
  * requests (the order success page cross-sell, the recommendation content block) and campaign
  * actions only read the stored list. Until the cron has run once the list is empty and the
  * recommendations simply have no best-seller padding.
  *
- * Ties on `total_qty` (the common case for a low-volume store, or right after a fresh
- * install - every SKU tied at 1) are broken by the SKU's own most recent sale, newest first.
+ * Ties on the units ordered (the common case for a low-volume store, or right after a fresh
+ * install - every SKU tied at 1) are broken by the SKU's own newest order line, newest first.
  * Without this, MySQL's tie order for two equal `SUM()` groups is whatever GROUP BY happened
  * to produce (observed as oldest-inserted-row-wins in practice) - a real bug, not just a test
  * nicety: a store's actual best-seller fallback could stay pinned to old, barely-selling
@@ -48,20 +49,19 @@ class BestSellerRanking
     {
         $connection = $this->resourceConnection->getConnection();
 
-        $select = $connection->select()
-            ->from(['o' => $this->resourceConnection->getTableName('sales_order')], [])
-            ->joinInner(
-                ['oi' => $this->resourceConnection->getTableName('sales_order_item')],
-                'oi.order_id = o.entity_id',
-                [
-                    'sku' => 'oi.sku',
-                    'total_qty' => 'SUM(oi.qty_ordered)',
-                    'most_recent_sale' => 'MAX(o.created_at)',
-                ]
+        // One index entry per SKU ("Using index for group-by"), not one row per order line.
+        $newestLines = $connection->select()
+            ->from(
+                $this->resourceConnection->getTableName('sales_order_item'),
+                ['sku', 'newest_item_id' => 'MAX(item_id)']
             )
-            ->where('o.state != ?', 'canceled')
-            ->group('oi.sku')
-            ->order(['total_qty DESC', 'most_recent_sale DESC'])
+            ->group('sku');
+
+        $select = $connection->select()
+            ->from(['totals' => $this->resourceConnection->getTableName('ordo_product_performance')], ['sku'])
+            ->joinInner(['newest' => $newestLines], 'newest.sku = totals.sku', [])
+            ->where('totals.purchase_count > ?', 0)
+            ->order(['totals.purchase_count DESC', 'newest.newest_item_id DESC'])
             ->limit(self::SIZE);
 
         $skus = $this->toStrings($connection->fetchCol($select));

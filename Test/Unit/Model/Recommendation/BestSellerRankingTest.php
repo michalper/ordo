@@ -57,8 +57,7 @@ class BestSellerRankingTest extends TestCase
     }
 
     /**
-     * The ranking query itself, unchanged from when it ran inside every request: non-canceled
-     * orders, summed qty per SKU, ties broken by the SKU's most recent sale (see the class
+     * Stored units ordered per SKU, ties broken by the SKU's newest order line (see the class
      * docblock for the real MFTF failure that tie-break fixed), top 200.
      */
     public function testRefreshRanksByQtyThenMostRecentSale(): void
@@ -74,19 +73,18 @@ class BestSellerRankingTest extends TestCase
         );
         $ranking->refresh();
 
-        self::assertSame([[['o' => 'prefix_sales_order'], []]], $this->selectCalls['from']);
-        self::assertSame([[
-            ['oi' => 'prefix_sales_order_item'],
-            'oi.order_id = o.entity_id',
-            [
-                'sku' => 'oi.sku',
-                'total_qty' => 'SUM(oi.qty_ordered)',
-                'most_recent_sale' => 'MAX(o.created_at)',
-            ],
-        ]], $this->selectCalls['joinInner']);
-        self::assertSame([['o.state != ?', 'canceled']], $this->selectCalls['where']);
-        self::assertSame([['oi.sku']], $this->selectCalls['group']);
-        self::assertSame([[['total_qty DESC', 'most_recent_sale DESC']]], $this->selectCalls['order']);
+        self::assertSame([
+            ['prefix_sales_order_item', ['sku', 'newest_item_id' => 'MAX(item_id)']],
+            [['totals' => 'prefix_ordo_product_performance'], ['sku']],
+        ], $this->selectCalls['from']);
+        self::assertSame([['sku']], $this->selectCalls['group']);
+        self::assertSame('newest.sku = totals.sku', $this->selectCalls['joinInner'][0][1] ?? null);
+        self::assertSame([], $this->selectCalls['joinInner'][0][2] ?? null);
+        self::assertSame([['totals.purchase_count > ?', 0]], $this->selectCalls['where']);
+        self::assertSame(
+            [[['totals.purchase_count DESC', 'newest.newest_item_id DESC']]],
+            $this->selectCalls['order']
+        );
         self::assertSame([[200]], $this->selectCalls['limit']);
     }
 
