@@ -25,4 +25,8 @@
         <handler name="ordoAutomationBackgroundJob"
                  type="Ordo\Automation\Model\Queue\BackgroundJobConsumer" method="execute"/>
     </topic>
+    <topic name="ordo.automation.email" is_synchronous="false" request="string">
+        <handler name="ordoAutomationEmail"
+                 type="Ordo\Automation\Model\Queue\QueuedEmailConsumer" method="execute"/>
+    </topic>
 </config>

@@ -3,11 +3,12 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Observer;
 
+use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Framework\Event\Observer as EventObserver;
 use Magento\Framework\Event\ObserverInterface;
 use Ordo\Automation\Helper\Config;
-use Ordo\Automation\Model\Cron\ReminderEmailSender;
 use Ordo\Automation\Model\CustomerTagManager;
+use Ordo\Automation\Model\Queue\QueuedEmailPublisher;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -22,7 +23,7 @@ class SendWelcomeEmail implements ObserverInterface
     public function __construct(
         private readonly Config $config,
         private readonly CustomerTagManager $customerTagManager,
-        private readonly ReminderEmailSender $reminderEmailSender,
+        private readonly QueuedEmailPublisher $queuedEmailPublisher,
         private readonly LoggerInterface $logger
     ) {
     }
@@ -34,7 +35,7 @@ class SendWelcomeEmail implements ObserverInterface
         }
 
         $customer = $observer->getEvent()->getCustomer();
-        if (!$customer || !$customer->getId()) {
+        if (!$customer instanceof CustomerInterface || !$customer->getId()) {
             return;
         }
 
@@ -57,7 +58,7 @@ class SendWelcomeEmail implements ObserverInterface
         }
 
         try {
-            $this->reminderEmailSender->send(
+            $this->queuedEmailPublisher->publish(
                 self::XML_PATH_EMAIL_TEMPLATE,
                 ['customer_name' => $customer->getFirstname()],
                 $customer->getEmail(),
@@ -65,7 +66,7 @@ class SendWelcomeEmail implements ObserverInterface
             );
         } catch (\Throwable $e) {
             $this->logger->error(sprintf(
-                'Ordo_Automation: failed to send welcome email to customer #%d: %s',
+                'Ordo_Automation: failed to queue the welcome email to customer #%d: %s',
                 $customer->getId(),
                 $e->getMessage()
             ));

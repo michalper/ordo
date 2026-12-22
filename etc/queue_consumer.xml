@@ -35,4 +35,8 @@
     <consumer name="ordo.automation.background_job" queue="ordo.automation.background_job"
               handler="Ordo\Automation\Model\Queue\BackgroundJobConsumer::execute"
               onlySpawnWhenMessageAvailable="true" maxIdleTime="120" sleep="5"/>
+    <!-- Emails caused by a customer's own request, e.g. the welcome email - docs/adr/0139. -->
+    <consumer name="ordo.automation.email" queue="ordo.automation.email"
+              handler="Ordo\Automation\Model\Queue\QueuedEmailConsumer::execute"
+              onlySpawnWhenMessageAvailable="true" maxIdleTime="120" sleep="5"/>
 </config>

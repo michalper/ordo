@@ -14,5 +14,7 @@
                  destination="ordo.automation.segment.audience_size"/>
         <binding id="OrdoAutomationBackgroundJob" topic="ordo.automation.background_job"
                  destination="ordo.automation.background_job"/>
+        <binding id="OrdoAutomationEmail" topic="ordo.automation.email"
+                 destination="ordo.automation.email"/>
     </exchange>
 </config>
