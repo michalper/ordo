@@ -135,7 +135,7 @@
         </helper>
         <wait time="2" stepKey="waitForDispatchMessageVisible"/>
         <helper class="\Ordo\Automation\Test\Mftf\Helper\QueueConsumerHelper" method="drainQueueWithRetry" stepKey="runCampaignDispatchConsumer">
-            <argument name="topic">ordo.automation.campaign.dispatch</argument>
+            <argument name="topic">ordo.automation.campaign.dispatch_bulk</argument>
         </helper>
 
         <!-- Step 6: the real, database-observable proof — a coupon only this campaign's
