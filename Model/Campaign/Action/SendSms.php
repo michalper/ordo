@@ -105,7 +105,8 @@ class SendSms extends AbstractPhoneMessageAction
             // worth retrying, so it's excluded from SendRetrier's retry loop here.
             $providerMessageId = $this->sendRetrier->attempt(
                 fn () => $this->smsSender->send($phone, $message),
-                static fn (Throwable $e): bool => !$e instanceof OptedOutException
+                static fn (Throwable $e): bool => !$e instanceof OptedOutException,
+                'sms'
             );
             $this->messageLogWriter->recordSent(
                 'sms',

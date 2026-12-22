@@ -222,7 +222,7 @@ class SendEmail implements ActionInterface
                     ->getTransport();
 
                 $transport->sendMessage();
-            });
+            }, channel: self::CHANNEL);
             $this->messageLogWriter->recordSent(
                 self::CHANNEL,
                 $customerId,
