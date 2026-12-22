@@ -73,6 +73,36 @@ define([
     }
 
     /**
+     * @param {Object} poll see pollOnce()
+     * @param {?Object} data the status endpoint's answer, null when it failed
+     * @return {String} done/failed/stopped, or 'pending' to poll again
+     */
+    function handleAnswer(poll, data) {
+        if (poll.stopped) {
+            return 'stopped';
+        }
+
+        if (!data) {
+            setBackgroundJobText(poll.$panel, MSG_STATUS_UNKNOWN);
+            activePoll = null;
+
+            return 'failed';
+        }
+
+        setBackgroundJobText(poll.$panel, statusText(data));
+
+        if (jobStatusClient.isPending(data.status)) {
+            poll.attempt++;
+
+            return 'pending';
+        }
+
+        activePoll = null;
+
+        return 'done';
+    }
+
+    /**
      * @param {Object} poll {$panel, statusUrl, startedAt, attempt, timer, stopped}
      * @return {Promise<String>} how polling ended: done/failed/timeout/stopped
      */
@@ -89,28 +119,9 @@ define([
         }).then(function () {
             return poll.stopped ? null : jobStatusClient.fetchStatus(poll.statusUrl);
         }).then(function (data) {
-            if (poll.stopped) {
-                return Promise.resolve('stopped');
-            }
-
-            if (!data) {
-                setBackgroundJobText(poll.$panel, MSG_STATUS_UNKNOWN);
-                activePoll = null;
-
-                return Promise.resolve('failed');
-            }
-
-            setBackgroundJobText(poll.$panel, statusText(data));
-
-            if (jobStatusClient.isPending(data.status)) {
-                poll.attempt++;
-
-                return pollOnce(poll);
-            }
-
-            activePoll = null;
-
-            return Promise.resolve('done');
+            return handleAnswer(poll, data);
+        }).then(function (outcome) {
+            return outcome === 'pending' ? pollOnce(poll) : outcome;
         });
     }
 

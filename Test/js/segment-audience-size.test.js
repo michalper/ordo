@@ -280,6 +280,23 @@ QUnit.module('Ordo_Automation/js/segment-audience-size', function () {
         });
     });
 
+    QUnit.test('a status request failing after a pending answer ends polling and re-enables Refresh', function (assert) {
+        const api = loadModule(MODULE_PATH, panelHtml());
+        const clock = instantTimers(api);
+        const calls = stubFetch({status: 'queued'}, [
+            {status: 'running', size: 4, computed_at: '2026-01-01 10:00:00'},
+            function () { return Promise.reject(new Error('network down')); }
+        ]);
+
+        return api.refresh(global.$('.ordo-audience-size-panel')).then(function (outcome) {
+            assert.strictEqual(outcome, 'failed');
+            assert.strictEqual(calls.length, 3, 'the POST and two polls, nothing after the failure');
+            assert.deepEqual(clock.delays, [3000, 3000]);
+            assert.strictEqual(valueText(), 'Could not calculate audience size.');
+            assert.false(buttonDisabled());
+        });
+    });
+
     QUnit.test('polling gives up after 10 minutes and says to check back later', function (assert) {
         const api = loadModule(MODULE_PATH, panelHtml());
         const clock = instantTimers(api);

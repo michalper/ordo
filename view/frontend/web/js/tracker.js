@@ -103,7 +103,7 @@
     var REWARD_COPY_FLASH_MS = 1500;
     // Live campaign triggers that fire from ordinary browsing: sent to the server at most once per
     // tab session (per event key), see track().
-    var ONCE_PER_SESSION_EVENT_TYPES = ['exit_intent', 'search_no_results'];
+    var ONCE_PER_SESSION_EVENT_TYPES = new Set(['exit_intent', 'search_no_results']);
     var ONCE_PER_SESSION_KEY_PREFIX = 'ordo_once_';
     var ONCE_PER_SESSION_MAX_KEY_LENGTH = 100;
 
@@ -150,7 +150,7 @@
      * the server-side popup frequency cap would drop it anyway. dataLayer still gets every one.
      */
     function track(eventType, eventKey) {
-        if (!ONCE_PER_SESSION_EVENT_TYPES.includes(eventType) || firstTimeThisSession(eventType, eventKey)) {
+        if (!ONCE_PER_SESSION_EVENT_TYPES.has(eventType) || firstTimeThisSession(eventType, eventKey)) {
             var body = new URLSearchParams({
                 visitor_id: getVisitorId(),
                 event_type: eventType

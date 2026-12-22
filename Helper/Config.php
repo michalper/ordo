@@ -402,9 +402,9 @@ class Config
 
     /**
      * Days a send that never led to an order is kept in ordo_campaign_outcome_log and
-     * ordo_trigger_outcome_log (Cron\AbstractPruneOutcomeLog). At least 90: well past the 30-day window in which an order
-     * can still be credited to a send, and past the date windows the anomaly alerts and the weekly
-     * summary read.
+     * ordo_trigger_outcome_log (Cron\AbstractPruneOutcomeLog). At least 90: well past the 30-day
+     * window in which an order can still be credited to a send, and past the date windows the
+     * anomaly alerts and the weekly summary read.
      */
     public function getCampaignOutcomeRetentionDays(): int
     {

@@ -25,7 +25,15 @@ class QueuedEmailConsumer
     public function execute(string $message): void
     {
         try {
-            /** @var array{template: string, vars: array<string, mixed>, to: string, name: string, store_id: int} $email */
+            /**
+             * @var array{
+             *     template: string,
+             *     vars: array<string, mixed>,
+             *     to: string,
+             *     name: string,
+             *     store_id: int
+             * } $email
+             */
             $email = $this->serializer->unserialize($message);
             $this->sendRetrier->attempt(fn () => $this->reminderEmailSender->send(
                 $email['template'],
