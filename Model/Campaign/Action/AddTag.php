@@ -8,8 +8,15 @@ namespace Ordo\Automation\Model\Campaign\Action;
  * list - no match_mode here, that's a condition-only concept (what you check for), not something
  * an action (what you do) needs.
  */
-class AddTag extends AbstractTagListAction
+class AddTag extends AbstractTagListAction implements BulkActionInterface
 {
+    public function executeForCustomers(array $customerIds, array $params): void
+    {
+        foreach ($this->tagsFrom($params) as $tag) {
+            $this->customerTagManager->addTagToCustomers($customerIds, $tag);
+        }
+    }
+
     protected function applyTags(int $customerId, array $tags): void
     {
         $this->customerTagManager->addTags($customerId, $tags);

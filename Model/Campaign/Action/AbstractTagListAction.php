@@ -20,20 +20,29 @@ abstract class AbstractTagListAction implements ActionInterface
     public function execute(array &$context, array $params): void
     {
         $customerId = (int) ($context['customer_id'] ?? 0);
-        $tags = $params['tags'] ?? [];
+        $tags = $this->tagsFrom($params);
 
-        if ($customerId <= 0 || !is_array($tags)) {
-            return;
-        }
-
-        $tags = array_map(static fn (mixed $tag): string => trim((string) $tag), $tags);
-        $tags = array_values(array_filter($tags, static fn (string $tag): bool => $tag !== ''));
-
-        if ($tags === []) {
+        if ($customerId <= 0 || $tags === []) {
             return;
         }
 
         $this->applyTags($customerId, $tags);
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     * @return string[] trimmed, without blanks
+     */
+    protected function tagsFrom(array $params): array
+    {
+        $tags = $params['tags'] ?? [];
+        if (!is_array($tags)) {
+            return [];
+        }
+
+        $tags = array_map(static fn (mixed $tag): string => trim((string) $tag), $tags);
+
+        return array_values(array_filter($tags, static fn (string $tag): bool => $tag !== ''));
     }
 
     public function getParamFields(): array

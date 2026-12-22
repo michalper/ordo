@@ -194,7 +194,7 @@
             <argument name="topic">ordo.automation.segment.bulk_action</argument>
         </helper>
         <helper class="\Ordo\Automation\Test\Mftf\Helper\QueueConsumerHelper" method="drainQueueWithRetry" stepKey="runSecondCampaignDispatchConsumer">
-            <argument name="topic">ordo.automation.campaign.dispatch</argument>
+            <argument name="topic">ordo.automation.campaign.dispatch_bulk</argument>
         </helper>
 
         <!-- Step 8: the actual proof - a real ordo_customer_tag row that only Campaign B's

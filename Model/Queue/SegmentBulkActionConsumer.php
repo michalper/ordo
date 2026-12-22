@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\Queue;
 
 use Magento\Framework\Serialize\SerializerInterface;
+use Ordo\Automation\Model\Campaign\Action\BulkActionInterface;
 use Ordo\Automation\Model\Campaign\ActionPool;
 use Ordo\Automation\Model\Segment\SegmentMemberResolver;
 use Psr\Log\LoggerInterface;
@@ -64,6 +65,7 @@ class SegmentBulkActionConsumer
         }
 
         $actionType = (string) ($decoded['action_type'] ?? '');
+        /** @var array<string, mixed> $params the request's own key => value map */
         $params = (array) ($decoded['params'] ?? []);
         $customerIds = (array) ($decoded['customer_ids'] ?? []);
         $batchId = (string) ($decoded['batch_id'] ?? '');
@@ -111,7 +113,13 @@ class SegmentBulkActionConsumer
         // most one sub-batch can be lost that way, while still costing one SELECT + one bulk
         // INSERT per sub-batch instead of one query per customer. See docs/adr/0111.
         foreach (array_chunk($customerIds, self::CLAIM_SUB_BATCH_SIZE) as $subBatch) {
-            $claimedCustomerIds = array_flip($this->claimStore->claimBatch($batchId, $subBatch));
+            $claimed = $this->claimStore->claimBatch($batchId, $subBatch);
+            if ($action instanceof BulkActionInterface) {
+                $applied += $this->applyInBulk($action, $actionType, $params, $batchId, $claimed);
+                continue;
+            }
+
+            $claimedCustomerIds = array_flip($claimed);
 
             foreach ($subBatch as $customerId) {
                 if (!isset($claimedCustomerIds[$customerId])) {
@@ -146,5 +154,40 @@ class SegmentBulkActionConsumer
             $applied,
             count($customerIds)
         ));
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     * @param int[] $customerIds customers this attempt just claimed
+     * @return int how many customers the action was applied to
+     */
+    private function applyInBulk(
+        BulkActionInterface $action,
+        string $actionType,
+        array $params,
+        string $batchId,
+        array $customerIds
+    ): int {
+        if ($customerIds === []) {
+            return 0;
+        }
+
+        try {
+            $action->executeForCustomers($customerIds, $params);
+
+            return count($customerIds);
+        } catch (\Throwable $e) {
+            foreach ($customerIds as $customerId) {
+                $this->claimStore->unclaim($batchId, $customerId);
+            }
+            $this->logger->error(sprintf(
+                'Ordo_Automation: failed to apply bulk action "%s" to %d customers: %s',
+                $actionType,
+                count($customerIds),
+                $e->getMessage()
+            ));
+
+            return 0;
+        }
     }
 }

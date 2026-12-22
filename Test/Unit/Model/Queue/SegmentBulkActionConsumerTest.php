@@ -5,6 +5,7 @@ namespace Ordo\Automation\Test\Unit\Model\Queue;
 
 use Magento\Framework\Serialize\SerializerInterface;
 use Ordo\Automation\Api\Campaign\ActionInterface;
+use Ordo\Automation\Model\Campaign\Action\BulkActionInterface;
 use Ordo\Automation\Model\Campaign\ActionPool;
 use Ordo\Automation\Model\Queue\SegmentBulkActionClaimStore;
 use Ordo\Automation\Model\Queue\SegmentBulkActionConsumer;
@@ -410,5 +411,66 @@ class SegmentBulkActionConsumerTest extends TestCase
         );
 
         $this->makeConsumer(['add_tag' => $this->makeRecordingAction()])->execute('raw-message');
+    }
+
+    /**
+     * A bulk-capable action gets the claimed customers of each sub-batch in one call; an already
+     * claimed customer is left out and a sub-batch with nobody left makes no call.
+     */
+    public function testBulkCapableActionRunsOncePerSubBatchForTheClaimedCustomersOnly(): void
+    {
+        $this->serializer->method('unserialize')->willReturn([
+            'action_type' => 'add_tag',
+            'params' => ['tags' => ['vip']],
+            'customer_ids' => range(1, 120),
+            'batch_id' => 'b1',
+        ]);
+        $this->claimStore = $this->createMock(SegmentBulkActionClaimStore::class);
+        $this->claimStore->method('claimBatch')->willReturnCallback(
+            static fn (string $batchId, array $ids): array => $ids[0] === 51 ? [] : array_slice($ids, 1)
+        );
+        $this->claimStore->expects(self::never())->method('unclaim');
+        $calls = [];
+        $action = $this->createMock(BulkActionInterface::class);
+        $action->expects(self::never())->method('execute');
+        $action->expects(self::exactly(2))->method('executeForCustomers')->willReturnCallback(
+            static function (array $ids, array $params) use (&$calls): void {
+                $calls[] = [$ids, $params];
+            }
+        );
+        $this->logger->expects(self::once())->method('info')->with(self::stringContains('to 68/120'));
+
+        $this->makeConsumer(['add_tag' => $action])->execute('raw');
+
+        self::assertSame([[range(2, 50), ['tags' => ['vip']]], [range(102, 120), ['tags' => ['vip']]]], $calls);
+    }
+
+    public function testFailedBulkCallReleasesItsClaimsAndTheNextSubBatchStillRuns(): void
+    {
+        $this->serializer->method('unserialize')->willReturn([
+            'action_type' => 'add_tag',
+            'params' => [],
+            'customer_ids' => range(1, 51),
+            'batch_id' => 'b1',
+        ]);
+        $unclaimed = [];
+        $this->claimStore->method('unclaim')->willReturnCallback(
+            static function (string $batchId, int $customerId) use (&$unclaimed): void {
+                $unclaimed[] = $customerId;
+            }
+        );
+        $action = $this->createStub(BulkActionInterface::class);
+        $action->method('executeForCustomers')->willReturnCallback(static function (array $ids): void {
+            if (count($ids) === 50) {
+                throw new \RuntimeException('deadlock');
+            }
+        });
+        $this->logger->expects(self::once())->method('error')
+            ->with('Ordo_Automation: failed to apply bulk action "add_tag" to 50 customers: deadlock');
+        $this->logger->expects(self::once())->method('info')->with(self::stringContains('to 1/51'));
+
+        $this->makeConsumer(['add_tag' => $action])->execute('raw');
+
+        self::assertSame(range(1, 50), $unclaimed);
     }
 }
