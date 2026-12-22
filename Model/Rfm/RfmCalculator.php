@@ -69,6 +69,8 @@ class RfmCalculator
      */
     private const int SCAN_PAGE_SIZE = 5000;
 
+    private const int RESET_CHUNK_SIZE = 1000;
+
     public function __construct(
         private readonly ResourceConnection $resourceConnection,
         private readonly DateTime $dateTime
@@ -443,14 +445,15 @@ class RfmCalculator
      */
     public function resetScoresForCustomers(array $customerIds): int
     {
-        if ($customerIds === []) {
-            return 0;
-        }
-
         $connection = $this->resourceConnection->getConnection();
         $table = $this->resourceConnection->getTableName('ordo_customer_rfm_score');
 
-        return (int) $connection->delete($table, ['customer_id IN (?)' => $customerIds]);
+        $deleted = 0;
+        foreach (array_chunk($customerIds, self::RESET_CHUNK_SIZE) as $chunk) {
+            $deleted += $connection->delete($table, ['customer_id IN (?)' => $chunk]);
+        }
+
+        return $deleted;
     }
 
     /**
