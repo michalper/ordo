@@ -6,9 +6,13 @@ namespace Ordo\Automation\Test\Unit\Model\ContentBlock;
 use Magento\Catalog\Model\Product;
 use Magento\Catalog\Model\ResourceModel\Product\Collection as ProductCollection;
 use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory as ProductCollectionFactory;
+use Magento\Framework\App\CacheInterface;
+use Magento\Framework\Serialize\Serializer\Json;
 use Magento\SalesRule\Model\Rule;
 use Magento\SalesRule\Model\Rule\Condition\Combine;
 use Magento\SalesRule\Model\RuleFactory;
+use Magento\Store\Api\Data\StoreInterface;
+use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Model\ContentBlock\RuleProductLister;
 use PHPUnit\Framework\TestCase;
 
@@ -17,12 +21,30 @@ class RuleProductListerTest extends TestCase
     private RuleFactory&\PHPUnit\Framework\MockObject\MockObject $ruleFactory;
     private ProductCollectionFactory&\PHPUnit\Framework\MockObject\MockObject $productCollectionFactory;
     private RuleProductLister $lister;
+    private CacheInterface $cache;
 
     protected function setUp(): void
     {
         $this->ruleFactory = $this->createMock(RuleFactory::class);
         $this->productCollectionFactory = $this->createMock(ProductCollectionFactory::class);
-        $this->lister = new RuleProductLister($this->ruleFactory, $this->productCollectionFactory);
+        $this->cache = $this->createStub(CacheInterface::class);
+        $this->lister = $this->makeLister();
+    }
+
+    private function makeLister(int $storeId = 1): RuleProductLister
+    {
+        $store = $this->createStub(StoreInterface::class);
+        $store->method('getId')->willReturn($storeId);
+        $storeManager = $this->createStub(StoreManagerInterface::class);
+        $storeManager->method('getStore')->willReturn($store);
+
+        return new RuleProductLister(
+            $this->ruleFactory,
+            $this->productCollectionFactory,
+            $this->cache,
+            new Json(),
+            $storeManager
+        );
     }
 
     private function makeProductMock(string $sku): Product&\PHPUnit\Framework\MockObject\MockObject
@@ -226,5 +248,48 @@ class RuleProductListerTest extends TestCase
         $this->productCollectionFactory->expects(self::once())->method('create')->willReturn($collection);
 
         self::assertSame([], $this->lister->getSkus(3, 4));
+    }
+
+    /**
+     * The second render, even one that found nothing, must not scan the catalog again.
+     */
+    public function testResultIsCachedPerStoreRuleAndLimitIncludingAnEmptyOne(): void
+    {
+        $combine = $this->createStub(Combine::class);
+        $combine->method('validate')->willReturn(false);
+        $rule = $this->makeRuleMock(3, $combine);
+        $this->ruleFactory->expects(self::once())->method('create')->willReturn($rule);
+        $collection = $this->createStub(ProductCollection::class);
+        $collection->method('getItems')->willReturn([]);
+        $this->productCollectionFactory->expects(self::once())->method('create')->willReturn($collection);
+
+        $stored = [];
+        $this->cache = $this->createMock(CacheInterface::class);
+        $this->cache->method('load')->willReturnCallback(static function (string $key) use (&$stored): string|false {
+            return $stored[$key] ?? false;
+        });
+        $this->cache->expects(self::once())->method('save')->willReturnCallback(
+            static function (string $data, string $key, array $tags, int $lifetime) use (&$stored): bool {
+                self::assertSame(600, $lifetime);
+                $stored[$key] = $data;
+
+                return true;
+            }
+        );
+
+        $lister = $this->makeLister(2);
+        self::assertSame([], $lister->getSkus(3, 4));
+        self::assertSame([], $lister->getSkus(3, 4));
+        self::assertSame(['ordo_rule_product_skus_2_3_4' => '[]'], $stored);
+    }
+
+    public function testCachedSkusAreReturnedWithoutTouchingTheCatalog(): void
+    {
+        $this->ruleFactory->expects(self::never())->method('create');
+        $this->productCollectionFactory->expects(self::never())->method('create');
+        $this->cache = $this->createStub(CacheInterface::class);
+        $this->cache->method('load')->willReturn('["1001","SKU-2"]');
+
+        self::assertSame(['1001', 'SKU-2'], $this->makeLister()->getSkus(3, 4));
     }
 }

@@ -4,7 +4,10 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\ContentBlock;
 
 use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory as ProductCollectionFactory;
+use Magento\Framework\App\CacheInterface;
+use Magento\Framework\Serialize\SerializerInterface;
 use Magento\SalesRule\Model\RuleFactory;
+use Magento\Store\Model\StoreManagerInterface;
 
 /**
  * SKUs of catalog products matching a cart price rule's "Apply the rule to cart items matching
@@ -27,6 +30,10 @@ use Magento\SalesRule\Model\RuleFactory;
  * found or self::MAX_SCANNED products have been examined — same bounded-scan discipline as
  * RfmCalculator/ProductRecommender elsewhere in this module, since a rule with a broad/no
  * condition could otherwise force a full-catalog scan on every content block resolve.
+ *
+ * The result is the same for every customer, so it is cached for CACHE_LIFETIME seconds: a
+ * campaign email renders the block once per recipient, and each scan loads up to 2000 products.
+ * An edited rule or product shows up after at most that long; "no matches" is cached as well.
  */
 class RuleProductLister
 {
@@ -34,9 +41,16 @@ class RuleProductLister
 
     private const int MAX_SCANNED = 2000;
 
+    public const int CACHE_LIFETIME = 600;
+
+    private const string CACHE_KEY_PREFIX = 'ordo_rule_product_skus_';
+
     public function __construct(
         private readonly RuleFactory $ruleFactory,
-        private readonly ProductCollectionFactory $productCollectionFactory
+        private readonly ProductCollectionFactory $productCollectionFactory,
+        private readonly CacheInterface $cache,
+        private readonly SerializerInterface $serializer,
+        private readonly StoreManagerInterface $storeManager
     ) {
     }
 
@@ -49,6 +63,24 @@ class RuleProductLister
             return [];
         }
 
+        // Per store view: attribute values, and so the matches, can differ between them.
+        $cacheKey = self::CACHE_KEY_PREFIX . implode('_', [$this->storeManager->getStore()->getId(), $ruleId, $limit]);
+        $cached = $this->cache->load($cacheKey);
+        if ($cached) {
+            return array_values(array_filter((array) $this->serializer->unserialize($cached), is_string(...)));
+        }
+
+        $skus = $this->findSkus($ruleId, $limit);
+        $this->cache->save((string) $this->serializer->serialize($skus), $cacheKey, [], self::CACHE_LIFETIME);
+
+        return $skus;
+    }
+
+    /**
+     * @return string[]
+     */
+    private function findSkus(int $ruleId, int $limit): array
+    {
         $rule = $this->ruleFactory->create();
         $rule->load($ruleId);
         if (!$rule->getRuleId()) {
