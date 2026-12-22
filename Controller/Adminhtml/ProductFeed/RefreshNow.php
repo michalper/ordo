@@ -37,15 +37,23 @@ class RefreshNow extends Action implements HttpGetActionInterface
         try {
             if ($this->backgroundJobPublisher->request(ProductFeedRefreshJob::CODE)) {
                 $this->messageManager->addSuccessMessage(
-                    __('Product feed refresh queued. It runs in the background; the status is shown next to the button.')
+                    __(
+                        'Product feed refresh queued.'
+                        . ' It runs in the background; the status is shown next to the button.'
+                    )
                 );
             } else {
                 $this->messageManager->addNoticeMessage(
-                    __('A product feed refresh is already queued, running or just finished - see the status next to the button.')
+                    __(
+                        'A product feed refresh is already queued, running or just finished -'
+                        . ' see the status next to the button.'
+                    )
                 );
             }
         } catch (\Throwable $e) {
-            $this->messageManager->addErrorMessage(__('Could not queue the product feed refresh: %1', $e->getMessage()));
+            $this->messageManager->addErrorMessage(
+                __('Could not queue the product feed refresh: %1', $e->getMessage())
+            );
         }
 
         return $resultRedirect;

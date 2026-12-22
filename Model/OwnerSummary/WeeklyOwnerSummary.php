@@ -139,7 +139,8 @@ class WeeklyOwnerSummary
         $stuck = $this->cronQueueHealth->countStuckQueueMessages();
         if ($stuck > 0) {
             $alerts[] = (string) __(
-                '%1 queued campaign messages have been waiting for more than %2 minutes. Check that the Ordo queue consumers are running.',
+                '%1 queued campaign messages have been waiting for more than %2 minutes.'
+                    . ' Check that the Ordo queue consumers are running.',
                 $stuck,
                 CronQueueHealth::QUEUE_STUCK_AFTER_MINUTES
             );

@@ -29,7 +29,9 @@ class BackgroundJobConsumer
     {
         $job = $this->jobs[$message] ?? null;
         if (!$job instanceof BackgroundJobInterface) {
-            $this->logger->error(sprintf('Ordo_Automation: dropped a background job message for unknown job "%s"', $message));
+            $this->logger->error(
+                sprintf('Ordo_Automation: dropped a background job message for unknown job "%s"', $message)
+            );
             return;
         }
 
@@ -41,7 +43,9 @@ class BackgroundJobConsumer
         try {
             $result = $job->run();
         } catch (\Throwable $e) {
-            $this->logger->error(sprintf('Ordo_Automation: background job "%s" failed: %s', $message, $e->getMessage()));
+            $this->logger->error(
+                sprintf('Ordo_Automation: background job "%s" failed: %s', $message, $e->getMessage())
+            );
             $result = sprintf('Failed: %s', $e->getMessage());
         }
 

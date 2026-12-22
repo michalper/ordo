@@ -119,7 +119,9 @@ class TrackerViewModel implements ArgumentInterface
      */
     public function getEmailCaptureConfirmText(): string
     {
-        return (string) __('Almost done! Check your inbox and click the link in our email to confirm your subscription.');
+        return (string) __(
+            'Almost done! Check your inbox and click the link in our email to confirm your subscription.'
+        );
     }
 
     /**

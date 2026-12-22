@@ -12,8 +12,10 @@ use PHPUnit\Framework\TestCase;
 
 class CronQueueHealthMessageTest extends TestCase
 {
-    private const string CRON_PART = 'none of its scheduled jobs has run in the last 30 minutes';
-    private const string QUEUE_PART = 'queued campaign tasks have waited more than 15 minutes';
+    private const string CRON_PART = 'none of its scheduled jobs has run in the last 30 minutes.'
+        . ' Check that the Magento cron job is running.';
+    private const string QUEUE_PART = 'queued campaign tasks have waited more than 15 minutes.'
+        . ' Check that the queue consumers are running.';
 
     /**
      * @return array<string, array{bool, int, bool, list<string>}>

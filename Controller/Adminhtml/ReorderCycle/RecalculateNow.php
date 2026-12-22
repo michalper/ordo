@@ -36,15 +36,23 @@ class RecalculateNow extends Action implements HttpGetActionInterface
         try {
             if ($this->backgroundJobPublisher->request(ReorderCycleRecalculationJob::CODE)) {
                 $this->messageManager->addSuccessMessage(
-                    __('Reorder cycle recalculation queued. It runs in the background; the status is shown next to the button.')
+                    __(
+                        'Reorder cycle recalculation queued.'
+                        . ' It runs in the background; the status is shown next to the button.'
+                    )
                 );
             } else {
                 $this->messageManager->addNoticeMessage(
-                    __('A reorder cycle recalculation is already queued, running or just finished - see the status next to the button.')
+                    __(
+                        'A reorder cycle recalculation is already queued, running or just finished -'
+                        . ' see the status next to the button.'
+                    )
                 );
             }
         } catch (\Throwable $e) {
-            $this->messageManager->addErrorMessage(__('Could not queue the reorder cycle recalculation: %1', $e->getMessage()));
+            $this->messageManager->addErrorMessage(
+                __('Could not queue the reorder cycle recalculation: %1', $e->getMessage())
+            );
         }
 
         return $resultRedirect;

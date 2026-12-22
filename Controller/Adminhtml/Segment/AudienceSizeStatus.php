@@ -31,7 +31,8 @@ class AudienceSizeStatus extends AbstractSegmentAction implements HttpGetActionI
 
         $status = $segmentId > 0 ? $this->recountState->getStatus($segmentId) : null;
         if ($status === null) {
-            return $result->setHttpResponseCode(404)->setData(['error' => (string) __('This segment no longer exists.')]);
+            return $result->setHttpResponseCode(404)
+                ->setData(['error' => (string) __('This segment no longer exists.')]);
         }
 
         return $result->setData($status);

@@ -423,7 +423,12 @@ class DashboardViewModel implements ArgumentInterface
         }
 
         $rows = $computeFn();
-        $this->cache->save((string) json_encode($rows, JSON_PRESERVE_ZERO_FRACTION), $fullCacheKey, [], self::COUNT_CACHE_LIFETIME);
+        $this->cache->save(
+            (string) json_encode($rows, JSON_PRESERVE_ZERO_FRACTION),
+            $fullCacheKey,
+            [],
+            self::COUNT_CACHE_LIFETIME
+        );
 
         return $rows;
     }
