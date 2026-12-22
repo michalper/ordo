@@ -124,7 +124,7 @@ class CollectionTest extends TestCase
     {
         $calls = [];
         $select = $this->createStub(Select::class);
-        foreach (['from', 'where', 'group'] as $method) {
+        foreach (['from', 'where', 'group', 'join'] as $method) {
             $select->method($method)->willReturnCallback(
                 function (...$args) use (&$calls, $select, $method): Select {
                     $calls[] = [$method, $args];
@@ -172,21 +172,25 @@ class CollectionTest extends TestCase
             [null, '0', null, 'No'],
         ], $rows);
 
-        self::assertSame('from', $calls[0][0]);
         self::assertSame('sales_order_item', $calls[0][1][0]);
-        self::assertSame('sku', $calls[0][1][1][0]);
-        self::assertSame('MAX(name)', (string) $calls[0][1][1]['product_name']);
+        self::assertSame('MAX(item_id)', (string) $calls[0][1][1]['item_id']);
         self::assertSame(['where', ['sku IN (?)', ['SKU-A', 'SKU-B'], null]], $calls[1]);
         self::assertSame(['group', ['sku']], $calls[2]);
+        self::assertSame([['item' => 'sales_order_item'], ['sku', 'name']], array_slice($calls[3][1], 0, 2));
+        self::assertSame('join', $calls[4][0]);
+        self::assertSame(
+            [['newest' => $select], 'newest.item_id = item.item_id', []],
+            array_slice($calls[4][1], 0, 3)
+        );
 
-        self::assertSame('ordo_reorder_reminder_log', $calls[3][1][0]);
-        $columns = $calls[3][1][1];
+        self::assertSame('ordo_reorder_reminder_log', $calls[5][1][0]);
+        $columns = $calls[5][1][1];
         self::assertSame('reorder_cycle_id', $columns[0]);
         self::assertSame('COUNT(*)', (string) $columns['reminders_sent']);
         self::assertSame('MAX(sent_at)', (string) $columns['last_reminder_sent_at']);
         self::assertSame('MAX(reacted)', (string) $columns['reordered']);
-        self::assertSame(['where', ['reorder_cycle_id IN (?)', [11, 12, 13], null]], $calls[4]);
-        self::assertSame(['group', ['reorder_cycle_id']], $calls[5]);
+        self::assertSame(['where', ['reorder_cycle_id IN (?)', [11, 12, 13], null]], $calls[6]);
+        self::assertSame(['group', ['reorder_cycle_id']], $calls[7]);
     }
 
     public function testAfterLoadOnAnEmptyPageRunsNoQueries(): void

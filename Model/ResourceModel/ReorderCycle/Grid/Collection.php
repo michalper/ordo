@@ -127,8 +127,10 @@ class Collection extends SearchResult
     }
 
     /**
-     * The item name actually recorded on past orders (sales_order_item.name), not an EAV lookup,
-     * so a product deleted since still shows its name. Served by the SALES_ORDER_ITEM_SKU index.
+     * The item name recorded on the newest order line of each SKU (sales_order_item.name), not an
+     * EAV lookup, so a product deleted since still shows its name. The newest line per SKU comes
+     * from the SALES_ORDER_ITEM_SKU index alone and only those lines are read, so the cost does not
+     * grow with how often a product was sold.
      *
      * @param string[] $skus
      * @return array<string, string>
@@ -136,16 +138,18 @@ class Collection extends SearchResult
     private function fetchProductNames(array $skus): array
     {
         $connection = $this->resourceConnection->getConnection();
+        $itemTable = $this->resourceConnection->getTableName('sales_order_item');
+
+        $newestLines = $connection->select()
+            ->from($itemTable, ['item_id' => new Zend_Db_Expr('MAX(item_id)')])
+            ->where('sku IN (?)', $skus)
+            ->group('sku');
 
         /** @var array<string, string> $names */
         $names = $connection->fetchPairs(
             $connection->select()
-                ->from(
-                    $this->resourceConnection->getTableName('sales_order_item'),
-                    ['sku', 'product_name' => new Zend_Db_Expr('MAX(name)')]
-                )
-                ->where('sku IN (?)', $skus)
-                ->group('sku')
+                ->from(['item' => $itemTable], ['sku', 'name'])
+                ->join(['newest' => $newestLines], 'newest.item_id = item.item_id', [])
         );
 
         return $names;
