@@ -196,7 +196,7 @@ class ScanPriceDropAlertsTest extends TestCase
                     && isset($data['last_scanned_at'])
                     && !array_key_exists('notified_at', $data)
             ),
-            self::anything()
+            ['entity_id IN (?)' => [1]]
         );
 
         $resourceConnection = $this->createMock(ResourceConnection::class);
@@ -389,13 +389,15 @@ class ScanPriceDropAlertsTest extends TestCase
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
         $connection->method('fetchAll')->willReturn([
-            ['entity_id' => 1, 'customer_id' => 5, 'product_id' => 10, 'last_known_price' => '100.0000'],
+            ['entity_id' => '1', 'customer_id' => 5, 'product_id' => 10, 'last_known_price' => '100.0000'],
         ]);
         // Claim, rollback, then the cursor stamp - never the "no-drop/guest" update path.
         $updates = [];
+        $wheres = [];
         $connection->expects(self::exactly(3))->method('update')
-            ->willReturnCallback(static function (string $table, array $data) use (&$updates): int {
+            ->willReturnCallback(static function (string $table, array $data, mixed $where) use (&$updates, &$wheres): int {
                 $updates[] = $data;
+                $wheres[] = $where;
                 return 1;
             });
 
@@ -420,6 +422,10 @@ class ScanPriceDropAlertsTest extends TestCase
         // The rollback restores the snapshot the claim overwrote, not only notified_at - otherwise
         // the next scan compares the new value against itself and never retries the alert.
         self::assertSame(['last_known_price' => '100.0000', 'notified_at' => null], $updates[1]);
+        self::assertSame(['entity_id IN (?)' => [1]], $wheres[1]);
+        // The failed row still moves to the back of the rotation, or this run would fetch it again.
+        self::assertSame(['last_scanned_at'], array_keys($updates[2]));
+        self::assertSame(['entity_id IN (?)' => [1]], $wheres[2]);
     }
 
     /**
@@ -520,7 +526,10 @@ class ScanPriceDropAlertsTest extends TestCase
         $config->method('getPriceWatchScanBatchSize')->willReturn(200);
 
         $select = $this->createMock(Select::class);
-        $select->method('from')->willReturnSelf();
+        $select->expects(self::once())->method('from')->with(
+            'ordo_price_watch_subscription',
+            ['entity_id', 'customer_id', 'guest_email', 'product_id', 'last_known_price']
+        )->willReturnSelf();
         $select->method('where')->willReturnSelf();
         $select->expects(self::once())->method('order')
             ->with(['last_scanned_at ASC', 'product_id ASC'])->willReturnSelf();
@@ -662,28 +671,48 @@ class ScanPriceDropAlertsTest extends TestCase
         ];
         $budget = $this->createMock(RunTimeBudget::class);
         $budget->expects(self::once())->method('deadline')->with(240)->willReturn(1000);
-        // Two rows and the end of the first batch, then one row of the second.
-        $budget->expects(self::exactly(6))->method('isPast')->with(1000)
-            ->willReturnOnConsecutiveCalls(false, false, false, false, true, true);
+        // Three rows and the end of the first batch, one row of the second, then stop: the third
+        // row of that batch is not even considered.
+        $budget->expects(self::exactly(7))->method('isPast')->with(1000)
+            ->willReturnOnConsecutiveCalls(false, false, false, false, false, true, true);
 
         [$stamped, $fetches] = $this->scanInBatches(
-            [[$row(1), $row(2)], [$row(3), $row(4)], [$row(5)]],
+            [[$row(1), $row(2), $row(3)], [$row(4), $row(5), $row(6)], [$row(7)]],
             $budget
         );
 
-        self::assertSame([[1, 2], [3]], $stamped);
+        self::assertSame([[1, 2, 3], [4]], $stamped);
         self::assertSame(2, $fetches);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteCountsTheTriggersOfEveryBatch(): void
+    {
+        $row = static fn (int $id): array => [
+            'entity_id' => $id,
+            'customer_id' => $id,
+            'product_id' => 10,
+            'last_known_price' => '100.0000',
+        ];
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')->with(self::stringContains('dispatched 3 price drop triggers'));
+
+        $this->scanInBatches([[$row(1), $row(2)], [$row(3)]], logger: $logger);
     }
 
     /**
      * @param list<list<array<string, mixed>>> $batches what each read of the table returns
      * @return array{list<int[]>, int} ids stamped by each UPDATE, and how many batches were read
      */
-    private function scanInBatches(array $batches, ?RunTimeBudget $budget = null): array
+    private function scanInBatches(
+        array $batches,
+        ?RunTimeBudget $budget = null,
+        ?LoggerInterface $logger = null
+    ): array
     {
         $config = $this->createStub(Config::class);
         $config->method('isPriceWatchEnabled')->willReturn(true);
-        $config->method('getPriceWatchScanBatchSize')->willReturn(2);
+        $config->method('getPriceWatchScanBatchSize')->willReturn(count($batches[0]));
 
         $fetches = 0;
         $stamped = [];
@@ -695,7 +724,10 @@ class ScanPriceDropAlertsTest extends TestCase
             }
         );
         $connection->method('update')->willReturnCallback(
-            static function (string $table, array $data, array $where) use (&$stamped): int {
+            static function (string $table, array $data, mixed $where) use (&$stamped): int {
+                if (isset($data['notified_at'])) {
+                    return 1;
+                }
                 self::assertSame(['last_scanned_at'], array_keys($data));
                 $stamped[] = $where['entity_id IN (?)'];
 
@@ -713,7 +745,13 @@ class ScanPriceDropAlertsTest extends TestCase
         $productRepository = $this->createStub(ProductRepositoryInterface::class);
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
-        $this->makeCron($config, $resourceConnection, $productRepository, runTimeBudget: $budget)->execute();
+        $this->makeCron(
+            $config,
+            $resourceConnection,
+            $productRepository,
+            logger: $logger,
+            runTimeBudget: $budget
+        )->execute();
 
         return [$stamped, $fetches];
     }
