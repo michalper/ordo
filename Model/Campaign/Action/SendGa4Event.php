@@ -52,7 +52,9 @@ class SendGa4Event implements ActionInterface
         // Settings are read for the order's own store view - this runs in the queue consumer/cron,
         // where the ambient scope is the default store.
         $order = $this->orderContextResolver->resolveOrder($context);
-        $storeId = $order instanceof OrderInterface && $order->getStoreId() !== null ? (int) $order->getStoreId() : null;
+        $storeId = $order instanceof OrderInterface && $order->getStoreId() !== null
+            ? (int) $order->getStoreId()
+            : null;
 
         if (!$this->config->isGa4Enabled($storeId)) {
             $this->logger->debug('Ordo_Automation: send_ga4_event action skipped, GA4 reporting is disabled.');

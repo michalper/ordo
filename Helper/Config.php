@@ -70,7 +70,8 @@ class Config
     private const string XML_PATH_LOYALTY_POINTS_REDEMPTION_RULE_ID
         = 'ordo_automation/loyalty_points/redemption_rule_id';
     private const string XML_PATH_LOYALTY_POINTS_EXPIRY_DAYS = 'ordo_automation/loyalty_points/expiry_days';
-    private const string XML_PATH_COUPON_EXPIRY_REMINDER_DAYS_BEFORE = 'ordo_automation/coupon_expiry/reminder_days_before';
+    private const string XML_PATH_COUPON_EXPIRY_REMINDER_DAYS_BEFORE
+        = 'ordo_automation/coupon_expiry/reminder_days_before';
 
     private const string XML_PATH_LOYALTY_POINTS_EXPIRY_WARNING_DAYS
         = 'ordo_automation/loyalty_points/expiry_warning_days';
@@ -291,7 +292,8 @@ class Config
     private const string XML_PATH_QUIET_HOURS_END_HOUR = 'ordo_channels/quiet_hours/end_hour';
 
     private const string XML_PATH_MESSAGE_LOG_RETENTION_DAYS = 'ordo_channels/message_log/retention_days';
-    private const string XML_PATH_EXHAUSTED_RETRY_RETENTION_DAYS = 'ordo_automation/health/exhausted_retry_retention_days';
+    private const string XML_PATH_EXHAUSTED_RETRY_RETENTION_DAYS
+        = 'ordo_automation/health/exhausted_retry_retention_days';
 
     public function __construct(
         private readonly ScopeConfigInterface $scopeConfig,

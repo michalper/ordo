@@ -87,7 +87,12 @@ class CoPurchaseIndex
 
         $rows = [];
         foreach ($this->rankRelatedSkus($connection, $sku) as $relatedSku => $buyers) {
-            $rows[] = ['sku' => $sku, 'related_sku' => $relatedSku, 'buyers' => $buyers, 'refreshed_at' => $refreshedAt];
+            $rows[] = [
+                'sku' => $sku,
+                'related_sku' => $relatedSku,
+                'buyers' => $buyers,
+                'refreshed_at' => $refreshedAt,
+            ];
         }
 
         $connection->beginTransaction();

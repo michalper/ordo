@@ -104,7 +104,9 @@ class CustomerSegment extends AbstractCondition
     public function validate(AbstractModel $model)
     {
         $quote = $this->quoteOf($model);
-        $customerId = $quote instanceof Quote && is_numeric($quote->getCustomerId()) ? (int) $quote->getCustomerId() : 0;
+        $customerId = $quote instanceof Quote && is_numeric($quote->getCustomerId())
+            ? (int) $quote->getCustomerId()
+            : 0;
         $segmentId = $this->getValue();
         $isMember = $customerId > 0 && is_numeric($segmentId) && $this->isMember((int) $segmentId, $customerId);
         if ($this->getOperator() !== '!=') {
