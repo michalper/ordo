@@ -393,11 +393,11 @@ class ScanPriceDropAlertsTest extends TestCase
         ]);
         // Claim, rollback, then the cursor stamp - never the "no-drop/guest" update path.
         $updates = [];
-        $wheres = [];
+        $conditions = [];
         $connection->expects(self::exactly(3))->method('update')
-            ->willReturnCallback(static function (string $table, array $data, mixed $where) use (&$updates, &$wheres): int {
+            ->willReturnCallback(static function (string $table, array $data, mixed $where) use (&$updates, &$conditions): int {
                 $updates[] = $data;
-                $wheres[] = $where;
+                $conditions[] = $where;
                 return 1;
             });
 
@@ -422,10 +422,10 @@ class ScanPriceDropAlertsTest extends TestCase
         // The rollback restores the snapshot the claim overwrote, not only notified_at - otherwise
         // the next scan compares the new value against itself and never retries the alert.
         self::assertSame(['last_known_price' => '100.0000', 'notified_at' => null], $updates[1]);
-        self::assertSame(['entity_id IN (?)' => [1]], $wheres[1]);
+        self::assertSame(['entity_id IN (?)' => [1]], $conditions[1]);
         // The failed row still moves to the back of the rotation, or this run would fetch it again.
         self::assertSame(['last_scanned_at'], array_keys($updates[2]));
-        self::assertSame(['entity_id IN (?)' => [1]], $wheres[2]);
+        self::assertSame(['entity_id IN (?)' => [1]], $conditions[2]);
     }
 
     /**
