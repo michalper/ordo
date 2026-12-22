@@ -3,33 +3,52 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Etc;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Every Ordo cron job runs in the module's own `ordo` cron group, in its own process, so a long
- * Ordo run never delays Magento's `default` group (docs/adr/0120).
+ * Ordo cron jobs run in the module's own `ordo` cron group, in its own process, so a long Ordo run
+ * never delays Magento's `default` group (docs/adr/0120). The long recalculations have a second
+ * group, so they never delay Ordo's reminders and campaigns either (docs/adr/0142).
  */
 class CronGroupTest extends TestCase
 {
-    public function testEveryJobIsInTheOrdoGroup(): void
+    public function testOnlyTheLongRecalculationsAreOutsideTheOrdoGroup(): void
     {
         $crontab = simplexml_load_file(__DIR__ . '/../../../etc/crontab.xml');
         self::assertNotFalse($crontab);
 
-        $groups = [];
+        $jobs = [];
         foreach ($crontab->group as $group) {
-            $groups[] = (string) $group['id'];
+            foreach ($group->job as $job) {
+                $jobs[(string) $group['id']][] = (string) $job['name'];
+            }
         }
-        self::assertSame(['ordo'], $groups);
-        self::assertGreaterThan(0, count($crontab->group->job));
+
+        self::assertSame(['ordo', 'ordo_recalculation'], array_keys($jobs));
+        self::assertSame([
+            'ordo_automation_recalculate_segment_audience_sizes',
+            'ordo_automation_refresh_campaign_stats',
+            'ordo_automation_refresh_co_purchase_index',
+            'ordo_automation_refresh_product_feed',
+        ], $jobs['ordo_recalculation']);
     }
 
-    public function testOrdoGroupRunsInItsOwnProcessAndToleratesLateStarts(): void
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function groupProvider(): array
+    {
+        return ['ordo' => ['ordo'], 'ordo_recalculation' => ['ordo_recalculation']];
+    }
+
+    #[DataProvider('groupProvider')]
+    public function testTheGroupRunsInItsOwnProcessAndToleratesLateStarts(string $groupId): void
     {
         $config = simplexml_load_file(__DIR__ . '/../../../etc/cron_groups.xml');
         self::assertNotFalse($config);
 
-        $groups = $config->xpath('/config/group[@id="ordo"]');
+        $groups = $config->xpath(sprintf('/config/group[@id="%s"]', $groupId));
         self::assertIsArray($groups);
         self::assertCount(1, $groups);
         $group = $groups[0];

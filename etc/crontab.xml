@@ -88,9 +88,6 @@
         <job name="ordo_automation_prune_visitor_tags" instance="Ordo\Automation\Cron\PruneVisitorTags" method="execute">
             <schedule>10 5 * * *</schedule>
         </job>
-        <job name="ordo_automation_recalculate_segment_audience_sizes" instance="Ordo\Automation\Cron\RecalculateSegmentAudienceSizes" method="execute">
-            <schedule>0 * * * *</schedule>
-        </job>
         <job name="ordo_automation_recompute_clv_scores" instance="Ordo\Automation\Cron\RecomputeClvScores" method="execute">
             <schedule>15 1 * * *</schedule>
         </job>
@@ -101,26 +98,13 @@
             <schedule>0 1 * * *</schedule>
         </job>
         <!-- Store-wide best-seller ranking for product recommendations (Model\Recommendation\BestSellerRanking).
-             A full order-history aggregate (about 11 s on 500k orders), so hourly, never per request. -->
+             Hourly, never per request. -->
         <job name="ordo_automation_refresh_best_seller_ranking" instance="Ordo\Automation\Cron\RefreshBestSellerRanking" method="execute">
             <schedule>40 * * * *</schedule>
-        </job>
-        <!-- "Bought together" index for product recommendations (Model\Recommendation\CoPurchaseIndex),
-             rebuilt SKU by SKU within a 4-minute budget per run, carrying on where the last run stopped. -->
-        <!-- Per-campaign totals for the campaign comparison report (Model\Campaign\CampaignStatsCounter),
-             oldest first within a 4-minute budget per run. -->
-        <job name="ordo_automation_refresh_campaign_stats" instance="Ordo\Automation\Cron\RefreshCampaignStats" method="execute">
-            <schedule>15 * * * *</schedule>
-        </job>
-        <job name="ordo_automation_refresh_co_purchase_index" instance="Ordo\Automation\Cron\RefreshCoPurchaseIndex" method="execute">
-            <schedule>25 * * * *</schedule>
         </job>
         <!-- Monthly totals for the loyalty points report (Model\Loyalty\LoyaltyMonthlyTotals). -->
         <job name="ordo_automation_refresh_loyalty_points_monthly" instance="Ordo\Automation\Cron\RefreshLoyaltyPointsMonthly" method="execute">
             <schedule>35 * * * *</schedule>
-        </job>
-        <job name="ordo_automation_refresh_product_feed" instance="Ordo\Automation\Cron\RefreshProductFeed" method="execute">
-            <schedule>0 */6 * * *</schedule>
         </job>
         <job name="ordo_automation_refresh_rss_content_blocks" instance="Ordo\Automation\Cron\RefreshRssContentBlocks" method="execute">
             <schedule>*/30 * * * *</schedule>
@@ -202,6 +186,26 @@
         </job>
         <job name="ordo_automation_tag_reorder_cycle_at_risk_customers" instance="Ordo\Automation\Cron\TagReorderCycleAtRiskCustomers" method="execute">
             <schedule>30 2 * * *</schedule>
+        </job>
+    </group>
+    <!-- Long store-wide recalculations that send nothing and that no other job waits for. In their own
+         process, so they never hold up the reminders and campaign steps of the "ordo" group (ADR 0142). -->
+    <group id="ordo_recalculation">
+        <job name="ordo_automation_recalculate_segment_audience_sizes" instance="Ordo\Automation\Cron\RecalculateSegmentAudienceSizes" method="execute">
+            <schedule>0 * * * *</schedule>
+        </job>
+        <!-- Per-campaign totals for the campaign comparison report (Model\Campaign\CampaignStatsCounter),
+             oldest first within a 4-minute budget per run. -->
+        <job name="ordo_automation_refresh_campaign_stats" instance="Ordo\Automation\Cron\RefreshCampaignStats" method="execute">
+            <schedule>15 * * * *</schedule>
+        </job>
+        <!-- "Bought together" index for product recommendations (Model\Recommendation\CoPurchaseIndex),
+             rebuilt SKU by SKU within a 4-minute budget per run, carrying on where the last run stopped. -->
+        <job name="ordo_automation_refresh_co_purchase_index" instance="Ordo\Automation\Cron\RefreshCoPurchaseIndex" method="execute">
+            <schedule>25 * * * *</schedule>
+        </job>
+        <job name="ordo_automation_refresh_product_feed" instance="Ordo\Automation\Cron\RefreshProductFeed" method="execute">
+            <schedule>0 */6 * * *</schedule>
         </job>
     </group>
 </config>

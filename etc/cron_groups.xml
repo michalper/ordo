@@ -1,11 +1,22 @@
 <?xml version="1.0"?>
 <!--
-  Ordo's own cron group (ADR 0120). Runs in its own background process that `bin/magento cron:run`
+  Ordo's own cron groups. `ordo` (ADR 0120) runs in its own background process that `bin/magento cron:run`
   starts every minute, so a long Ordo run never delays Magento's own jobs in the `default` group
   (order emails, newsletter queue, indexers), and Magento's jobs never delay Ordo's.
+  `ordo_recalculation` (ADR 0142) does the same for the long recalculations, so they never delay
+  Ordo's own reminders and campaigns.
 -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Cron:etc/cron_groups.xsd">
     <group id="ordo">
+        <schedule_generate_every>15</schedule_generate_every>
+        <schedule_ahead_for>20</schedule_ahead_for>
+        <schedule_lifetime>60</schedule_lifetime>
+        <history_cleanup_every>10</history_cleanup_every>
+        <history_success_lifetime>60</history_success_lifetime>
+        <history_failure_lifetime>4320</history_failure_lifetime>
+        <use_separate_process>1</use_separate_process>
+    </group>
+    <group id="ordo_recalculation">
         <schedule_generate_every>15</schedule_generate_every>
         <schedule_ahead_for>20</schedule_ahead_for>
         <schedule_lifetime>60</schedule_lifetime>

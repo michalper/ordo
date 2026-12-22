@@ -287,7 +287,8 @@ class CampaignComparisonGridCollectionTest extends TestCase
         self::assertNotNull($row);
         self::assertSame(1, (int) $row->getData('sent'));
 
-        $job = self::$objectManager->get(CronConfig::class)->getJobs()['ordo']['ordo_automation_refresh_campaign_stats'] ?? null;
+        $job = self::$objectManager->get(CronConfig::class)->getJobs()
+            ['ordo_recalculation']['ordo_automation_refresh_campaign_stats'] ?? null;
         self::assertIsArray($job, 'cron job is registered in the ordo group');
     }
 }
