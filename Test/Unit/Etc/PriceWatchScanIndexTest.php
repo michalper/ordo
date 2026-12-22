@@ -19,7 +19,7 @@ class PriceWatchScanIndexTest extends TestCase
 
         $indexes = $schema->xpath(
             '/schema/table[@name="ordo_price_watch_subscription"]'
-            . '/index[@referenceId="ORDO_PRICE_WATCH_SUBSCRIPTION_WATCH_TYPE_NOTIFIED_AT_LAST_SCANNED_AT"]'
+            . '/index[@referenceId="ORDO_PRICE_WATCH_SUBSCRIPTION_WATCH_TYPE_NOTIFIED_AT_LAST_SCANNED_AT_PRODUCT_ID"]'
         );
         self::assertIsArray($indexes);
         self::assertCount(1, $indexes);
@@ -29,7 +29,7 @@ class PriceWatchScanIndexTest extends TestCase
             $columns[] = (string) $column['name'];
         }
         self::assertSame('btree', (string) $indexes[0]['indexType']);
-        self::assertSame(['watch_type', 'notified_at', 'last_scanned_at'], $columns);
+        self::assertSame(['watch_type', 'notified_at', 'last_scanned_at', 'product_id'], $columns);
     }
 
     public function testWhitelistListsTheScanIndexUnderItsGeneratedName(): void
@@ -41,6 +41,9 @@ class PriceWatchScanIndexTest extends TestCase
             JSON_THROW_ON_ERROR
         );
 
-        self::assertTrue($whitelist['ordo_price_watch_subscription']['index']['IDX_5791C2E3E41951076FDD2469DB95A968']);
+        $indexes = $whitelist['ordo_price_watch_subscription']['index'];
+        self::assertTrue($indexes['IDX_8B21D0D3700D74E85B1E12DA019E60FE']);
+        // The index it replaced stays listed, or an upgrade would not be allowed to drop it.
+        self::assertTrue($indexes['IDX_5791C2E3E41951076FDD2469DB95A968']);
     }
 }

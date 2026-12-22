@@ -1207,7 +1207,7 @@
 "Submit this template to Meta for approval?","このテンプレートを承認のためMetaに送信しますか？"
 "Submitted At","送信日時"
 "Subscribed - click to unsubscribe","購読中 - クリックして購読を解除"
-"Subscriptions scanned per cron run","1回のcron実行でスキャンする購読数"
+"Subscriptions scanned per batch","1バッチでスキャンする購読数"
 "Success","成功"
 "Summary","サマリー"
 "Summary email address","サマリーの送信先メールアドレス"

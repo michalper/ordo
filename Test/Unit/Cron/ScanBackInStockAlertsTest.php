@@ -15,6 +15,7 @@ use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Cron\ScanBackInStockAlerts;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\PriceWatch\GuestPriceWatchNotifier;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
@@ -58,7 +59,8 @@ class ScanBackInStockAlertsTest extends TestCase
         ?ProductRepositoryInterface $productRepository = null,
         ?CampaignDispatcher $dispatcher = null,
         ?LoggerInterface $logger = null,
-        ?GuestPriceWatchNotifier $guestNotifier = null
+        ?GuestPriceWatchNotifier $guestNotifier = null,
+        ?RunTimeBudget $runTimeBudget = null
     ): ScanBackInStockAlerts {
         return new ScanBackInStockAlerts(
             $config,
@@ -67,7 +69,8 @@ class ScanBackInStockAlertsTest extends TestCase
             $this->makeSearchCriteriaBuilder(),
             $dispatcher ?? $this->createStub(CampaignDispatcher::class),
             $guestNotifier ?? $this->createStub(GuestPriceWatchNotifier::class),
-            $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class))
+            $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
+            $runTimeBudget ?? $this->createStub(RunTimeBudget::class)
         );
     }
 
@@ -282,7 +285,7 @@ class ScanBackInStockAlertsTest extends TestCase
             ['entity_id' => 1, 'customer_id' => 5, 'product_id' => 10, 'last_known_in_stock' => 0],
         ]);
         $updates = [];
-        $connection->expects(self::exactly(2))->method('update')
+        $connection->expects(self::exactly(3))->method('update')
             ->willReturnCallback(static function (string $table, array $data) use (&$updates): int {
                 $updates[] = $data;
                 return 1;

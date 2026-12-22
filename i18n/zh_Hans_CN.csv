@@ -1207,7 +1207,7 @@
 "Submit this template to Meta for approval?","确定要将此模板提交给 Meta 审批吗？"
 "Submitted At","提交时间"
 "Subscribed - click to unsubscribe","已订阅 - 点击取消订阅"
-"Subscriptions scanned per cron run","每次 Cron 运行扫描的订阅数"
+"Subscriptions scanned per batch","每批扫描的订阅数"
 "Success","成功"
 "Summary","摘要"
 "Summary email address","摘要接收邮箱"

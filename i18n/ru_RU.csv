@@ -1207,7 +1207,7 @@
 "Submit this template to Meta for approval?","Отправить этот шаблон в Meta на согласование?"
 "Submitted At","Отправлено"
 "Subscribed - click to unsubscribe","Подписан - нажмите, чтобы отписаться"
-"Subscriptions scanned per cron run","Подписок, проверяемых за один запуск cron"
+"Subscriptions scanned per batch","Подписок, проверяемых за одну партию"
 "Success","Успешно"
 "Summary","Сводка"
 "Summary email address","E-mail для сводки"

@@ -1207,7 +1207,7 @@
 "Submit this template to Meta for approval?","Diese Vorlage zur Genehmigung an Meta übermitteln?"
 "Submitted At","Übermittelt am"
 "Subscribed - click to unsubscribe","Abonniert - zum Abbestellen klicken"
-"Subscriptions scanned per cron run","Abonnements pro Cron-Durchlauf geprüft"
+"Subscriptions scanned per batch","Pro Durchgang geprüfte Abonnements"
 "Success","Erfolg"
 "Summary","Zusammenfassung"
 "Summary email address","E-Mail-Adresse für die Zusammenfassung"

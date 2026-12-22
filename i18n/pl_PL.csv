@@ -1207,7 +1207,7 @@
 "Submit this template to Meta for approval?","Przesłać ten szablon do Meta w celu zatwierdzenia?"
 "Submitted At","Przesłano"
 "Subscribed - click to unsubscribe","Subskrybowano - kliknij, aby zrezygnować z subskrypcji"
-"Subscriptions scanned per cron run","Liczba subskrypcji skanowanych na jedno uruchomienie crona"
+"Subscriptions scanned per batch","Liczba subskrypcji skanowanych w jednej partii"
 "Success","Sukces"
 "Summary","Podsumowanie"
 "Summary email address","Adres e-mail podsumowania"
