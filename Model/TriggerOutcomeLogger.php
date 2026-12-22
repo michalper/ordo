@@ -53,12 +53,19 @@ class TriggerOutcomeLogger implements OutcomeLoggerInterface
      * Marks the most recent un-acted outcome row(s) for this customer — across any trigger
      * type, within the lookback window — as responded to by the given order. First-plausible
      * match, not exact attribution: good enough for directional response-rate stats.
+     *
+     * Only a send made before the order was placed counts: sales_order_save_after also fires when
+     * an old order is saved again (invoiced, shipped, commented on), and without this a reminder
+     * sent in between was credited with an order it cannot have caused.
      */
     public function markActed(int $customerId, int $orderId, int $lookbackDays = self::DEFAULT_LOOKBACK_DAYS): void
     {
         $connection = $this->resourceConnection->getConnection();
         $table = $this->resourceConnection->getTableName('ordo_trigger_outcome_log');
         $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$lookbackDays} days"));
+        $placedAt = $connection->select()
+            ->from($this->resourceConnection->getTableName('sales_order'), ['created_at'])
+            ->where('entity_id = ?', $orderId);
 
         $connection->update(
             $table,
@@ -67,6 +74,7 @@ class TriggerOutcomeLogger implements OutcomeLoggerInterface
                 'customer_id = ?' => $customerId,
                 'acted_at IS NULL',
                 'sent_at >= ?' => $cutoff,
+                sprintf('sent_at <= (%s)', $placedAt),
             ]
         );
     }

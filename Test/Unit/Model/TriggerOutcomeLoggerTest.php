@@ -44,14 +44,20 @@ class TriggerOutcomeLoggerTest extends TestCase
 
     public function testMarkActedUpdatesMostRecentUnactedRow(): void
     {
+        $placedAt = $this->createMock(Select::class);
+        $placedAt->expects(self::once())->method('from')->with('sales_order', ['created_at'])->willReturnSelf();
+        $placedAt->expects(self::once())->method('where')->with('entity_id = ?', 99)->willReturnSelf();
+        $placedAt->method('__toString')->willReturn('PLACED_AT');
         $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($placedAt);
         $connection->expects(self::once())->method('update')->with(
             'ordo_trigger_outcome_log',
             self::callback(fn (array $data): bool => $data['order_id'] === 99 && isset($data['acted_at'])),
             self::callback(function (array $where): bool {
                 return $where['customer_id = ?'] === 42
                     && in_array('acted_at IS NULL', $where, true)
-                    && array_key_exists('sent_at >= ?', $where);
+                    && array_key_exists('sent_at >= ?', $where)
+                    && in_array('sent_at <= (PLACED_AT)', $where, true);
             })
         );
 
