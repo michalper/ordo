@@ -417,6 +417,7 @@ class SegmentBulkActionConsumerTest extends TestCase
      * A bulk-capable action gets the claimed customers of each sub-batch in one call; an already
      * claimed customer is left out and a sub-batch with nobody left makes no call.
      */
+    #[AllowMockObjectsWithoutExpectations]
     public function testBulkCapableActionRunsOncePerSubBatchForTheClaimedCustomersOnly(): void
     {
         $this->serializer->method('unserialize')->willReturn([
@@ -445,6 +446,7 @@ class SegmentBulkActionConsumerTest extends TestCase
         self::assertSame([[range(2, 50), ['tags' => ['vip']]], [range(102, 120), ['tags' => ['vip']]]], $calls);
     }
 
+    #[AllowMockObjectsWithoutExpectations]
     public function testFailedBulkCallReleasesItsClaimsAndTheNextSubBatchStillRuns(): void
     {
         $this->serializer->method('unserialize')->willReturn([
