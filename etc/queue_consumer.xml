@@ -3,6 +3,11 @@
         xsi:noNamespaceSchemaLocation="urn:magento:framework-message-queue:etc/consumer.xsd">
     <consumer name="ordo.automation.campaign.dispatch" queue="ordo.automation.campaign.dispatch"
               handler="Ordo\Automation\Model\Queue\CampaignDispatchConsumer::execute"/>
+    <!-- Bulk triggers (one tag added to thousands of customers) wait here, not in front of a
+         customer's order_placed message - docs/adr/0138. Started only while there is work. -->
+    <consumer name="ordo.automation.campaign.dispatch_bulk" queue="ordo.automation.campaign.dispatch_bulk"
+              handler="Ordo\Automation\Model\Queue\CampaignDispatchConsumer::executeBulk"
+              onlySpawnWhenMessageAvailable="true" maxIdleTime="120" sleep="5"/>
     <consumer name="ordo.automation.visitor.aggregate" queue="ordo.automation.visitor.aggregate"
               handler="Ordo\Automation\Model\Queue\VisitorAggregationConsumer::execute"/>
     <consumer name="ordo.automation.segment.bulk_action" queue="ordo.automation.segment.bulk_action"

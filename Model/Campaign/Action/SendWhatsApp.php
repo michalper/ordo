@@ -161,7 +161,7 @@ class SendWhatsApp extends AbstractPhoneMessageAction
                 $template->getMetaTemplateName(),
                 $template->getLanguage(),
                 $paramsList
-            ));
+            ), channel: self::CHANNEL);
             $this->messageLogWriter->recordSent(
                 self::CHANNEL,
                 $customerId,

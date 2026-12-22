@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Integration;
 
+use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Framework\App\Bootstrap;
 use Magento\Framework\App\CacheInterface;
 use Magento\Framework\Event\ManagerInterface as EventManagerInterface;
@@ -15,6 +16,7 @@ use Ordo\Automation\Model\CampaignFactory;
 use Ordo\Automation\Model\CampaignTrigger;
 use Ordo\Automation\Model\CampaignTriggerFactory;
 use Ordo\Automation\Model\CustomerTagManager;
+use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 use Ordo\Automation\Model\ResourceModel\Campaign as CampaignResource;
 use Ordo\Automation\Model\ResourceModel\Campaign\Action as CampaignActionResource;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger as CampaignTriggerResource;
@@ -97,6 +99,64 @@ class CampaignQueueWiringTest extends TestCase
 
     public function testRealCustomerRegisteredEventReachesTheConsumerThroughTheRealQueue(): void
     {
+        $saved = $this->createCustomer();
+
+        // trigger_event here MUST be the real event name — unlike CampaignDispatchScenarioTest,
+        // this test exercises the real Magento event -> real observer -> real etc/events.xml
+        // wiring, not a direct dispatch() call, so it has to match what
+        // DispatchCustomerRegisteredCampaigns actually publishes.
+        $triggerEvent = 'customer_registered';
+
+        $tag = $this->createAddTagCampaign($triggerEvent);
+
+        self::assertFalse($this->tagManager->hasTag($this->customerId, $tag), 'sanity check: tag must not exist before the event fires');
+
+        // Fire the REAL Magento event — this is what Magento_Customer dispatches on real
+        // registration; going through Magento's own event manager (not calling the observer
+        // class directly) proves etc/events.xml actually wires it to our observer.
+        self::$objectManager->get(EventManagerInterface::class)->dispatch(
+            'customer_register_success',
+            ['customer' => $saved]
+        );
+
+        // At this point the observer has published a message onto the real (DB-driver) queue —
+        // nothing has consumed it yet. Run Magento's actual consumer runner as a subprocess,
+        // exactly like the cron_consumers_runner config would in production (see AGENTS.md),
+        // to prove queue.xml/queue_consumer.xml/queue_topology.xml/communication.xml actually
+        // resolve to CampaignDispatchConsumer::execute().
+        $this->drainPendingMessages(self::CONSUMER_NAME);
+
+        self::assertTrue(
+            $this->tagManager->hasTag($this->customerId, $tag),
+            'the full observer -> publisher -> queue -> consumer -> dispatcher chain must have run'
+        );
+
+        $this->tagsToClean[] = ['customerId' => $this->customerId, 'tag' => $tag];
+    }
+
+    /**
+     * The bulk path end to end: many customers tagged at once -> ordo_customer_tags_added -> its
+     * own queue -> its own consumer -> campaign action. Also proves the bulk queue is declared in
+     * every etc/*.xml it needs.
+     */
+    public function testBulkTagReachesTheCampaignThroughTheBulkQueue(): void
+    {
+        $customerId = (int) $this->createCustomer()->getId();
+        $actionTag = $this->createAddTagCampaign('tag_added');
+        $bulkTag = 'queue-wiring-bulk-' . uniqid('', true);
+        $this->tagsToClean[] = ['customerId' => $customerId, 'tag' => $bulkTag];
+        $this->tagsToClean[] = ['customerId' => $customerId, 'tag' => $actionTag];
+
+        self::assertSame(1, $this->tagManager->addTagToCustomers([$customerId], $bulkTag));
+        self::assertFalse($this->tagManager->hasTag($customerId, $actionTag));
+
+        $this->drainPendingMessages(CampaignDispatchPublisher::BULK_TOPIC);
+
+        self::assertTrue($this->tagManager->hasTag($customerId, $actionTag));
+    }
+
+    private function createCustomer(): CustomerInterface
+    {
         $customerRepository = self::$objectManager->get(\Magento\Customer\Api\CustomerRepositoryInterface::class);
         $customerFactory = self::$objectManager->get(\Magento\Customer\Api\Data\CustomerInterfaceFactory::class);
         $storeManager = self::$objectManager->get(\Magento\Store\Model\StoreManagerInterface::class);
@@ -110,12 +170,14 @@ class CampaignQueueWiringTest extends TestCase
         $saved = $customerRepository->save($customer);
         $this->customerId = (int) $saved->getId();
 
-        // trigger_event here MUST be the real event name — unlike CampaignDispatchScenarioTest,
-        // this test exercises the real Magento event -> real observer -> real etc/events.xml
-        // wiring, not a direct dispatch() call, so it has to match what
-        // DispatchCustomerRegisteredCampaigns actually publishes.
-        $triggerEvent = 'customer_registered';
+        return $saved;
+    }
 
+    /**
+     * @return string the tag the new campaign's add_tag action adds
+     */
+    private function createAddTagCampaign(string $triggerEvent): string
+    {
         $campaignFactory = self::$objectManager->get(CampaignFactory::class);
         $campaignResource = self::$objectManager->get(CampaignResource::class);
         $campaign = $campaignFactory->create();
@@ -147,29 +209,7 @@ class CampaignQueueWiringTest extends TestCase
 
         self::$objectManager->get(CacheInterface::class)->clean([CampaignDispatcher::CACHE_TAG]);
 
-        self::assertFalse($this->tagManager->hasTag($this->customerId, $tag), 'sanity check: tag must not exist before the event fires');
-
-        // Fire the REAL Magento event — this is what Magento_Customer dispatches on real
-        // registration; going through Magento's own event manager (not calling the observer
-        // class directly) proves etc/events.xml actually wires it to our observer.
-        self::$objectManager->get(EventManagerInterface::class)->dispatch(
-            'customer_register_success',
-            ['customer' => $saved]
-        );
-
-        // At this point the observer has published a message onto the real (DB-driver) queue —
-        // nothing has consumed it yet. Run Magento's actual consumer runner as a subprocess,
-        // exactly like the cron_consumers_runner config would in production (see AGENTS.md),
-        // to prove queue.xml/queue_consumer.xml/queue_topology.xml/communication.xml actually
-        // resolve to CampaignDispatchConsumer::execute().
-        $this->drainPendingMessages();
-
-        self::assertTrue(
-            $this->tagManager->hasTag($this->customerId, $tag),
-            'the full observer -> publisher -> queue -> consumer -> dispatcher chain must have run'
-        );
-
-        $this->tagsToClean[] = ['customerId' => $this->customerId, 'tag' => $tag];
+        return $tag;
     }
 
     /**
@@ -185,7 +225,7 @@ class CampaignQueueWiringTest extends TestCase
      * (+1 for this test's own message, which is already enqueued by this point) as
      * --max-messages avoids both failure modes.
      */
-    private function drainPendingMessages(): void
+    private function drainPendingMessages(string $queueName): void
     {
         $resourceConnection = self::$objectManager->get(\Magento\Framework\App\ResourceConnection::class);
         $connection = $resourceConnection->getConnection();
@@ -201,7 +241,7 @@ class CampaignQueueWiringTest extends TestCase
                     'q.id = qms.queue_id',
                     []
                 )
-                ->where('q.name = ?', self::CONSUMER_NAME)
+                ->where('q.name = ?', $queueName)
                 // Magento\MysqlMq\Model\QueueManagement::MESSAGE_STATUS_NEW — not yet consumed.
                 // That class isn't part of a stable public API, so the value is inlined rather
                 // than depending on a Magento_MysqlMq class directly from this module's tests.
@@ -216,7 +256,7 @@ class CampaignQueueWiringTest extends TestCase
         // object manager can't resolve the interface, and this is test-harness code anyway.
         (new Shell(new CommandRenderer()))->execute(
             '%s %s/bin/magento queue:consumers:start %s --max-messages=%s',
-            [PHP_BINARY, rtrim(BP, '/'), self::CONSUMER_NAME, (string) $pendingCount]
+            [PHP_BINARY, rtrim(BP, '/'), $queueName, (string) $pendingCount]
         );
     }
 }

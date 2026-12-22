@@ -64,7 +64,8 @@ class OutboundConversionApiSender
                     $serviceName,
                     $redactQueryParams,
                     $pinnedIp
-                )
+                ),
+                channel: $rateLimitChannel
             );
         } catch (Throwable $e) {
             $this->logger->error(sprintf(
