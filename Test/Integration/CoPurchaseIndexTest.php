@@ -86,7 +86,8 @@ class CoPurchaseIndexTest extends TestCase
             )
         );
 
-        $job = self::$objectManager->get(CronConfig::class)->getJobs()['ordo']['ordo_automation_refresh_co_purchase_index'] ?? null;
+        $job = self::$objectManager->get(CronConfig::class)->getJobs()
+            ['ordo_recalculation']['ordo_automation_refresh_co_purchase_index'] ?? null;
         self::assertIsArray($job, 'cron job is registered in the ordo group');
         self::assertSame(RefreshCoPurchaseIndex::class, ltrim((string) $job['instance'], '\\'));
     }

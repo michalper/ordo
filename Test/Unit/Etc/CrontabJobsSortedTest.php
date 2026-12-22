@@ -17,24 +17,22 @@ class CrontabJobsSortedTest extends TestCase
         $crontab = simplexml_load_file(__DIR__ . '/../../../etc/crontab.xml');
         self::assertNotFalse($crontab);
 
-        $names = [];
-        foreach ($crontab->group->job as $job) {
-            $names[] = (string) $job['name'];
-        }
-        $sorted = $names;
-        sort($sorted, SORT_STRING);
-
-        $firstWrong = null;
-        foreach ($names as $i => $name) {
-            if ($name !== $sorted[$i]) {
-                $firstWrong = sprintf('"%s" should come where "%s" is', $sorted[$i], $name);
-                break;
+        $groupCount = 0;
+        foreach ($crontab->group as $group) {
+            $groupCount++;
+            $names = [];
+            foreach ($group->job as $job) {
+                $names[] = (string) $job['name'];
             }
-        }
+            $sorted = $names;
+            sort($sorted, SORT_STRING);
 
-        self::assertNull(
-            $firstWrong,
-            'etc/crontab.xml jobs are not sorted by name - run `php Test/Tools/crontab-sort.php`'
-        );
+            self::assertSame(
+                $sorted,
+                $names,
+                'etc/crontab.xml jobs are not sorted by name - run `php Test/Tools/crontab-sort.php`'
+            );
+        }
+        self::assertGreaterThan(0, $groupCount);
     }
 }
