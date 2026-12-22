@@ -38,6 +38,10 @@
         <!-- Step 2: the real token this exact pending approval's own decision links carry -
              read from the real email only to know what to look for in the grid, not to click
              through it (that would just re-run AdminApproveOrderViaEmailTest's own proof). -->
+        <!-- The approval request leaves from the email queue, not from the checkout request. -->
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\QueueConsumerHelper" method="drainQueueWithRetry" stepKey="runEmailConsumer">
+            <argument name="topic">ordo.automation.email</argument>
+        </helper>
         <helper class="\Ordo\Automation\Test\Mftf\Helper\MailHogHelper" method="grabLinkFromLatestEmail" stepKey="grabEmailedApproveUrl">
             <argument name="linkText">Approve</argument>
             <argument name="toAddress">approver@example.com</argument>

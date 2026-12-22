@@ -11,10 +11,10 @@ use Magento\Sales\Model\Order;
 use Magento\Sales\Model\ResourceModel\Order as OrderResource;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Approval\ApprovalTokenGenerator;
-use Ordo\Automation\Model\Cron\ReminderEmailSender;
 use Ordo\Automation\Model\OrderApproval;
 use Ordo\Automation\Model\OrderApprovalFactory;
 use Ordo\Automation\Model\OrderApprovalManagement;
+use Ordo\Automation\Model\Queue\QueuedEmailPublisher;
 use Ordo\Automation\Model\ResourceModel\OrderApproval as OrderApprovalResource;
 use Ordo\Automation\Setup\Patch\Data\AddCustomerSpendLimitAttributes;
 use Ordo\Automation\Setup\Patch\Data\AddPendingApprovalOrderStatus;
@@ -24,8 +24,9 @@ use Psr\Log\LoggerInterface;
  * Fires right after an order is placed. If the ordering customer has both a spend limit and
  * an approval-admin email configured, and this order is over the limit, the order is held
  * (status -> pending approval, same "new" state so inventory reservation is untouched) and an
- * approve/reject email is sent to the admin with a token-based link — no login required, so a
- * busy admin can act from their phone without hunting for credentials.
+ * approve/reject email is queued for the admin with a token-based link — no login required, so a
+ * busy admin can act from their phone without hunting for credentials. Queued, not sent here: the
+ * customer placing the order must not wait for the mail server (docs/adr/0139).
  */
 class HoldOrderForApproval implements ObserverInterface
 {
@@ -38,7 +39,7 @@ class HoldOrderForApproval implements ObserverInterface
         private readonly OrderApprovalFactory $orderApprovalFactory,
         private readonly OrderApprovalResource $orderApprovalResource,
         private readonly ApprovalTokenGenerator $tokenGenerator,
-        private readonly ReminderEmailSender $reminderEmailSender,
+        private readonly QueuedEmailPublisher $queuedEmailPublisher,
         private readonly OrderApprovalManagement $orderApprovalManagement,
         private readonly LoggerInterface $logger
     ) {
@@ -53,7 +54,7 @@ class HoldOrderForApproval implements ObserverInterface
         }
 
         // This order's own store, not the ambient ScopeInterface::SCOPE_STORE default - same
-        // reasoning as sendApprovalRequestEmail()'s own $order->getStore() use below.
+        // reasoning as queueApprovalRequestEmail()'s own $order->getStore() use below.
         if (!$this->config->isOrderApprovalEnabled((int) $order->getStore()->getId())) {
             return;
         }
@@ -103,10 +104,10 @@ class HoldOrderForApproval implements ObserverInterface
         $this->orderApprovalResource->save($approval);
 
         try {
-            $this->sendApprovalRequestEmail($order, $adminEmail, $token);
+            $this->queueApprovalRequestEmail($order, $adminEmail, $token);
         } catch (\Throwable $e) {
             $this->logger->error(sprintf(
-                'Ordo_Automation: failed to send approval request email for order #%d: %s',
+                'Ordo_Automation: failed to queue the approval request email for order #%d: %s',
                 $order->getEntityId(),
                 $e->getMessage()
             ));
@@ -146,7 +147,7 @@ class HoldOrderForApproval implements ObserverInterface
         }
     }
 
-    private function sendApprovalRequestEmail(Order $order, string $adminEmail, string $token): void
+    private function queueApprovalRequestEmail(Order $order, string $adminEmail, string $token): void
     {
         // This order's own store, not StoreManagerInterface::getStore()'s "current" store - the
         // latter is whatever store happened to be in scope on whatever process/request runs this
@@ -156,7 +157,7 @@ class HoldOrderForApproval implements ObserverInterface
         $store = $order->getStore();
         $links = $this->orderApprovalManagement->buildDecisionLinks($store, $token);
 
-        $this->reminderEmailSender->send(
+        $this->queuedEmailPublisher->publish(
             self::XML_PATH_EMAIL_TEMPLATE,
             [
                 'order_increment_id' => $order->getIncrementId(),

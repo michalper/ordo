@@ -15,10 +15,10 @@ use Magento\Store\Model\Store;
 use Ordo\Automation\Api\Data\OrderApprovalDecisionLinksInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Approval\ApprovalTokenGenerator;
-use Ordo\Automation\Model\Cron\ReminderEmailSender;
 use Ordo\Automation\Model\OrderApproval;
 use Ordo\Automation\Model\OrderApprovalFactory;
 use Ordo\Automation\Model\OrderApprovalManagement;
+use Ordo\Automation\Model\Queue\QueuedEmailPublisher;
 use Ordo\Automation\Model\ResourceModel\OrderApproval as OrderApprovalResource;
 use Ordo\Automation\Observer\HoldOrderForApproval;
 use Ordo\Automation\Setup\Patch\Data\AddCustomerSpendLimitAttributes;
@@ -35,7 +35,7 @@ class HoldOrderForApprovalTest extends TestCase
     private OrderApprovalFactory $orderApprovalFactory;
     private OrderApprovalResource $orderApprovalResource;
     private ApprovalTokenGenerator $tokenGenerator;
-    private ReminderEmailSender $reminderEmailSender;
+    private QueuedEmailPublisher $queuedEmailPublisher;
     private OrderApprovalManagement $orderApprovalManagement;
     private LoggerInterface $logger;
 
@@ -48,7 +48,7 @@ class HoldOrderForApprovalTest extends TestCase
         $this->orderApprovalFactory = $this->createStub(OrderApprovalFactory::class);
         $this->orderApprovalResource = $this->createMock(OrderApprovalResource::class);
         $this->tokenGenerator = $this->createStub(ApprovalTokenGenerator::class);
-        $this->reminderEmailSender = $this->createStub(ReminderEmailSender::class);
+        $this->queuedEmailPublisher = $this->createStub(QueuedEmailPublisher::class);
         $this->orderApprovalManagement = $this->createStub(OrderApprovalManagement::class);
         $this->logger = $this->createMock(LoggerInterface::class);
     }
@@ -62,7 +62,7 @@ class HoldOrderForApprovalTest extends TestCase
             $this->orderApprovalFactory,
             $this->orderApprovalResource,
             $this->tokenGenerator,
-            $this->reminderEmailSender,
+            $this->queuedEmailPublisher,
             $this->orderApprovalManagement,
             $this->logger
         );
@@ -92,7 +92,7 @@ class HoldOrderForApprovalTest extends TestCase
         return $store;
     }
 
-    private function expectApprovalEmailSentFor(Store $store, string $token, string $adminEmail): void
+    private function expectApprovalEmailQueuedFor(Store $store, string $token, string $adminEmail): void
     {
         $links = $this->createStub(OrderApprovalDecisionLinksInterface::class);
         $links->method('getApproveUrl')->willReturn('https://example.com/ordo/approval/approve/token/' . $token);
@@ -104,8 +104,8 @@ class HoldOrderForApprovalTest extends TestCase
             ->willReturn($links);
         $this->orderApprovalManagement = $management;
 
-        $sender = $this->createMock(ReminderEmailSender::class);
-        $sender->expects(self::once())->method('send')->with(
+        $publisher = $this->createMock(QueuedEmailPublisher::class);
+        $publisher->expects(self::once())->method('publish')->with(
             'ordo_order_approval_request',
             [
                 'order_increment_id' => '000000007',
@@ -121,7 +121,7 @@ class HoldOrderForApprovalTest extends TestCase
             '',
             self::identicalTo($store)
         );
-        $this->reminderEmailSender = $sender;
+        $this->queuedEmailPublisher = $publisher;
     }
 
     #[AllowMockObjectsWithoutExpectations]
@@ -232,7 +232,7 @@ class HoldOrderForApprovalTest extends TestCase
         $this->orderApprovalFactory->method('create')->willReturn($approval);
         $this->orderApprovalResource->expects(self::once())->method('save')->with($approval);
 
-        $this->expectApprovalEmailSentFor($store, 'token123', 'admin@example.com');
+        $this->expectApprovalEmailQueuedFor($store, 'token123', 'admin@example.com');
 
         $this->makeObserverInstance()->execute($this->makeEventObserver($order));
     }
@@ -276,7 +276,7 @@ class HoldOrderForApprovalTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testExecuteHoldsOrderAndSendsApprovalEmailWhenOverLimit(): void
+    public function testExecuteHoldsOrderAndQueuesApprovalEmailWhenOverLimit(): void
     {
         $order = $this->createMock(Order::class);
         $order->method('getCustomerId')->willReturn(42);
@@ -317,20 +317,20 @@ class HoldOrderForApprovalTest extends TestCase
         $this->orderApprovalFactory->method('create')->willReturn($approval);
         $this->orderApprovalResource->expects(self::once())->method('save')->with($approval);
 
-        $this->expectApprovalEmailSentFor($store, 'token123', 'admin@example.com');
+        $this->expectApprovalEmailQueuedFor($store, 'token123', 'admin@example.com');
 
         $this->makeObserverInstance()->execute($this->makeEventObserver($order));
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testExecuteLogsErrorWhenEmailSendingFails(): void
+    public function testExecuteLogsErrorWhenQueueingTheEmailFails(): void
     {
         $order = $this->createMock(Order::class);
         $order->method('getCustomerId')->willReturn(42);
         $order->method('getBaseGrandTotal')->willReturn(500.0);
         $order->method('getEntityId')->willReturn(7);
         // First call is the new isOrderApprovalEnabled() store-scoping check - must succeed so
-        // execution actually reaches sendApprovalRequestEmail(), whose OWN getStore() call (the
+        // execution actually reaches queueApprovalRequestEmail(), whose OWN getStore() call (the
         // second one) is what this test means to fail.
         $validStore = $this->createStub(Store::class);
         $validStore->method('getId')->willReturn(1);

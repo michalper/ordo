@@ -34,6 +34,10 @@
         <waitForPageLoad stepKey="waitForCartPage"/>
         <actionGroup ref="PlaceOrderWithLoggedUserActionGroup" stepKey="placeRealOrder"/>
 
+        <!-- The approval request leaves from the email queue, not from the checkout request. -->
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\QueueConsumerHelper" method="drainQueueWithRetry" stepKey="runEmailConsumer">
+            <argument name="topic">ordo.automation.email</argument>
+        </helper>
         <helper class="\Ordo\Automation\Test\Mftf\Helper\MailHogHelper" method="grabLinkFromLatestEmail" stepKey="grabApproveUrl">
             <argument name="linkText">Approve</argument>
             <argument name="toAddress">approver@example.com</argument>

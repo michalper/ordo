@@ -46,6 +46,10 @@
              customer's email instead, which has no Reject link at all (confirmed via a real
              CI run, see AdminApproveOrderViaEmailTest). approver@example.com is
              OrdoApprovalCustomerData.xml's fixed (non-unique) ordo_approval_admin_email value. -->
+        <!-- The approval request leaves from the email queue, not from the checkout request. -->
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\QueueConsumerHelper" method="drainQueueWithRetry" stepKey="runEmailConsumer">
+            <argument name="topic">ordo.automation.email</argument>
+        </helper>
         <helper class="\Ordo\Automation\Test\Mftf\Helper\MailHogHelper" method="grabLinkFromLatestEmail" stepKey="grabRejectUrl">
             <argument name="linkText">Reject</argument>
             <argument name="toAddress">approver@example.com</argument>
