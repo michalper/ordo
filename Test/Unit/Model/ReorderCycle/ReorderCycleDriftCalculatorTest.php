@@ -17,6 +17,7 @@ class ReorderCycleDriftCalculatorTest extends TestCase
         $select = $this->createStub(Select::class);
         $select->method('from')->willReturnSelf();
         $select->method('where')->willReturnSelf();
+        $select->method('group')->willReturnSelf();
 
         return $select;
     }
@@ -93,26 +94,38 @@ class ReorderCycleDriftCalculatorTest extends TestCase
         self::assertNull($calculator->getDriftRatioForCustomer(42));
     }
 
-    public function testGetDriftRatiosForAllCustomersGroupsByCustomerAndKeepsTheWorstRatio(): void
+    public function testGetDriftRatiosForAllCustomersLetsTheDatabasePickTheWorstRatio(): void
     {
-        $now = 1700000000;
-        $fiveDaysAgo = date('Y-m-d', $now - 5 * 86400);
-        $twentyDaysAgo = date('Y-m-d', $now - 20 * 86400);
+        $calls = [];
+        $select = $this->createStub(Select::class);
+        foreach (['from', 'where', 'group'] as $method) {
+            $select->method($method)->willReturnCallback(
+                static function (mixed ...$args) use (&$calls, $select, $method): Select {
+                    $calls[$method] = $args;
 
-        $connection = $this->createStub(AdapterInterface::class);
-        $connection->method('select')->willReturn($this->makeSelect());
-        $connection->method('fetchAll')->willReturn([
-            ['customer_id' => 1, 'avg_interval_days' => 10, 'last_order_date' => $fiveDaysAgo],
-            ['customer_id' => 1, 'avg_interval_days' => 10, 'last_order_date' => $twentyDaysAgo],
-            ['customer_id' => 2, 'avg_interval_days' => 10, 'last_order_date' => $fiveDaysAgo],
-        ]);
+                    return $select;
+                }
+            );
+        }
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->expects(self::once())->method('fetchPairs')->with($select)
+            ->willReturn([1 => '2.0000', 2 => '0.5000']);
 
-        $calculator = $this->makeCalculator($connection, $now);
+        $ratios = $this->makeCalculator($connection, 1700000000)->getDriftRatiosForAllCustomers();
 
-        $ratios = $calculator->getDriftRatiosForAllCustomers();
-
-        self::assertEqualsWithDelta(2.0, $ratios[1], 0.1);
-        self::assertEqualsWithDelta(0.5, $ratios[2], 0.1);
+        self::assertSame([1 => 2.0, 2 => 0.5], $ratios);
+        self::assertSame('ordo_reorder_cycle', $calls['from'][0] ?? null);
+        $columns = $calls['from'][1] ?? [];
+        self::assertIsArray($columns);
+        self::assertSame('customer_id', $columns[0] ?? null);
+        self::assertInstanceOf(\Zend_Db_Expr::class, $columns['ratio'] ?? null);
+        self::assertSame(
+            'MAX(GREATEST(1700000000 - UNIX_TIMESTAMP(last_order_date), 0) / 86400 / avg_interval_days)',
+            (string) $columns['ratio']
+        );
+        self::assertSame(['avg_interval_days >= ?', 1], array_slice($calls['where'] ?? [], 0, 2));
+        self::assertSame('customer_id', $calls['group'][0] ?? null);
     }
 
     /**
@@ -123,7 +136,7 @@ class ReorderCycleDriftCalculatorTest extends TestCase
     {
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
-        $connection->expects(self::exactly(2))->method('fetchAll')->willReturn([]);
+        $connection->expects(self::exactly(2))->method('fetchPairs')->willReturn([]);
 
         $calculator = $this->makeCalculator($connection);
 
