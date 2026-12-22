@@ -60,8 +60,8 @@ class ReorderCycleDriftCalculator
     /**
      * Every customer with at least one reorder cycle row, mapped to their own worst drift ratio —
      * the set-level counterpart Segment\SegmentMemberResolver's resolveReorderCycleAtRisk()
-     * filters in PHP, same "one grouped query, filter in memory" shape as
-     * RfmCalculator::getAggregatesForAllCustomers().
+     * filters in PHP. The database picks each customer's worst ratio, so one number per customer
+     * comes back instead of every reorder cycle in the store. Same formula as worstRatio().
      *
      * @return array<int, float>
      */
@@ -74,26 +74,18 @@ class ReorderCycleDriftCalculator
         $connection = $this->resourceConnection->getConnection();
         $table = $this->resourceConnection->getTableName('ordo_reorder_cycle');
 
-        /**
-         * @var array<int, array{customer_id: int|string, avg_interval_days: int|string, last_order_date: string}> $rows
-         */
-        $rows = $connection->fetchAll(
-            $connection->select()->from($table, ['customer_id', 'avg_interval_days', 'last_order_date'])
+        $worstRatio = sprintf(
+            'MAX(GREATEST(%d - UNIX_TIMESTAMP(last_order_date), 0) / 86400 / avg_interval_days)',
+            $this->dateTime->gmtTimestamp()
         );
-
-        /** @var array<int, array<int, array{avg_interval_days: int|string, last_order_date: string}>> $byCustomer */
-        $byCustomer = [];
-        foreach ($rows as $row) {
-            $byCustomer[(int) $row['customer_id']][] = $row;
-        }
-
-        $ratios = [];
-        foreach ($byCustomer as $customerId => $customerRows) {
-            $ratio = $this->worstRatio($customerRows);
-            if ($ratio !== null) {
-                $ratios[$customerId] = $ratio;
-            }
-        }
+        /** @var array<int, string> $rows */
+        $rows = $connection->fetchPairs(
+            $connection->select()
+                ->from($table, ['customer_id', 'ratio' => new \Zend_Db_Expr($worstRatio)])
+                ->where('avg_interval_days >= ?', 1)
+                ->group('customer_id')
+        );
+        $ratios = array_map('floatval', $rows);
 
         $this->driftRatiosSnapshot = $ratios;
 
