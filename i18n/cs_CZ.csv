@@ -1207,7 +1207,7 @@
 "Submit this template to Meta for approval?","Odeslat tuto šablonu do Meta ke schválení?"
 "Submitted At","Odesláno"
 "Subscribed - click to unsubscribe","Odebíráno - kliknutím zrušíte odběr"
-"Subscriptions scanned per cron run","Počet odběrů kontrolovaných při jednom běhu cronu"
+"Subscriptions scanned per batch","Počet odběrů kontrolovaných v jedné dávce"
 "Success","Úspěch"
 "Summary","Souhrn"
 "Summary email address","E-mailová adresa pro souhrn"

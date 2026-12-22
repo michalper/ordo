@@ -1207,7 +1207,7 @@
 "Submit this template to Meta for approval?","Elküldi ezt a sablont a Metának jóváhagyásra?"
 "Submitted At","Beküldve:"
 "Subscribed - click to unsubscribe","Feliratkozva - kattintson a leiratkozáshoz"
-"Subscriptions scanned per cron run","Az előfizetések cron futtatásonként vizsgálva"
+"Subscriptions scanned per batch","Kötegenként vizsgált előfizetések"
 "Success","Siker"
 "Summary","Összegzés"
 "Summary email address","Az összefoglaló e-mail címe"

@@ -11,6 +11,7 @@ use Magento\Framework\App\ResourceConnection;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\PriceWatch\GuestPriceWatchNotifier;
 
 /**
@@ -32,6 +33,9 @@ abstract class AbstractPriceWatchScanCron
 {
     private const string TABLE = 'ordo_price_watch_subscription';
 
+    /** Two of these crons run every 15 minutes; what one doesn't reach goes first next time. */
+    private const int RUN_SECONDS = 240;
+
     public function __construct(
         private readonly Config $config,
         private readonly ResourceConnection $resourceConnection,
@@ -39,7 +43,8 @@ abstract class AbstractPriceWatchScanCron
         private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
         private readonly CampaignDispatcher $campaignDispatcher,
         private readonly GuestPriceWatchNotifier $guestPriceWatchNotifier,
-        private readonly CronRunLogger $cronRunLogger
+        private readonly CronRunLogger $cronRunLogger,
+        private readonly RunTimeBudget $runTimeBudget
     ) {
     }
 
@@ -89,21 +94,54 @@ abstract class AbstractPriceWatchScanCron
             return;
         }
 
-        $connection = $this->resourceConnection->getConnection();
-        $table = $this->resourceConnection->getTableName(self::TABLE);
+        // One run visits every watch once, batch by batch: with a single batch per run, 20,000
+        // watches took a day to get through and a short sale could end before its turn came.
+        $deadline = $this->runTimeBudget->deadline(self::RUN_SECONDS);
         $batchSize = $this->config->getPriceWatchScanBatchSize();
-        $snapshotColumn = $this->snapshotColumn();
+
+        $dispatched = 0;
+        $seen = [];
+        do {
+            // A row this run has already read means the rotation has come full circle.
+            $rows = array_filter(
+                $this->fetchBatch($batchSize),
+                static fn (array $row): bool => !isset($seen[(int) $row['entity_id']])
+            );
+            foreach ($rows as $row) {
+                $seen[(int) $row['entity_id']] = true;
+            }
+            $dispatched += $this->scanBatch($rows, $deadline);
+        } while (count($rows) === $batchSize && !$this->runTimeBudget->isPast($deadline));
+
+        $this->cronRunLogger->logSummary(sprintf('dispatched %d %s triggers', $dispatched, $this->triggerLabel()));
+    }
+
+    /**
+     * @return array<int, array{
+     *     entity_id: int|string,
+     *     customer_id: int|string|null,
+     *     guest_email: string|null,
+     *     product_id: int|string
+     * }>
+     */
+    private function fetchBatch(int $batchSize): array
+    {
+        $connection = $this->resourceConnection->getConnection();
 
         $select = $connection->select()
-            ->from($table, ['entity_id', 'customer_id', 'guest_email', 'product_id', $snapshotColumn])
+            ->from(
+                $this->resourceConnection->getTableName(self::TABLE),
+                ['entity_id', 'customer_id', 'guest_email', 'product_id', $this->snapshotColumn()]
+            )
             ->where('watch_type = ?', $this->watchType())
             ->where('notified_at IS NULL')
             // Rotating cursor, not a fixed 'entity_id ASC' page: rows with no change are never
-            // claimed, so a fixed order would rescan the same first batch every tick and starve
+            // claimed, so a fixed order would rescan the same first batch every time and starve
             // every watch beyond it forever. Ordering by last_scanned_at (NULLs sort first under
             // ASC - never-scanned rows go first) and stamping it on every scanned row rotates the
-            // whole table through the batch window.
-            ->order(['last_scanned_at ASC', 'entity_id ASC'])
+            // whole table through the batch window. Rows stamped in the same second (or never) are
+            // read product by product, so a product is loaded in one or two batches, not in dozens.
+            ->order(['last_scanned_at ASC', 'product_id ASC'])
             ->limit($batchSize);
 
         /**
@@ -116,15 +154,36 @@ abstract class AbstractPriceWatchScanCron
          */
         $rows = $connection->fetchAll($select);
 
+        return $rows;
+    }
+
+    /**
+     * @param array<int, array{
+     *     entity_id: int|string,
+     *     customer_id: int|string|null,
+     *     guest_email: string|null,
+     *     product_id: int|string
+     * }> $rows
+     * @return int how many triggers or guest notifications were sent
+     */
+    private function scanBatch(array $rows, int $deadline): int
+    {
         $productMap = $this->loadProductMap($rows);
 
         $dispatched = 0;
+        $unstamped = [];
         foreach ($rows as $row) {
+            if ($this->runTimeBudget->isPast($deadline)) {
+                break;
+            }
+
             try {
-                if ($this->processRow($row, $productMap)) {
+                if ($this->processRow($row, $productMap, $unstamped)) {
                     $dispatched++;
                 }
             } catch (\Throwable $e) {
+                // A failing row must move to the back too, or this run would fetch it again.
+                $unstamped[] = (int) $row['entity_id'];
                 $this->cronRunLogger->logFailure(
                     sprintf('scan %s watch subscription #%d', $this->triggerLabel(), (int) $row['entity_id']),
                     $e
@@ -132,7 +191,11 @@ abstract class AbstractPriceWatchScanCron
             }
         }
 
-        $this->cronRunLogger->logSummary(sprintf('dispatched %d %s triggers', $dispatched, $this->triggerLabel()));
+        if ($unstamped !== []) {
+            $this->updateRows($unstamped, ['last_scanned_at' => date('Y-m-d H:i:s')]);
+        }
+
+        return $dispatched;
     }
 
     /**
@@ -178,9 +241,10 @@ abstract class AbstractPriceWatchScanCron
      *     product_id: int|string
      * } $row
      * @param array<int, Product> $productMap
+     * @param int[] $unstamped collects the rows whose cursor the caller stamps in one query
      * @return bool whether a campaign trigger or a guest notification was actually sent for this row
      */
-    private function processRow(array $row, array $productMap): bool
+    private function processRow(array $row, array $productMap, array &$unstamped): bool
     {
         $entityId = (int) $row['entity_id'];
         $productId = (int) $row['product_id'];
@@ -192,7 +256,7 @@ abstract class AbstractPriceWatchScanCron
             // Product deleted since this watch was registered - nothing left to compare against.
             // Still advance the cursor: left unstamped, this orphaned row would sit at the front
             // of the last_scanned_at ASC order forever and shrink the usable batch window.
-            $this->updateRow($entityId, ['last_scanned_at' => date('Y-m-d H:i:s')]);
+            $unstamped[] = $entityId;
             return false;
         }
 
@@ -239,11 +303,14 @@ abstract class AbstractPriceWatchScanCron
         // No notifiable change yet, or a guest watch with no email on file - advance the cursor,
         // and refresh the snapshot only when the observed value actually moved: most rows are
         // unchanged on most ticks, and rewriting an identical snapshot is a pointless write.
-        $update = ['last_scanned_at' => date('Y-m-d H:i:s')];
         if ($this->snapshotChanged($oldValue, $newValue)) {
-            $update[$snapshotColumn] = $newValue;
+            $this->updateRows([$entityId], [
+                'last_scanned_at' => date('Y-m-d H:i:s'),
+                $snapshotColumn => $newValue,
+            ]);
+        } else {
+            $unstamped[] = $entityId;
         }
-        $this->updateRow($entityId, $update);
 
         return false;
     }
@@ -298,18 +365,19 @@ abstract class AbstractPriceWatchScanCron
 
     private function unclaim(int $entityId, mixed $oldValue): void
     {
-        $this->updateRow($entityId, [$this->snapshotColumn() => $oldValue, 'notified_at' => null]);
+        $this->updateRows([$entityId], [$this->snapshotColumn() => $oldValue, 'notified_at' => null]);
     }
 
     /**
+     * @param int[] $entityIds
      * @param array<string, mixed> $data
      */
-    private function updateRow(int $entityId, array $data): void
+    private function updateRows(array $entityIds, array $data): void
     {
         $connection = $this->resourceConnection->getConnection();
         $table = $this->resourceConnection->getTableName(self::TABLE);
 
-        $connection->update($table, $data, ['entity_id = ?' => $entityId]);
+        $connection->update($table, $data, ['entity_id IN (?)' => $entityIds]);
     }
 
     private function snapshotChanged(mixed $oldValue, mixed $newValue): bool

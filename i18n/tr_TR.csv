@@ -1207,7 +1207,7 @@
 "Submit this template to Meta for approval?","Bu şablon onay için Meta'ya gönderilsin mi?"
 "Submitted At","Gönderilme tarihi"
 "Subscribed - click to unsubscribe","Abone - abonelikten çıkmak için tıklayın"
-"Subscriptions scanned per cron run","Cron çalıştırması başına taranan abonelikler"
+"Subscriptions scanned per batch","Toplu işlem başına taranan abonelikler"
 "Success","Başarı"
 "Summary","Özet"
 "Summary email address","Özet e-posta adresi"

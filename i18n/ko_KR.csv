@@ -1207,7 +1207,7 @@
 "Submit this template to Meta for approval?","승인을 위해 이 템플릿을 Meta에 제출하시겠습니까?"
 "Submitted At","제출 시간"
 "Subscribed - click to unsubscribe","구독 중 - 클릭하여 구독 취소"
-"Subscriptions scanned per cron run","크론 실행당 스캔된 구독"
+"Subscriptions scanned per batch","배치당 스캔되는 구독 수"
 "Success","성공"
 "Summary","요약"
 "Summary email address","요약을 받을 이메일 주소"

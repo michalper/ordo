@@ -15,6 +15,7 @@ use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Cron\ScanPriceDropAlerts;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\PriceWatch\GuestPriceWatchNotifier;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
@@ -59,7 +60,8 @@ class ScanPriceDropAlertsTest extends TestCase
         ?CampaignDispatcher $dispatcher = null,
         ?LoggerInterface $logger = null,
         ?GuestPriceWatchNotifier $guestNotifier = null,
-        ?SearchCriteriaBuilder $searchCriteriaBuilder = null
+        ?SearchCriteriaBuilder $searchCriteriaBuilder = null,
+        ?RunTimeBudget $runTimeBudget = null
     ): ScanPriceDropAlerts {
         return new ScanPriceDropAlerts(
             $config,
@@ -68,7 +70,8 @@ class ScanPriceDropAlertsTest extends TestCase
             $searchCriteriaBuilder ?? $this->makeSearchCriteriaBuilder(),
             $dispatcher ?? $this->createStub(CampaignDispatcher::class),
             $guestNotifier ?? $this->createStub(GuestPriceWatchNotifier::class),
-            $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class))
+            $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
+            $runTimeBudget ?? $this->createStub(RunTimeBudget::class)
         );
     }
 
@@ -278,9 +281,9 @@ class ScanPriceDropAlertsTest extends TestCase
                 'last_known_price' => '100.0000',
             ],
         ]);
-        // Claim (1) then rollback (1) - never the "no-drop/guest" update path.
+        // Claim, rollback, then the cursor stamp - never the "no-drop/guest" update path.
         $updates = [];
-        $connection->expects(self::exactly(2))->method('update')
+        $connection->expects(self::exactly(3))->method('update')
             ->willReturnCallback(static function (string $table, array $data) use (&$updates): int {
                 $updates[] = $data;
                 return 1;
@@ -388,9 +391,9 @@ class ScanPriceDropAlertsTest extends TestCase
         $connection->method('fetchAll')->willReturn([
             ['entity_id' => 1, 'customer_id' => 5, 'product_id' => 10, 'last_known_price' => '100.0000'],
         ]);
-        // Claim (1) then rollback (1) - never the "no-drop/guest" update path.
+        // Claim, rollback, then the cursor stamp - never the "no-drop/guest" update path.
         $updates = [];
-        $connection->expects(self::exactly(2))->method('update')
+        $connection->expects(self::exactly(3))->method('update')
             ->willReturnCallback(static function (string $table, array $data) use (&$updates): int {
                 $updates[] = $data;
                 return 1;
@@ -520,7 +523,7 @@ class ScanPriceDropAlertsTest extends TestCase
         $select->method('from')->willReturnSelf();
         $select->method('where')->willReturnSelf();
         $select->expects(self::once())->method('order')
-            ->with(['last_scanned_at ASC', 'entity_id ASC'])->willReturnSelf();
+            ->with(['last_scanned_at ASC', 'product_id ASC'])->willReturnSelf();
         $select->method('limit')->willReturnSelf();
 
         $connection = $this->createMock(AdapterInterface::class);
@@ -618,5 +621,100 @@ class ScanPriceDropAlertsTest extends TestCase
             $dispatcher,
             searchCriteriaBuilder: $searchCriteriaBuilder
         )->execute();
+    }
+
+    /**
+     * Two full batches, then one whose second row this run has already read: the rotation has
+     * come full circle, so the run ends without checking that row twice. Unchanged rows of a batch
+     * are stamped in one query.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteWorksThroughEveryWatchBatchByBatch(): void
+    {
+        $row = static fn (int $id): array => [
+            'entity_id' => $id,
+            'customer_id' => $id,
+            'product_id' => 10,
+            'last_known_price' => '80.0000',
+        ];
+        [$stamped, $fetches] = $this->scanInBatches([
+            [$row(1), $row(2)],
+            [$row(3), $row(4)],
+            [$row(5), $row(1)],
+        ]);
+
+        self::assertSame([[1, 2], [3, 4], [5]], $stamped);
+        self::assertSame(3, $fetches);
+    }
+
+    /**
+     * Out of time inside the second batch: the row already checked is stamped, the other one
+     * keeps its place at the front of the rotation, and no further batch is read.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteStopsWhenTheRunIsOutOfTime(): void
+    {
+        $row = static fn (int $id): array => [
+            'entity_id' => $id,
+            'customer_id' => $id,
+            'product_id' => 10,
+            'last_known_price' => '80.0000',
+        ];
+        $budget = $this->createMock(RunTimeBudget::class);
+        $budget->expects(self::once())->method('deadline')->with(240)->willReturn(1000);
+        // Two rows and the end of the first batch, then one row of the second.
+        $budget->expects(self::exactly(6))->method('isPast')->with(1000)
+            ->willReturnOnConsecutiveCalls(false, false, false, false, true, true);
+
+        [$stamped, $fetches] = $this->scanInBatches(
+            [[$row(1), $row(2)], [$row(3), $row(4)], [$row(5)]],
+            $budget
+        );
+
+        self::assertSame([[1, 2], [3]], $stamped);
+        self::assertSame(2, $fetches);
+    }
+
+    /**
+     * @param list<list<array<string, mixed>>> $batches what each read of the table returns
+     * @return array{list<int[]>, int} ids stamped by each UPDATE, and how many batches were read
+     */
+    private function scanInBatches(array $batches, ?RunTimeBudget $budget = null): array
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isPriceWatchEnabled')->willReturn(true);
+        $config->method('getPriceWatchScanBatchSize')->willReturn(2);
+
+        $fetches = 0;
+        $stamped = [];
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
+        $connection->method('fetchAll')->willReturnCallback(
+            static function () use ($batches, &$fetches): array {
+                return $batches[$fetches++];
+            }
+        );
+        $connection->method('update')->willReturnCallback(
+            static function (string $table, array $data, array $where) use (&$stamped): int {
+                self::assertSame(['last_scanned_at'], array_keys($data));
+                $stamped[] = $where['entity_id IN (?)'];
+
+                return 1;
+            }
+        );
+
+        $resourceConnection = $this->createMock(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
+
+        $product = $this->createStub(Product::class);
+        $product->method('getId')->willReturn(10);
+        $product->method('getFinalPrice')->willReturn(80.0);
+        $productRepository = $this->createStub(ProductRepositoryInterface::class);
+        $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
+
+        $this->makeCron($config, $resourceConnection, $productRepository, runTimeBudget: $budget)->execute();
+
+        return [$stamped, $fetches];
     }
 }

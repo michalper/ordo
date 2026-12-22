@@ -1507,10 +1507,11 @@
         <index referenceId="ORDO_PRICE_WATCH_SUBSCRIPTION_PRODUCT_ID" indexType="btree">
             <column name="product_id"/>
         </index>
-        <index referenceId="ORDO_PRICE_WATCH_SUBSCRIPTION_WATCH_TYPE_NOTIFIED_AT_LAST_SCANNED_AT" indexType="btree">
+        <index referenceId="ORDO_PRICE_WATCH_SUBSCRIPTION_WATCH_TYPE_NOTIFIED_AT_LAST_SCANNED_AT_PRODUCT_ID" indexType="btree">
             <column name="watch_type"/>
             <column name="notified_at"/>
             <column name="last_scanned_at"/>
+            <column name="product_id"/>
         </index>
     </table>
 
