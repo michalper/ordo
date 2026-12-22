@@ -43,3 +43,11 @@ stats recount all read it. Deleting rows outright would change those totals.
 - Windowed reads (weekly summary, anomaly alerts) are not rollup-aware. An anomaly lookback set so
   long that its baseline reaches past the retention would undercount sends in that baseline.
 - The customer card no longer lists old sends that never converted; conversions stay.
+
+## Extended to reminder sends (2026-12-22)
+
+`ordo_trigger_outcome_log`, the same kind of log for the five cron-driven reminders, is pruned the
+same way by `Cron\PruneTriggerOutcomeLog` into `ordo_trigger_outcome_rollup` (one row per trigger).
+Both crons share `Cron\AbstractPruneOutcomeLog` and the same retention setting: a second setting
+would be one more number to keep in step for no practical gain. `TriggerOutcomeLogger::getStats()`,
+the log's only all-time read, adds the rollup.

@@ -112,9 +112,19 @@ class TriggerOutcomeLogger implements OutcomeLoggerInterface
                 ->group('trigger_type')
         );
 
+        // Pruned sends (Cron\PruneTriggerOutcomeLog, docs/adr/0137) never led to an order, so they add
+        // to "sent" only.
+        /** @var array<string, int|string> $prunedSent */
+        $prunedSent = $connection->fetchPairs(
+            $connection->select()->from(
+                $this->resourceConnection->getTableName('ordo_trigger_outcome_rollup'),
+                ['trigger_type', 'sent']
+            )
+        );
+
         $statsByTrigger = [];
         foreach ($rows as $row) {
-            $sent = (int) $row['sent'];
+            $sent = (int) $row['sent'] + (int) ($prunedSent[$row['trigger_type']] ?? 0);
             $responded = (int) $row['responded'];
 
             $statsByTrigger[$row['trigger_type']] = [
@@ -127,7 +137,7 @@ class TriggerOutcomeLogger implements OutcomeLoggerInterface
 
         foreach (self::TRIGGER_TYPES as $triggerType) {
             $statsByTrigger[$triggerType] ??= [
-                'sent' => 0,
+                'sent' => (int) ($prunedSent[$triggerType] ?? 0),
                 'responded' => 0,
                 'response_rate' => 0.0,
                 'recovered_revenue' => 0.0,

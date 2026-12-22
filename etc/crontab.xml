@@ -79,6 +79,9 @@
         <job name="ordo_automation_prune_survey_prompts" instance="Ordo\Automation\Cron\PruneSurveyPrompts" method="execute">
             <schedule>40 4 * * *</schedule>
         </job>
+        <job name="ordo_automation_prune_trigger_outcome_log" instance="Ordo\Automation\Cron\PruneTriggerOutcomeLog" method="execute">
+            <schedule>35 5 * * *</schedule>
+        </job>
         <job name="ordo_automation_prune_visitor_events" instance="Ordo\Automation\Cron\PruneVisitorEvents" method="execute">
             <schedule>0 4 * * *</schedule>
         </job>
