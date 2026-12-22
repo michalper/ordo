@@ -2784,7 +2784,7 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$name of method Magento\\Framework\\HTTP\\Client\\Curl\:\:setOption\(\) expects string, int given\.$#'
 			identifier: argument.type
-			count: 3
+			count: 5
 			path: Model/Http/JsonApiClient.php
 
 		-
@@ -3084,7 +3084,7 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$name of method Magento\\Framework\\HTTP\\Client\\Curl\:\:setOption\(\) expects string, int given\.$#'
 			identifier: argument.type
-			count: 3
+			count: 4
 			path: Model/Push/PushSender.php
 
 		-

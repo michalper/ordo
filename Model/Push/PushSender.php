@@ -5,6 +5,7 @@ namespace Ordo\Automation\Model\Push;
 
 use Magento\Framework\HTTP\Client\Curl;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Http\JsonApiClient;
 use Ordo\Automation\Model\Push\Exception\SubscriptionGoneException;
 use Ordo\Automation\Model\PushSubscription;
 use Ordo\Automation\Model\RateLimit\OutboundRateLimiter;
@@ -82,6 +83,7 @@ class PushSender
         $resolveEntry = sprintf('%s:%d:%s', $host, $port, $pinnedIp);
 
         $this->curl->setTimeout(self::TIMEOUT_SECONDS);
+        $this->curl->setOption(CURLOPT_CONNECTTIMEOUT, JsonApiClient::CONNECT_TIMEOUT_SECONDS);
         $this->curl->setOption(CURLOPT_FOLLOWLOCATION, false);
         // Pins the connection to the exact IP just validated above - the curl client's own DNS
         // resolution for $endpoint is never consulted, so it can't resolve $host differently

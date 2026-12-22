@@ -196,6 +196,26 @@ class JsonApiClientTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testPostAndGetGiveUpEarlyOnAConnectionThatDoesNotOpen(): void
+    {
+        $connectTimeouts = [];
+        $this->curl->method('setOption')->willReturnCallback(
+            function (int $option, mixed $value) use (&$connectTimeouts): void {
+                if ($option === CURLOPT_CONNECTTIMEOUT) {
+                    $connectTimeouts[] = $value;
+                }
+            }
+        );
+        $this->curl->method('getStatus')->willReturn(200);
+        $this->curl->method('getBody')->willReturn('{}');
+
+        $this->client->postJson('https://erp.example.com/inbound', [], [], 'Ordo webhook');
+        $this->client->getJson('https://erp.example.com/status', [], 'Ordo webhook');
+
+        self::assertSame([5, 5], $connectTimeouts);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testPostJsonDoesNotPinConnectionWhenNoIpGiven(): void
     {
         $capturedOptions = [];
