@@ -31,7 +31,8 @@ class CampaignDispatchConsumer
         private readonly CampaignDispatchGuard $dispatchGuard,
         private readonly CampaignDispatchDeadLetterFactory $deadLetterFactory,
         private readonly CampaignDispatchDeadLetterResource $deadLetterResource,
-        private readonly CampaignDispatchPublisher $campaignDispatchPublisher
+        private readonly CampaignDispatchPublisher $campaignDispatchPublisher,
+        private readonly LoadedCustomerReleaser $loadedCustomerReleaser
     ) {
     }
 
@@ -115,6 +116,10 @@ class CampaignDispatchConsumer
             $this->deadLetter($message, $triggerEvent, $e);
         } finally {
             $this->dispatchGuard->setConsuming(false);
+            $customerId = $context['customer_id'] ?? null;
+            if (is_numeric($customerId)) {
+                $this->loadedCustomerReleaser->release((int) $customerId);
+            }
             $this->flushChainedPublishes($fromBulk);
         }
     }
