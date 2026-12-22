@@ -84,7 +84,7 @@ class CampaignOutcomeLoggerTest extends TestCase
         $select->method('order')->willReturnSelf();
         $select->method('limit')->willReturnSelf();
         $seenWhereConditions = [];
-        $select->expects(self::exactly(2))->method('where')->willReturnCallback(
+        $select->expects(self::exactly(3))->method('where')->willReturnCallback(
             function (string $condition, mixed $value) use ($select, &$seenWhereConditions) {
                 $seenWhereConditions[$condition] = $value;
                 return $select;
@@ -169,14 +169,20 @@ class CampaignOutcomeLoggerTest extends TestCase
 
     public function testMarkActedUpdatesMostRecentUnactedRow(): void
     {
+        $placedAt = $this->createMock(Select::class);
+        $placedAt->expects(self::once())->method('from')->with('sales_order', ['created_at'])->willReturnSelf();
+        $placedAt->expects(self::once())->method('where')->with('entity_id = ?', 99)->willReturnSelf();
+        $placedAt->method('__toString')->willReturn('PLACED_AT');
         $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($placedAt);
         $connection->expects(self::once())->method('update')->with(
             'ordo_campaign_outcome_log',
             self::callback(fn (array $data): bool => $data['order_id'] === 99 && isset($data['acted_at'])),
             self::callback(function (array $where): bool {
                 return $where['customer_id = ?'] === 42
                     && in_array('acted_at IS NULL', $where, true)
-                    && array_key_exists('sent_at >= ?', $where);
+                    && array_key_exists('sent_at >= ?', $where)
+                    && in_array('(sent_at <= (PLACED_AT) OR trigger_order_id < 99)', $where, true);
             })
         );
 
@@ -195,6 +201,7 @@ class CampaignOutcomeLoggerTest extends TestCase
         // consumed) dispatch - if that dispatch's logSent() lands first, the fresh row it just
         // wrote must never be credited to the very order that caused it.
         $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
         $connection->expects(self::once())->method('update')->with(
             'ordo_campaign_outcome_log',
             self::anything(),

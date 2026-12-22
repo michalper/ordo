@@ -19,6 +19,8 @@ use Magento\Framework\App\ResourceConnection;
  */
 class CampaignOutcomeLogger implements OutcomeLoggerInterface
 {
+    use CreditsSendsToOrderTrait;
+
     private const int DEFAULT_LOOKBACK_DAYS = 30;
 
     public function __construct(
@@ -125,23 +127,19 @@ class CampaignOutcomeLogger implements OutcomeLoggerInterface
      * OR <>", not a bare "<>" — MySQL's "NULL <> x" is NULL/false, which would otherwise wrongly
      * exclude every row with no trigger order at all (every trigger type other than
      * order_placed/referral_converted, and every row logged before this column existed).
+     *
+     * Only a send made before the order was placed counts: sales_order_save_after also fires when
+     * an old order is saved again (invoiced, shipped, commented on), and without this a campaign
+     * sent in between was credited with an order it cannot have caused. The exception is a send
+     * triggered by an earlier order than this one: the queue may deliver it after this order was
+     * already placed, and docs/adr/0012 counts that as a conversion.
      */
     public function markActed(int $customerId, int $orderId, int $lookbackDays = self::DEFAULT_LOOKBACK_DAYS): void
     {
-        $connection = $this->resourceConnection->getConnection();
-        $table = $this->resourceConnection->getTableName('ordo_campaign_outcome_log');
-        $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$lookbackDays} days"));
-
-        $connection->update(
-            $table,
-            ['acted_at' => date('Y-m-d H:i:s'), 'order_id' => $orderId],
-            [
-                'customer_id = ?' => $customerId,
-                'acted_at IS NULL',
-                'sent_at >= ?' => $cutoff,
-                '(trigger_order_id IS NULL OR trigger_order_id <> ?)' => $orderId,
-            ]
-        );
+        $this->creditSends('ordo_campaign_outcome_log', $customerId, $orderId, $lookbackDays, [
+            '(trigger_order_id IS NULL OR trigger_order_id <> ?)' => $orderId,
+            sprintf('(%s OR trigger_order_id < %d)', $this->sentBeforeOrder($orderId), $orderId),
+        ]);
     }
 
     /**

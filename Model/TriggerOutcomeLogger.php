@@ -18,6 +18,8 @@ use Magento\Framework\App\ResourceConnection;
  */
 class TriggerOutcomeLogger implements OutcomeLoggerInterface
 {
+    use CreditsSendsToOrderTrait;
+
     public const TRIGGER_REORDER_REMINDER = 'reorder_reminder';
     public const TRIGGER_OFFER_EXPIRY = 'offer_expiry';
     public const TRIGGER_CREDIT_LIMIT_ALERT = 'credit_limit_alert';
@@ -53,22 +55,16 @@ class TriggerOutcomeLogger implements OutcomeLoggerInterface
      * Marks the most recent un-acted outcome row(s) for this customer — across any trigger
      * type, within the lookback window — as responded to by the given order. First-plausible
      * match, not exact attribution: good enough for directional response-rate stats.
+     *
+     * Only a send made before the order was placed counts: sales_order_save_after also fires when
+     * an old order is saved again (invoiced, shipped, commented on), and without this a reminder
+     * sent in between was credited with an order it cannot have caused.
      */
     public function markActed(int $customerId, int $orderId, int $lookbackDays = self::DEFAULT_LOOKBACK_DAYS): void
     {
-        $connection = $this->resourceConnection->getConnection();
-        $table = $this->resourceConnection->getTableName('ordo_trigger_outcome_log');
-        $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$lookbackDays} days"));
-
-        $connection->update(
-            $table,
-            ['acted_at' => date('Y-m-d H:i:s'), 'order_id' => $orderId],
-            [
-                'customer_id = ?' => $customerId,
-                'acted_at IS NULL',
-                'sent_at >= ?' => $cutoff,
-            ]
-        );
+        $this->creditSends('ordo_trigger_outcome_log', $customerId, $orderId, $lookbackDays, [
+            $this->sentBeforeOrder($orderId),
+        ]);
     }
 
     /**
