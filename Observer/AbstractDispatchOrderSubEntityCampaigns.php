@@ -23,8 +23,7 @@ use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
  * number to an existing shipment (Order\Shipment\Track\Save) or a comment to an existing credit
  * memo (Order\Creditmemo\AddComment) resaves it, which would otherwise re-dispatch the trigger for
  * a shipment/refund that already fired. Both subclasses check the same way
- * DispatchOrderPlacedCampaigns does: getOrigData(ENTITY_ID) is still unset at this point in
- * AbstractModel::afterSave() for a genuinely new entity, never for one being resaved.
+ * DispatchOrderPlacedCampaigns does - see its docblock.
  */
 abstract class AbstractDispatchOrderSubEntityCampaigns implements ObserverInterface
 {

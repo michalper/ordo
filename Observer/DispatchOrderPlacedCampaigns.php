@@ -20,9 +20,11 @@ use Magento\Sales\Model\Order;
  * order too - admin edits, status transitions, invoice/shipment/credit-memo creation, order
  * comments - found during a full-repo /code-review re-publishing 'order_placed' (and running
  * every matching campaign's full action chain again) on every one of those. shouldDispatch()
- * below restricts this to the genuine first save: AbstractModel::afterSave() dispatches this
- * event BEFORE updateStoredData() refreshes origData, so getOrigData(ENTITY_ID) still reflects
- * pre-save state here - unset only for an order that has never been loaded/saved before.
+ * below restricts this to the genuine first save, which takes two checks: origData is only filled
+ * by loading, so it is empty on every save of the object that created the order; storedData is
+ * filled after each load or save, but AbstractModel::afterSave() refreshes it only after
+ * dispatching this event, so here it is still empty on the first save. An order loaded through a
+ * collection has only the former.
  */
 class DispatchOrderPlacedCampaigns extends AbstractDispatchOrderCampaigns
 {
@@ -33,6 +35,7 @@ class DispatchOrderPlacedCampaigns extends AbstractDispatchOrderCampaigns
 
     protected function shouldDispatch(Order $order): bool
     {
-        return $order->getOrigData(OrderInterface::ENTITY_ID) === null;
+        return $order->getOrigData(OrderInterface::ENTITY_ID) === null
+            && !isset($order->getStoredData()[OrderInterface::ENTITY_ID]);
     }
 }

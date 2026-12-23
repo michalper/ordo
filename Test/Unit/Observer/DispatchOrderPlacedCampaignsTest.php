@@ -23,10 +23,9 @@ class DispatchOrderPlacedCampaignsTest extends TestCase
         $order->method('getBaseGrandTotal')->willReturn(99.5);
         $order->method('getIncrementId')->willReturn('000000123');
         $order->method('getEntityId')->willReturn(123);
-        // AbstractModel::afterSave() dispatches sales_order_save_after BEFORE updateStoredData()
-        // refreshes origData - an unset entity_id here means this save is genuinely the first
-        // one (never loaded/saved before).
+        // Neither loaded (origData) nor saved before (storedData).
         $order->method('getOrigData')->willReturnMap([[OrderInterface::ENTITY_ID, null]]);
+        $order->method('getStoredData')->willReturn([]);
 
         $event = new Event(['order' => $order]);
 
@@ -61,6 +60,26 @@ class DispatchOrderPlacedCampaignsTest extends TestCase
 
         $observer = $this->createStub(EventObserver::class);
         $observer->method('getEvent')->willReturn($event);
+
+        $publisher = $this->createMock(CampaignDispatchPublisher::class);
+        $publisher->expects(self::never())->method('publish');
+
+        (new DispatchOrderPlacedCampaigns($publisher))->execute($observer);
+    }
+
+    /**
+     * Magento saves a new order twice in one request, e.g. when an admin edits an order. The
+     * object was never loaded, so its origData is still empty on the second save.
+     */
+    public function testExecuteDoesNothingWhenTheObjectThatCreatedTheOrderIsSavedAgain(): void
+    {
+        $order = $this->createStub(Order::class);
+        $order->method('getCustomerId')->willReturn(42);
+        $order->method('getOrigData')->willReturn(null);
+        $order->method('getStoredData')->willReturn(['entity_id' => 123]);
+
+        $observer = $this->createStub(EventObserver::class);
+        $observer->method('getEvent')->willReturn(new Event(['order' => $order]));
 
         $publisher = $this->createMock(CampaignDispatchPublisher::class);
         $publisher->expects(self::never())->method('publish');

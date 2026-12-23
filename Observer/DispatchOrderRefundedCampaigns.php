@@ -21,7 +21,8 @@ class DispatchOrderRefundedCampaigns extends AbstractDispatchOrderSubEntityCampa
 
     protected function isGenuinelyNew(Shipment|Creditmemo $subEntity): bool
     {
-        return $subEntity->getOrigData(CreditmemoInterface::ENTITY_ID) === null;
+        return $subEntity->getOrigData(CreditmemoInterface::ENTITY_ID) === null
+            && !isset($subEntity->getStoredData()[CreditmemoInterface::ENTITY_ID]);
     }
 
     /**
