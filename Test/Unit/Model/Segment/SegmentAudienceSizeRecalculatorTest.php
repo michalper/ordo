@@ -10,6 +10,7 @@ use Ordo\Automation\Model\ResourceModel\Segment\SegmentAudienceSizeHistory as Se
 use Ordo\Automation\Model\Segment\AudienceSizeRecountState;
 use Ordo\Automation\Model\Segment\SegmentAudienceSizeHistory;
 use Ordo\Automation\Model\Segment\SegmentAudienceSizeHistoryFactory;
+use Ordo\Automation\Model\Segment\MembershipChangePublisher;
 use Ordo\Automation\Model\Segment\SegmentAudienceSizeRecalculator;
 use Ordo\Automation\Model\Segment\SegmentMemberResolver;
 use Ordo\Automation\Model\Segment\SegmentMemberStore;
@@ -27,6 +28,7 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
     private SegmentAudienceSizeHistoryResource&MockObject $historyResource;
     private SegmentAudienceSizeHistory&MockObject $historyEntry;
     private SegmentMemberStore&MockObject $memberStore;
+    private MembershipChangePublisher&MockObject $changePublisher;
 
     /** @var string[] */
     private array $calls = [];
@@ -38,6 +40,7 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
         $this->historyResource = $this->createMock(SegmentAudienceSizeHistoryResource::class);
         $this->historyEntry = $this->createMock(SegmentAudienceSizeHistory::class);
         $this->memberStore = $this->createMock(SegmentMemberStore::class);
+        $this->changePublisher = $this->createMock(MembershipChangePublisher::class);
     }
 
     #[AllowMockObjectsWithoutExpectations]
@@ -161,8 +164,10 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
         $this->recountState->method('claimQueued')->willReturn(true);
         $this->resolver->method('getMatchingCustomerIds')->willReturn([4, 5]);
         $this->memberStore->expects(self::once())->method('replace')->with(8, [4, 5], self::NOW)
-            ->willReturnCallback(static function () use (&$calls): void {
+            ->willReturnCallback(static function () use (&$calls): array {
                 $calls[] = 'members';
+
+                return ['joined' => [], 'left' => []];
             });
         $this->recountState->method('storeAndRelease')->willReturnCallback(static function () use (&$calls): void {
             $calls[] = 'release';
@@ -170,6 +175,21 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
 
         self::assertSame(2, $this->makeRecalculator([])->recalculateQueued(8));
         self::assertSame(['members', 'release'], $calls);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testCampaignsHearAboutChangesOnlyWhenThereWasAListToCompareWith(): void
+    {
+        $changes = ['joined' => [5], 'left' => [6]];
+        $this->recountState->method('claimQueued')->willReturn(true);
+        $this->resolver->method('getMatchingCustomerIds')->willReturn([4, 5]);
+        $this->memberStore->method('getComputedAt')->willReturnMap([[8, self::NOW], [9, null]]);
+        $this->memberStore->method('replace')->willReturn($changes);
+        $this->changePublisher->expects(self::once())->method('publish')->with(8, $changes);
+
+        $recalculator = $this->makeRecalculator([]);
+        $recalculator->recalculateQueued(8);
+        $recalculator->recalculateQueued(9);
     }
 
     #[AllowMockObjectsWithoutExpectations]
@@ -272,7 +292,8 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
             $historyFactory,
             $this->historyResource,
             $this->recountState,
-            $this->memberStore
+            $this->memberStore,
+            $this->changePublisher
         );
     }
 }

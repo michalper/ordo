@@ -659,6 +659,60 @@ class CampaignDispatcherTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testASegmentTriggerOnlyConcernsCampaignsThatNameTheSegment(): void
+    {
+        $this->cache = $this->createStub(CacheInterface::class);
+        $this->cache->method('load')->willReturn(
+            '{"3":{"logic":"all","holdout_percent":0,"segment_ids":["7",8]},"4":{"logic":"all","holdout_percent":0}}'
+        );
+        $dispatcher = $this->makeDispatcher();
+
+        self::assertTrue($dispatcher->hasCampaignsForTrigger('segment_joined', ['segment_id' => 7]));
+        self::assertTrue($dispatcher->hasCampaignsForTrigger('segment_left', ['segment_id' => 8]));
+        self::assertFalse($dispatcher->hasCampaignsForTrigger('segment_left', ['segment_id' => 9]));
+        self::assertFalse($dispatcher->hasCampaignsForTrigger('segment_joined'));
+        self::assertTrue($dispatcher->hasCampaignsForTrigger('order_placed', ['segment_id' => 9]));
+    }
+
+    /**
+     * Campaign 1 names segment 7, campaign 2 another one, campaign 3 none.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDispatchRunsOnlyTheCampaignOfTheChangedSegment(): void
+    {
+        $triggers = [];
+        foreach ([1 => ['segment_id' => '7'], 2 => ['segment_id' => '8'], 3 => []] as $campaignId => $params) {
+            $trigger = $this->createStub(CampaignTrigger::class);
+            $trigger->method('getCampaignId')->willReturn($campaignId);
+            $trigger->method('getParams')->willReturn($params);
+            $triggers[] = $trigger;
+        }
+        $triggerCollection = $this->createStub(TriggerCollection::class);
+        $triggerCollection->method('getIterator')->willReturn(new \ArrayIterator($triggers));
+        $this->triggerCollectionFactory->method('create')->willReturn($triggerCollection);
+        $this->campaignCollectionFactory->method('create')->willReturn($this->makeCampaignCollection(
+            [$this->makeCampaign(1), $this->makeCampaign(2), $this->makeCampaign(3)]
+        ));
+        $this->conditionCollectionFactory->method('create')->willReturn($this->makeConditionCollection([]));
+        $this->actionCollectionFactory->method('create')->willReturn($this->makeActionCollection(array_map(
+            function (int $campaignId): CampaignAction {
+                $row = $this->createStub(CampaignAction::class);
+                $row->method('getCampaignId')->willReturn($campaignId);
+                $row->method('getData')->willReturnMap([['type', 'tag_customer']]);
+                $row->method('getParams')->willReturn(['tag' => 'campaign-' . $campaignId]);
+
+                return $row;
+            },
+            [1, 2, 3]
+        )));
+        $action = $this->createMock(ActionInterface::class);
+        $action->expects(self::once())->method('execute')->with(self::anything(), ['tag' => 'campaign-1']);
+        $this->actionPool = new ActionPool(['tag_customer' => $action]);
+
+        $this->makeDispatcher()->dispatch('segment_joined', ['customer_id' => 1, 'segment_id' => 7]);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testDispatchUsesCachedHoldoutPercentFromTheCurrentArrayShapedCacheEntry(): void
     {
         $this->cache = $this->createStub(CacheInterface::class);
@@ -2308,7 +2362,7 @@ class CampaignDispatcherTest extends TestCase
         $this->cache = $this->createMock(CacheInterface::class);
         $this->cache->method('load')->willReturn(false);
         $this->cache->expects(self::once())->method('save')->with(
-            '{"1":{"logic":"any","holdout_percent":100},"2":{"logic":"all","holdout_percent":0}}',
+            '{"1":{"logic":"any","holdout_percent":100,"segment_ids":[]},"2":{"logic":"all","holdout_percent":0,"segment_ids":[]}}',
             'ordo_campaign_trigger_order_placed',
             ['ordo_campaign', 'ordo_campaign_trigger_order_placed']
         );

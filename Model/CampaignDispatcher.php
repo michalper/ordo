@@ -6,6 +6,7 @@ namespace Ordo\Automation\Model;
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Framework\App\CacheInterface;
 use Magento\Framework\Serialize\SerializerInterface;
+use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Model\Campaign\ActionPool;
 use Ordo\Automation\Model\Campaign\CampaignEntryGuard;
 use Ordo\Automation\Model\Campaign\ExitConditionSpecs;
@@ -98,6 +99,11 @@ class CampaignDispatcher
      */
     private const string DEFERRED_CONTEXT_FLAG = 'ordo_action_deferred';
 
+    private const array SEGMENT_CHANGE_TRIGGERS = [
+        CampaignTriggerInterface::TRIGGER_SEGMENT_JOINED,
+        CampaignTriggerInterface::TRIGGER_SEGMENT_LEFT,
+    ];
+
     public function __construct(
         private readonly CampaignCollectionFactory $campaignCollectionFactory,
         private readonly CampaignTriggerCollectionFactory $campaignTriggerCollectionFactory,
@@ -126,7 +132,11 @@ class CampaignDispatcher
      */
     public function dispatch(string $triggerEvent, array $context): void
     {
-        $campaignMetaById = $this->campaignIdsForTrigger($triggerEvent);
+        $campaignMetaById = $this->filterBySegment(
+            $triggerEvent,
+            $this->campaignIdsForTrigger($triggerEvent),
+            $context
+        );
 
         if ($campaignMetaById === []) {
             return;
@@ -190,10 +200,12 @@ class CampaignDispatcher
      * Whether any enabled campaign listens for $triggerEvent - the same cached lookup dispatch()
      * starts with, so a caller on the request path (Controller\Track\Event's live triggers) can
      * skip queueing a dispatch nobody would act on. One cache read when warm.
+     *
+     * @param array<string, mixed> $context only "segment_id" counts, for the segment triggers
      */
-    public function hasCampaignsForTrigger(string $triggerEvent): bool
+    public function hasCampaignsForTrigger(string $triggerEvent, array $context = []): bool
     {
-        return $this->campaignIdsForTrigger($triggerEvent) !== [];
+        return $this->filterBySegment($triggerEvent, $this->campaignIdsForTrigger($triggerEvent), $context) !== [];
     }
 
     /**
@@ -230,7 +242,7 @@ class CampaignDispatcher
         // with no customer_id at all and stay unfiltered: there's no customer to scope.
         if ($this->customerIdFromContext($context) !== null
             && $this->filterByWebsite(
-                [$campaignId => ['logic' => $logic, 'holdout_percent' => $holdoutPercent]],
+                [$campaignId => ['logic' => $logic, 'holdout_percent' => $holdoutPercent, 'segment_ids' => []]],
                 $context
             ) === []
         ) {
@@ -321,7 +333,7 @@ class CampaignDispatcher
     }
 
     /**
-     * @return array<int, array{logic: 'all'|'any', holdout_percent: int}> enabled campaign ids
+     * @return array<int, array{logic: 'all'|'any', holdout_percent: int, segment_ids: int[]}> enabled campaign ids
      *  with a trigger row for $triggerEvent, mapped to that campaign's condition_logic and
      *  holdout_percent — carrying both through the cache here avoids a second per-campaign query
      *  just to read them back in dispatch().
@@ -343,8 +355,12 @@ class CampaignDispatcher
                     ? [
                         'logic' => ($meta['logic'] ?? null) === 'any' ? 'any' : 'all',
                         'holdout_percent' => max(0, min(100, (int) ($meta['holdout_percent'] ?? 0))),
+                        'segment_ids' => array_map(
+                            static fn (int|float|string $segmentId): int => (int) $segmentId,
+                            array_filter((array) ($meta['segment_ids'] ?? []), is_numeric(...))
+                        ),
                     ]
-                    : ['logic' => $meta === 'any' ? 'any' : 'all', 'holdout_percent' => 0];
+                    : ['logic' => $meta === 'any' ? 'any' : 'all', 'holdout_percent' => 0, 'segment_ids' => []];
             }
 
             return $metaByCampaign;
@@ -354,8 +370,17 @@ class CampaignDispatcher
         $triggers->addTriggerEventFilter($triggerEvent);
 
         $candidateIds = [];
+        $segmentIds = [];
+        /** @var CampaignTrigger $trigger */
         foreach ($triggers as $trigger) {
-            $candidateIds[(int) $trigger->getCampaignId()] = true;
+            $campaignId = $trigger->getCampaignId();
+            $candidateIds[$campaignId] = true;
+            $segmentId = in_array($triggerEvent, self::SEGMENT_CHANGE_TRIGGERS, true)
+                ? ($trigger->getParams()['segment_id'] ?? null)
+                : null;
+            if (is_numeric($segmentId)) {
+                $segmentIds[$campaignId][] = (int) $segmentId;
+            }
         }
 
         $metaByCampaign = [];
@@ -372,6 +397,7 @@ class CampaignDispatcher
                 $metaByCampaign[(int) $campaign->getId()] = [
                     'logic' => $conditionLogic === 'any' ? 'any' : 'all',
                     'holdout_percent' => max(0, min(100, (int) $campaign->getData('holdout_percent'))),
+                    'segment_ids' => $segmentIds[(int) $campaign->getId()] ?? [],
                 ];
             }
         }
@@ -383,6 +409,27 @@ class CampaignDispatcher
         );
 
         return $metaByCampaign;
+    }
+
+    /**
+     * A campaign started by changes in a segment only cares about the segments its triggers name.
+     *
+     * @param array<int, array{logic: 'all'|'any', holdout_percent: int, segment_ids: int[]}> $campaignMetaById
+     * @param array<string, mixed> $context
+     * @return array<int, array{logic: 'all'|'any', holdout_percent: int, segment_ids: int[]}>
+     */
+    private function filterBySegment(string $triggerEvent, array $campaignMetaById, array $context): array
+    {
+        if (!in_array($triggerEvent, self::SEGMENT_CHANGE_TRIGGERS, true)) {
+            return $campaignMetaById;
+        }
+
+        $segmentId = $context['segment_id'] ?? null;
+
+        return array_filter(
+            $campaignMetaById,
+            static fn (array $meta): bool => in_array($segmentId, $meta['segment_ids'], true)
+        );
     }
 
     /**
@@ -409,9 +456,9 @@ class CampaignDispatcher
      * that cache hit/miss, against the already-narrowed candidate set, so none of the existing
      * cache-invalidation call sites for that cached lookup need to change.
      *
-     * @param array<int, array{logic: 'all'|'any', holdout_percent: int}> $campaignMetaById
+     * @param array<int, array{logic: 'all'|'any', holdout_percent: int, segment_ids: int[]}> $campaignMetaById
      * @param array<string, mixed> $context
-     * @return array<int, array{logic: 'all'|'any', holdout_percent: int}>
+     * @return array<int, array{logic: 'all'|'any', holdout_percent: int, segment_ids: int[]}>
      */
     private function filterByWebsite(array $campaignMetaById, array $context): array
     {

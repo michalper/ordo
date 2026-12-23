@@ -261,6 +261,19 @@ interface CampaignTriggerInterface
      */
     public const TRIGGER_COUPON_EXPIRING = 'coupon_expiring';
 
+    /**
+     * Fires from Model\Segment\MembershipChangePublisher for every customer a recount of the
+     * trigger's own `segment_id` found in the segment and the previous count didn't. The first count
+     * after the segment was saved starts nothing. Context carries "customer_id" and "segment_id".
+     * See docs/adr/0156.
+     */
+    public const string TRIGGER_SEGMENT_JOINED = 'segment_joined';
+
+    /**
+     * The opposite of TRIGGER_SEGMENT_JOINED, with the same context.
+     */
+    public const string TRIGGER_SEGMENT_LEFT = 'segment_left';
+
     public function getEntityId(): ?int;
 
     public function setEntityId(int $entityId): self;

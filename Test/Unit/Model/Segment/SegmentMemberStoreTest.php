@@ -76,7 +76,9 @@ class SegmentMemberStoreTest extends TestCase
             ['entity_id = ?' => 7]
         );
 
-        $this->makeStore()->replace(7, [2, '3', 4, 5, 4, 'x'], '2026-12-19 10:00:00');
+        $changes = $this->makeStore()->replace(7, [2, '3', 4, 5, 4, 'x'], '2026-12-19 10:00:00');
+
+        self::assertSame(['joined' => [4, 5], 'left' => [1]], $changes);
 
         self::assertSame([
             ['from', ['pfx_ordo_segment_member', ['customer_id']]],
@@ -97,7 +99,10 @@ class SegmentMemberStoreTest extends TestCase
         $this->connection->expects(self::never())->method('delete');
         $this->connection->expects(self::once())->method('update');
 
-        $this->makeStore()->replace(7, [2, 1], '2026-12-19 10:00:00');
+        self::assertSame(
+            ['joined' => [], 'left' => []],
+            $this->makeStore()->replace(7, [2, 1], '2026-12-19 10:00:00')
+        );
     }
 
     public function testReplaceWritesInChunksOfAThousand(): void
