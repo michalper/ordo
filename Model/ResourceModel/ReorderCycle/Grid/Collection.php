@@ -8,7 +8,7 @@ use Magento\Framework\Data\Collection\Db\FetchStrategyInterface;
 use Magento\Framework\Data\Collection\EntityFactoryInterface;
 use Magento\Framework\Event\ManagerInterface;
 use Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult;
-use Ordo\Automation\Model\ResourceModel\FiltersComputedColumnsTrait;
+use Ordo\Automation\Model\ResourceModel\FiltersByColumnExpressionTrait;
 use Ordo\Automation\Model\ResourceModel\GridCountWithoutUnusedJoinsTrait;
 use Ordo\Automation\Model\ResourceModel\ReorderCycle as ReorderCycleResource;
 use Psr\Log\LoggerInterface;
@@ -27,7 +27,7 @@ use Zend_Db_Expr;
  */
 class Collection extends SearchResult
 {
-    use FiltersComputedColumnsTrait;
+    use FiltersByColumnExpressionTrait;
     use GridCountWithoutUnusedJoinsTrait;
 
     /**

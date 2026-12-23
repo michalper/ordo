@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\ResourceModel\FunnelReport\Grid;
 
 use Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult;
-use Ordo\Automation\Model\ResourceModel\FiltersComputedColumnsTrait;
+use Ordo\Automation\Model\ResourceModel\FiltersByColumnExpressionTrait;
 
 /**
  * Backing collection for the standalone purchase funnel report grid (ordo_funnelreport_listing) -
@@ -26,7 +26,7 @@ use Ordo\Automation\Model\ResourceModel\FiltersComputedColumnsTrait;
  */
 class Collection extends SearchResult
 {
-    use FiltersComputedColumnsTrait;
+    use FiltersByColumnExpressionTrait;
 
     /** Column => [visitors of that stage, visitors of the stage before]. */
     private const array DROP_OFF_STAGES = [

@@ -8,8 +8,9 @@ use Magento\Framework\DB\Select;
 /**
  * For admin grid collections with columns calculated in the SELECT list (a CONCAT, a rate, a
  * COALESCE): MySQL can't use such an alias in WHERE ("Unknown column", error 1054), and $_map
- * quotes its value as a column name, which breaks an expression. The using class lists the
- * expressions behind those columns; everything else is filtered the normal way.
+ * quotes its value as a column name, which breaks an expression. The using class returns the
+ * condition for those columns; everything else is filtered the normal way. When comparing the
+ * column's own expression is enough, use FiltersByColumnExpressionTrait instead.
  */
 trait FiltersComputedColumnsTrait
 {
@@ -33,25 +34,9 @@ trait FiltersComputedColumnsTrait
     }
 
     /**
-     * The WHERE condition of a calculated column, null for a plain one. A class overrides this when
-     * filtering by the expression itself would be wrong or slow.
+     * The WHERE condition of a calculated column, null for a plain one.
      *
      * @param string|array<string, mixed> $condition
      */
-    private function computedColumnCondition(string $field, string|array $condition): ?string
-    {
-        $expression = $this->computedColumnExpressions()[$field] ?? null;
-
-        return $expression === null
-            ? null
-            : $this->getConnection()->prepareSqlCondition($expression, $condition);
-    }
-
-    /**
-     * @return array<string, string> column => the SQL expression it is calculated with
-     */
-    private function computedColumnExpressions(): array
-    {
-        return [];
-    }
+    abstract private function computedColumnCondition(string $field, string|array $condition): ?string;
 }

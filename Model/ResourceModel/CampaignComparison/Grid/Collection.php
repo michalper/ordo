@@ -8,7 +8,7 @@ use Magento\Framework\Data\Collection\Db\FetchStrategyInterface;
 use Magento\Framework\Data\Collection\EntityFactoryInterface;
 use Magento\Framework\Event\ManagerInterface;
 use Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult;
-use Ordo\Automation\Model\ResourceModel\FiltersComputedColumnsTrait;
+use Ordo\Automation\Model\ResourceModel\FiltersByColumnExpressionTrait;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -38,7 +38,7 @@ use Psr\Log\LoggerInterface;
  */
 class Collection extends SearchResult
 {
-    use FiltersComputedColumnsTrait;
+    use FiltersByColumnExpressionTrait;
 
     private const string SENT_EXPR = 'COALESCE(stats.sent, 0)';
 
