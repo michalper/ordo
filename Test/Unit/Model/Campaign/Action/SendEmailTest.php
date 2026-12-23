@@ -253,7 +253,8 @@ class SendEmailTest extends TestCase
         $this->inlineTranslation->expects(self::once())->method('suspend');
         $this->inlineTranslation->expects(self::once())->method('resume');
 
-        $this->pendingMessageIdHolder->expects(self::once())->method('set')->with('abc123@example.com');
+        $this->pendingMessageIdHolder->expects(self::once())->method('set')
+            ->with('abc123@example.com', self::identicalTo(1));
         $this->pendingMessageIdHolder->expects(self::once())->method('consume');
         $this->pendingUnsubscribeHeaderHolder->expects(self::once())->method('set')
             ->with('https://example.com/ordo/email/unsubscribe/token/42.email.sig');

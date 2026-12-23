@@ -1,0 +1,1 @@
+- Email opens and clicks can now be counted by the store itself, without SendGrid. Off by default: Stores > Configuration > Ordo Automation > Channels > Email.

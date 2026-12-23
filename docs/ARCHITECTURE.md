@@ -70,7 +70,7 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
 - `Model/Campaign/SendTimeOptimizer.php` — histogram of a customer's own past email
   opens/clicks (`ordo_message_log_event` joined to `ordo_message_log`, `channel = 'email'` only —
   the only channel with open/click timestamps, via `Controller/Email/StatusCallback`'s SendGrid
-  webhook) bucketed into their local hour (`Model/Campaign/CustomerTimezoneResolver`); returns the
+  webhook or the store's own `Controller/Email/{Open,Click}`, see `Model/Email/TrackedLinkBuilder`) bucketed into their local hour (`Model/Campaign/CustomerTimezoneResolver`); returns the
   hour with the most events, or `null` below a minimum sample size (never delays a send for lack
   of data)
 - `Model/Campaign/SendTimeOptimizationGate.php` — same "check, defer via

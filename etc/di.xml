@@ -53,6 +53,9 @@
         <plugin name="ordo_automation_send_test_mode" type="Ordo\Automation\Plugin\TestMode\SuppressOutboundSendPlugin"/>
     </type>
 
+    <type name="Magento\Framework\Mail\MimePartInterfaceFactory">
+        <plugin name="ordo_automation_email_tracking" type="Ordo\Automation\Plugin\Email\MimePartTrackingPlugin"/>
+    </type>
     <type name="Magento\Framework\Mail\EmailMessageInterfaceFactory">
         <plugin name="ordo_automation_email_message_id" type="Ordo\Automation\Plugin\Email\EmailMessageMessageIdPlugin"/>
         <plugin name="ordo_automation_email_unsubscribe_header" type="Ordo\Automation\Plugin\Email\EmailMessageUnsubscribeHeaderPlugin"/>

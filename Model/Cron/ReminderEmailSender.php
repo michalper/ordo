@@ -72,7 +72,7 @@ class ReminderEmailSender
 
         $this->inlineTranslation->suspend();
         if ($messageId !== null) {
-            $this->pendingMessageIdHolder->set($messageId);
+            $this->pendingMessageIdHolder->set($messageId, (int) $store->getId());
         }
 
         try {
