@@ -478,12 +478,12 @@ class CampaignSaveProcessorTest extends TestCase
         $collection = $this->createStub(ActionCollection::class);
         $collection->method('getIterator')->willReturn(new \ArrayIterator([
             $makeAction('first', 11),
-            $makeAction('removed', 12),
+            $makeAction('removed', 1),
             $makeAction('last', 13),
         ]));
         $this->actionCollectionFactory->method('create')->willReturn($collection);
         $this->campaignActionFactory->method('create')
-            ->willReturnOnConsecutiveCalls($makeAction('new', 0), $makeAction('copy', 0));
+            ->willReturnOnConsecutiveCalls($makeAction('new', 0), $makeAction('copy', 0), $makeAction('added', 0));
 
         $calls = [];
         $record = static function (string $verb) use (&$calls, &$names): \Closure {
@@ -511,9 +511,10 @@ class CampaignSaveProcessorTest extends TestCase
             ['type' => 'unmapped', 'action_id' => '99'],
             ['type' => 'unmapped', 'action_id' => '11'],
             ['type' => 'unmapped', 'action_id' => '11'],
+            ['type' => 'unmapped'],
         ]]]);
 
-        self::assertSame(['save last', 'save new', 'save first', 'save copy', 'delete removed'], $calls);
+        self::assertSame(['save last', 'save new', 'save first', 'save copy', 'save added', 'delete removed'], $calls);
         self::assertSame([
             'campaign_id' => 7,
             'type' => 'unmapped',

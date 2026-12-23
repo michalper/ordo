@@ -326,8 +326,7 @@ class Flow extends Template
         string $label,
         string $paramsJson,
         string $optionsHtml,
-        int $delayMinutes = 0,
-        int $actionId = 0
+        ?CampaignAction $action = null
     ): string {
         $decodedParams = json_decode($paramsJson, true);
         $paramsAttr = json_encode(is_array($decodedParams) ? $decodedParams : []);
@@ -343,12 +342,12 @@ class Flow extends Template
         // input alongside the per-type fields (campaign-flow-editor.js's bindNode()), not part
         // of `data-params`/getFieldsConfig(), since it's a real CampaignAction column, not
         // something stored inside params JSON.
-        $delayHtml = $kind === 'action'
+        $delayHtml = $action instanceof CampaignAction
             ? '<label class="ordo-flow-field-label">' . $this->escapeHtml((string) __('Delay (minutes)')) . '</label>'
                 . '<input type="text" class="ordo-flow-field-input" data-field="delay_minutes" value="'
-                . $this->escapeHtmlAttr((string) $delayMinutes) . '">'
+                . $this->escapeHtmlAttr((string) $action->getDelayMinutes()) . '">'
                 // Posted back with the row so a save updates this action instead of replacing it.
-                . '<input type="hidden" data-field="action_id" value="' . $actionId . '">'
+                . '<input type="hidden" data-field="action_id" value="' . $action->getEntityId() . '">'
             : '';
 
         return '<div class="ordo-flow-node" data-kind="' . $this->escapeHtmlAttr($kind)
@@ -493,8 +492,7 @@ class Flow extends Template
                     (string) __('Action'),
                     $action->getParamsJson(),
                     $this->typeOptionsHtml($this->getActionTypes(), $type, $actionTypeLabels),
-                    $action->getDelayMinutes(),
-                    (int) $action->getEntityId()
+                    $action
                 ),
                 $x,
                 150

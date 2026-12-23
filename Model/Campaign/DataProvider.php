@@ -146,7 +146,7 @@ class DataProvider extends AbstractDataProvider
 
             /** @var array<string, mixed> $rowData */
             $rowData = [
-                'action_id' => (int) $row->getEntityId(),
+                'action_id' => $row->getEntityId(),
                 'type' => $row->getType(),
                 'params_json' => $paramsJson,
                 'delay_minutes' => $row->getDelayMinutes(),
