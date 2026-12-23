@@ -13,6 +13,26 @@ release time. `## [Unreleased]` below stays empty.
 
 ## [Unreleased]
 
+## [1.23.0] - 2026-12-23
+
+### Added
+
+- Every Ordo list in the admin has a "Filters" button. The columns were already set up for filtering,
+  but only the Conversations list showed the button.
+
+### Fixed
+
+- Filtering the Conversations list by ID or customer email no longer ends with an error.
+- Filtering the Revenue Analytics list by a campaign with few or no orders no longer takes several
+  seconds on a store with many orders.
+- A product feed content block based on a cart price rule finds its products anywhere in the catalog
+  when the rule names a SKU, category or attribute value, not only among the first 2,000 products.
+- Lead scoring rules on built-in customer fields (name, VAT number, date of birth, gender and others)
+  now work. "Equals" and "Contains" never matched and "Not Equals" always did; only group, website,
+  store and email worked. A customer's score is corrected the next time the customer is saved.
+- Lead scoring uses the customer's new data as soon as the customer is saved. A changed customer
+  group or attribute used to count only from the next save.
+
 ## [1.22.0] - 2026-12-22
 
 ### Added
