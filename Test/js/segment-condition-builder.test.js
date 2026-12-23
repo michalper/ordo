@@ -469,21 +469,22 @@ QUnit.test('fills the form data and marks the counted size as outdated only afte
     const data = { 'data.conditions.conditions': [{ type: 'spent', params_json: '{"amount":"5"}' }], 'data.condition_logic': 'any' };
     const component = loadModule(
         'view/adminhtml/web/js/segment-condition-field.js',
-        '<div class="ordo-audience-size-panel"><p data-audience-size-unsaved-warning style="display: none"></p></div>'
+        `<div class="ordo-audience-size-panel" data-audience-size-texts='{"changedHint":"changed"}'>`
+        + '<span data-audience-size-hint></span></div>'
         + '<script type="application/json" id="ordo-segment-condition-config">' + JSON.stringify(CONFIG) + '</script>'
         + '<div id="builder"></div>'
     );
     const container = document.getElementById('builder');
-    const warning = document.querySelector('[data-audience-size-unsaved-warning]');
+    const hint = document.querySelector('[data-audience-size-hint]');
 
     component.source = { get: (key) => data[key], set: (key, value) => { data[key] = value; } };
     component.mountBuilder(container);
 
     assert.equal(data['data.condition_logic'], 'any');
     assert.deepEqual(data['data.conditions'], { conditions: [{ type: 'spent', params_json: '{"amount":"5"}' }] });
-    assert.equal(warning.style.display, 'none');
+    assert.equal(hint.textContent, '');
 
     container.querySelector('.ordo-cb-remove').click();
     assert.deepEqual(data['data.conditions'], { conditions: [] });
-    assert.notEqual(warning.style.display, 'none');
+    assert.equal(hint.textContent, 'changed');
 });

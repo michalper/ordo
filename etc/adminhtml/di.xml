@@ -8,6 +8,9 @@
         </arguments>
     </type>
 
+    <type name="Magento\Customer\Model\ResourceModel\Grid\Collection">
+        <plugin name="ordo_automation_segment_filter" type="Ordo\Automation\Plugin\Customer\SegmentGridFilterPlugin"/>
+    </type>
     <type name="Magento\SalesRule\Model\Rule\Action\SimpleActionOptionsProvider">
         <plugin name="ordo_add_cheapest_item_free_option" type="Ordo\Automation\Plugin\SalesRule\SimpleActionOptionsProviderPlugin"/>
     </type>

@@ -120,25 +120,14 @@
     background: var(--ordo-accent-dark);
 }
 
-.ordo-audience-size-panel .admin__fieldset-wrapper-title {
-    display: none;
-}
-
-/* One line above the form: the count is the first thing to see, not a card far below it. */
-.ordo-audience-size-panel .admin__fieldset-wrapper-content {
+/* One line above the form: the count is the first thing to see. The hint keeps its line when empty,
+   so the form below doesn't move. */
+.ordo-audience-size-panel {
     display: flex;
     flex-wrap: wrap;
     gap: 4px 14px;
     align-items: center;
     margin-bottom: 20px;
-}
-
-.ordo-audience-size-panel .admin__fieldset-wrapper-content > p {
-    order: 1;
-    flex-basis: 100%;
-    margin: 0;
-    color: var(--ordo-muted);
-    font-size: var(--ordo-font-sm);
 }
 
 .ordo-audience-size-value {
@@ -147,12 +136,28 @@
     color: var(--ordo-ink);
 }
 
-/* Matches (rather than !important-ing over) the muted ".admin__fieldset-wrapper-content > p"
-   rule's own specificity above - this warning needs to actually stand out, not read as the same
-   descriptive grey text as the panel's intro sentence. */
-.ordo-audience-size-panel .admin__fieldset-wrapper-content > p.ordo-audience-size-unsaved-warning {
-    color: var(--ordo-danger);
-    font-weight: 600;
+.ordo-audience-size-button {
+    padding: 5px 12px;
+    background: #fff;
+    border: 1px solid var(--ordo-accent);
+    border-radius: 6px;
+    color: var(--ordo-accent);
+    font-weight: var(--ordo-weight-medium);
+}
+
+.ordo-audience-size-button:hover {
+    background: var(--ordo-accent-tint);
+}
+
+.ordo-audience-size-panel a {
+    color: var(--ordo-accent);
+}
+
+.ordo-audience-size-hint {
+    flex-basis: 100%;
+    min-height: 1.4em;
+    color: var(--ordo-muted);
+    font-size: var(--ordo-font-sm);
 }
 
 /* SKU autocomplete dropdown (segment-sku-autocomplete.js) - matches unified accent used

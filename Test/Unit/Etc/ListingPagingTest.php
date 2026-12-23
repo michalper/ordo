@@ -21,6 +21,10 @@ class ListingPagingTest extends TestCase
 
         $missing = [];
         foreach ($files as $file) {
+            if (basename($file) === 'customer_listing.xml') {
+                // Adds a filter to Magento's own grid, which declares its paging itself.
+                continue;
+            }
             $listing = simplexml_load_file($file);
             self::assertNotFalse($listing, basename($file) . ' is not valid XML');
             if ($listing->xpath('/listing/listingToolbar/paging') === []) {

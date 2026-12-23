@@ -85,7 +85,7 @@
         <see selector="{{AdminCustomerMessagesSection.successMessage}}" userInput="You saved the customer" stepKey="seeCustomerSavedMessage"/>
 
         <!-- Step 4: the segment - one condition, type=reorder_cycle_at_risk,
-             params={"ratio_at_least": "0.5"} - checked via the real, live "Estimated Audience
+             params={"ratio_at_least": "0.5"} - checked via the real, live "Matching customers
              Size" AJAX preview (Model\Segment\SegmentMemberResolver's own set-level query, the
              same real code path a bulk action or campaign in_segment condition would use). -->
         <amOnPage url="admin/ordo/segment/new" stepKey="goToNewSegmentPage"/>
@@ -104,16 +104,14 @@
         <grabFromCurrentUrl regex="/entity_id\/(\d+)/" stepKey="grabSegmentId"/>
 
         <waitForElementVisible selector="[data-audience-size-refresh]" stepKey="waitForRefreshButton"/>
-        <!-- Refresh only queues the recount since #666 (see
-             AdminSegmentRecalculateAudienceSizeOnDemandTest.xml): no background consumer runs
-             between MFTF tests, so the test drains the queue itself, then the edit page's own
-             status polling shows the stored count. -->
-        <click selector="[data-audience-size-refresh]" stepKey="clickRefreshAudienceSize"/>
-        <waitForText selector="[data-audience-size-value]" userInput="Recalculating..." stepKey="seeRecalculating"/>
+        <!-- Saving queues the count (see AdminSegmentRecalculateAudienceSizeOnDemandTest.xml): no
+             background consumer runs between MFTF tests, so the test drains the queue itself, then
+             the edit page's own status polling shows the stored count. -->
+        <waitForText selector="[data-audience-size-value]" userInput="Counting…" stepKey="seeCounting"/>
         <helper class="\Ordo\Automation\Test\Mftf\Helper\QueueConsumerHelper" method="drainQueueWithRetry" stepKey="runAudienceSizeConsumer">
             <argument name="topic">ordo.automation.segment.audience_size</argument>
         </helper>
-        <waitForText selector="[data-audience-size-value]" userInput="1 customer(s)" time="60" stepKey="seeLiveAudienceSizeIsOne"/>
+        <waitForText selector="[data-audience-size-value]" userInput="Matching customers: 1" time="60" stepKey="seeLiveAudienceSizeIsOne"/>
 
         <!-- Step 5: Cron\TagReorderCycleAtRiskCustomers actually tags the customer against the
              real drift ratio - read back via the real REST API (Api\CustomerTagManagementInterface

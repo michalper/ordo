@@ -4,9 +4,6 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\Segment;
 
 use Magento\Framework\App\ResourceConnection;
-use Ordo\Automation\Model\Campaign\ConditionPool;
-use Ordo\Automation\Model\Campaign\ParamFieldsNormalizer;
-use Ordo\Automation\Model\Condition\GroupRowNormalizer;
 use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
 use Ordo\Automation\Model\ResourceModel\Segment\Condition as SegmentConditionResource;
 use Ordo\Automation\Model\ResourceModel\Segment\Condition\CollectionFactory as SegmentConditionCollectionFactory;
@@ -30,15 +27,8 @@ use Ordo\Automation\Model\Shared\WebsiteScopeSaver;
  */
 class SegmentSaveProcessor
 {
-    /**
-     * Applies to both the top-level conditions list and a single group's own nested list. The
-     * form's editor stops at the same number; for anything else that saves a segment this is the
-     * enforcement point: rows beyond the 10th are dropped.
-     */
-    private const int MAX_CONDITIONS_PER_LIST = GroupRowNormalizer::MAX_CONDITIONS_PER_LIST;
-
     public function __construct(
-        private readonly ConditionPool $conditionPool,
+        private readonly ConditionRowsNormalizer $conditionRowsNormalizer,
         private readonly SegmentFactory $segmentFactory,
         private readonly SegmentResource $segmentResource,
         private readonly SegmentConditionFactory $segmentConditionFactory,
@@ -131,25 +121,9 @@ class SegmentSaveProcessor
             $this->segmentConditionResource->delete($row);
         }
 
-        $sortOrder = 0;
-        foreach (array_slice($conditionRows, 0, self::MAX_CONDITIONS_PER_LIST) as $row) {
-            if (empty($row['type'])) {
-                continue;
-            }
-
-            $type = (string) $row['type'];
+        foreach ($this->conditionRowsNormalizer->normalize($conditionRows) as $sortOrder => $row) {
             $condition = $this->segmentConditionFactory->create();
-            $condition->setData([
-                'segment_id' => $segmentId,
-                'type' => $type,
-                'params' => $type === 'group'
-                    ? GroupRowNormalizer::toParamsJson($row)
-                    : ParamFieldsNormalizer::normalizeRowParams(
-                        $row,
-                        $this->conditionPool->get($type)?->getParamFields() ?? []
-                    ),
-                'sort_order' => $sortOrder++,
-            ]);
+            $condition->setData(['segment_id' => $segmentId, ...$row, 'sort_order' => $sortOrder]);
             $this->segmentConditionResource->save($condition);
         }
     }

@@ -143,15 +143,65 @@ class SegmentMemberResolver
             $specs[] = ['type' => $conditionRow->getType(), 'params' => $conditionRow->getParams()];
         }
 
-        $result = $this->groupWalker->walk(
+        $customerIds = $this->resolveSpecs($specs, $segment->getConditionLogic(), $visitedSegmentIds);
+
+        return $customerIds === []
+            ? []
+            : $this->filterByWebsite($customerIds, $this->loadWebsiteIds($segmentId));
+    }
+
+    /**
+     * The same answer for conditions that aren't saved (SegmentCountPreview).
+     *
+     * @param array<int, array{type: string, params: array<string, mixed>}> $specs
+     * @param int[] $websiteIds empty for all websites
+     * @param int $segmentId the segment these conditions are being edited for, 0 for a new one: a
+     *  condition that refers back to it is a cycle, as it will be once they are saved
+     * @return int[]
+     */
+    public function resolveUnsaved(array $specs, string $logic, array $websiteIds, int $segmentId): array
+    {
+        if ($specs === []) {
+            return [];
+        }
+
+        $this->resetSnapshotCaches();
+
+        return $this->filterByWebsite($this->resolveSpecs($specs, $logic, [$segmentId]), $websiteIds);
+    }
+
+    /**
+     * @param array<int, array{type: string, params: array<string, mixed>}> $specs
+     * @param int[] $visitedSegmentIds
+     * @return int[]
+     */
+    private function resolveSpecs(array $specs, string $logic, array $visitedSegmentIds): array
+    {
+        /** @var int[] $customerIds */
+        $customerIds = $this->groupWalker->walk(
             $specs,
-            $segment->getConditionLogic(),
+            $logic,
             fn (array $spec): array => $this->resolveCondition($spec['type'], $spec['params'], $visitedSegmentIds),
             $this->combineStrategy
         );
 
-        /** @var int[] $result */
-        return $this->filterByWebsite($segmentId, $result);
+        return $customerIds;
+    }
+
+    /**
+     * @return int[]
+     */
+    private function loadWebsiteIds(int $segmentId): array
+    {
+        $websiteIds = [];
+        $websiteRows = $this->segmentWebsiteCollectionFactory->create();
+        $websiteRows->addSegmentFilter($segmentId);
+        foreach ($websiteRows as $row) {
+            /** @var \Ordo\Automation\Model\SegmentWebsite $row */
+            $websiteIds[] = $row->getWebsiteId();
+        }
+
+        return $websiteIds;
     }
 
     /**
@@ -163,23 +213,12 @@ class SegmentMemberResolver
      * getMatchingCustomerIds() again, so this never needs calling from more than one place.
      *
      * @param int[] $customerIds
+     * @param int[] $websiteIds
      * @return int[]
      */
-    private function filterByWebsite(int $segmentId, array $customerIds): array
+    private function filterByWebsite(array $customerIds, array $websiteIds): array
     {
-        if ($customerIds === []) {
-            return $customerIds;
-        }
-
-        $websiteIds = [];
-        $websiteRows = $this->segmentWebsiteCollectionFactory->create();
-        $websiteRows->addSegmentFilter($segmentId);
-        foreach ($websiteRows as $row) {
-            /** @var \Ordo\Automation\Model\SegmentWebsite $row */
-            $websiteIds[] = $row->getWebsiteId();
-        }
-
-        if ($websiteIds === []) {
+        if ($customerIds === [] || $websiteIds === []) {
             return $customerIds;
         }
 

@@ -1398,6 +1398,19 @@
             "PRIMARY": true
         }
     },
+    "ordo_segment_count_preview": {
+        "column": {
+            "user_id": true,
+            "token": true,
+            "definition": true,
+            "status": true,
+            "size": true,
+            "requested_at": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
     "ordo_campaign_outcome_rollup": {
         "column": {
             "campaign_id": true,

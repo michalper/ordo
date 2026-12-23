@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Integration;
 
+use Magento\Customer\Model\ResourceModel\Grid\Collection as CustomerGridCollection;
 use Magento\Framework\App\Bootstrap;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\ObjectManagerInterface;
@@ -12,6 +13,8 @@ use Ordo\Automation\Model\Queue\SegmentAudienceSizePublisher;
 use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
 use Ordo\Automation\Model\ResourceModel\Segment\Condition as SegmentConditionResource;
 use Ordo\Automation\Model\Segment\SegmentAudienceSizeRecalculator;
+use Ordo\Automation\Model\Segment\SegmentCountPreview;
+use Ordo\Automation\Plugin\Customer\SegmentGridFilterPlugin;
 use Ordo\Automation\Model\SegmentConditionFactory;
 use Ordo\Automation\Model\SegmentFactory;
 use PHPUnit\Framework\TestCase;
@@ -20,8 +23,8 @@ use PHPUnit\Framework\TestCase;
  * Real-database coverage of the queued audience size recount: requests are deduplicated by the
  * segment row's own status (one queue message no matter how many requests), the cooldown skips a
  * segment counted moments ago, a stuck queued/running status recovers after the stale timeout,
- * the consumer stores the count and releases the segment, and the hourly cron never counts a
- * segment that is queued for the consumer. The consumer is invoked directly with the message body
+ * the consumer stores the count and releases the segment, and the hourly cron takes over a segment
+ * still waiting for the consumer. Also the count of conditions that aren't saved. The consumer is invoked directly with the message body
  * (the queue round trip itself is the same Magento wiring SegmentBulkActionQueueWiringTest covers).
  *
  * Same conventions as SegmentAudienceSizeHistoryOnChangeTest (real DI, no rollback, tearDown()
@@ -30,6 +33,9 @@ use PHPUnit\Framework\TestCase;
  */
 class SegmentAudienceSizeRecountQueueTest extends TestCase
 {
+    /** No real admin user: the table has no foreign key to admin_user. */
+    private const int PREVIEW_USER_ID = 4000000001;
+
     private static ObjectManagerInterface $objectManager;
 
     private ResourceConnection $resourceConnection;
@@ -152,15 +158,81 @@ class SegmentAudienceSizeRecountQueueTest extends TestCase
         self::assertSame('queued', $this->row()['audience_size_status']);
     }
 
-    public function testTheHourlyCronSkipsASegmentQueuedForTheConsumer(): void
+    public function testTheHourlyCronTakesOverAQueuedSegmentAndTheMessageThenDoesNothing(): void
     {
         self::assertTrue(self::$objectManager->get(SegmentAudienceSizePublisher::class)->request((int) $this->segmentId));
 
         self::$objectManager->get(SegmentAudienceSizeRecalculator::class)->recalculateAll();
 
         $row = $this->row();
-        self::assertSame('queued', $row['audience_size_status'], 'left for the consumer');
-        self::assertNull($row['audience_size_computed_at'], 'not counted by the cron');
+        self::assertSame('idle', $row['audience_size_status']);
+        self::assertNotNull($row['audience_size_computed_at'], 'counted although no consumer ran');
+
+        $this->setColumns(['audience_size_computed_at' => '2020-01-01 00:00:00']);
+        self::$objectManager->get(SegmentAudienceSizeConsumer::class)->execute((string) $this->segmentId);
+        self::assertSame('2020-01-01 00:00:00', $this->row()['audience_size_computed_at']);
+    }
+
+    public function testUnsavedConditionsAreCountedWithoutTouchingTheSegment(): void
+    {
+        $this->customerId = $this->createCustomer();
+        self::$objectManager->get(CustomerTagManager::class)->addTag($this->customerId, $this->tag);
+        $preview = self::$objectManager->get(SegmentCountPreview::class);
+        $consumer = self::$objectManager->get(SegmentAudienceSizeConsumer::class);
+        $definition = fn (string $tag): array => ['conditions' => [
+            ['type' => 'tag', 'params_json' => json_encode(['tags' => [$tag]])],
+        ]];
+        $before = $this->row();
+
+        try {
+            $replaced = $preview->request(self::PREVIEW_USER_ID, 0, $definition($this->tag . '-nobody'));
+            $token = $preview->request(self::PREVIEW_USER_ID, (int) $this->segmentId, $definition($this->tag));
+            self::assertNull($preview->getStatus(self::PREVIEW_USER_ID, $replaced), 'one count per admin user');
+            self::assertSame(['status' => 'queued', 'size' => null], $preview->getStatus(self::PREVIEW_USER_ID, $token));
+
+            $consumer->execute('preview:' . self::PREVIEW_USER_ID . ':' . $replaced);
+            self::assertSame(['status' => 'queued', 'size' => null], $preview->getStatus(self::PREVIEW_USER_ID, $token));
+
+            $consumer->execute('preview:' . self::PREVIEW_USER_ID . ':' . $token);
+            self::assertSame(['status' => 'done', 'size' => 1], $preview->getStatus(self::PREVIEW_USER_ID, $token));
+            self::assertNull($preview->getStatus(self::PREVIEW_USER_ID + 1, $token), 'only for the admin who asked');
+        } finally {
+            $connection = $this->resourceConnection->getConnection();
+            $connection->delete(
+                $this->resourceConnection->getTableName('ordo_segment_count_preview'),
+                ['user_id = ?' => self::PREVIEW_USER_ID]
+            );
+            $connection->delete($this->resourceConnection->getTableName('queue_message'), [
+                'topic_name = ?' => SegmentAudienceSizePublisher::TOPIC,
+                'body LIKE ?' => '"preview:' . self::PREVIEW_USER_ID . ':%',
+            ]);
+        }
+
+        self::assertSame($before, $this->row());
+    }
+
+    public function testTheCustomerGridCanBeFilteredByASegment(): void
+    {
+        $this->customerId = $this->createCustomer();
+        self::$objectManager->get(CustomerTagManager::class)->addTag($this->customerId, $this->tag);
+        self::$objectManager->get(SegmentAudienceSizePublisher::class)->request((int) $this->segmentId);
+        self::$objectManager->get(SegmentAudienceSizeConsumer::class)->execute((string) $this->segmentId);
+
+        $plugin = self::$objectManager->get(SegmentGridFilterPlugin::class);
+        $grid = self::$objectManager->create(CustomerGridCollection::class);
+        $plugin->aroundAddFieldToFilter($grid, static fn () => null, 'ordo_segment_id', ['eq' => $this->segmentId]);
+
+        // customer_grid_flat may be indexed on a schedule, so check what is asked, not what it holds.
+        self::assertSame(
+            [(string) $this->customerId],
+            $this->resourceConnection->getConnection()->fetchCol(sprintf(
+                'SELECT customer_id FROM %s WHERE segment_id = %d',
+                $this->resourceConnection->getTableName('ordo_segment_member'),
+                $this->segmentId
+            ))
+        );
+        self::assertStringContainsString('ordo_segment_member', (string) $grid->getSelect());
+        self::assertGreaterThanOrEqual(0, $grid->getSize());
     }
 
     public function testTheHourlyCronCountsAnIdleSegmentAndReleasesIt(): void

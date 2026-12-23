@@ -34,9 +34,16 @@ define([
             }
 
             write(tree);
+            audienceSize.setDefinitionReader(function () {
+                return {
+                    conditions: source.get('data.conditions.conditions'),
+                    condition_logic: source.get('data.condition_logic'),
+                    website_ids: source.get('data.website_ids') || []
+                };
+            });
             builder.mount(container, config, tree, function (changed) {
                 write(changed);
-                audienceSize.markDirty($('.ordo-audience-size-panel'));
+                audienceSize.markChanged($('.ordo-audience-size-panel'));
             });
         }
     });

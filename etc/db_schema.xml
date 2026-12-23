@@ -909,6 +909,18 @@
         </constraint>
     </table>
 
+    <table name="ordo_segment_count_preview" resource="default" engine="innodb" comment="Conditions on a segment form that are counted before they are saved, and the result - see Model Segment SegmentCountPreview. One row per admin user, replaced by the next count, never appended to.">
+        <column xsi:type="int" name="user_id" padding="10" unsigned="true" nullable="false" comment="admin_user.user_id"/>
+        <column xsi:type="varchar" name="token" nullable="false" length="32" comment="Identifies the count the row holds; a queue message with another token is outdated"/>
+        <column xsi:type="mediumtext" name="definition" nullable="false" comment="JSON: segment_id, logic, website_ids and conditions as stored in ordo_segment_condition"/>
+        <column xsi:type="varchar" name="status" nullable="false" length="8" default="queued" comment="queued, running, done or failed"/>
+        <column xsi:type="int" name="size" padding="10" unsigned="true" nullable="true" comment="Number of matching customers, once done"/>
+        <column xsi:type="timestamp" name="requested_at" nullable="false" default="CURRENT_TIMESTAMP" comment="When the count was asked for"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="user_id"/>
+        </constraint>
+    </table>
+
     <table name="ordo_cron_run_log" resource="default" engine="innodb" comment="Persisted mirror of every Model\Cron\CronRunLogger::logFailure()/logSummary() call - previously only ever written to var/log (Psr\Log\LoggerInterface), so whether a given cron actually ran on a given day was invisible without log-tailing.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="varchar" name="level" nullable="false" length="16" comment="summary or failure - see CronRunLog::LEVEL_* constants"/>

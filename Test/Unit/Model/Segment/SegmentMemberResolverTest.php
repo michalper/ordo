@@ -279,6 +279,55 @@ class SegmentMemberResolverTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testUnsavedConditionsAreResolvedWithTheirOwnLogicAndWebsites(): void
+    {
+        $this->primeFactory();
+        $this->stubTagCondition([1, 2, 3]);
+        // Nothing about the segment itself is read: its saved conditions and websites may differ.
+        $this->segmentWebsiteCollectionFactory = $this->createMock(SegmentWebsiteCollectionFactory::class);
+        $this->segmentWebsiteCollectionFactory->expects(self::never())->method('create');
+        $this->resolver = $this->makeResolver();
+
+        $select = $this->createMock(Select::class);
+        $select->method('from')->willReturnSelf();
+        $where = [];
+        $select->method('where')->willReturnCallback(function (string $sql, mixed $value) use (&$where, $select) {
+            $where[] = $value;
+
+            return $select;
+        });
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchCol')->willReturn(['1', '3']);
+        $this->resourceConnection->method('getConnection')->willReturn($connection);
+        $this->resourceConnection->method('getTableName')->willReturnArgument(0);
+
+        $specs = [
+            ['type' => 'tag', 'params' => ['tag' => 'vip']],
+            ['type' => 'unknown', 'params' => []],
+        ];
+
+        self::assertSame([], $this->resolver->resolveUnsaved($specs, 'all', [], 0));
+        self::assertSame([1, 2, 3], $this->resolver->resolveUnsaved($specs, 'any', [], 0));
+        self::assertSame([], $where, 'no websites chosen means no query');
+        self::assertSame([1, 3], $this->resolver->resolveUnsaved($specs, 'any', [5], 0));
+        self::assertContains([5], $where);
+        self::assertSame([], $this->resolver->resolveUnsaved([], 'all', [5], 0));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testUnsavedConditionsThatReferToTheirOwnSegmentAreACycle(): void
+    {
+        $this->stubSegment(1, [['type' => 'tag', 'params' => ['tag' => 'vip']]]);
+        $this->primeFactory();
+        $this->stubTagCondition([1, 2]);
+        $specs = [['type' => 'in_segment', 'params' => ['segment_id' => '1']]];
+
+        self::assertSame([], $this->resolver->resolveUnsaved($specs, 'all', [], 1));
+        self::assertSame([1, 2], $this->resolver->resolveUnsaved($specs, 'all', [], 0));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testUnscopedSegmentIsUnaffectedByTheWebsiteFilter(): void
     {
         $this->stubSegment(1, [['type' => 'tag', 'params' => ['tag' => 'vip']]]);

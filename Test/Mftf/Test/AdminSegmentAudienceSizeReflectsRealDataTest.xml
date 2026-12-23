@@ -78,13 +78,13 @@
 
         <!-- Step 4: the edit page panel shows the same stored number. The recount is queued
              and runs in the background now (see AdminSegmentRecalculateAudienceSizeOnDemandTest
-             for that flow); the cron just counted this segment, so Refresh is within the cooldown
+             for that flow); the cron just counted this segment, so "Count customers" is within the cooldown
              and answers with the stored count straight away. -->
         <amOnPage url="admin/ordo/segment/edit/entity_id/{$grabSegmentId}" stepKey="goToSegmentEditPage"/>
         <waitForPageLoad stepKey="waitForSegmentEditPage"/>
         <waitForElementVisible selector="[data-audience-size-refresh]" stepKey="waitForRefreshButton"/>
         <click selector="[data-audience-size-refresh]" stepKey="clickRefreshAudienceSize"/>
-        <waitForText selector="[data-audience-size-value]" userInput="2 customer(s)" stepKey="seeStoredAudienceSizeIsTwo"/>
+        <waitForText selector="[data-audience-size-value]" userInput="Matching customers: 2" stepKey="seeStoredAudienceSizeIsTwo"/>
 
         <actionGroup ref="AdminDeleteOrdoEntityByFormPostActionGroup" stepKey="deleteSegment">
             <argument name="url" value="admin/ordo/segment/delete/entity_id/{$grabSegmentId}"/>
