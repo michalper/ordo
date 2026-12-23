@@ -3,12 +3,15 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Etc;
 
+use Ordo\Automation\Model\Campaign\TypeLabels;
+use Ordo\Automation\Model\Segment\ConditionMenu;
 use Ordo\Automation\Model\Segment\ConditionSentences;
 use PHPUnit\Framework\TestCase;
 
 /**
  * The segment form offers every condition type registered in ConditionPool. One without a sentence
- * still works, but reads as a bare label, so a new built-in type has to get one.
+ * still works, but reads as a bare label, so a new built-in type has to get one, and a place in the
+ * menu, where it would otherwise end up under "Other".
  */
 class SegmentFormConditionFieldsTest extends TestCase
 {
@@ -21,6 +24,27 @@ class SegmentFormConditionFieldsTest extends TestCase
         );
 
         self::assertSame([], array_values($missing), 'Add a sentence for these types to ConditionSentences');
+    }
+
+    public function testEveryConditionTypeThatWorksInASegmentHasItsPlaceInTheMenu(): void
+    {
+        $menu = new ConditionMenu(new TypeLabels());
+        $types = $this->conditionTypes();
+        $groups = $menu->getGroups([...$types, 'my_own_type']);
+        $other = array_pop($groups);
+        $offered = array_merge(...array_map(
+            static fn (array $group): array => array_column($group['items'], 'type'),
+            $groups
+        ));
+        $expected = array_filter($types, static fn (string $type): bool => !$menu->isCampaignOnly($type));
+        sort($offered);
+        sort($expected);
+
+        self::assertSame($expected, $offered);
+        self::assertSame(
+            ['label' => 'Other', 'items' => [['type' => 'my_own_type', 'label' => 'My Own Type']]],
+            $other
+        );
     }
 
     public function testAnUnknownTypeHasNoSentence(): void

@@ -37,6 +37,8 @@ Rejected:
 ## Consequences
 
 - The campaign form keeps its own editors.
-- A new built-in condition type needs a sentence; a unit test fails without one.
+- A new built-in condition type needs a sentence and a place in the menu of conditions
+  (`ConditionMenu`); a unit test fails without them. The menu has its own short names and groups, because
+  the Flow editor's names ("Order Frequency Percentile At Least") say little to a merchant.
 - Conditions about the order, cart or visitor that started a campaign are not offered, because a segment
   has none of these. A saved segment that has one still shows it, with a note to remove it.

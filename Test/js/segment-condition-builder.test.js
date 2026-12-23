@@ -12,11 +12,14 @@ const TEXTS = [
 
 const CONFIG = {
     maxConditions: 4,
-    categories: ['Profile', 'Orders'],
+    menu: [
+        { label: 'Profile', items: [{ type: 'tag', label: 'Tag' }, { type: 'country_in', label: 'Country' }] },
+        { label: 'Orders', items: [{ type: 'spent', label: 'Total' }, { type: 'event', label: 'Activity' }] }
+    ],
     texts: TEXTS,
     types: [
         {
-            type: 'tag', label: 'Has Tag', category: 'Profile', sentence: 'Has the tag %1', campaignOnly: false,
+            type: 'tag', label: 'Has Tag', sentence: 'Has the tag %1', campaignOnly: false,
             fields: [
                 { name: 'tags', label: 'Tags', kind: 'tags' },
                 {
@@ -26,18 +29,18 @@ const CONFIG = {
             ]
         },
         {
-            type: 'country_in', label: 'Country', category: 'Profile', sentence: 'Lives in %1', campaignOnly: false,
+            type: 'country_in', label: 'Country', sentence: 'Lives in %1', campaignOnly: false,
             fields: [{
                 name: 'countries', label: 'Countries', kind: 'list',
                 options: [{ value: '', label: '' }, { value: 'PL', label: 'Poland' }, { value: 'DE', label: 'Germany' }]
             }]
         },
         {
-            type: 'spent', label: 'Spent', category: 'Orders', sentence: 'Spent %1 in total', campaignOnly: false,
+            type: 'spent', label: 'Spent', sentence: 'Spent %1 in total', campaignOnly: false,
             fields: [{ name: 'amount', label: 'Amount', kind: 'number' }]
         },
         {
-            type: 'event', label: 'Event', category: 'Orders', sentence: '%1 in %3 days, product: %2',
+            type: 'event', label: 'Event', sentence: '%1 in %3 days, product: %2',
             campaignOnly: false,
             fields: [
                 { name: 'event_type', label: 'Event', kind: 'select', options: [{ value: 'cart', label: 'Cart' }] },
@@ -46,7 +49,7 @@ const CONFIG = {
             ]
         },
         {
-            type: 'custom', label: 'Custom', category: 'Orders', sentence: '', campaignOnly: true,
+            type: 'custom', label: 'Custom', sentence: '', campaignOnly: true,
             fields: [{ name: 'note', label: 'Note', kind: 'text' }]
         }
     ]
@@ -358,7 +361,7 @@ QUnit.test('the picker searches, adds the chosen type and moves the cursor to it
 
     assert.equal(page.find('p').textContent, 'empty');
     page.find('[data-ordo-add-condition="top"]').click();
-    assert.equal(page.all('[data-ordo-condition-type]').length, 4, 'the campaign-only type is not offered');
+    assert.equal(page.all('[data-ordo-condition-type]').length, 4);
     assert.deepEqual(page.all('.ordo-cb-picker h3').map((node) => node.textContent), ['Profile', 'Orders']);
 
     page.type(page.find('.ordo-cb-picker input'), 'SPEN', 'input');

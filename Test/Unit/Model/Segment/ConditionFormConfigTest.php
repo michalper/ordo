@@ -9,6 +9,7 @@ use Ordo\Automation\Model\Campaign\ConditionPool;
 use Ordo\Automation\Model\Campaign\TypeLabels;
 use Ordo\Automation\Model\Config\Source\Category;
 use Ordo\Automation\Model\Segment\ConditionFormConfig;
+use Ordo\Automation\Model\Segment\ConditionMenu;
 use Ordo\Automation\Model\Segment\ConditionSentences;
 use PHPUnit\Framework\TestCase;
 
@@ -44,6 +45,7 @@ class ConditionFormConfigTest extends TestCase
             new ConditionPool($conditions),
             new TypeLabels(),
             new ConditionSentences(),
+            new ConditionMenu(new TypeLabels()),
             $countries,
             $categories
         );
@@ -64,7 +66,6 @@ class ConditionFormConfigTest extends TestCase
             [
                 'type' => 'event_occurred',
                 'label' => 'Event Occurred (cart/wishlist add)',
-                'category' => 'Tags & Behavior',
                 'sentence' => '%1 in the last %3 days, product: %2',
                 'campaignOnly' => false,
                 'fields' => [
@@ -85,13 +86,15 @@ class ConditionFormConfigTest extends TestCase
             [
                 'type' => 'my_own_type',
                 'label' => 'My Own Type',
-                'category' => 'Other',
                 'sentence' => '',
                 'campaignOnly' => false,
                 'fields' => [['name' => 'note', 'label' => 'note', 'optional' => false, 'kind' => 'text']],
             ],
         ], $config['types']);
-        self::assertSame((new TypeLabels())->conditionCategoryOrder(), $config['categories']);
+        self::assertSame([
+            ['label' => 'Activity', 'items' => [['type' => 'event_occurred', 'label' => 'Activity in the shop']]],
+            ['label' => 'Other', 'items' => [['type' => 'my_own_type', 'label' => 'My Own Type']]],
+        ], $config['menu']);
         self::assertSame(10, $config['maxConditions']);
     }
 

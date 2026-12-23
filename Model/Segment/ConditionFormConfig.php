@@ -18,14 +18,6 @@ use Ordo\Automation\Model\Config\Source\Category;
  */
 class ConditionFormConfig
 {
-    /** Never match in a segment: they look at the order or visit that started a campaign. */
-    private const array CAMPAIGN_ONLY_TYPES = [
-        'order_total_gte',
-        'cart_subtotal_gte',
-        'refund_total_gte',
-        'visitor_tag',
-    ];
-
     private const array NUMBER_FIELDS = [
         'amount',
         'threshold',
@@ -47,25 +39,26 @@ class ConditionFormConfig
         private readonly ConditionPool $conditionPool,
         private readonly TypeLabels $typeLabels,
         private readonly ConditionSentences $conditionSentences,
+        private readonly ConditionMenu $conditionMenu,
         private readonly Country $countrySource,
         private readonly Category $categorySource
     ) {
     }
 
     /**
-     * @return array{types: array<int, array<string, mixed>>, categories: string[], maxConditions: int,
-     *     texts: array<string, string>}
+     * @return array{types: array<int, array<string, mixed>>, menu: array<int, array<string, mixed>>,
+     *     maxConditions: int, texts: array<string, string>}
      */
     public function get(): array
     {
+        $availableTypes = $this->conditionPool->getAvailableTypes();
         $types = [];
-        foreach ($this->conditionPool->getAvailableTypes() as $type) {
+        foreach ($availableTypes as $type) {
             $types[] = [
                 'type' => $type,
                 'label' => $this->typeLabels->conditionLabel($type),
-                'category' => $this->typeLabels->conditionCategory($type),
                 'sentence' => $this->conditionSentences->get($type),
-                'campaignOnly' => in_array($type, self::CAMPAIGN_ONLY_TYPES, true),
+                'campaignOnly' => $this->conditionMenu->isCampaignOnly($type),
                 'fields' => array_map(
                     $this->field(...),
                     array_values($this->conditionPool->get($type)?->getParamFields() ?? [])
@@ -75,7 +68,7 @@ class ConditionFormConfig
 
         return [
             'types' => $types,
-            'categories' => $this->typeLabels->conditionCategoryOrder(),
+            'menu' => $this->conditionMenu->getGroups($availableTypes),
             'maxConditions' => GroupRowNormalizer::MAX_CONDITIONS_PER_LIST,
             'texts' => $this->texts(),
         ];

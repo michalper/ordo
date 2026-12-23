@@ -210,8 +210,9 @@
 }
 
 .ordo-cb-picker {
-    width: min(420px, 92vw);
-    max-height: 76vh;
+    width: min(760px, 92vw);
+    max-height: 86vh;
+    margin-top: 7vh;
     padding: 0;
     border: 0;
     border-radius: var(--ordo-radius);
@@ -234,11 +235,18 @@
 }
 
 .ordo-cb-picker-list {
+    columns: 300px 2;
+    column-gap: 16px;
     padding: 4px 8px 12px;
 }
 
+.ordo-cb-picker-list section {
+    break-inside: avoid;
+}
+
 .ordo-cb-picker-list h3 {
-    margin: 12px 8px 2px;
+    margin: 0 8px 2px;
+    padding-top: 12px;
     color: var(--ordo-muted);
     font-size: var(--ordo-font-sm);
     font-weight: var(--ordo-weight-medium);
@@ -249,7 +257,7 @@
     gap: 12px;
     align-items: center;
     width: 100%;
-    min-height: 38px;
+    min-height: 34px;
     padding: 4px 8px;
     background: none;
     border: 0;

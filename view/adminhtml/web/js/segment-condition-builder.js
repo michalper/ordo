@@ -735,28 +735,28 @@ define(['jquery'], function ($) {
 
             function show() {
                 var term = search.value.trim().toLowerCase(),
-                    groups = config.categories.map(function (category) {
+                    groups = config.menu.map(function (group) {
                         return {
-                            category: category,
-                            types: config.types.filter(function (type) {
-                                return type.category === category && !type.campaignOnly
-                                    && (type.label + ' ' + type.sentence + ' ' + category).toLowerCase().includes(term);
+                            label: group.label,
+                            items: group.items.filter(function (item) {
+                                return [group.label, item.label, typesByKey[item.type].label, typesByKey[item.type].sentence]
+                                    .join(' ').toLowerCase().includes(term);
                             })
                         };
                     }).filter(function (group) {
-                        return group.types.length > 0;
+                        return group.items.length > 0;
                     });
 
                 results.replaceChildren.apply(results, groups.length ? groups.map(function (group) {
-                    return el('section', {}, [el('h3', {text: group.category})].concat(group.types.map(function (type) {
+                    return el('section', {}, [el('h3', {text: group.label})].concat(group.items.map(function (item) {
                         return el('button', {
                             type: 'button',
-                            'data-ordo-condition-type': type.type,
+                            'data-ordo-condition-type': item.type,
                             onclick: function () {
                                 close();
-                                addCondition(list, type.type);
+                                addCondition(list, item.type);
                             }
-                        }, [icon(ICON_BY_TYPE[type.type] || 'star'), el('span', {text: type.label})]);
+                        }, [icon(ICON_BY_TYPE[item.type] || 'star'), el('span', {text: item.label})]);
                     })));
                 }) : [el('p', {class: 'ordo-cb-muted', text: texts.nothingFound})]);
             }
