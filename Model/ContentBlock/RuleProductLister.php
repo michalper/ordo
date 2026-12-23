@@ -8,6 +8,7 @@ use Magento\Framework\App\CacheInterface;
 use Magento\Framework\Serialize\SerializerInterface;
 use Magento\SalesRule\Model\RuleFactory;
 use Magento\Store\Model\StoreManagerInterface;
+use Ordo\Automation\Model\Recommendation\SellableProductFilter;
 
 /**
  * SKUs of catalog products matching a cart price rule's "Apply the rule to cart items matching
@@ -53,7 +54,8 @@ class RuleProductLister
         private readonly CacheInterface $cache,
         private readonly SerializerInterface $serializer,
         private readonly StoreManagerInterface $storeManager,
-        private readonly RuleCandidateFilter $candidateFilter
+        private readonly RuleCandidateFilter $candidateFilter,
+        private readonly SellableProductFilter $sellableProductFilter
     ) {
     }
 
@@ -100,6 +102,7 @@ class RuleProductLister
             $collection = $this->productCollectionFactory->create();
             $collection->addAttributeToSelect('*');
             $this->candidateFilter->apply($collection, $combine);
+            $this->sellableProductFilter->apply($collection);
             // Without an order the database may repeat or skip products between pages.
             $collection->addAttributeToSort('entity_id');
             $collection->setPageSize(self::PAGE_SIZE);

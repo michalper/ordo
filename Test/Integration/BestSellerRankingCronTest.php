@@ -10,6 +10,7 @@ use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\ObjectManagerInterface;
 use Ordo\Automation\Model\Recommendation\BestSellerRanking;
 use Ordo\Automation\Model\Recommendation\ProductRecommender;
+use Ordo\Automation\Model\Recommendation\SellableProductFilter;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -66,9 +67,12 @@ class BestSellerRankingCronTest extends TestCase
         self::assertNotContains($prefix . '-canceled', $stored);
 
         // A guest has no own purchases, so the recommendation is the head of the stored ranking.
+        // The lines above have no products behind them, so nothing may be filtered out here.
+        $everythingSells = $this->createStub(SellableProductFilter::class);
+        $everythingSells->method('filter')->willReturnArgument(0);
         self::assertSame(
             $expected,
-            self::$objectManager->create(ProductRecommender::class)->getRecommendedSkus(0, 3)
+            self::$objectManager->create(ProductRecommender::class, ['sellableProductFilter' => $everythingSells])->getRecommendedSkus(0, 3)
         );
     }
 
