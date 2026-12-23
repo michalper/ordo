@@ -65,6 +65,10 @@ class TrackerPollReader
         // claim the first candidate, the loser must fall through to the next one instead of
         // coming back empty despite a popup genuinely being available.
         $collection->setPageSize(5);
+        // Checked only when a popup waits, so an ordinary poll stays at one query.
+        if ($collection->count() === 0 || $this->isPopupCapReached($customerId, $visitorId, $now)) {
+            return null;
+        }
 
         /** @var PendingPopup|null $popup */
         $popup = $this->deliveryClaimer->claimFirst($collection, 'ordo_pending_popup', $now);
@@ -82,6 +86,25 @@ class TrackerPollReader
             'reward_label' => $popup->getRewardLabel(),
             'coupon_code' => $popup->getCouponCode(),
         ];
+    }
+
+    /**
+     * The same cap Model\Campaign\Action\ShowPopup applies when it queues a popup. It has to hold
+     * here too: popups queued while the customer was away all passed that check, since none of
+     * them had been shown yet. One held back stays queued for a later poll.
+     */
+    private function isPopupCapReached(?int $customerId, string $visitorId, string $now): bool
+    {
+        $capHours = $this->config->getPopupFrequencyCapHours();
+        if ($capHours <= 0) {
+            return false;
+        }
+
+        return $this->pendingPopupCollectionFactory->create()->targetHasRecentlyReceivedPopup(
+            $customerId,
+            $visitorId !== '' ? $visitorId : null,
+            date('Y-m-d H:i:s', (int) strtotime($now) - $capHours * 3600)
+        );
     }
 
     /**
