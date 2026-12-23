@@ -3514,42 +3514,6 @@ parameters:
 			path: Model/Rfm/RfmCalculator.php
 
 		-
-			message: '#^Binary operation "\." between mixed and ''\:'' results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: Model/Rule/Action/Discount/QualifyingSetTracker.php
-
-		-
-			message: '#^Binary operation "\." between non\-falsy\-string and mixed results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: Model/Rule/Action/Discount/QualifyingSetTracker.php
-
-		-
-			message: '#^Cannot call method getCalculationPrice\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 2
-			path: Model/Rule/Action/Discount/QualifyingSetTracker.php
-
-		-
-			message: '#^Cannot call method getSku\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: Model/Rule/Action/Discount/QualifyingSetTracker.php
-
-		-
-			message: '#^Method Ordo\\Automation\\Model\\Rule\\Action\\Discount\\QualifyingSetTracker\:\:resolveCheapestQualifyingSku\(\) should return string\|null but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: Model/Rule/Action/Discount/QualifyingSetTracker.php
-
-		-
-			message: '#^Parameter \#1 \$model of method Magento\\Rule\\Model\\Condition\\Combine\:\:validate\(\) expects Magento\\Framework\\Model\\AbstractModel, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: Model/Rule/Action/Discount/QualifyingSetTracker.php
-
-		-
 			message: '#^Cannot cast mixed to string\.$#'
 			identifier: cast.string
 			count: 1

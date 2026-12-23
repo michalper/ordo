@@ -60,10 +60,95 @@ class QualifyingSetTrackerTest extends TestCase
 
         $rule = $this->createStub(Rule::class);
         $rule->method('getId')->willReturn(10);
-        $rule->method('getConditions')->willReturn($conditions);
+        $rule->method('getActions')->willReturn($conditions);
 
         self::assertTrue($this->tracker->isFreeItem($rule, $cheap));
         self::assertTrue($this->tracker->isFreeItem($rule, $cheap));
+    }
+
+    public function testOnlyProductsOfTheRuleCount(): void
+    {
+        $socks = $this->item(sku: 'socks', price: 5.0);
+        $shoes = $this->item(sku: 'shoes', price: 50.0);
+        $boots = $this->item(sku: 'boots', price: 80.0);
+        $this->inOneCart($socks, $shoes, $boots);
+        $rule = $this->ruleFor('shoes', 'boots');
+
+        self::assertFalse($this->tracker->isFreeItem($rule, $socks));
+        self::assertTrue($this->tracker->isFreeItem($rule, $shoes));
+        self::assertFalse($this->tracker->isFreeItem($rule, $boots));
+    }
+
+    public function testAConfigurableProductCountsWithThePriceOfItsParentLine(): void
+    {
+        $shirt = $this->item(sku: 'shirt-red', price: 100.0);
+        $variant = $this->item(sku: 'shirt-red', price: 1.0, parent: $shirt);
+        $cap = $this->item(sku: 'cap', price: 10.0);
+        $this->inOneCart($shirt, $variant, $cap);
+        $rule = $this->ruleFor('shirt-red', 'cap');
+
+        self::assertFalse($this->tracker->isFreeItem($rule, $shirt));
+        self::assertTrue($this->tracker->isFreeItem($rule, $cap));
+    }
+
+    public function testALineMatchesThroughItsVariant(): void
+    {
+        $variant = $this->item(sku: 'red', price: 0.0);
+        $shirt = $this->item(sku: 'shirt', price: 100.0, children: [$variant]);
+        $this->inOneCart($shirt);
+
+        self::assertTrue($this->tracker->isFreeItem($this->ruleFor('red'), $shirt));
+    }
+
+    public function testPartsOfABundlePricedSeparatelyCount(): void
+    {
+        $bundle = $this->item(sku: 'bundle', price: 30.0, childrenCalculated: true);
+        $part = $this->item(sku: 'part', price: 10.0, parent: $bundle);
+        $this->inOneCart($bundle, $part);
+
+        self::assertTrue($this->tracker->isFreeItem($this->ruleFor('bundle', 'part'), $part));
+    }
+
+    public function testAProductThatIsFreeAlreadyIsNotTheCheapest(): void
+    {
+        $gift = $this->item(sku: 'gift', price: 0.0);
+        $cap = $this->item(sku: 'cap', price: 10.0);
+        $this->inOneCart($gift, $cap);
+
+        self::assertTrue($this->tracker->isFreeItem($this->ruleFor('gift', 'cap'), $cap));
+    }
+
+    public function testAChangedCartIsDecidedAgain(): void
+    {
+        $rule = $this->ruleFor('shoes', 'cap');
+        $shoes = $this->item(sku: 'shoes', price: 50.0);
+        $this->inOneCart($shoes);
+        self::assertTrue($this->tracker->isFreeItem($rule, $shoes));
+
+        $shoes = $this->item(sku: 'shoes', price: 50.0);
+        $this->inOneCart($shoes, $this->item(sku: 'cap', price: 10.0));
+        self::assertFalse($this->tracker->isFreeItem($rule, $shoes));
+    }
+
+    private function inOneCart(Item ...$items): void
+    {
+        $quote = $this->quoteWithItems(5, $items);
+        foreach ($items as $item) {
+            $this->assignQuote($item, $quote);
+        }
+    }
+
+    private function ruleFor(string ...$skus): Rule
+    {
+        $actions = $this->createStub(Combine::class);
+        $actions->method('validate')->willReturnCallback(
+            static fn (Item $item): bool => in_array($item->getSku(), $skus, true)
+        );
+        $rule = $this->createStub(Rule::class);
+        $rule->method('getId')->willReturn(10);
+        $rule->method('getActions')->willReturn($actions);
+
+        return $rule;
     }
 
     /**
@@ -72,11 +157,19 @@ class QualifyingSetTrackerTest extends TestCase
      * Model\Rule\Action\Discount\QualifyingSetTracker's docblock and VERIFICATION.md #17),
      * which is exactly the real bug a getItemId()-based mock here would have hidden.
      */
-    private function item(string $sku, float $price): Item
-    {
+    private function item(
+        string $sku,
+        float $price,
+        array $children = [],
+        ?Item $parent = null,
+        bool $childrenCalculated = false
+    ): Item {
         $item = $this->createStub(Item::class);
         $item->method('getSku')->willReturn($sku);
         $item->method('getCalculationPrice')->willReturn($price);
+        $item->method('getChildren')->willReturn($children);
+        $item->method('getParentItem')->willReturn($parent);
+        $item->method('isChildrenCalculated')->willReturn($childrenCalculated);
 
         return $item;
     }
@@ -102,7 +195,7 @@ class QualifyingSetTrackerTest extends TestCase
 
         $rule = $this->createStub(Rule::class);
         $rule->method('getId')->willReturn($ruleId);
-        $rule->method('getConditions')->willReturn($conditions);
+        $rule->method('getActions')->willReturn($conditions);
 
         return $rule;
     }
@@ -114,7 +207,7 @@ class QualifyingSetTrackerTest extends TestCase
 
         $rule = $this->createStub(Rule::class);
         $rule->method('getId')->willReturn($ruleId);
-        $rule->method('getConditions')->willReturn($conditions);
+        $rule->method('getActions')->willReturn($conditions);
 
         return $rule;
     }
