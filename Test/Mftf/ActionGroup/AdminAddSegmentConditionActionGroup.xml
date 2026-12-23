@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<actionGroups xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:noNamespaceSchemaLocation="urn:magento:mftf:Test/etc/actionGroupSchema.xsd">
+    <actionGroup name="AdminAddSegmentConditionActionGroup">
+        <annotations>
+            <description>Adds a condition on the segment form: opens the condition picker and chooses the type. `button` is the "Add Condition" button to use - the segment's own by default.</description>
+        </annotations>
+        <arguments>
+            <argument name="type" type="string"/>
+            <argument name="button" type="string" defaultValue="[data-ordo-add-condition='top']"/>
+        </arguments>
+        <waitForElementClickable selector="{{button}}" stepKey="waitForAddButton"/>
+        <click selector="{{button}}" stepKey="openPicker"/>
+        <waitForElementClickable selector="[data-ordo-condition-type='{{type}}']" stepKey="waitForType"/>
+        <click selector="[data-ordo-condition-type='{{type}}']" stepKey="chooseType"/>
+        <waitForElementNotVisible selector=".ordo-cb-picker" stepKey="waitForPickerToClose"/>
+    </actionGroup>
+</actionGroups>

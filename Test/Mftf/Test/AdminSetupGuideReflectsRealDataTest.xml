@@ -54,9 +54,9 @@
         <waitForPageLoad stepKey="waitForNewSegmentPage"/>
         <waitForElementVisible selector="[name='name']" stepKey="waitForSegmentNameField"/>
         <fillField selector="[name='name']" userInput="Setup Guide Test Segment" stepKey="fillSegmentName"/>
-        <click selector="//*[contains(text(), 'Add Condition')]" stepKey="addConditionRow"/>
-        <waitForElementVisible selector="[name='conditions[conditions][0][type]']" stepKey="waitForConditionRow"/>
-        <selectOption selector="[name='conditions[conditions][0][type]']" userInput="order_total_gte" stepKey="selectConditionType"/>
+        <actionGroup ref="AdminAddSegmentConditionActionGroup" stepKey="addConditionRow">
+            <argument name="type" value="order_total_gte"/>
+        </actionGroup>
         <fillField selector="[name='conditions[conditions][0][amount]']" userInput="500" stepKey="fillConditionParams"/>
         <waitForElementClickable selector="#save" stepKey="waitForSegmentSaveClickable"/>
         <click selector="#save" stepKey="clickSegmentSave"/>

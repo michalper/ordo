@@ -46,18 +46,11 @@
         <waitForPageLoad stepKey="waitForNewSegmentPage"/>
         <waitForElementVisible selector="[name='name']" stepKey="waitForSegmentNameField"/>
         <fillField selector="[name='name']" userInput="Audience Size Test Segment" stepKey="fillSegmentName"/>
-        <click selector="//*[contains(text(), 'Add Condition')]" stepKey="addSegmentConditionRow"/>
-        <waitForElementVisible selector="[name='conditions[conditions][0][type]']" stepKey="waitForSegmentConditionRow"/>
-        <selectOption selector="[name='conditions[conditions][0][type]']" userInput="tag" stepKey="selectSegmentConditionType"/>
-        <!-- See AdminCampaignNotInSegmentConditionTest.xml's identical comment on this same wait. -->
-        <!-- segment-tag-multiselect.js hides this raw input the moment its chip
-             editor mounts (view/adminhtml/web/js/segment-tag-multiselect.js's own
-             enhance(): "$input.hide().after($editor)") - it is never visible long
-             enough for waitForElementVisible/fillField to reliably hit it. Setting the
-             value directly via JS and dispatching 'change' is immune to that, same
-             reasoning campaign-flow-editor.js's own buildChain() test hook already
-             documents for the identical hidden-input shape on the Flow canvas. -->
-        <executeJS function="var el = document.querySelector(&quot;[name='conditions[conditions][0][tags]']&quot;); el.value = JSON.stringify(['vip_audience_test']); el.dispatchEvent(new Event('change'));" stepKey="fillSegmentConditionParams"/>
+        <actionGroup ref="AdminAddSegmentConditionActionGroup" stepKey="addSegmentConditionRow">
+            <argument name="type" value="tag"/>
+        </actionGroup>
+        <fillField selector="[name='conditions[conditions][0][tags]']" userInput="vip_audience_test" stepKey="fillSegmentConditionParams"/>
+        <pressKey selector="[name='conditions[conditions][0][tags]']" parameterArray="[\Facebook\WebDriver\WebDriverKeys::ENTER]" stepKey="fillSegmentConditionParamsEnter"/>
 
         <click selector="//button[contains(., 'Save &amp; Continue Edit')]" stepKey="clickSaveAndContinueSegment"/>
         <waitForPageLoad stepKey="waitForSegmentSave"/>

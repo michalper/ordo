@@ -11,7 +11,7 @@ const { loadAmdModule } = require('./amd-shim');
  * new DOM instead of returning an already-cached export tied to a previous test's now-discarded
  * document.
  *
- * @param {String} relativePathFromRepoRoot e.g. 'view/adminhtml/web/js/segment-group-modal.js'
+ * @param {String} relativePathFromRepoRoot e.g. 'view/adminhtml/web/js/segment-overlap.js'
  * @param {String} [bodyHtml] initial markup for the fresh document's <body>
  * @return {*} the module's own return value (see each module's own trailing `return {...}`)
  */

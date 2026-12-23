@@ -92,9 +92,9 @@
         <waitForPageLoad stepKey="waitForNewSegmentPage"/>
         <waitForElementVisible selector="[name='name']" stepKey="waitForSegmentNameField"/>
         <fillField selector="[name='name']" userInput="Reorder Cycle At Risk Test Segment" stepKey="fillSegmentName"/>
-        <click selector="//*[contains(text(), 'Add Condition')]" stepKey="addSegmentConditionRow"/>
-        <waitForElementVisible selector="[name='conditions[conditions][0][type]']" stepKey="waitForSegmentConditionRow"/>
-        <selectOption selector="[name='conditions[conditions][0][type]']" userInput="reorder_cycle_at_risk" stepKey="selectSegmentConditionType"/>
+        <actionGroup ref="AdminAddSegmentConditionActionGroup" stepKey="addSegmentConditionRow">
+            <argument name="type" value="reorder_cycle_at_risk"/>
+        </actionGroup>
         <waitForElementVisible selector="[name='conditions[conditions][0][ratio_at_least]']" stepKey="waitForRatioAtLeastField"/>
         <fillField selector="[name='conditions[conditions][0][ratio_at_least]']" userInput="0.5" stepKey="fillSegmentConditionParams"/>
 

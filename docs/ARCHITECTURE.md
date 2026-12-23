@@ -94,8 +94,11 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
 - `Model/Segment/SegmentMemberResolver.php`, `Model/Segment/SegmentMatcher.php` — segment-membership
   matching, recursing into nested groups the same way `CampaignDispatcher` does for campaign conditions
   (see "Campaign engine" below)
-- `view/adminhtml/web/js/segment-group-modal.js` — admin UI for a group's own nested condition list,
-  rendered inline (not a modal despite older naming — see the file's own docblock)
+- `view/adminhtml/web/js/segment-condition-builder.js` — the segment form's condition editor: every
+  condition is a sentence with its fields in it, groups nest to any depth. `segment-condition-field.js`
+  connects it to Magento's form, `Model/Segment/ConditionFormConfig.php` tells it which types and fields
+  exist and `Model/Segment/ConditionSentences.php` holds the sentences (see
+  `docs/adr/0154-segment-conditions-as-sentences.md`)
 - `Controller/Adminhtml/Segment/`, `Block/Adminhtml/Segment/BulkActions.php` — admin grid/form,
   "Bulk actions on current members" (add tag / add points)
 - `Model/SegmentRepository.php`, `Model/Segment/SegmentMembership.php`, `Model/MessageLogRepository.php`

@@ -69,9 +69,9 @@
         <fillField selector="[name='name']" userInput="Test Editable Membership Segment" stepKey="fillSegmentName"/>
         <executeJS function="document.evaluate(&quot;//input[@name='enabled']/following-sibling::label&quot;, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue.click();" stepKey="enableSegment"/>
 
-        <click selector="//*[contains(text(), 'Add Condition')]" stepKey="addSegmentConditionRow"/>
-        <waitForElementVisible selector="[name='conditions[conditions][0][type]']" stepKey="waitForSegmentConditionRow"/>
-        <selectOption selector="[name='conditions[conditions][0][type]']" userInput="score_at_least" stepKey="selectSegmentConditionType"/>
+        <actionGroup ref="AdminAddSegmentConditionActionGroup" stepKey="addSegmentConditionRow">
+            <argument name="type" value="score_at_least"/>
+        </actionGroup>
         <fillField selector="[name='conditions[conditions][0][threshold]']" userInput="999" stepKey="fillSegmentConditionParams"/>
 
         <click selector="//button[contains(., 'Save &amp; Continue Edit')]" stepKey="clickSaveAndContinueSegment"/>
@@ -153,26 +153,8 @@
              segment's own row changes. -->
         <amOnPage url="admin/ordo/segment/edit/entity_id/{$grabSegmentId}" stepKey="goToEditSegmentPage"/>
         <waitForPageLoad stepKey="waitForEditSegmentPage"/>
-        <!-- conditions_fieldset has <visible>false</visible> in ordo_segment_form.xml — force it
-             (and its own conditions dynamicRows child, same uiRegistry path convention
-             AdminEditCampaignConditionReplacesNotDuplicatesTest.xml uses for the campaign
-             form's equivalent hidden fieldsets) visible so the raw dynamicRows fields are
-             directly editable. Root-caused via a real CI run: Model/Segment/DataProvider.php
-             was feeding the dynamicRows component a flat conditions array instead of the
-             double-nested `conditions.conditions` shape dynamic-rows.js's own dataScope+index
-             path requires, leaving the component's elems permanently empty regardless of
-             visibility — fixed there, not here; this visible/opened toggle is the pre-existing,
-             separate <visible>false</visible> concern. -->
-        <executeJS function="require(['uiRegistry'], function (uiRegistry) { uiRegistry.get('ordo_segment_form.ordo_segment_form.conditions_fieldset', function (fieldset) { fieldset.opened(true); fieldset.visible(true); }); });" stepKey="expandConditionsFieldset"/>
-        <waitForElementVisible selector="[name='conditions[conditions][0][type]']" stepKey="waitForExistingConditionRow"/>
-        <!-- Proves the dynamicRows component has actually hydrated its knockout-bound value from
-             the persisted row (999) before we overwrite it - forcing the fieldset open via
-             uiRegistry just above doesn't guarantee the field's own data-binding lifecycle has
-             finished. Without this, fillField's direct DOM write can land before that binding
-             attaches, so the observable never picks it up and the form silently POSTs the
-             original 999 - the segment's condition never actually changes, and no amount of
-             waiting on the coupon grid afterward can fix that. -->
-        <waitForJS function="var el = document.querySelector(&quot;[name='conditions[conditions][0][threshold]']&quot;); return !!el &amp;&amp; el.value === '999';" stepKey="waitForExistingThresholdHydrated"/>
+        <waitForElementVisible selector="[name='conditions[conditions][0][threshold]']" stepKey="waitForExistingCondition"/>
+        <seeInField selector="[name='conditions[conditions][0][threshold]']" userInput="999" stepKey="seeExistingThreshold"/>
         <!-- Same type (score_at_least), just a threshold (10) the customer's existing 80 points
              now clears — no new customer data, only the segment's own row changes. -->
         <fillField selector="[name='conditions[conditions][0][threshold]']" userInput="10" stepKey="fillSegmentConditionAmount"/>
