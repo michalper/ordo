@@ -673,11 +673,12 @@ class FlowTest extends TestCase
         $this->conditionCollectionFactory->method('create')->willReturn($conditionCollection);
 
         $actions = [];
-        foreach ([['add_tag', '{"tag":"vip"}', 1440], ['send_email', '{}', 0]] as [$type, $paramsJson, $delay]) {
+        foreach ([['add_tag', '{"tag":"vip"}', 1440, 31], ['send_email', '{}', 0, 32]] as [$type, $paramsJson, $delay, $id]) {
             $action = $this->createStub(CampaignAction::class);
             $action->method('getType')->willReturn($type);
             $action->method('getParamsJson')->willReturn($paramsJson);
             $action->method('getDelayMinutes')->willReturn($delay);
+            $action->method('getEntityId')->willReturn($id);
             $actions[] = $action;
         }
         $actionCollection = $this->createMock(ActionCollection::class);
@@ -703,11 +704,12 @@ class FlowTest extends TestCase
             . 'data-params="{a:' . $params . '}">' . $head('Trigger')
             . '<select class="ordo-flow-type-select">' . $options(['order_placed' => 'Order Placed'], 'order_placed')
             . '</select><div class="ordo-flow-fields"></div></div>';
-        $actionHtml = static fn (string $params, string $type, int $delay): string => '<div class="ordo-flow-node" '
+        $actionHtml = static fn (string $params, string $type, int $delay, int $id): string => '<div class="ordo-flow-node" '
             . 'data-kind="{a:action}" data-params="{a:' . $params . '}">' . $head('Action')
             . '<select class="ordo-flow-type-select">' . $options($block->getActionTypeLabels(), $type) . '</select>'
             . '<label class="ordo-flow-field-label">{h:Delay (minutes)}</label>'
             . '<input type="text" class="ordo-flow-field-input" data-field="delay_minutes" value="{a:' . $delay . '}">'
+            . '<input type="hidden" data-field="action_id" value="' . $id . '">'
             . '<div class="ordo-flow-fields"></div></div>';
         $node = static fn (int $id, string $name, string $html, int $x, int $y, array $inputs, array $outputs): array => [
             'id' => $id,
@@ -742,8 +744,8 @@ class FlowTest extends TestCase
                 $in('1', '2'),
                 $out('4')
             ),
-            4 => $node(4, 'ordo-flow-action', $actionHtml('{"tag":"vip"}', 'add_tag', 1440), 580, 150, $in('3'), $out('5')),
-            5 => $node(5, 'ordo-flow-action', $actionHtml('[]', 'send_email', 0), 840, 150, $in('4'), []),
+            4 => $node(4, 'ordo-flow-action', $actionHtml('{"tag":"vip"}', 'add_tag', 1440, 31), 580, 150, $in('3'), $out('5')),
+            5 => $node(5, 'ordo-flow-action', $actionHtml('[]', 'send_email', 0, 32), 840, 150, $in('4'), []),
         ], $data);
     }
 

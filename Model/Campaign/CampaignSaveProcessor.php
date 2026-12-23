@@ -27,9 +27,11 @@ use Ordo\Automation\Model\Shared\WebsiteScopeSaver;
 
 /**
  * Persists the campaign row plus its trigger/condition/action child rows in one request. Child
- * rows are posted by the form's dynamicRows fields as plain arrays — this always deletes and
- * re-inserts them rather than diffing, which is simple and correct for the small row counts a
- * campaign realistically has (a handful of triggers/conditions/actions, not hundreds).
+ * rows are posted by the form's dynamicRows fields as plain arrays. Triggers and conditions are
+ * always deleted and re-inserted rather than diffed, which is simple and correct for the small row
+ * counts a campaign realistically has. Actions the form still contains (posted action_id) are
+ * updated in place: ordo_campaign_scheduled_action points at them with ON DELETE CASCADE, so
+ * re-inserting an action would drop every customer waiting for it (ADR 0144).
  *
  * Extracted from Controller\Adminhtml\Campaign\Save so the persistence/normalization logic can
  * be unit tested and reused without a controller in the loop; the controller still owns the
@@ -112,9 +114,8 @@ class CampaignSaveProcessor
 
         // Wrapped in one transaction so a failure partway through (e.g. a condition row that
         // fails validation) can't leave the campaign saved with only some of its triggers/
-        // conditions/actions deleted-and-not-yet-reinserted - every child table here is
-        // delete-then-reinsert (see this class's own docblock), which is only safe if the whole
-        // sequence commits or rolls back together.
+        // conditions/actions rewritten (see this class's own docblock), which is only safe if
+        // the whole sequence commits or rolls back together.
         $connection = $this->resourceConnection->getConnection();
         $connection->beginTransaction();
         try {
@@ -213,10 +214,19 @@ class CampaignSaveProcessor
             $this->campaignConditionResource->save($condition);
         }
 
+        $this->saveActions($campaignId, $actionRows);
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $actionRows
+     */
+    private function saveActions(int $campaignId, array $actionRows): void
+    {
         $actions = $this->campaignActionCollectionFactory->create();
         $actions->addCampaignFilter($campaignId);
+        $removed = [];
         foreach ($actions as $existing) {
-            $this->campaignActionResource->delete($existing);
+            $removed[(int) $existing->getEntityId()] = $existing;
         }
 
         $sortOrder = 0;
@@ -230,15 +240,28 @@ class CampaignSaveProcessor
             $fields = $type === 'split'
                 ? ActionPool::splitActionFields()
                 : ($this->actionPool->get($type)?->getParamFields() ?? []);
-            $action = $this->campaignActionFactory->create();
-            $action->setData([
+            $data = [
                 'campaign_id' => $campaignId,
                 'type' => $type,
                 'params' => ParamFieldsNormalizer::normalizeRowParams($row, $fields),
                 'sort_order' => $sortOrder++,
                 'delay_minutes' => max(0, (int) ($row['delay_minutes'] ?? 0)),
-            ]);
+            ];
+
+            $actionId = is_numeric($row['action_id'] ?? null) ? (int) $row['action_id'] : 0;
+            $action = $removed[$actionId] ?? null;
+            if ($action !== null) {
+                unset($removed[$actionId]);
+                $data['entity_id'] = $actionId;
+            } else {
+                $action = $this->campaignActionFactory->create();
+            }
+            $action->setData($data);
             $this->campaignActionResource->save($action);
+        }
+
+        foreach ($removed as $action) {
+            $this->campaignActionResource->delete($action);
         }
     }
 

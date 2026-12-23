@@ -326,7 +326,8 @@ class Flow extends Template
         string $label,
         string $paramsJson,
         string $optionsHtml,
-        int $delayMinutes = 0
+        int $delayMinutes = 0,
+        int $actionId = 0
     ): string {
         $decodedParams = json_decode($paramsJson, true);
         $paramsAttr = json_encode(is_array($decodedParams) ? $decodedParams : []);
@@ -346,6 +347,8 @@ class Flow extends Template
             ? '<label class="ordo-flow-field-label">' . $this->escapeHtml((string) __('Delay (minutes)')) . '</label>'
                 . '<input type="text" class="ordo-flow-field-input" data-field="delay_minutes" value="'
                 . $this->escapeHtmlAttr((string) $delayMinutes) . '">'
+                // Posted back with the row so a save updates this action instead of replacing it.
+                . '<input type="hidden" data-field="action_id" value="' . $actionId . '">'
             : '';
 
         return '<div class="ordo-flow-node" data-kind="' . $this->escapeHtmlAttr($kind)
@@ -490,7 +493,8 @@ class Flow extends Template
                     (string) __('Action'),
                     $action->getParamsJson(),
                     $this->typeOptionsHtml($this->getActionTypes(), $type, $actionTypeLabels),
-                    $action->getDelayMinutes()
+                    $action->getDelayMinutes(),
+                    (int) $action->getEntityId()
                 ),
                 $x,
                 150
