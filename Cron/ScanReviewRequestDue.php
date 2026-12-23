@@ -10,6 +10,7 @@ use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\Cron\RunTimeBudget;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
 
 /**
  * Finds registered customers' completed orders (`sales_order.status = 'complete'`, `customer_id`
@@ -43,7 +44,8 @@ class ScanReviewRequestDue
         private readonly CampaignDispatcher $campaignDispatcher,
         private readonly CronRunLogger $cronRunLogger,
         private readonly ReminderLogStore $reminderLogStore,
-        private readonly RunTimeBudget $runTimeBudget
+        private readonly RunTimeBudget $runTimeBudget,
+        private readonly StoreSettingGroups $storeSettingGroups
     ) {
     }
 
@@ -52,14 +54,38 @@ class ScanReviewRequestDue
         // No campaign uses the trigger: nothing would happen for any order, so don't claim them
         // either. Claiming costs ~5 ms per order - ~90 s for the ~19k orders the first run after
         // switching the feature on finds in its window on the 50k-customer test store.
-        if (!$this->config->isReviewRequestEnabled()
-            || !$this->campaignDispatcher->hasCampaignsForTrigger(CampaignTriggerInterface::TRIGGER_REVIEW_REQUEST_DUE)
-        ) {
+        if (!$this->campaignDispatcher->hasCampaignsForTrigger(CampaignTriggerInterface::TRIGGER_REVIEW_REQUEST_DUE)) {
             return;
         }
 
-        $delayDays = $this->config->getReviewRequestDelayDays();
-        $maxAgeDays = $this->config->getReviewRequestMaxAgeDays();
+        $groups = $this->storeSettingGroups->group(
+            fn (int $storeId): ?array => $this->config->isReviewRequestEnabled($storeId) ? [
+                'delayDays' => $this->config->getReviewRequestDelayDays($storeId),
+                'maxAgeDays' => $this->config->getReviewRequestMaxAgeDays($storeId),
+            ] : null
+        );
+        if ($groups === []) {
+            return;
+        }
+
+        $rows = [];
+        foreach ($groups as $group) {
+            $rows[] = $this->fetchDueRows(
+                $group['settings']['delayDays'],
+                $group['settings']['maxAgeDays'],
+                $group['storeIds']
+            );
+        }
+
+        $this->dispatchRows(array_merge(...$rows));
+    }
+
+    /**
+     * @param list<int>|null $storeIds null for every store view
+     * @return array<int, ReviewRequestDueRow>
+     */
+    private function fetchDueRows(int $delayDays, int $maxAgeDays, ?array $storeIds): array
+    {
         $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$delayDays} days"));
 
         $connection = $this->resourceConnection->getConnection();
@@ -80,8 +106,21 @@ class ScanReviewRequestDue
             $select->where('o.created_at >= ?', $oldestDue);
         }
 
+        if ($storeIds !== null) {
+            $select->where('o.store_id IN (?)', $storeIds);
+        }
+
         /** @var array<int, ReviewRequestDueRow> $rows */
         $rows = $connection->fetchAll($select);
+
+        return $rows;
+    }
+
+    /**
+     * @param array<int, ReviewRequestDueRow> $rows
+     */
+    private function dispatchRows(array $rows): void
+    {
         $deadline = $this->runTimeBudget->deadline(self::RUN_SECONDS);
 
         $dispatched = 0;

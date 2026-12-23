@@ -10,6 +10,7 @@ use Ordo\Automation\Model\Campaign\Action\SendWhatsApp;
 use Ordo\Automation\Model\Config\Source\AbandonedCartFallbackChannel;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\RunTimeBudget;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
 use Ordo\Automation\Model\MessageLogEvent;
 
 /**
@@ -57,25 +58,38 @@ class SendAbandonedCartFallbackReminders
         private readonly SendSms $sendSms,
         private readonly SendWhatsApp $sendWhatsApp,
         private readonly CronRunLogger $cronRunLogger,
-        private readonly RunTimeBudget $runTimeBudget
+        private readonly RunTimeBudget $runTimeBudget,
+        private readonly StoreSettingGroups $storeSettingGroups
     ) {
     }
 
     public function execute(): void
     {
-        if (!$this->config->isAbandonedCartFallbackEnabled()) {
-            return;
-        }
-
-        $delayHours = $this->config->getAbandonedCartFallbackDelayHours();
-        $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$delayHours} hours"));
-        $channel = $this->config->getAbandonedCartFallbackChannel();
-
-        $oldest = date('Y-m-d H:i:s', (int) strtotime('-' . ($delayHours + self::LATE_WINDOW_HOURS) . ' hours'));
-
-        $rows = $this->fetchDueRows($cutoff, $oldest);
+        $groups = $this->storeSettingGroups->group(
+            fn (int $storeId): ?array => $this->config->isAbandonedCartFallbackEnabled($storeId) ? [
+                'delayHours' => $this->config->getAbandonedCartFallbackDelayHours($storeId),
+                'channel' => $this->config->getAbandonedCartFallbackChannel($storeId),
+                'templateId' => $this->config->getAbandonedCartFallbackWhatsAppTemplateId($storeId),
+            ] : null
+        );
 
         $deadline = $this->runTimeBudget->deadline(self::RUN_SECONDS);
+        foreach ($groups as $group) {
+            $settings = $group['settings'];
+            $this->sendDue(
+                $this->fetchDueRows($settings['delayHours'], $group['storeIds']),
+                $settings['channel'],
+                $settings['templateId'],
+                $deadline
+            );
+        }
+    }
+
+    /**
+     * @param array<int, DueRow> $rows
+     */
+    private function sendDue(array $rows, string $channel, int $whatsAppTemplateId, int $deadline): void
+    {
         $attempted = 0;
         foreach ($rows as $row) {
             if ($this->runTimeBudget->isPast($deadline)) {
@@ -93,7 +107,7 @@ class SendAbandonedCartFallbackReminders
             }
 
             try {
-                $this->sendFallback($channel, $row);
+                $this->sendFallback($channel, $whatsAppTemplateId, $row);
                 $attempted++;
             } catch (\Throwable $e) {
                 // Unclaim on failure - a transient error anywhere upstream of the actual
@@ -116,10 +130,13 @@ class SendAbandonedCartFallbackReminders
     }
 
     /**
+     * @param list<int>|null $storeIds null for every store view
      * @return array<int, DueRow>
      */
-    private function fetchDueRows(string $cutoff, string $oldest): array
+    private function fetchDueRows(int $delayHours, ?array $storeIds): array
     {
+        $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$delayHours} hours"));
+        $oldest = date('Y-m-d H:i:s', (int) strtotime('-' . ($delayHours + self::LATE_WINDOW_HOURS) . ' hours'));
         $connection = $this->resourceConnection->getConnection();
         $logTable = $this->resourceConnection->getTableName('ordo_abandoned_cart_reminder_log');
         $quoteTable = $this->resourceConnection->getTableName('quote');
@@ -158,6 +175,9 @@ class SendAbandonedCartFallbackReminders
             // a NULL here means genuinely never opened, not "opened 0 times" via a COUNT/HAVING
             // aggregate this select doesn't otherwise need.
             ->where('mle.entity_id IS NULL');
+        if ($storeIds !== null) {
+            $select->where('q.store_id IN (?)', $storeIds);
+        }
 
         /** @var array<int, DueRow> $rows */
         $rows = $connection->fetchAll($select);
@@ -190,7 +210,7 @@ class SendAbandonedCartFallbackReminders
     /**
      * @param DueRow $row
      */
-    private function sendFallback(string $channel, array $row): void
+    private function sendFallback(string $channel, int $whatsAppTemplateId, array $row): void
     {
         $context = ['customer_id' => (int) $row['customer_id']];
         $cartText = sprintf(
@@ -199,12 +219,11 @@ class SendAbandonedCartFallbackReminders
         );
 
         if ($channel === AbandonedCartFallbackChannel::WHATSAPP) {
-            $templateId = $this->config->getAbandonedCartFallbackWhatsAppTemplateId();
-            if ($templateId <= 0) {
+            if ($whatsAppTemplateId <= 0) {
                 return;
             }
 
-            $this->sendWhatsApp->execute($context, ['template_id' => (string) $templateId]);
+            $this->sendWhatsApp->execute($context, ['template_id' => (string) $whatsAppTemplateId]);
             return;
         }
 

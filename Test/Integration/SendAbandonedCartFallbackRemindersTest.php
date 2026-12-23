@@ -353,21 +353,27 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
 
     private function runCron(RecordingTwilioSmsSender $recordingSender): void
     {
+        $storeId = (int) self::$objectManager->get(\Magento\Store\Model\StoreManagerInterface::class)
+            ->getStore()->getId();
+
         $cronScopeConfig = self::$objectManager->create(MutableScopeConfig::class);
         $cronScopeConfig->setValue(
             'ordo_automation/abandoned_cart/fallback_enabled',
             1,
-            ScopeInterface::SCOPE_STORE
+            ScopeInterface::SCOPE_STORE,
+            $storeId
         );
         $cronScopeConfig->setValue(
             'ordo_automation/abandoned_cart/fallback_delay_hours',
             1,
-            ScopeInterface::SCOPE_STORE
+            ScopeInterface::SCOPE_STORE,
+            $storeId
         );
         $cronScopeConfig->setValue(
             'ordo_automation/abandoned_cart/fallback_channel',
             'sms',
-            ScopeInterface::SCOPE_STORE
+            ScopeInterface::SCOPE_STORE,
+            $storeId
         );
         $cronConfig = self::$objectManager->create(Config::class, ['scopeConfig' => $cronScopeConfig]);
 
@@ -376,9 +382,6 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
         // ScopeInterface::SCOPE_STORE default, so this must be set under the SAME store id the
         // test customer resolves to, or isSmsEnabled($storeId) looks this up under a scope code
         // that was never set - see CampaignSendSmsActionTest's identical fix.
-        $storeId = (int) self::$objectManager->get(\Magento\Store\Model\StoreManagerInterface::class)
-            ->getStore()->getId();
-
         $smsScopeConfig = self::$objectManager->create(MutableScopeConfig::class);
         $smsScopeConfig->setValue('ordo_channels/sms/enabled', 1, ScopeInterface::SCOPE_STORE, $storeId);
         $smsConfig = self::$objectManager->create(Config::class, ['scopeConfig' => $smsScopeConfig]);
