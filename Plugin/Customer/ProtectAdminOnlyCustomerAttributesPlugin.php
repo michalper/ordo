@@ -19,7 +19,10 @@ use Magento\Customer\Api\Data\CustomerInterface;
  * `ordo_approval_admin_email` to '' - both checkout gates treat an empty/zero value as "no
  * limit configured", so either call defeats its own control entirely, with no admin involved.
  *
- * When a customer or a guest makes the call, these 3 attributes keep their stored values. Unsetting
+ * The sales rep attributes are here for the same reason: a customer who set their own rep stopped
+ * lead routing from assigning a real one, and the rep digest went to the address they typed.
+ *
+ * When a customer or a guest makes the call, these attributes keep their stored values. Unsetting
  * them is not possible (CustomerInterface::setCustomAttributes() only adds and replaces). Everyone
  * else may change them: an admin, an integration such as an ERP, a cron job or a CLI import.
  */
@@ -29,6 +32,9 @@ class ProtectAdminOnlyCustomerAttributesPlugin
         'ordo_credit_limit',
         'ordo_order_spend_limit',
         'ordo_approval_admin_email',
+        'ordo_sales_rep_name',
+        'ordo_sales_rep_email',
+        'ordo_sales_rep_phone',
     ];
 
     public function __construct(
