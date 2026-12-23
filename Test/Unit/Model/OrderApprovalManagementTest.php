@@ -24,6 +24,7 @@ use Ordo\Automation\Model\ResourceModel\OrderApproval\Collection as OrderApprova
 use Ordo\Automation\Model\ResourceModel\OrderApproval\CollectionFactory as OrderApprovalCollectionFactory;
 use Ordo\Automation\Setup\Patch\Data\AddPendingApprovalOrderStatus;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 class OrderApprovalManagementTest extends TestCase
@@ -183,8 +184,14 @@ class OrderApprovalManagementTest extends TestCase
         $this->management->approveByToken('tok');
     }
 
+    /**
+     * An order paid at checkout is already "processing" while it is held, so releasing it must not
+     * put it back to the default status of a new order.
+     */
     #[AllowMockObjectsWithoutExpectations]
-    public function testApproveByTokenReleasesOrderAndMarksApproved(): void
+    #[TestWith([Order::STATE_NEW, 'pending'])]
+    #[TestWith([Order::STATE_PROCESSING, 'processing'])]
+    public function testApproveByTokenReleasesOrderAndMarksApproved(string $state, string $expectedStatus): void
     {
         $approval = $this->createMock(OrderApproval::class);
         $approval->method('getId')->willReturn(1);
@@ -194,10 +201,14 @@ class OrderApprovalManagementTest extends TestCase
 
         $order = $this->createMock(Order::class);
         $this->makePendingOrder($order);
-        $order->expects(self::once())->method('setStatus')->with('processing');
+        $order->method('getState')->willReturn($state);
+        $order->expects(self::once())->method('setStatus')->with($expectedStatus);
         $this->makeOrderCollection($order);
 
-        $this->orderConfig->method('getStateDefaultStatus')->willReturnMap([[Order::STATE_NEW, 'processing']]);
+        $this->orderConfig->method('getStateDefaultStatus')->willReturnMap([
+            [Order::STATE_NEW, 'pending'],
+            [Order::STATE_PROCESSING, 'processing'],
+        ]);
         $this->orderRepository->expects(self::once())->method('save')->with($order);
         $this->orderApprovalResource->expects(self::once())->method('claimPending')
             ->with($approval, OrderApproval::STATUS_APPROVED)->willReturn(true);
@@ -270,6 +281,7 @@ class OrderApprovalManagementTest extends TestCase
 
         $order = $this->createMock(Order::class);
         $this->makePendingOrder($order);
+        $order->method('canCancel')->willReturn(true);
         $order->expects(self::once())->method('cancel');
         $this->makeOrderCollection($order);
 
@@ -278,6 +290,33 @@ class OrderApprovalManagementTest extends TestCase
             ->with($approval, OrderApproval::STATUS_REJECTED)->willReturn(true);
 
         self::assertSame($approval, $this->management->rejectByToken('tok'));
+    }
+
+    /**
+     * Order::cancel() silently does nothing for a paid order. The decision must not be claimed, so
+     * the same link still works once the order was handled.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRejectByTokenLeavesTheDecisionOpenWhenThePaidOrderCannotBeCanceled(): void
+    {
+        $approval = $this->createMock(OrderApproval::class);
+        $approval->method('getId')->willReturn(1);
+        $approval->method('isPending')->willReturn(true);
+        $approval->method('getOrderId')->willReturn(7);
+        $this->orderApprovalFactory->method('create')->willReturn($approval);
+
+        $order = $this->createMock(Order::class);
+        $this->makePendingOrder($order);
+        $order->method('canCancel')->willReturn(false);
+        $order->expects(self::never())->method('cancel');
+        $this->makeOrderCollection($order);
+
+        $this->orderApprovalResource->expects(self::never())->method('claimPending');
+        $this->orderRepository->expects(self::never())->method('save');
+
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('This order is already paid');
+        $this->management->rejectByToken('tok');
     }
 
     #[AllowMockObjectsWithoutExpectations]
@@ -321,6 +360,12 @@ class OrderApprovalManagementTest extends TestCase
         $approval->method('isPending')->willReturn(true);
         $approval->method('getOrderId')->willReturn(7);
         $this->orderApprovalFactory->method('create')->willReturn($approval);
+
+        $order = $this->createMock(Order::class);
+        $this->makePendingOrder($order);
+        $order->method('canCancel')->willReturn(true);
+        $order->expects(self::never())->method('cancel');
+        $this->makeOrderCollection($order);
 
         $this->orderApprovalResource->method('claimPending')->willReturn(false);
         $this->orderRepository->expects(self::never())->method('save');

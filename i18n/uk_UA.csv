@@ -1287,6 +1287,7 @@
 "This offer could not be found.","Цю пропозицію не знайдено."
 "This offer has already been extended the maximum of %1 time(s).","Цю пропозицію вже було продовжено максимальну кількість разів: %1."
 "This offer was extended by another request just now. Please try again.","Цю пропозицію щойно продовжив інший запит. Спробуйте ще раз."
+"This order is already paid, so it cannot be canceled here. Refund it or handle it in the admin.","Це замовлення вже оплачено, тому його не можна скасувати тут. Поверніть кошти або опрацюйте його в адмінпанелі."
 "This order is no longer awaiting approval and cannot be acted on via this link.","Це замовлення вже не очікує затвердження, і виконати дію за цим посиланням неможливо."
 "This score rule no longer exists.","Це правило нарахування балів більше не існує."
 "This segment no longer exists.","Цей сегмент більше не існує."

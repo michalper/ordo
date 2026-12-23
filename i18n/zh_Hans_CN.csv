@@ -1287,6 +1287,7 @@
 "This offer could not be found.","未找到此活动。"
 "This offer has already been extended the maximum of %1 time(s).","此活动已延期达到最大次数 %1 次。"
 "This offer was extended by another request just now. Please try again.","此优惠刚刚被另一个请求延期。请重试。"
+"This order is already paid, so it cannot be canceled here. Refund it or handle it in the admin.","此订单已付款，无法在此取消。请在后台退款或处理。"
 "This order is no longer awaiting approval and cannot be acted on via this link.","此订单已不再等待审批，无法通过此链接进行操作。"
 "This score rule no longer exists.","此评分规则已不存在。"
 "This segment no longer exists.","此客户群组已不存在。"

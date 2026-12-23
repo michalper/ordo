@@ -63,9 +63,10 @@ class OrderApprovalManagement implements OrderApprovalManagementInterface
         $order = $this->loadOrder($approval->getOrderId());
         $this->assertOrderStillAwaitingApproval($order);
 
-        // Release the order into whatever status is normally the default for the "new" state —
-        // i.e. exactly where it would have landed if it had never been held.
-        $order->setStatus($this->orderConfig->getStateDefaultStatus(Order::STATE_NEW));
+        // Release the order into whatever status is normally the default for its current state —
+        // i.e. exactly where it would have landed if it had never been held. Not always "new": an
+        // order paid at checkout is already "processing" while it waits here.
+        $order->setStatus($this->orderConfig->getStateDefaultStatus((string) $order->getState()));
         $this->orderRepository->save($order);
 
         return $approval;
@@ -75,13 +76,21 @@ class OrderApprovalManagement implements OrderApprovalManagementInterface
     {
         $this->enforceRateLimit($token);
         $approval = $this->loadPendingApprovalByToken($token);
+        $order = $this->loadOrder($approval->getOrderId());
+
+        // Checked before the claim, so the link stays usable: Order::cancel() silently does nothing
+        // for a paid order, which used to be recorded as rejected while the order stayed as it was.
+        if ($order->getStatus() === AddPendingApprovalOrderStatus::STATUS_PENDING_APPROVAL && !$order->canCancel()) {
+            throw new LocalizedException(
+                __('This order is already paid, so it cannot be canceled here. Refund it or handle it in the admin.')
+            );
+        }
 
         // Same claim-before-acting reasoning as approveByToken() above.
         if (!$this->orderApprovalResource->claimPending($approval, OrderApproval::STATUS_REJECTED)) {
             throw new NoSuchEntityException(__('Invalid or already-used approval token.'));
         }
 
-        $order = $this->loadOrder($approval->getOrderId());
         $this->assertOrderStillAwaitingApproval($order);
 
         // cancel() also releases any reserved inventory back to stock.

@@ -1287,6 +1287,7 @@
 "This offer could not be found.","Dieses Angebot konnte nicht gefunden werden."
 "This offer has already been extended the maximum of %1 time(s).","Dieses Angebot wurde bereits die maximale Anzahl von %1 Mal(en) verlängert."
 "This offer was extended by another request just now. Please try again.","Dieses Angebot wurde gerade durch eine andere Anfrage verlängert. Bitte versuchen Sie es erneut."
+"This order is already paid, so it cannot be canceled here. Refund it or handle it in the admin.","Diese Bestellung ist bereits bezahlt und kann hier nicht storniert werden. Erstatten oder bearbeiten Sie sie im Adminbereich."
 "This order is no longer awaiting approval and cannot be acted on via this link.","Diese Bestellung wartet nicht mehr auf Genehmigung und kann über diesen Link nicht mehr bearbeitet werden."
 "This score rule no longer exists.","Diese Bewertungsregel existiert nicht mehr."
 "This segment no longer exists.","Dieses Segment existiert nicht mehr."

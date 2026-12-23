@@ -1287,6 +1287,7 @@
 "This offer could not be found.","Det här erbjudandet kunde inte hittas."
 "This offer has already been extended the maximum of %1 time(s).","Det här erbjudandet har redan förlängts maximalt med %1 gånger."
 "This offer was extended by another request just now. Please try again.","Det här erbjudandet utökades med en annan begäran nyss. Försök igen."
+"This order is already paid, so it cannot be canceled here. Refund it or handle it in the admin.","Den här beställningen är redan betald och kan inte avbrytas här. Återbetala eller hantera den i admin."
 "This order is no longer awaiting approval and cannot be acted on via this link.","Denna beställning väntar inte längre på godkännande och kan inte åtgärdas via denna länk."
 "This score rule no longer exists.","Denna poängregel finns inte längre."
 "This segment no longer exists.","Detta segment finns inte längre."
