@@ -5,6 +5,7 @@ namespace Ordo\Automation\Observer;
 
 use Magento\Framework\Event\Observer as EventObserver;
 use Magento\Framework\Event\ObserverInterface;
+use Magento\Sales\Api\Data\OrderInterface;
 use Magento\Sales\Model\Order;
 use Ordo\Automation\Model\LoyaltyPointsManager;
 
@@ -12,8 +13,9 @@ use Ordo\Automation\Model\LoyaltyPointsManager;
  * On sales_order_save_after, NOT sales_order_place_after - same reasoning
  * Observer\DispatchOrderPlacedCampaigns' own docblock already gives: a fresh order's entity_id is
  * genuinely unpopulated at sales_order_place_after time for every normal (non-reorder) checkout.
- * LoyaltyPointsManager::earnForOrder() is itself idempotent per order_id, since this event can
- * fire more than once across an order's lifetime (every subsequent save, not just the first).
+ * The event also fires on every later save, so only the save that creates the order counts (the two
+ * checks DispatchOrderPlacedCampaigns explains). Without them any change to an order from before the
+ * programme was switched on earned points for it, even canceling it.
  *
  * Points are earned on placement, not later confirmed via invoice/payment capture, and are never
  * reversed if the order is later canceled or refunded - a deliberate v1 simplification, see
@@ -31,6 +33,12 @@ class EarnLoyaltyPointsForOrder implements ObserverInterface
         /** @var Order|null $order */
         $order = $observer->getEvent()->getOrder();
         if (!$order || !$order->getCustomerId() || !$order->getEntityId()) {
+            return;
+        }
+
+        if ($order->getOrigData(OrderInterface::ENTITY_ID) !== null
+            || isset($order->getStoredData()[OrderInterface::ENTITY_ID])
+        ) {
             return;
         }
 
