@@ -61,8 +61,15 @@ class CatalogFeedProductFetcher
         } while ($page <= $lastPage);
     }
 
+    /**
+     * Null for a product without an image: the helper would answer with a placeholder address.
+     */
     public function getImageUrl(\Magento\Catalog\Model\Product $product): ?string
     {
+        if (in_array($product->getData('image'), [null, '', 'no_selection'], true)) {
+            return null;
+        }
+
         $url = $this->catalogImageHelper->init($product, 'product_page_image_large')->getUrl();
         return $url !== '' ? $url : null;
     }

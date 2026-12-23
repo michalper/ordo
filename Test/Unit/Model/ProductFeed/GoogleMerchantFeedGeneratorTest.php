@@ -95,6 +95,7 @@ class GoogleMerchantFeedGeneratorTest extends TestCase
         $product->method('getData')->willReturnMap([
             ['description', $description],
             ['is_in_stock', $inStock],
+            ['image', '/o/n/one.jpg'],
         ]);
 
         return $product;

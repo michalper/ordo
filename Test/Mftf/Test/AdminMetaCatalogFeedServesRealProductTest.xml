@@ -15,6 +15,10 @@
             <magentoCLI command="config:set ordo_integrations/meta_catalog_feed/enabled 1" stepKey="enableMetaCatalogFeed"/>
             <magentoCLI command="config:set ordo_integrations/meta_catalog_feed/default_brand &quot;Ordo Test Brand&quot;" stepKey="setDefaultBrand"/>
             <createData entity="SimpleProduct2" stepKey="createProduct"/>
+            <!-- A product without an image is not in the feed. -->
+            <createData entity="ApiProductAttributeMediaGalleryEntryTestImage" stepKey="createProductImage">
+                <requiredEntity createDataKey="createProduct"/>
+            </createData>
             <actionGroup ref="AdminLoginActionGroup" stepKey="loginAsAdmin"/>
         </before>
         <after>
