@@ -14,7 +14,7 @@
         <before>
             <createData entity="Simple_US_Customer" stepKey="createCustomer"/>
             <createData entity="SimpleProduct2" stepKey="createProduct"/>
-            <createData entity="ApiSalesRule" stepKey="createRule"/>
+            <createData entity="OrdoCouponRule" stepKey="createRule"/>
             <actionGroup ref="AdminLoginActionGroup" stepKey="loginAsAdmin"/>
         </before>
         <after>
