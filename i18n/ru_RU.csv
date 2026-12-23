@@ -790,6 +790,7 @@
 "No tags.","Тегов нет."
 "No trigger configured","Триггер не настроен"
 "None of the requested SKUs could be quoted.","Ни для одного из запрошенных SKU не удалось получить расчёт."
+"None of the websites named in the file exist here, so it was imported switched off. Choose the websites and switch it on.","Ни один из сайтов, указанных в файле, здесь не существует, поэтому импорт сохранён выключенным. Выберите сайты и включите его."
 "Not Equals","Не равно"
 "Not In Segment","Не в сегменте"
 "Not a secret - sent to every visitor's browser as-is. Generate a matching pair with `bin/magento ordo:push:vapid:generate`.","Не является секретом — отправляется в браузер каждого посетителя как есть. Создайте соответствующую пару командой `bin/magento ordo:push:vapid:generate`."

@@ -790,6 +790,7 @@
 "No tags.","Fără etichete."
 "No trigger configured","Niciun declanșator configurat"
 "None of the requested SKUs could be quoted.","Niciunul dintre SKU-urile solicitate nu a putut fi cotat."
+"None of the websites named in the file exist here, so it was imported switched off. Choose the websites and switch it on.","Niciunul dintre site-urile din fișier nu există aici, așa că a fost importat dezactivat. Alegeți site-urile și activați-l."
 "Not Equals","Nu este egal"
 "Not In Segment","Nu în segment"
 "Not a secret - sent to every visitor's browser as-is. Generate a matching pair with `bin/magento ordo:push:vapid:generate`.","Nu este un secret - trimis în browserul fiecărui vizitator așa cum este. Generați o pereche potrivită cu `bin/magento ordo:push:vapid:generate`."

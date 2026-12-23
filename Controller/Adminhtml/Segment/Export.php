@@ -8,7 +8,9 @@ use Magento\Framework\App\Action\HttpGetActionInterface;
 use Magento\Framework\Controller\Result\RawFactory;
 use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
 use Ordo\Automation\Model\ResourceModel\Segment\Condition\CollectionFactory as SegmentConditionCollectionFactory;
+use Ordo\Automation\Model\ResourceModel\Segment\Website\CollectionFactory as SegmentWebsiteCollectionFactory;
 use Ordo\Automation\Model\SegmentFactory;
+use Ordo\Automation\Model\Shared\WebsiteScopeTransfer;
 
 /**
  * A JSON download of one segment's full graph (conditions, including nested "group" rows), so a
@@ -24,7 +26,9 @@ class Export extends AbstractSegmentAction implements HttpGetActionInterface
         private readonly RawFactory $resultRawFactory,
         private readonly SegmentFactory $segmentFactory,
         private readonly SegmentResource $segmentResource,
-        private readonly SegmentConditionCollectionFactory $conditionCollectionFactory
+        private readonly SegmentConditionCollectionFactory $conditionCollectionFactory,
+        private readonly SegmentWebsiteCollectionFactory $websiteCollectionFactory,
+        private readonly WebsiteScopeTransfer $websiteScopeTransfer
     ) {
         parent::__construct($context);
     }
@@ -61,6 +65,10 @@ class Export extends AbstractSegmentAction implements HttpGetActionInterface
             'export_type' => 'ordo_segment',
             'name' => $segment->getName(),
             'enabled' => $segment->isEnabled(),
+            'customer_facing' => $segment->isCustomerFacing(),
+            'websites' => $this->websiteScopeTransfer->toCodes(
+                $this->websiteCollectionFactory->create()->addSegmentFilter($entityId)
+            ),
             'condition_logic' => $segment->getConditionLogic(),
             'conditions' => $conditions,
         ];

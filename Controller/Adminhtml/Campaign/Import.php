@@ -43,6 +43,12 @@ class Import extends AbstractCampaignAction implements HttpPostActionInterface
         }
 
         $this->messageManager->addSuccessMessage(__('Campaign "%1" was imported.', $campaign->getName()));
+        if (!empty($decoded['enabled']) && !$campaign->isEnabled()) {
+            $this->messageManager->addWarningMessage(__(
+                'None of the websites named in the file exist here, so it was imported switched off.'
+                . ' Choose the websites and switch it on.'
+            ));
+        }
         return $resultRedirect->setPath('*/*/edit', ['entity_id' => $campaign->getEntityId()]);
     }
 }

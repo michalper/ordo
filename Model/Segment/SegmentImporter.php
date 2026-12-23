@@ -7,9 +7,12 @@ use Ordo\Automation\Api\Campaign\ConditionInterface;
 use Ordo\Automation\Model\Campaign\ConditionPool;
 use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
 use Ordo\Automation\Model\ResourceModel\Segment\Condition as SegmentConditionResource;
+use Ordo\Automation\Model\ResourceModel\Segment\Website as SegmentWebsiteResource;
 use Ordo\Automation\Model\Segment;
 use Ordo\Automation\Model\SegmentConditionFactory;
 use Ordo\Automation\Model\SegmentFactory;
+use Ordo\Automation\Model\SegmentWebsiteFactory;
+use Ordo\Automation\Model\Shared\WebsiteScopeTransfer;
 
 /**
  * The other half of Controller\Adminhtml\Segment\Export - turns that same JSON payload back into
@@ -41,7 +44,10 @@ class SegmentImporter
         private readonly SegmentResource $segmentResource,
         private readonly SegmentConditionFactory $segmentConditionFactory,
         private readonly SegmentConditionResource $segmentConditionResource,
-        private readonly ConditionPool $conditionPool
+        private readonly ConditionPool $conditionPool,
+        private readonly WebsiteScopeTransfer $websiteScopeTransfer,
+        private readonly SegmentWebsiteFactory $segmentWebsiteFactory,
+        private readonly SegmentWebsiteResource $segmentWebsiteResource
     ) {
     }
 
@@ -66,11 +72,20 @@ class SegmentImporter
 
         $segment = $this->segmentFactory->create();
         $segment->setName($name);
-        $segment->setEnabled(!empty($payload['enabled']));
+        $websiteIds = $this->websiteScopeTransfer->toIds($payload['websites'] ?? null);
+        // Without any of its websites it would reach the customers of all of them.
+        $segment->setEnabled(!empty($payload['enabled']) && $websiteIds !== []);
+        $segment->setCustomerFacing(!empty($payload['customer_facing']));
         $conditionLogic = ($payload['condition_logic'] ?? 'all') === 'any' ? 'any' : 'all';
         $segment->setConditionLogic($conditionLogic);
 
         $this->segmentResource->save($segment);
+        foreach ($websiteIds ?? [] as $websiteId) {
+            $website = $this->segmentWebsiteFactory->create();
+            $website->setSegmentId((int) $segment->getEntityId());
+            $website->setWebsiteId($websiteId);
+            $this->segmentWebsiteResource->save($website);
+        }
 
         $conditions = $payload['conditions'] ?? [];
         $this->saveConditions((int) $segment->getEntityId(), is_array($conditions) ? $conditions : []);

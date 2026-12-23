@@ -24,6 +24,7 @@
         <waitForPageLoad stepKey="waitForNewCampaignPage"/>
         <waitForElementVisible selector="[name='name']" stepKey="waitForCampaignNameField"/>
         <fillField selector="[name='name']" userInput="Import Source Campaign" stepKey="fillCampaignName"/>
+        <selectOption selector="[name='website_ids']" userInput="Main Website" stepKey="limitCampaignToWebsite"/>
         <waitForElementVisible selector="#ordo-campaign-flow" stepKey="waitForFlowCanvas"/>
         <executeJS function="window.ordoFlowTestHook.buildChain([
             {kind: 'trigger', type: 'order_placed'},
@@ -70,6 +71,11 @@
             <expectedResult type="string">"name": "Import Source Campaign"</expectedResult>
             <actualResult type="variable">fetchImportedCampaignExportBody</actualResult>
         </assertStringContainsString>
+        <!-- Lost on the way, the campaign would reach the customers of every website. -->
+        <assertRegExp stepKey="assertImportedCampaignKeepsItsWebsite">
+            <expectedResult type="string">/"websites": \[\s*"base"\s*\]/</expectedResult>
+            <actualResult type="variable">fetchImportedCampaignExportBody</actualResult>
+        </assertRegExp>
         <assertStringContainsString stepKey="assertImportedCampaignHasTrigger">
             <expectedResult type="string">"trigger_event": "order_placed"</expectedResult>
             <actualResult type="variable">fetchImportedCampaignExportBody</actualResult>
@@ -97,6 +103,7 @@
         <waitForPageLoad stepKey="waitForNewSegmentPage"/>
         <waitForElementVisible selector="[name='name']" stepKey="waitForSegmentNameField"/>
         <fillField selector="[name='name']" userInput="Import Source Segment" stepKey="fillSegmentName"/>
+        <selectOption selector="[name='website_ids']" userInput="Main Website" stepKey="limitSegmentToWebsite"/>
         <click selector="//*[contains(text(), 'Add Condition')]" stepKey="addConditionRow"/>
         <waitForElementVisible selector="[name='conditions[conditions][0][type]']" stepKey="waitForConditionRow"/>
         <selectOption selector="[name='conditions[conditions][0][type]']" userInput="order_total_gte" stepKey="selectConditionType"/>
@@ -140,6 +147,10 @@
             <expectedResult type="string">"name": "Import Source Segment"</expectedResult>
             <actualResult type="variable">fetchImportedSegmentExportBody</actualResult>
         </assertStringContainsString>
+        <assertRegExp stepKey="assertImportedSegmentKeepsItsWebsite">
+            <expectedResult type="string">/"websites": \[\s*"base"\s*\]/</expectedResult>
+            <actualResult type="variable">fetchImportedSegmentExportBody</actualResult>
+        </assertRegExp>
         <assertStringContainsString stepKey="assertImportedSegmentHasConditionType">
             <expectedResult type="string">"type": "order_total_gte"</expectedResult>
             <actualResult type="variable">fetchImportedSegmentExportBody</actualResult>

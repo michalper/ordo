@@ -10,6 +10,7 @@ use Ordo\Automation\Model\Campaign\CampaignImporter;
 use Ordo\Automation\Model\Import\UploadedJsonFileReader;
 use Ordo\Automation\Test\Unit\Controller\AbstractAdminActionTestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class ImportTest extends AbstractAdminActionTestCase
 {
@@ -76,5 +77,32 @@ class ImportTest extends AbstractAdminActionTestCase
         $this->redirect->expects(self::once())->method('setPath')->with('*/*/edit', ['entity_id' => 42]);
 
         $controller->execute();
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    #[DataProvider('switchedOffImports')]
+    public function testTellsWhenTheImportHadToSwitchItOff(bool $enabledInFile, bool $enabledNow, int $warnings): void
+    {
+        $controller = $this->makeController();
+        $this->uploadedJsonFileReader->method('read')->willReturn(['name' => 'x', 'enabled' => $enabledInFile]);
+        $campaign = $this->createStub(Campaign::class);
+        $campaign->method('isEnabled')->willReturn($enabledNow);
+        $this->campaignImporter->method('import')->willReturn($campaign);
+
+        $this->messageManager->expects(self::exactly($warnings))->method('addWarningMessage');
+
+        $controller->execute();
+    }
+
+    /**
+     * @return array<string, array{bool, bool, int}>
+     */
+    public static function switchedOffImports(): array
+    {
+        return [
+            'stays on' => [true, true, 0],
+            'was off already' => [false, false, 0],
+            'switched off' => [true, false, 1],
+        ];
     }
 }

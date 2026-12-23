@@ -10,9 +10,12 @@ use Ordo\Automation\Controller\Adminhtml\Segment\Export;
 use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
 use Ordo\Automation\Model\ResourceModel\Segment\Condition\Collection as ConditionCollection;
 use Ordo\Automation\Model\ResourceModel\Segment\Condition\CollectionFactory as ConditionCollectionFactory;
+use Ordo\Automation\Model\ResourceModel\Segment\Website\Collection as SegmentWebsiteCollection;
+use Ordo\Automation\Model\ResourceModel\Segment\Website\CollectionFactory as SegmentWebsiteCollectionFactory;
 use Ordo\Automation\Model\Segment;
 use Ordo\Automation\Model\SegmentCondition;
 use Ordo\Automation\Model\SegmentFactory;
+use Ordo\Automation\Model\Shared\WebsiteScopeTransfer;
 use Ordo\Automation\Test\Unit\Controller\AbstractAdminActionTestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 
@@ -34,7 +37,9 @@ class ExportTest extends AbstractAdminActionTestCase
             $this->createStub(RawFactory::class),
             $this->createStub(SegmentFactory::class),
             $this->createStub(SegmentResource::class),
-            $this->createStub(ConditionCollectionFactory::class)
+            $this->createStub(ConditionCollectionFactory::class),
+            $this->createStub(SegmentWebsiteCollectionFactory::class),
+            $this->createStub(WebsiteScopeTransfer::class)
         );
 
         self::assertSame($redirect, $controller->execute());
@@ -61,7 +66,9 @@ class ExportTest extends AbstractAdminActionTestCase
             $this->createStub(RawFactory::class),
             $segmentFactory,
             $this->createStub(SegmentResource::class),
-            $this->createStub(ConditionCollectionFactory::class)
+            $this->createStub(ConditionCollectionFactory::class),
+            $this->createStub(SegmentWebsiteCollectionFactory::class),
+            $this->createStub(WebsiteScopeTransfer::class)
         );
 
         self::assertSame($redirect, $controller->execute());
@@ -77,6 +84,7 @@ class ExportTest extends AbstractAdminActionTestCase
         $segment->method('getEntityId')->willReturn(5);
         $segment->method('getName')->willReturn('VIP customers');
         $segment->method('isEnabled')->willReturn(true);
+        $segment->method('isCustomerFacing')->willReturn(true);
         $segment->method('getConditionLogic')->willReturn('all');
         $segmentFactory = $this->createStub(SegmentFactory::class);
         $segmentFactory->method('create')->willReturn($segment);
@@ -91,12 +99,21 @@ class ExportTest extends AbstractAdminActionTestCase
         $conditionCollectionFactory = $this->createStub(ConditionCollectionFactory::class);
         $conditionCollectionFactory->method('create')->willReturn($conditionCollection);
 
+        $websiteCollection = $this->createMock(SegmentWebsiteCollection::class);
+        $websiteCollection->expects(self::once())->method('addSegmentFilter')->with(5)->willReturnSelf();
+        $websiteCollectionFactory = $this->createStub(SegmentWebsiteCollectionFactory::class);
+        $websiteCollectionFactory->method('create')->willReturn($websiteCollection);
+        $transfer = $this->createMock(WebsiteScopeTransfer::class);
+        $transfer->expects(self::once())->method('toCodes')->with($websiteCollection)->willReturn(['shop_b']);
+
         $raw = $this->createMock(Raw::class);
         $raw->expects(self::exactly(2))->method('setHeader')->willReturnSelf();
         $raw->expects(self::once())->method('setContents')
             ->with(self::callback(function ($json) {
                 $decoded = json_decode($json, true);
                 return $decoded['export_type'] === 'ordo_segment'
+                    && $decoded['websites'] === ['shop_b']
+                    && $decoded['customer_facing'] === true
                     && $decoded['name'] === 'VIP customers'
                     && $decoded['conditions'][0]['type'] === 'monetary_total_at_least'
                     && !isset($decoded['entity_id']);
@@ -110,7 +127,9 @@ class ExportTest extends AbstractAdminActionTestCase
             $resultRawFactory,
             $segmentFactory,
             $this->createStub(SegmentResource::class),
-            $conditionCollectionFactory
+            $conditionCollectionFactory,
+            $websiteCollectionFactory,
+            $transfer
         );
 
         self::assertSame($raw, $controller->execute());

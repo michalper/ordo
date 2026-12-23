@@ -7,12 +7,17 @@ use Ordo\Automation\Api\Campaign\ConditionInterface;
 use Ordo\Automation\Model\Campaign\ConditionPool;
 use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
 use Ordo\Automation\Model\ResourceModel\Segment\Condition as SegmentConditionResource;
+use Ordo\Automation\Model\ResourceModel\Segment\Website as SegmentWebsiteResource;
 use Ordo\Automation\Model\Segment;
+use Ordo\Automation\Model\Segment\SegmentImporter;
 use Ordo\Automation\Model\SegmentCondition;
 use Ordo\Automation\Model\SegmentConditionFactory;
 use Ordo\Automation\Model\SegmentFactory;
-use Ordo\Automation\Model\Segment\SegmentImporter;
+use Ordo\Automation\Model\SegmentWebsite;
+use Ordo\Automation\Model\SegmentWebsiteFactory;
+use Ordo\Automation\Model\Shared\WebsiteScopeTransfer;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class SegmentImporterTest extends TestCase
@@ -25,6 +30,9 @@ class SegmentImporterTest extends TestCase
     private SegmentImporter $importer;
     /** @var array<int, SegmentCondition> */
     private array $savedConditions;
+
+    /** @var list<array{int, int}> segment id and website id */
+    private array $savedWebsites = [];
 
     protected function setUp(): void
     {
@@ -65,12 +73,35 @@ class SegmentImporterTest extends TestCase
             ['tag', $this->createStub(ConditionInterface::class)],
         ]);
 
+        $transfer = $this->createStub(WebsiteScopeTransfer::class);
+        $transfer->method('toIds')->willReturnCallback(static fn (mixed $codes): ?array => match ($codes) {
+            null => null,
+            ['base', 'shop_b'] => [1, 2],
+            default => [],
+        });
+        $websiteFactory = $this->createStub(SegmentWebsiteFactory::class);
+        $websiteFactory->method('create')->willReturnCallback(fn () => new SegmentWebsite(
+            $this->createStub(\Magento\Framework\Model\Context::class),
+            $this->createStub(\Magento\Framework\Registry::class),
+            $modelResource
+        ));
+        $websiteResource = $this->createStub(SegmentWebsiteResource::class);
+        $websiteResource->method('save')->willReturnCallback(
+            function (SegmentWebsite $website) use ($websiteResource): SegmentWebsiteResource {
+                $this->savedWebsites[] = [$website->getSegmentId(), $website->getWebsiteId()];
+
+                return $websiteResource;
+            }
+        );
         $this->importer = new SegmentImporter(
             $this->segmentFactory,
             $this->segmentResource,
             $this->segmentConditionFactory,
             $this->segmentConditionResource,
-            $this->conditionPool
+            $this->conditionPool,
+            $transfer,
+            $websiteFactory,
+            $websiteResource
         );
     }
 
@@ -198,5 +229,47 @@ class SegmentImporterTest extends TestCase
 
         self::assertSame('VIPs', $segment->getName());
         self::assertCount(0, $this->savedConditions);
+    }
+
+    /**
+     * @param list<array{int, int}> $savedWebsites
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    #[DataProvider('websitesInTheFile')]
+    public function testImportNeverReachesMoreWebsitesThanTheFileSays(
+        ?array $codes,
+        bool $enabled,
+        array $savedWebsites
+    ): void {
+        $segment = $this->importer->import([
+            'export_type' => 'ordo_segment',
+            'name' => 'VIPs',
+            'enabled' => true,
+            'websites' => $codes,
+        ]);
+
+        self::assertSame($enabled, $segment->isEnabled());
+        self::assertSame($savedWebsites, $this->savedWebsites);
+    }
+
+    /**
+     * @return array<string, array{string[]|null, bool, list<array{int, int}>}>
+     */
+    public static function websitesInTheFile(): array
+    {
+        return [
+            'no websites named' => [null, true, []],
+            'both exist here' => [['base', 'shop_b'], true, [[5, 1], [5, 2]]],
+            'none exists here' => [['nowhere'], false, []],
+        ];
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testImportKeepsWhetherCustomersSeeTheSegment(): void
+    {
+        $file = ['export_type' => 'ordo_segment', 'name' => 'VIPs'];
+
+        self::assertTrue($this->importer->import($file + ['customer_facing' => true])->isCustomerFacing());
+        self::assertFalse($this->importer->import($file)->isCustomerFacing());
     }
 }

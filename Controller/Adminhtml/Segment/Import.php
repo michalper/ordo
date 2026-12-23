@@ -42,6 +42,12 @@ class Import extends AbstractSegmentAction implements HttpPostActionInterface
         }
 
         $this->messageManager->addSuccessMessage(__('Segment "%1" was imported.', $segment->getName()));
+        if (!empty($decoded['enabled']) && !$segment->isEnabled()) {
+            $this->messageManager->addWarningMessage(__(
+                'None of the websites named in the file exist here, so it was imported switched off.'
+                . ' Choose the websites and switch it on.'
+            ));
+        }
         return $resultRedirect->setPath('*/*/edit', ['entity_id' => $segment->getEntityId()]);
     }
 }
