@@ -29,7 +29,7 @@ class PurchasedProductResolver
     }
 
     /**
-     * @return bool true if $customerId has a non-canceled order line item for exactly this SKU
+     * @return bool true if $customerId has a non-canceled order line item for this SKU
      */
     public function hasPurchasedSku(int $customerId, string $sku): bool
     {
@@ -52,7 +52,7 @@ class PurchasedProductResolver
                 )
                 ->where('o.customer_id = ?', $customerId)
                 ->where('o.state != ?', 'canceled')
-                ->where('oi.sku = ?', $sku)
+                ->where($this->orderLineOfSku($sku))
         );
 
         return (int) $count > 0;
@@ -84,12 +84,31 @@ class PurchasedProductResolver
                 )
                 ->where('o.customer_id IS NOT NULL')
                 ->where('o.state != ?', 'canceled')
-                ->where('oi.sku = ?', $sku)
+                ->where($this->orderLineOfSku($sku))
                 ->distinct(true)
                 ->columns('o.customer_id')
         );
 
         return array_map('intval', $ids);
+    }
+
+    /**
+     * Magento writes the chosen variant's SKU on the order line of a configurable product (and a
+     * composed one for some bundles), so the product's own SKU is found only through product_id.
+     * Comparing the SKU as well keeps orders of a product that was deleted since.
+     */
+    private function orderLineOfSku(string $sku): string
+    {
+        $connection = $this->resourceConnection->getConnection();
+        $productId = (int) $connection->fetchOne(
+            $connection->select()
+                ->from($this->resourceConnection->getTableName('catalog_product_entity'), 'entity_id')
+                ->where('sku = ?', $sku)
+        );
+
+        // Imported order lines can have product id 0, so an unknown SKU must not look for it.
+        return $connection->quoteInto('oi.sku = ?', $sku)
+            . ($productId > 0 ? $connection->quoteInto(' OR oi.product_id = ?', $productId) : '');
     }
 
     /**
