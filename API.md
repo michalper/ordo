@@ -20,6 +20,22 @@ Two token types, matching who's allowed to call what:
   Possession of the one-time token in the URL *is* the credential; no `Authorization` header is
   sent or checked, the same trust model as the email link it mirrors.
 
+## Page size
+
+A list endpoint called without `searchCriteria[pageSize]` returns every row, as Magento's own do.
+For the message log of a busy store that is a very large answer (148,000 rows: 40 MB, 8 seconds), so
+always send a page size:
+
+```http
+GET /rest/V1/ordo/message-log?searchCriteria[pageSize]=100&searchCriteria[currentPage]=1
+```
+
+To enforce it for every integration, use Magento's own setting: Stores → Configuration → Services →
+Magento Web API → Web Api Input Limits. Set "Enable Input Limits" to Yes, "Default Page Size" (used
+when a call sends none) and "Maximum Page Size" (a larger one is refused with a 400). It applies to
+all REST lists of the store, not only Ordo's, and "Default Page Size" does nothing while the limits
+are off.
+
 ## Campaigns
 
 Full CRUD. ACL resource: `Ordo_Automation::campaigns` (admin token).
