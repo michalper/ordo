@@ -305,15 +305,25 @@ abstract class AbstractPriceWatchScanCron
             return $this->claimAndRun($entityId, $oldValue, $newValue, function () use (
                 $customerId,
                 $productId,
+                $product,
                 $oldValue,
                 $newValue
             ): void {
+                $payload = $this->triggerPayload($oldValue, $newValue);
+                if (!$this->campaignDispatcher->hasCampaignsForTrigger($this->triggerCode())) {
+                    // The customer asked for this alert: with no campaign to send it, they get the
+                    // email a guest gets, or the watch would be used up without a word.
+                    $this->guestPriceWatchNotifier->notifyCustomer(
+                        $customerId,
+                        $product,
+                        $this->watchType(),
+                        $payload
+                    );
+                    return;
+                }
                 $this->campaignDispatcher->dispatch(
                     $this->triggerCode(),
-                    array_merge(
-                        ['customer_id' => $customerId, 'product_id' => $productId],
-                        $this->triggerPayload($oldValue, $newValue)
-                    )
+                    array_merge(['customer_id' => $customerId, 'product_id' => $productId], $payload)
                 );
             });
         }

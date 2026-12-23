@@ -120,6 +120,7 @@ class PriceDropFromCatalogRuleTest extends TestCase
         $config->method('isPriceWatchEnabled')->willReturn(true);
         $config->method('getPriceWatchScanBatchSize')->willReturn(100);
         $dispatcher = $this->createStub(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->method('dispatch')->willReturnCallback(function (string $trigger, array $context): void {
             $this->dispatched[] = $context;
         });

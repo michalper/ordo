@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\PriceWatch;
 
 use Magento\Catalog\Model\Product;
+use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Store\Model\Store;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
 
@@ -25,8 +26,20 @@ class GuestPriceWatchNotifier
     private const string XML_PATH_EMAIL_TEMPLATE = 'ordo_price_watch_guest_alert';
 
     public function __construct(
-        private readonly ReminderEmailSender $reminderEmailSender
+        private readonly ReminderEmailSender $reminderEmailSender,
+        private readonly CustomerRepositoryInterface $customerRepository
     ) {
+    }
+
+    /**
+     * The same email for a logged-in customer, in the store view of their account.
+     *
+     * @param array<string, mixed> $payload see notify()
+     */
+    public function notifyCustomer(int $customerId, Product $product, string $watchType, array $payload): void
+    {
+        $customer = $this->customerRepository->getById($customerId);
+        $this->notify((string) $customer->getEmail(), $product, $watchType, $payload, (int) $customer->getStoreId());
     }
 
     /**
@@ -34,23 +47,32 @@ class GuestPriceWatchNotifier
      *   AbstractPriceWatchScanCron::triggerPayload() (e.g. old_price/new_price,
      *   old_in_stock/new_in_stock)
      */
-    public function notify(string $email, Product $product, string $watchType, array $payload): void
-    {
+    public function notify(
+        string $email,
+        Product $product,
+        string $watchType,
+        array $payload,
+        ?int $storeId = null
+    ): void {
+        /** @var Store $store StoreManager always returns the concrete model */
+        $store = $this->reminderEmailSender->getStore($storeId);
         $this->reminderEmailSender->send(
             self::XML_PATH_EMAIL_TEMPLATE,
             [
                 'product_name' => $product->getName(),
-                'product_url' => $product->getProductUrl(),
-                'message' => $this->buildMessage($watchType, $payload),
+                'product_url' => $product->getUrlInStore(['_scope' => $store->getId()]),
+                'message' => $this->buildMessage($watchType, $payload, $store),
             ],
-            $email
+            $email,
+            '',
+            $store
         );
     }
 
     /**
      * @param array<string, mixed> $payload
      */
-    private function buildMessage(string $watchType, array $payload): string
+    private function buildMessage(string $watchType, array $payload, Store $store): string
     {
         if ($watchType === PriceWatchSubscription::WATCH_TYPE_BACK_IN_STOCK) {
             return (string) __('Good news — the product you were watching is back in stock.');
@@ -58,8 +80,6 @@ class GuestPriceWatchNotifier
 
         $newPrice = $payload['new_price'] ?? null;
         // The watched price is in the base currency.
-        /** @var Store $store StoreManager always returns the concrete model */
-        $store = $this->reminderEmailSender->getStore();
         $newPriceText = is_numeric($newPrice) ? $store->getBaseCurrency()->formatTxt((float) $newPrice) : '';
 
         return (string) __('Good news — the price dropped to %1.', $newPriceText);
