@@ -11,8 +11,8 @@
         </arguments>
         <waitForElementClickable selector="{{button}}" stepKey="waitForAddButton"/>
         <click selector="{{button}}" stepKey="openPicker"/>
-        <waitForElementClickable selector="[data-ordo-condition-type='{{type}}']" stepKey="waitForType"/>
-        <click selector="[data-ordo-condition-type='{{type}}']" stepKey="chooseType"/>
-        <waitForElementNotVisible selector=".ordo-cb-picker" stepKey="waitForPickerToClose"/>
+        <waitForElementClickable selector="[data-ordo-choice='{{type}}']" stepKey="waitForType"/>
+        <click selector="[data-ordo-choice='{{type}}']" stepKey="chooseType"/>
+        <waitForElementNotVisible selector=".ordo-menu" stepKey="waitForPickerToClose"/>
     </actionGroup>
 </actionGroups>

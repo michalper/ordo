@@ -100,7 +100,9 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
   exist and `Model/Segment/ConditionSentences.php` holds the sentences (see
   `docs/adr/0154-segment-conditions-as-sentences.md`)
 - `Controller/Adminhtml/Segment/`, `Block/Adminhtml/Segment/BulkActions.php` — admin grid/form,
-  "Bulk actions on current members" (add tag / add points)
+  "Bulk actions on current members" (`Model/Segment/BulkActionMenu.php` lists the actions)
+- `view/adminhtml/web/js/choice-menu.js` — the menu every "add a condition/choose an action" button
+  opens: choices in groups, with icons and a search box; `ordo-dom.js` holds the icons
 - `Model/SegmentRepository.php`, `Model/Segment/SegmentMembership.php`, `Model/MessageLogRepository.php`
   (`Api/SegmentRepositoryInterface`, `Api/SegmentMembershipInterface`, `Api/MessageLogRepositoryInterface`) —
   read-only REST for segments, segment members and the message log, see ADR 0108

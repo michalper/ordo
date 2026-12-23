@@ -1,50 +1,73 @@
 /**
- * "Bulk actions on current members" (bulkactions.phtml) - shows only the field(s) relevant to the
- * currently-selected Action, instead of every action's field sitting visible at once regardless of
- * selection. Reported directly against a real screenshot: "Add Points" selected, the Tag field
- * (used only by "Add Tag") still shown right above it - confusing on its own, and this form has no
- * ui_component/switcherConfig to lean on (see BulkActions.php's own docblock for why it's plain
- * HTML), so it would only get more confusing field-by-field as more bulk actions are added.
- *
- * Data-driven on purpose: every field is tagged `data-bulk-action-field="<action key>"` in the
- * phtml, and this script just shows whichever field(s) match the select's current value, hiding
- * the rest. Adding a future action (e.g. "Remove Tag") means adding one more <option> plus one
- * more data-bulk-action-field block with a matching key in the phtml - this script never needs to
- * change to support it.
+ * "Bulk actions on current members" on the segment form (bulkactions.phtml): choose an action from the
+ * menu, fill in its value, confirm. The controller only queues it.
  */
 define([
     'jquery',
+    'Ordo_Automation/js/ordo-dom',
+    'Ordo_Automation/js/choice-menu',
+    'Magento_Ui/js/modal/confirm',
     'domReady!'
-], function ($) {
+], function ($, dom, choiceMenu, confirm) {
     'use strict';
 
+    var ICON_BY_ACTION = {
+        add_tag: 'tag', remove_tag: 'tag', add_points: 'star', add_loyalty_points: 'medal',
+        assign_lead_routing_rule: 'users'
+    };
+
     /**
-     * @param {jQuery} $select the Action <select>
+     * @param {jQuery} $panel
      */
-    function syncVisibility($select) {
-        var $panel = $select.closest('.ordo-bulk-actions-panel'),
-            selected = $select.val();
+    function init($panel) {
+        var config = $panel.data('bulkActions'),
+            form = $panel.find('form')[0],
+            $name = $panel.find('[data-bulk-action-name]'),
+            labels = {};
 
-        $panel.find('[data-bulk-action-field]').each(function () {
-            var $field = $(this);
+        config.menu.forEach(function (group) {
+            group.items.forEach(function (item) {
+                item.icon = ICON_BY_ACTION[item.value];
+                labels[item.value] = item.label;
+            });
+        });
 
-            $field.toggle($field.data('bulkActionField') === selected);
+        function choose(action) {
+            form.elements.action_type.value = action;
+            $name.prop('hidden', false).empty().append(dom.icon(ICON_BY_ACTION[action]), labels[action]);
+            $panel.find('[data-bulk-action-field]').each(function () {
+                var isUsed = $(this).data('bulkActionField').split(' ').includes(action);
+
+                $(this).prop({hidden: !isUsed, disabled: !isUsed});
+            });
+            $panel.find('[type="submit"]').prop('hidden', false);
+            $panel.find('[data-bulk-action-choose]').text(config.texts.chooseAnother);
+            $panel.find('[data-bulk-action-field]:enabled').trigger('focus');
+        }
+
+        $panel.find('[data-bulk-action-choose]').on('click', function () {
+            choiceMenu.open($panel[0], $.extend({groups: config.menu, onChoose: choose}, config.texts));
+        });
+
+        $(form).on('submit', function (event) {
+            var value = $panel.find('[data-bulk-action-field]:enabled').val();
+
+            event.preventDefault();
+            confirm({
+                // The widget takes HTML, and the value is whatever was typed.
+                title: $('<i>').text(labels[form.elements.action_type.value] + (value ? ': ' + value : '')).html(),
+                content: config.texts.confirm,
+                actions: {
+                    confirm: function () {
+                        // The native method, so this handler doesn't run again.
+                        form.submit();
+                    }
+                }
+            });
         });
     }
 
-    $('[data-bulk-action-select]').each(function () {
-        var $select = $(this);
-
-        syncVisibility($select);
-        $select.on('change', function () {
-            syncVisibility($select);
-        });
+    $('.ordo-bulk-actions-panel').each(function () {
+        init($(this));
     });
-
-    // Exposed for Test/js/segment-bulk-actions.test.js - see segment-sku-autocomplete.js's own return
-    // statement for why this is safe (side-effect-only module, nothing else requires() its return
-    // value).
-    return {
-        syncVisibility: syncVisibility
-    };
 });

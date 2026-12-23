@@ -10,13 +10,14 @@ use Magento\Framework\Registry;
 use Magento\Framework\UrlInterface;
 use Ordo\Automation\Block\Adminhtml\Segment\BulkActions;
 use Ordo\Automation\Model\Segment;
+use Ordo\Automation\Model\Segment\BulkActionMenu;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Backend\Block\Template's own constructor (BulkActions's parent) falls back to
  * ObjectManager::getInstance()->get(...) for jsonHelper/directoryHelper whenever a subclass
  * doesn't forward them explicitly — which BulkActions doesn't, since it only exposes
- * (Context, Registry, array $data). Stubbing the global ObjectManager singleton for the
+ * (Context, Registry, BulkActionMenu, array $data). Stubbing the global ObjectManager singleton for the
  * duration of these tests (and restoring it in tearDown) is the same technique
  * ResourceModel\Campaign\Grid\CollectionTest uses for the equivalent problem there.
  */
@@ -38,7 +39,7 @@ class BulkActionsTest extends TestCase
         $context = $this->createStub(Context::class);
         $context->method('getUrlBuilder')->willReturn($this->urlBuilder);
 
-        $this->block = new BulkActions($context, $this->registry);
+        $this->block = new BulkActions($context, $this->registry, new BulkActionMenu());
     }
 
     protected function tearDown(): void
@@ -105,5 +106,34 @@ class BulkActionsTest extends TestCase
         $this->urlBuilder->method('getUrl')->willReturn('https://example.com/admin/ordo/segment/bulkAction/');
 
         self::assertSame('https://example.com/admin/ordo/segment/bulkAction/', $this->block->getFormAction());
+    }
+
+    public function testTheScriptGetsTheMenuAndItsTexts(): void
+    {
+        $segment = $this->createStub(Segment::class);
+        $segment->method('getData')->willReturnMap([['estimated_audience_size', null, '951']]);
+        $this->registry->method('registry')->willReturn($segment);
+
+        self::assertSame([
+            'menu' => (new BulkActionMenu())->getGroups(),
+            'texts' => [
+                'title' => 'Choose an action',
+                'chooseAnother' => 'Choose another',
+                'search' => 'Search',
+                'close' => 'Close',
+                'nothingFound' => 'Nothing found.',
+                'confirm' => 'Run this for everyone in the segment? Customers at the last count: 951.',
+            ],
+        ], json_decode($this->block->getConfigJson(), true));
+    }
+
+    public function testTheQuestionNamesNoNumberForASegmentThatWasNeverCounted(): void
+    {
+        $this->registry->method('registry')->willReturn($this->createStub(Segment::class));
+
+        self::assertStringContainsString(
+            '"confirm":"Run this for everyone in the segment?"',
+            $this->block->getConfigJson()
+        );
     }
 }

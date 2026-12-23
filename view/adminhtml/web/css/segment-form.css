@@ -6,8 +6,8 @@
 :root {
     --ordo-accent: var(--ordo-color-accent);
     --ordo-accent-dark: var(--ordo-color-accent-dark);
-    --ordo-accent-tint: #f5f4ff;
-    --ordo-accent-border: #ddd9fb;
+    --ordo-accent-tint: var(--ordo-color-accent-tint);
+    --ordo-accent-border: var(--ordo-color-accent-border);
     --ordo-ink: var(--ordo-color-ink);
     --ordo-muted: var(--ordo-color-muted);
     --ordo-border: var(--ordo-color-border);
@@ -16,107 +16,87 @@
     --ordo-gap: 16px;
 }
 
-/* "Bulk actions on current members" (bulkactions.phtml) - same card treatment (radius, border,
-   spacing scale) as the conditions card above instead of Magento's default two-column field grid,
-   so it reads as part of the same page rather than a bolted-on afterthought below it. */
-
-/* Only the field matching the currently-selected Action should ever be visible (see
-   segment-bulk-actions.js). Default to hidden here rather than relying solely on the JS toggle, so
-   a field for a not-yet-selected action doesn't flash visible for a moment before the script runs
-   on page load. Reported directly: "Add Points" selected, the Tag field (used only by "Add Tag")
-   still shown right above it regardless - and would only get more confusing as more bulk actions
-   are added one hardcoded field at a time. */
-[data-bulk-action-field] {
-    display: none;
-}
-
-/* .ordo-bulk-actions-panel is a <details> now (collapsed by default - see bulkactions.phtml's own
-   comment): a card of its own plus extra margin separates it from the conditions
-   fieldset immediately above, so it doesn't read as one continuous form/step. */
+/* "Bulk actions on current members" (bulkactions.phtml): closed until asked for, because it changes
+   customers right away. The chosen action reads as a sentence, like the conditions above it. */
 .ordo-bulk-actions-panel {
-    max-width: 560px;
+    max-width: 860px;
     margin-top: 32px;
+    padding: 14px 18px;
     background: #fff;
     border: 1px solid var(--ordo-border);
     border-radius: var(--ordo-radius);
-    padding: 18px 20px;
+    color: var(--ordo-ink);
 }
 
-.ordo-bulk-actions-panel .admin__fieldset-wrapper-title {
-    display: flex;
-    gap: 6px;
-    padding: 0;
-    border: 0;
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--ordo-ink);
+.ordo-bulk-actions-panel summary {
+    font-size: var(--ordo-font-md);
+    font-weight: var(--ordo-weight-medium);
     cursor: pointer;
 }
 
-/* Native <summary> marker replaced with a plain "+"/"-" so it reads as an expand/collapse toggle
-   rather than a browser-default disclosure triangle that clashes with the rest of this form's
-   styling. */
-.ordo-bulk-actions-panel .admin__fieldset-wrapper-title::-webkit-details-marker {
+.ordo-bulk-actions-panel p {
+    margin: 10px 0 14px;
+    color: var(--ordo-muted);
+}
+
+.ordo-bulk-actions-choice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    align-items: center;
+    min-height: 34px;
+}
+
+/* Our `display` above would win over the attribute. */
+.ordo-bulk-actions-panel [hidden] {
     display: none;
 }
 
-.ordo-bulk-actions-panel .admin__fieldset-wrapper-title::before {
-    content: '+';
+.ordo-bulk-actions-choice svg {
+    width: 20px;
+    height: 20px;
+    margin-right: 8px;
+    vertical-align: -5px;
+    fill: none;
+    stroke: var(--ordo-accent);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.ordo-bulk-actions-choice .admin__control-text {
+    width: 200px;
+    min-width: 0;
+    height: 34px;
+    border-color: var(--ordo-accent-border);
+    border-radius: 6px;
+}
+
+.ordo-bulk-actions-choice .admin__control-text[type="number"] {
+    width: 100px;
+    text-align: right;
+}
+
+.ordo-bulk-actions-panel .ordo-bulk-actions-button {
+    padding: 7px 14px;
+    background: #fff;
+    border: 1px solid var(--ordo-accent);
+    border-radius: 6px;
     color: var(--ordo-accent);
-    font-weight: 700;
+    font-size: var(--ordo-font-md);
+    font-weight: var(--ordo-weight-medium);
 }
 
-
-.ordo-bulk-actions-panel[open] .admin__fieldset-wrapper-title::before {
-    content: '-';
+.ordo-bulk-actions-panel .ordo-bulk-actions-button:hover {
+    background: var(--ordo-accent-tint);
 }
 
-.ordo-bulk-actions-panel .admin__fieldset-wrapper-content > p {
-    margin: 12px 0 16px;
-    color: var(--ordo-muted);
-    font-size: 12px;
-}
-
-.ordo-bulk-actions-panel .admin__field {
-    display: block;
-    margin-bottom: 14px;
-}
-
-.ordo-bulk-actions-panel .admin__field-label {
-    display: block;
-    float: none;
-    width: auto;
-    text-align: left;
-    margin-bottom: 6px;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: .03em;
-    color: var(--ordo-muted);
-}
-
-.ordo-bulk-actions-panel .admin__field-control {
-    display: block;
-    float: none;
-    width: 100%;
-}
-
-.ordo-bulk-actions-panel select,
-.ordo-bulk-actions-panel input {
-    width: 100%;
-    box-sizing: border-box;
-}
-
-.ordo-bulk-actions-panel .ordo-bulk-actions-submit {
-    margin-bottom: 0;
-}
-
-.ordo-bulk-actions-panel .action-primary {
+.ordo-bulk-actions-panel .ordo-bulk-actions-run {
     background: var(--ordo-accent);
-    border: 1px solid var(--ordo-accent-dark);
+    color: #fff;
 }
 
-.ordo-bulk-actions-panel .action-primary:hover {
+.ordo-bulk-actions-panel .ordo-bulk-actions-run:hover {
     background: var(--ordo-accent-dark);
 }
 
