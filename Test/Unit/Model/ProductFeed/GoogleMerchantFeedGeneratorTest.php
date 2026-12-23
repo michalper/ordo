@@ -13,6 +13,7 @@ use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\ProductFeed\CatalogFeedProductFetcher;
 use Ordo\Automation\Model\ProductFeed\GoogleMerchantFeedGenerator;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class GoogleMerchantFeedGeneratorTest extends TestCase
@@ -120,6 +121,46 @@ class GoogleMerchantFeedGeneratorTest extends TestCase
         self::assertStringContainsString('<g:availability>out of stock</g:availability>', $result['content']);
         self::assertStringContainsString('<title>My Store Feed</title>', $result['content']);
         self::assertStringContainsString('xmlns:g="http://base.google.com/ns/1.0"', $result['content']);
+    }
+
+    /**
+     * The indexed price carries sale prices and catalog price rules; the calculated one does not.
+     *
+     * @param array<string, string|null> $indexed
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    #[DataProvider('indexedPrices')]
+    public function testTheFeedShowsTheIndexedPrice(array $indexed, float $calculated, ?string $expected): void
+    {
+        $product = $this->createStub(Product::class);
+        $product->method('getSku')->willReturn('SKU1');
+        $product->method('getName')->willReturn('Product One');
+        $product->method('getProductUrl')->willReturn('https://example.test/product-one.html');
+        $product->method('getFinalPrice')->willReturn($calculated);
+        $product->method('getData')->willReturnCallback(
+            static fn (string $key): ?string => ($indexed + ['image' => '/o/n/one.jpg'])[$key] ?? null
+        );
+
+        $this->generator->startFeed(1);
+        $this->generator->addProduct($product);
+        $content = $this->generator->finishFeed()['content'];
+
+        if ($expected === null) {
+            self::assertStringNotContainsString('<g:price>', $content);
+        } else {
+            self::assertStringContainsString('<g:price>' . $expected . ' USD</g:price>', $content);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string|null>, float, string|null}>
+     */
+    public static function indexedPrices(): iterable
+    {
+        yield 'on sale' => [['final_price' => '5.000000', 'min_price' => '4.000000'], 50.0, '5.00'];
+        yield 'priced by its variants' => [['final_price' => '0.000000', 'min_price' => '7.500000'], 10.0, '7.50'];
+        yield 'not indexed yet' => [[], 50.0, '50.00'];
+        yield 'without a price of its own' => [['final_price' => null, 'min_price' => '7.500000'], 0.0, null];
     }
 
     /**

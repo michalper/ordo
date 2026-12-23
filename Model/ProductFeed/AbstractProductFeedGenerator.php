@@ -117,7 +117,7 @@ abstract class AbstractProductFeedGenerator implements FeedGeneratorInterface
      * Merchant Center/Meta Commerce Manager both reject/ignore items missing their own
      * price/image field, and the AI agent feed has no reason to list a product with no usable
      * image either) - null means this product must be skipped, not emitted with a blank
-     * required field. $price is already converted from getFinalPrice()'s base currency to the
+     * required field. $price is already converted from currentPrice()'s base currency to the
      * store's display currency.
      *
      * @return array{
@@ -130,7 +130,7 @@ abstract class AbstractProductFeedGenerator implements FeedGeneratorInterface
         $sku = (string) $product->getSku();
         $name = (string) $product->getName();
         $url = (string) $product->getProductUrl();
-        $price = (float) $product->getFinalPrice();
+        $price = $this->currentPrice($product);
 
         if ($sku === '' || $name === '' || $url === '' || $price <= 0) {
             return null;
@@ -150,5 +150,24 @@ abstract class AbstractProductFeedGenerator implements FeedGeneratorInterface
             'imageUrl' => $imageUrl,
             'price' => (float) $this->baseCurrency->convert($price, $this->currencyCode),
         ];
+    }
+
+    /**
+     * The price a guest sees in the store, with sale prices and catalog price rules. It comes from
+     * the price index the product collection joins (min_price for products priced by their
+     * variants): getFinalPrice() works it out again from attributes the feed does not load and,
+     * in cron, without catalog price rules, so the feed showed the regular price. It still decides
+     * whether the product has a price of its own at all.
+     */
+    private function currentPrice(Product $product): float
+    {
+        // Read first: getFinalPrice() overwrites the indexed value.
+        $indexed = array_filter(
+            [$product->getData('final_price'), $product->getData('min_price')],
+            static fn (mixed $price): bool => is_numeric($price) && $price > 0
+        );
+        $calculated = (float) $product->getFinalPrice();
+
+        return $calculated > 0 && $indexed !== [] ? (float) reset($indexed) : $calculated;
     }
 }
