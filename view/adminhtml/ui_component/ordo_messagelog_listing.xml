@@ -51,6 +51,7 @@
     -->
     <listingToolbar name="listing_top">
         <paging name="listing_paging"/>
+        <filters name="listing_filters"/>
         <massaction name="listing_massaction">
             <action name="delete">
                 <settings>

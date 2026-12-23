@@ -9,6 +9,7 @@ use Magento\Framework\Data\Collection\EntityFactoryInterface;
 use Magento\Framework\DB\Select;
 use Magento\Framework\Event\ManagerInterface;
 use Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult;
+use Ordo\Automation\Model\ResourceModel\FiltersComputedColumnsTrait;
 use Ordo\Automation\Model\ResourceModel\GridCountWithoutUnusedJoinsTrait;
 use Psr\Log\LoggerInterface;
 
@@ -54,6 +55,7 @@ use Psr\Log\LoggerInterface;
  */
 class Collection extends SearchResult
 {
+    use FiltersComputedColumnsTrait;
     use GridCountWithoutUnusedJoinsTrait;
 
     /**
@@ -69,6 +71,7 @@ class Collection extends SearchResult
      * @var array<string, array<string, string>>
      */
     protected $_map = ['fields' => [
+        'entity_id' => 'main_table.entity_id',
         'country_id' => 'billing_address.country_id',
         'city' => 'billing_address.city',
     ]];
@@ -178,35 +181,77 @@ class Collection extends SearchResult
      */
     private function perOrderColumns(): array
     {
-        $connection = $this->revenueAnalyticsResourceConnection->getConnection();
-        $table = fn (string $name): string => $connection->quoteIdentifier(
-            $this->revenueAnalyticsResourceConnection->getTableName($name)
-        );
-
         return [
             'campaign_name' => new \Zend_Db_Expr(sprintf(
                 '(SELECT campaign.name FROM %s AS campaign WHERE campaign.entity_id ='
                 . ' (SELECT MIN(outcome.campaign_id) FROM %s AS outcome'
                 . ' WHERE outcome.order_id = main_table.entity_id))',
-                $table('ordo_campaign'),
-                $table('ordo_campaign_outcome_log')
+                $this->quotedTable('ordo_campaign'),
+                $this->quotedTable('ordo_campaign_outcome_log')
             )),
             'coupon_campaign_name' => new \Zend_Db_Expr(sprintf(
                 '(SELECT coupon_campaign.name FROM %s AS generated_coupon'
                 . ' INNER JOIN %s AS coupon_campaign_log ON coupon_campaign_log.coupon_id = generated_coupon.coupon_id'
                 . ' INNER JOIN %s AS coupon_campaign ON coupon_campaign.entity_id = coupon_campaign_log.campaign_id'
                 . ' WHERE generated_coupon.code = main_table.coupon_code)',
-                $table('salesrule_coupon'),
-                $table('ordo_coupon_campaign_log'),
-                $table('ordo_campaign')
+                $this->quotedTable('salesrule_coupon'),
+                $this->quotedTable('ordo_coupon_campaign_log'),
+                $this->quotedTable('ordo_campaign')
             )),
             'is_new_customer' => new \Zend_Db_Expr(sprintf(
                 'main_table.customer_id IS NULL OR NOT EXISTS (SELECT 1 FROM %s AS prior_order'
                 . ' WHERE prior_order.customer_id = main_table.customer_id'
                 . " AND prior_order.state != 'canceled'"
                 . ' AND prior_order.entity_id < main_table.entity_id)',
-                $table('sales_order')
+                $this->quotedTable('sales_order')
             )),
         ];
+    }
+
+    private function quotedTable(string $name): string
+    {
+        return $this->revenueAnalyticsResourceConnection->getConnection()->quoteIdentifier(
+            $this->revenueAnalyticsResourceConnection->getTableName($name)
+        );
+    }
+
+    /**
+     * The same facts as perOrderColumns(), turned around for the two campaign names: from the
+     * campaigns with a matching name to their orders, instead of a lookup for every order.
+     *
+     * @param string|array<string, mixed> $condition
+     */
+    private function computedColumnCondition(string $field, string|array $condition): ?string
+    {
+        $connection = $this->getConnection();
+
+        return match ($field) {
+            'campaign_name' => sprintf(
+                'main_table.entity_id IN (SELECT outcome.order_id FROM %1$s AS outcome'
+                . ' INNER JOIN %2$s AS campaign ON campaign.entity_id = outcome.campaign_id'
+                . ' WHERE outcome.order_id IS NOT NULL AND %3$s'
+                . ' AND NOT EXISTS (SELECT 1 FROM %1$s AS lower_outcome'
+                . ' WHERE lower_outcome.order_id = outcome.order_id'
+                . ' AND lower_outcome.campaign_id < outcome.campaign_id))',
+                $this->quotedTable('ordo_campaign_outcome_log'),
+                $this->quotedTable('ordo_campaign'),
+                $connection->prepareSqlCondition('campaign.name', $condition)
+            ),
+            'coupon_campaign_name' => sprintf(
+                'main_table.coupon_code IN (SELECT generated_coupon.code FROM %s AS generated_coupon'
+                . ' INNER JOIN %s AS coupon_campaign_log ON coupon_campaign_log.coupon_id = generated_coupon.coupon_id'
+                . ' INNER JOIN %s AS coupon_campaign ON coupon_campaign.entity_id = coupon_campaign_log.campaign_id'
+                . ' WHERE %s)',
+                $this->quotedTable('salesrule_coupon'),
+                $this->quotedTable('ordo_coupon_campaign_log'),
+                $this->quotedTable('ordo_campaign'),
+                $connection->prepareSqlCondition('coupon_campaign.name', $condition)
+            ),
+            'is_new_customer' => $connection->prepareSqlCondition(
+                '(' . $this->perOrderColumns()['is_new_customer'] . ')',
+                $condition
+            ),
+            default => null,
+        };
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\ResourceModel\Campaign\Grid;
 
 use Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult;
+use Ordo\Automation\Model\ResourceModel\FiltersComputedColumnsTrait;
 
 /**
  * Standard Magento admin grid collection (SearchResult-based, not the plain AbstractCollection
@@ -15,6 +16,8 @@ use Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult;
  */
 class Collection extends SearchResult
 {
+    use FiltersComputedColumnsTrait;
+
     /**
      * Disambiguates "entity_id" for addFieldToFilter()/addFieldToSelect() callers - both
      * main_table (ordo_campaign) and the ordo_campaign_trigger join below have their own
@@ -47,5 +50,23 @@ class Collection extends SearchResult
                 ),
             ]
         )->group('main_table.entity_id');
+    }
+
+    /**
+     * @param string|array<string, mixed> $condition
+     */
+    private function computedColumnCondition(string $field, string|array $condition): ?string
+    {
+        if ($field !== 'triggers') {
+            return null;
+        }
+
+        // By id, so a campaign found by one trigger still lists all of its triggers.
+        $connection = $this->getConnection();
+        $matching = $connection->select()
+            ->from($this->getTable('ordo_campaign_trigger'), 'campaign_id')
+            ->where($connection->prepareSqlCondition('trigger_event', $condition));
+
+        return 'main_table.entity_id IN (' . $matching->assemble() . ')';
     }
 }

@@ -8,6 +8,7 @@ use Magento\Framework\Data\Collection\Db\FetchStrategyInterface;
 use Magento\Framework\Data\Collection\EntityFactoryInterface;
 use Magento\Framework\Event\ManagerInterface;
 use Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult;
+use Ordo\Automation\Model\ResourceModel\FiltersByColumnExpressionTrait;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -37,6 +38,17 @@ use Psr\Log\LoggerInterface;
  */
 class Collection extends SearchResult
 {
+    use FiltersByColumnExpressionTrait;
+
+    private const string SENT_EXPR = 'COALESCE(stats.sent, 0)';
+
+    private const string CONVERTED_EXPR = 'COALESCE(stats.converted, 0)';
+
+    private const string REVENUE_EXPR = 'COALESCE(stats.revenue, 0)';
+
+    private const string CONVERSION_RATE_EXPR = 'CASE WHEN COALESCE(stats.sent, 0) > 0'
+        . ' THEN ROUND((stats.converted / stats.sent) * 100, 1) ELSE 0 END';
+
     /**
      * @param string $mainTable
      * @param string|null $resourceModel
@@ -79,14 +91,24 @@ class Collection extends SearchResult
                 []
             )
             ->columns([
-                'sent' => new \Zend_Db_Expr('COALESCE(stats.sent, 0)'),
-                'converted' => new \Zend_Db_Expr('COALESCE(stats.converted, 0)'),
-                'conversion_rate' => new \Zend_Db_Expr(
-                    'CASE WHEN COALESCE(stats.sent, 0) > 0'
-                    . ' THEN ROUND((stats.converted / stats.sent) * 100, 1) ELSE 0 END'
-                ),
-                'revenue' => new \Zend_Db_Expr('COALESCE(stats.revenue, 0)'),
+                'sent' => new \Zend_Db_Expr(self::SENT_EXPR),
+                'converted' => new \Zend_Db_Expr(self::CONVERTED_EXPR),
+                'conversion_rate' => new \Zend_Db_Expr(self::CONVERSION_RATE_EXPR),
+                'revenue' => new \Zend_Db_Expr(self::REVENUE_EXPR),
                 'avg_converted_clv' => 'stats.avg_converted_clv',
             ]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function computedColumnExpressions(): array
+    {
+        return [
+            'sent' => self::SENT_EXPR,
+            'converted' => self::CONVERTED_EXPR,
+            'revenue' => self::REVENUE_EXPR,
+            'conversion_rate' => self::CONVERSION_RATE_EXPR,
+        ];
     }
 }
