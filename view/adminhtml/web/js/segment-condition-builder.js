@@ -121,25 +121,27 @@ define(['jquery'], function ($) {
     /**
      * @param {Object[]} items
      * @param {String} logic
-     * @return {Object} the items as one node: a single item stays as it is
+     * @return {Object} the items as one node: a single item stays as it is. A group made here is
+     *  marked `auto` (not saved): it only exists to hold a different word, so it may go away again.
      */
     function asNode(items, logic) {
-        return items.length === 1 ? items[0] : {type: 'group', logic: logic, items: items};
+        return items.length === 1 ? items[0] : {type: 'group', logic: logic, auto: true, items: items};
     }
 
     /**
      * @param {Object} node
      * @param {String} logic
-     * @return {Object[]} a group already joined by `logic` gives its own items, anything else itself
+     * @return {Object[]} the items of an `auto` group joined by `logic`; anything else as it is
      */
     function unwrap(node, logic) {
-        return node.type === 'group' && node.logic === logic ? node.items : [node];
+        return node.auto && node.logic === logic && node.items.length ? node.items : [node];
     }
 
     /**
-     * Switches the one "and"/"or" in front of items[index]; every other one keeps its word. A list
-     * is joined by one word, so in a longer list the two neighbours move into a group of their own:
-     * "A and B and C" becomes "A and [B or C]". Switching it back takes the group apart again.
+     * Switches the one "and"/"or" in front of items[index] and nothing else: every other word stays,
+     * no condition and no group the admin made goes away, and a second click brings back what was
+     * there. A list is joined by one word, so in a longer list the two neighbours move into a group of
+     * their own: "A and B and C" becomes "A and [B or C]". Switching it back takes that group apart.
      *
      * @param {Object} list
      * @param {Number} index
@@ -152,32 +154,28 @@ define(['jquery'], function ($) {
             before = list.items.slice(0, index),
             after = list.items.slice(index),
             target = list,
-            logic = list.logic,
             joined = [],
             items;
 
-        if (parent && parent.logic === other) {
+        if (list.auto && parent.logic === other) {
             // The parent already joins its items with the wanted word: split the group in two there.
             target = parent;
-            logic = other;
             items = parent.items.flatMap(function (node) {
                 return node === list ? [asNode(before, list.logic), asNode(after, list.logic)] : [node];
             });
+        } else if (list.items.length === 2) {
+            list.logic = other;
+
+            return true;
         } else {
             joined = unwrap(before[before.length - 1], other).concat(unwrap(after[0], other));
-            items = before.slice(0, -1).concat({type: 'group', logic: other, items: joined}, after.slice(1));
-            if (items.length === 1) {
-                // Nothing else in this list: the list itself changes its word.
-                items = joined;
-                logic = other;
-            }
+            items = before.slice(0, -1).concat(asNode(joined, other), after.slice(1));
         }
 
         if (items.length > max || joined.length > max) {
             return false;
         }
         target.items = items;
-        target.logic = logic;
 
         return true;
     }

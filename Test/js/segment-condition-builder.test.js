@@ -160,7 +160,7 @@ QUnit.test('switching one word leaves every other word as it was, and switching 
     ]);
 });
 
-QUnit.test('a list of two just changes its word and takes in a group joined the same way', (assert) => {
+QUnit.test('a list of two just changes its word and keeps a group the admin made', (assert) => {
     const builder = loadModule(MODULE);
     const pair = { logic: 'all', items: [leaf('a'), leaf('b')] };
     const mixed = { logic: 'all', items: [leaf('a'), group('any', [leaf('b'), leaf('c')])] };
@@ -169,7 +169,21 @@ QUnit.test('a list of two just changes its word and takes in a group joined the 
     builder.switchWord(mixed, 1, null, 10);
 
     assert.equal(show(pair), 'a or b');
-    assert.equal(show(mixed), 'a or b or c');
+    assert.equal(show(mixed), 'a or [b or c]');
+});
+
+QUnit.test('no group the admin made goes away, not even an empty one', (assert) => {
+    const builder = loadModule(MODULE);
+    const empty = { logic: 'all', items: [leaf('a'), group('any', []), leaf('b')] };
+    const own = group('any', [leaf('b'), leaf('c')]);
+    const filled = { logic: 'all', items: [leaf('a'), own, leaf('d')] };
+
+    builder.switchWord(empty, 2, null, 10);
+    builder.switchWord(filled, 2, null, 10);
+    builder.switchWord(own, 1, filled.items[1], 10);
+
+    assert.equal(show(empty), 'a and [[] or b]');
+    assert.equal(show(filled), 'a and [[b and c] or d]');
 });
 
 QUnit.test('a group inside a list joined by the same word gets a group of its own', (assert) => {
@@ -184,9 +198,10 @@ QUnit.test('a group inside a list joined by the same word gets a group of its ow
 
 QUnit.test('nothing changes when a list would get longer than what can be saved', (assert) => {
     const builder = loadModule(MODULE);
-    const inner = group('any', [leaf('b'), leaf('c')]);
+    const auto = (items) => Object.assign(group('any', items), { auto: true });
+    const inner = auto([leaf('b'), leaf('c')]);
     const full = { logic: 'all', items: [leaf('a'), inner, leaf('d')] };
-    const long = { logic: 'all', items: [leaf('a'), group('any', [leaf('b'), leaf('c'), leaf('d')]), leaf('e')] };
+    const long = { logic: 'all', items: [leaf('a'), auto([leaf('b'), leaf('c'), leaf('d')]), leaf('e')] };
 
     assert.false(builder.switchWord(inner, 1, full, 3));
     assert.equal(show(full), 'a and [b or c] and d');
@@ -209,9 +224,10 @@ QUnit.test('clicking a word on the page switches only that one', (assert) => {
 });
 
 QUnit.test('a switch that does not fit says why', (assert) => {
+    const full = group('any', [leaf('tag'), leaf('tag'), leaf('tag'), leaf('tag')]);
     const page = mount({
         logic: 'all',
-        items: [leaf('spent'), group('any', [leaf('tag'), leaf('tag'), leaf('tag'), leaf('tag')]), leaf('custom')]
+        items: [leaf('spent'), Object.assign(full, { auto: true }), leaf('custom')]
     });
 
     assert.notOk(page.find('#builder > .ordo-cb-actions > .ordo-cb-muted'));
