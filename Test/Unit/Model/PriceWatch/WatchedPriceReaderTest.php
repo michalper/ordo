@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
 
 class WatchedPriceReaderTest extends TestCase
 {
-    /** @var array<int, array{table: string, where: array<string, mixed>}> */
+    /** @var array<int, array{table: string, columns: string[], where: array<string, mixed>}> */
     private array $queries = [];
 
     /**
@@ -28,15 +28,18 @@ class WatchedPriceReaderTest extends TestCase
         $connection = $this->createStub(AdapterInterface::class);
         $connection->method('select')->willReturnCallback(function (): Select {
             $number = count($this->queries);
-            $this->queries[$number] = ['table' => '', 'where' => []];
+            $this->queries[$number] = ['table' => '', 'columns' => [], 'where' => []];
             $select = $this->createStub(Select::class);
-            $select->method('from')->willReturnCallback(function (string $table) use ($select, $number): Select {
-                $this->queries[$number]['table'] = $table;
-                return $select;
-            });
+            $select->method('from')->willReturnCallback(
+                function (string $table, array $columns) use ($select, $number): Select {
+                    $this->queries[$number]['table'] = $table;
+                    $this->queries[$number]['columns'] = $columns;
+                    return $select;
+                }
+            );
             $select->method('where')->willReturnCallback(
                 function (string $condition, array $values) use ($select, $number): Select {
-                    $this->queries[$number]['where'][$condition] = array_values($values);
+                    $this->queries[$number]['where'][$condition] = $values;
                     return $select;
                 }
             );
@@ -105,17 +108,26 @@ class WatchedPriceReaderTest extends TestCase
             104 => ['product_id' => 10, 'customer_id' => 999],
             105 => ['product_id' => 11, 'customer_id' => null],
             106 => ['product_id' => 12, 'customer_id' => null],
+            107 => ['product_id' => 10, 'customer_id' => 5],
         ]);
 
-        self::assertSame([101 => 66.6667, 102 => 45.0, 103 => 50.0, 104 => 50.0], $prices);
+        self::assertSame([101 => 66.6667, 102 => 45.0, 103 => 50.0, 104 => 50.0, 107 => 66.6667], $prices);
         self::assertSame(
             [
-                ['table' => 'pfx_customer_entity', 'where' => ['entity_id IN (?)' => [5, 6, 999]]],
-                ['table' => 'catalog_product_index_price', 'where' => [
-                    'entity_id IN (?)' => [10, 11, 12],
-                    'customer_group_id IN (?)' => [3, 1, 0],
-                    'website_id IN (?)' => [2, 1],
-                ]],
+                [
+                    'table' => 'pfx_customer_entity',
+                    'columns' => ['entity_id', 'group_id', 'website_id'],
+                    'where' => ['entity_id IN (?)' => [5, 6, 999]],
+                ],
+                [
+                    'table' => 'catalog_product_index_price',
+                    'columns' => ['entity_id', 'customer_group_id', 'website_id', 'min_price'],
+                    'where' => [
+                        'entity_id IN (?)' => [10, 11, 12],
+                        'customer_group_id IN (?)' => [3, 1, 0],
+                        'website_id IN (?)' => [2, 1],
+                    ],
+                ],
             ],
             $this->queries
         );

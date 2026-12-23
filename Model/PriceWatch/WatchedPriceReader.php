@@ -51,17 +51,14 @@ class WatchedPriceReader
         $indexed = [];
         foreach ($tables as $table => $filters) {
             foreach ($this->fetchPrices($table, $filters) as $row) {
-                $indexed[$this->priceKey(
-                    (int) $row['entity_id'],
-                    (int) $row['customer_group_id'],
-                    (int) $row['website_id']
-                )] = $row['min_price'];
+                $indexed[$row['entity_id']][$row['customer_group_id']][$row['website_id']] = $row['min_price'];
             }
         }
 
         $prices = [];
         foreach ($watches as $key => $watch) {
-            $price = $indexed[$this->priceKey($watch['product_id'], ...$groupsAndWebsites[$key])] ?? null;
+            [$groupId, $websiteId] = $groupsAndWebsites[$key];
+            $price = $indexed[$watch['product_id']][$groupId][$websiteId] ?? null;
             if ($price !== null) {
                 // The index keeps 6 decimals and the watch 4; without this the difference alone
                 // could look like a drop.
@@ -81,7 +78,7 @@ class WatchedPriceReader
         $guest = [Group::NOT_LOGGED_IN_ID, (int) $this->storeManager->getDefaultStoreView()?->getWebsiteId()];
 
         $customers = [];
-        $customerIds = array_unique(array_filter(array_column($watches, 'customer_id')));
+        $customerIds = array_values(array_unique(array_filter(array_column($watches, 'customer_id'))));
         if ($customerIds !== []) {
             $connection = $this->resourceConnection->getConnection();
             $select = $connection->select()
@@ -139,10 +136,5 @@ class WatchedPriceReader
         $rows = $connection->fetchAll($select);
 
         return $rows;
-    }
-
-    private function priceKey(int $productId, int $groupId, int $websiteId): string
-    {
-        return $productId . '-' . $groupId . '-' . $websiteId;
     }
 }
