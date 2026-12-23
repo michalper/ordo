@@ -1287,6 +1287,7 @@
 "This offer could not be found.","このオファーが見つかりませんでした。"
 "This offer has already been extended the maximum of %1 time(s).","このオファーはすでに最大回数（%1回）延長済みです。"
 "This offer was extended by another request just now. Please try again.","このオファーは今、別のリクエストによって延長されました。もう一度お試しください。"
+"This order is already paid, so it cannot be canceled here. Refund it or handle it in the admin.","この注文は支払い済みのため、ここではキャンセルできません。管理画面で返金または対応してください。"
 "This order is no longer awaiting approval and cannot be acted on via this link.","この注文はすでに承認待ちではないため、このリンクから操作することはできません。"
 "This score rule no longer exists.","このスコアルールはすでに存在しません。"
 "This segment no longer exists.","このセグメントはすでに存在しません。"

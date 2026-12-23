@@ -1287,6 +1287,7 @@
 "This offer could not be found.","Это предложение не найдено."
 "This offer has already been extended the maximum of %1 time(s).","Это предложение уже продлевалось максимальное число раз: %1."
 "This offer was extended by another request just now. Please try again.","Это предложение только что было продлено другим запросом. Попробуйте снова."
+"This order is already paid, so it cannot be canceled here. Refund it or handle it in the admin.","Этот заказ уже оплачен, поэтому его нельзя отменить здесь. Верните оплату или обработайте его в панели администратора."
 "This order is no longer awaiting approval and cannot be acted on via this link.","Этот заказ больше не ожидает согласования, и по этой ссылке с ним нельзя ничего сделать."
 "This score rule no longer exists.","Это правило начисления баллов больше не существует."
 "This segment no longer exists.","Этот сегмент больше не существует."

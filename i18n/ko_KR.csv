@@ -1287,6 +1287,7 @@
 "This offer could not be found.","이 제안을 찾을 수 없습니다."
 "This offer has already been extended the maximum of %1 time(s).","이 제안은 이미 최대 %1회 연장되었습니다."
 "This offer was extended by another request just now. Please try again.","이 제안은 방금 또 다른 요청에 의해 연장되었습니다. 다시 시도해 주세요."
+"This order is already paid, so it cannot be canceled here. Refund it or handle it in the admin.","이 주문은 이미 결제되어 여기에서 취소할 수 없습니다. 관리자에서 환불하거나 처리하세요."
 "This order is no longer awaiting approval and cannot be acted on via this link.","이 주문은 더 이상 승인 대기 중이 아니며 이 링크를 통해 처리할 수 없습니다."
 "This score rule no longer exists.","이 점수 규칙은 더 이상 존재하지 않습니다."
 "This segment no longer exists.","이 세그먼트는 더 이상 존재하지 않습니다."

@@ -1287,6 +1287,7 @@
 "This offer could not be found.","Ez az ajánlat nem található."
 "This offer has already been extended the maximum of %1 time(s).","Ezt az ajánlatot már meghosszabbították legfeljebb %1 alkalommal."
 "This offer was extended by another request just now. Please try again.","Ez az ajánlat most újabb kéréssel bővült. Kérjük, próbálja újra."
+"This order is already paid, so it cannot be canceled here. Refund it or handle it in the admin.","Ez a rendelés már ki van fizetve, ezért itt nem törölhető. Térítse vissza vagy kezelje az adminisztrációs felületen."
 "This order is no longer awaiting approval and cannot be acted on via this link.","Ez a megrendelés már nem vár jóváhagyásra, és ezen a linken keresztül nem lehet végrehajtani."
 "This score rule no longer exists.","Ez a pontozási szabály már nem létezik."
 "This segment no longer exists.","Ez a szegmens már nem létezik."

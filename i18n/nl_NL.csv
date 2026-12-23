@@ -1287,6 +1287,7 @@
 "This offer could not be found.","Dit aanbod is niet gevonden."
 "This offer has already been extended the maximum of %1 time(s).","Dit aanbod is al het maximale aantal keer verlengd: %1."
 "This offer was extended by another request just now. Please try again.","Deze aanbieding is net verlengd door een ander verzoek. Probeer het opnieuw."
+"This order is already paid, so it cannot be canceled here. Refund it or handle it in the admin.","Deze bestelling is al betaald en kan hier niet worden geannuleerd. Betaal het bedrag terug of handel de bestelling af in de admin."
 "This order is no longer awaiting approval and cannot be acted on via this link.","Deze bestelling wacht niet meer op goedkeuring en kan niet meer via deze link worden afgehandeld."
 "This score rule no longer exists.","Deze scoreregel bestaat niet meer."
 "This segment no longer exists.","Dit segment bestaat niet meer."

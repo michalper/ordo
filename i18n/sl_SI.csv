@@ -1287,6 +1287,7 @@
 "This offer could not be found.","Te ponudbe ni bilo mogoče najti."
 "This offer has already been extended the maximum of %1 time(s).","Ta ponudba je bila že podaljšana največ %1-krat."
 "This offer was extended by another request just now. Please try again.","Ta ponudba je bila pravkar razširjena z drugo zahtevo. prosim poskusite znova"
+"This order is already paid, so it cannot be canceled here. Refund it or handle it in the admin.","To naročilo je že plačano, zato ga tukaj ni mogoče preklicati. Vrnite plačilo ali ga obravnavajte v skrbništvu."
 "This order is no longer awaiting approval and cannot be acted on via this link.","To naročilo ne čaka več na odobritev in z njim ni mogoče ukrepati prek te povezave."
 "This score rule no longer exists.","To pravilo točk ne obstaja več."
 "This segment no longer exists.","Ta segment ne obstaja več."

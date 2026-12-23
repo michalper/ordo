@@ -1287,6 +1287,7 @@
 "This offer could not be found.","Această ofertă nu a putut fi găsită."
 "This offer has already been extended the maximum of %1 time(s).","Această ofertă a fost deja extinsă cu maximum %1 (de) ori."
 "This offer was extended by another request just now. Please try again.","Această ofertă a fost extinsă printr-o altă solicitare chiar acum. Vă rugăm să încercați din nou."
+"This order is already paid, so it cannot be canceled here. Refund it or handle it in the admin.","Această comandă este deja plătită, deci nu poate fi anulată aici. Rambursați-o sau gestionați-o în panoul de administrare."
 "This order is no longer awaiting approval and cannot be acted on via this link.","Această comandă nu mai așteaptă aprobare și nu poate fi pusă în aplicare prin intermediul acestui link."
 "This score rule no longer exists.","Această regulă de scor nu mai există."
 "This segment no longer exists.","Acest segment nu mai există."

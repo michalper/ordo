@@ -1287,6 +1287,7 @@
 "This offer could not be found.","Bu teklif bulunamadı."
 "This offer has already been extended the maximum of %1 time(s).","Bu teklif zaten maksimum %1 kez uzatıldı."
 "This offer was extended by another request just now. Please try again.","Bu teklif az önce başka bir taleple genişletildi. Lütfen tekrar deneyin."
+"This order is already paid, so it cannot be canceled here. Refund it or handle it in the admin.","Bu siparişin ödemesi zaten yapılmış, bu nedenle buradan iptal edilemez. Yönetim panelinde iade edin veya işleyin."
 "This order is no longer awaiting approval and cannot be acted on via this link.","Bu sipariş artık onay beklemiyor ve bu bağlantı aracılığıyla işleme alınamıyor."
 "This score rule no longer exists.","Bu puan kuralı artık mevcut değil."
 "This segment no longer exists.","Bu segment artık mevcut değil."

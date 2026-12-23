@@ -284,6 +284,9 @@ try again."}`. Shared with the equivalent email-link controllers
 (`Controller\Approval\{Approve,Reject}`, reached via the URLs `decision-links` returns) — one
 counter per token+IP regardless of which channel is used to attempt it.
 
+Rejecting an order that is already paid gets `HTTP 400` and changes nothing: the order has to be
+refunded or handled in the admin, and the token stays usable.
+
 ```http
 GET /rest/V1/ordo/order-approvals?searchCriteria[pageSize]=3   (admin token)
 → 200 {"items":[{"entity_id":4,"order_id":8,"admin_email":"admin-approver@example.com",
