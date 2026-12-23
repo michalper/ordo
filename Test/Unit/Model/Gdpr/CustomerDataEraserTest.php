@@ -17,9 +17,19 @@ class CustomerDataEraserTest extends TestCase
         $connection->expects(self::once())->method('beginTransaction');
         $connection->expects(self::once())->method('commit');
         $connection->expects(self::never())->method('rollBack');
-        $connection->expects(self::exactly(37))->method('delete')
-            ->with(self::callback('is_string'), ['customer_id = ?' => 42])
-            ->willReturn(1);
+        $referralDeletes = [];
+        $connection->expects(self::exactly(39))->method('delete')->willReturnCallback(
+            static function (string $table, array $where) use (&$referralDeletes): int {
+                if ($table === 'ordo_referral') {
+                    $referralDeletes[] = $where;
+
+                    return count($referralDeletes);
+                }
+                self::assertSame(['customer_id = ?' => 42], $where);
+
+                return 1;
+            }
+        );
 
         $resourceConnection = $this->createStub(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
@@ -50,6 +60,8 @@ class CustomerDataEraserTest extends TestCase
         self::assertArrayHasKey('ordo_loyalty_points_ledger', $result);
         self::assertArrayHasKey('ordo_loyalty_points_expiring_reminder_log', $result);
         self::assertSame(1, $result['ordo_customer_tag']);
+        self::assertSame([['referred_customer_id = ?' => 42], ['referrer_customer_id = ?' => 42]], $referralDeletes);
+        self::assertSame(3, $result['ordo_referral'], 'rows of both sides are counted together');
     }
 
     public function testEraseRollsBackAndRethrowsWhenADeleteFails(): void
