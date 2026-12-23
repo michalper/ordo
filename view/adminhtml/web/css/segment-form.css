@@ -32,6 +32,24 @@
     font-size: var(--ordo-font-md);
     font-weight: var(--ordo-weight-medium);
     cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+/* Magento's admin styles take the browser's own arrow away, and a closed panel looked empty. */
+.ordo-bulk-actions-panel summary::after {
+    width: 8px;
+    height: 8px;
+    margin-right: 4px;
+    border: solid var(--ordo-muted);
+    border-width: 0 2px 2px 0;
+    content: '';
+    transform: rotate(45deg);
+}
+
+.ordo-bulk-actions-panel[open] summary::after {
+    transform: rotate(-135deg);
 }
 
 .ordo-bulk-actions-panel p {
