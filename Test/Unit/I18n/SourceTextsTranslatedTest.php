@@ -46,6 +46,27 @@ class SourceTextsTranslatedTest extends TestCase
     }
 
     /**
+     * Magento translates a label or comment of a setting only when its translate attribute names it.
+     */
+    public function testEverySettingTextIsMarkedForTranslation(): void
+    {
+        $settings = simplexml_load_file(self::MODULE_DIR . '/etc/adminhtml/system.xml');
+        self::assertNotFalse($settings);
+
+        $unmarked = [];
+        foreach ($settings->xpath('//section | //group | //field') ?: [] as $element) {
+            foreach (['label', 'comment'] as $name) {
+                $marked = in_array($name, explode(' ', (string) $element['translate']), true);
+                if (!$marked && trim((string) $element->{$name}) !== '') {
+                    $unmarked[] = (string) $element->{$name};
+                }
+            }
+        }
+
+        self::assertSame([], $unmarked);
+    }
+
+    /**
      * @return array<string, string>
      */
     private static function sourceTexts(): array
@@ -64,8 +85,7 @@ class SourceTextsTranslatedTest extends TestCase
             ) && !str_starts_with($file->getFilename(), '.')
         ));
         foreach ($files as $file) {
-            // The store settings still miss some translations; they are a separate task.
-            if (!$file instanceof \SplFileInfo || $file->getFilename() === 'system.xml') {
+            if (!$file instanceof \SplFileInfo) {
                 continue;
             }
 

@@ -125,23 +125,23 @@
             </group>
             <group id="checkout_abandonment" translate="label" type="text" sortOrder="25" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Checkout Abandonment</label>
-                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Dispatches the "checkout_abandoned" campaign trigger - a stronger signal than Abandoned Cart Recovery above, for a shopper who reached checkout and dropped. Has no built-in reminder of its own; wire an action onto the trigger via the campaign builder.</comment>
+                    <comment>Starts campaigns for customers who reached checkout but did not order. Sends nothing by itself: create a campaign with this trigger.</comment>
                 </field>
                 <field id="delay_minutes" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Dispatch trigger N minutes after checkout was started</label>
+                    <label>Start the campaign this many minutes after checkout began</label>
                     <validate>validate-digits validate-greater-than-zero</validate>
                     <depends><field id="enabled">1</field></depends>
                 </field>
                 <field id="min_subtotal" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Minimum cart subtotal to trigger</label>
+                    <label>Minimum cart subtotal</label>
                     <validate>validate-number</validate>
                     <depends><field id="enabled">1</field></depends>
                 </field>
                 <field id="max_reminders" translate="label" type="text" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Maximum triggers per cart</label>
+                    <label>Maximum campaign starts per cart</label>
                     <validate>validate-digits validate-greater-than-zero</validate>
                     <depends><field id="enabled">1</field></depends>
                 </field>
@@ -204,7 +204,7 @@
                 <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>An ongoing earn/redeem points balance, distinct from any bronze/silver/gold tier a customer already has - customers earn points on every order and redeem them later for a coupon.</comment>
+                    <comment>Customers earn points for every order and exchange them for a coupon. Separate from the Bronze, Silver and Gold tiers.</comment>
                 </field>
                 <field id="points_per_dollar" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Points earned per $1 spent</label>
@@ -219,7 +219,7 @@
                 <field id="redemption_rule_id" translate="label comment" type="select" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Redemption coupon rule</label>
                     <source_model>Ordo\Automation\Model\Config\Source\CartPriceRuleOptions</source_model>
-                    <comment>Which cart price rule a redemption generates a fresh coupon against - set up the discount itself (e.g. "$5 off") as an ordinary cart price rule with coupon type "Specific Coupon" first.</comment>
+                    <comment>The cart price rule with the discount. Create it first and set its coupon type to "Specific Coupon".</comment>
                     <depends><field id="enabled">1</field></depends>
                 </field>
                 <field id="expiry_days" translate="label comment" type="text" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1">
@@ -229,7 +229,7 @@
                 </field>
                 <field id="expiry_warning_days" translate="label comment" type="text" sortOrder="60" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Warn this many days before points expire (0 = no warning)</label>
-                    <comment>Dispatches the "Loyalty Points Expiring" campaign trigger once per earned-points batch, this many days before Cron\ExpireLoyaltyPoints would otherwise expire it - wire a send_email/send_sms action onto that trigger to actually notify the customer. Ignored when "Points expire after this many days" above is 0 (nothing to warn about).</comment>
+                    <comment>Starts campaigns with the "Loyalty Points Expiring Soon" trigger, once for each batch of points. Works only when points expire.</comment>
                     <validate>validate-digits</validate>
                     <depends><field id="enabled">1</field></depends>
                 </field>
@@ -252,29 +252,29 @@
             </group>
             <group id="loyalty_wallet_pass" translate="label" type="text" sortOrder="465" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Loyalty Wallet Pass</label>
-                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Lets a customer add their loyalty points balance and tier to Google Wallet as a scannable membership card pass, from the storefront "My Offers" account page. Needs a Google Wallet Issuer account and a service account key configured below - see docs/adr/0062. No Apple Wallet support yet (deliberately out of scope for v1, see that ADR).</comment>
+                    <comment>Lets customers add their points and tier to Google Wallet as a card, from the "My Offers" page. You need a Google Wallet Issuer account and the key below. Apple Wallet is not supported.</comment>
                 </field>
-                <field id="google_issuer_id" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="google_issuer_id" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Google Wallet Issuer ID</label>
-                    <comment>The numeric Issuer ID from the Google Pay &amp; Wallet Console, after completing Google's Loyalty program business verification.</comment>
+                    <comment>The number from Google Pay &amp; Wallet Console.</comment>
                     <depends><field id="enabled">1</field></depends>
                 </field>
-                <field id="google_class_id" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="google_class_id" translate="label comment" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Google Wallet Loyalty Class ID</label>
-                    <comment>The loyalty class id (without the issuer id prefix) created for this program in the Google Pay &amp; Wallet Console - this module never creates the class itself.</comment>
+                    <comment>The class you created in Google Pay &amp; Wallet Console, without the issuer ID.</comment>
                     <depends><field id="enabled">1</field></depends>
                 </field>
-                <field id="google_service_account_email" translate="label" type="text" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="google_service_account_email" translate="label comment" type="text" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Google Wallet Service Account Email</label>
-                    <comment>The "client_email" field from the service account's downloaded JSON key.</comment>
+                    <comment>"client_email" from the JSON key file of the service account.</comment>
                     <depends><field id="enabled">1</field></depends>
                 </field>
-                <field id="google_private_key" translate="label" type="obscure" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="google_private_key" translate="label comment" type="obscure" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Google Wallet Service Account Private Key</label>
-                    <comment>The "private_key" field (PEM, including the BEGIN/END PRIVATE KEY lines) from the same JSON key. Signs every "Add to Google Wallet" link - never sent to the browser.</comment>
+                    <comment>"private_key" from the same file, with the BEGIN and END lines. It is never sent to the browser.</comment>
                     <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
                     <depends><field id="enabled">1</field></depends>
                 </field>
@@ -284,11 +284,11 @@
                 <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Reminds a registered customer about an order still sitting in Magento's own "pending payment" state - a customer who abandoned an online gateway mid-redirect, for example - once it has been there longer than the lead time below. Not sent for guest checkouts, which have no reliable identity to target, nor for bank transfer and other offline payment methods, whose orders Magento does not put in this state.</comment>
+                    <comment>Reminds a customer who did not finish an online payment. Does not cover guests, bank transfers and other offline payments.</comment>
                 </field>
                 <field id="lead_hours" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Remind after this many hours in pending payment</label>
-                    <comment>Default 4. Sent once per order, never repeated. Magento cancels unpaid orders on its own after "Pending Payment Order Lifetime" (Sales > Sales > Orders Cron Settings, 480 minutes = 8 hours by default), and a canceled order gets no reminder. Keep this value below that limit.</comment>
+                    <comment>One reminder per order, after 4 hours by default. Keep it below "Pending Payment Order Lifetime" (8 hours by default), because then Magento cancels the order.</comment>
                     <validate>validate-digits validate-greater-than-zero</validate>
                     <depends><field id="enabled">1</field></depends>
                 </field>
@@ -356,7 +356,6 @@
                 <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Master switch — offers, tiers, and gift pools are managed via the REST API (Ordo_Automation::free_gifts), not this section.</comment>
                 </field>
             </group>
             <group id="lifecycle" translate="label" type="text" sortOrder="90" showInDefault="1" showInWebsite="1" showInStore="1">
@@ -373,48 +372,48 @@
             </group>
             <group id="customer_inactive_trigger" translate="label" type="text" sortOrder="95" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Customer Inactive Trigger (Campaign Builder)</label>
-                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>Each campaign's own "Customer Inactive For N Days" trigger sets its own inactivity window - this only controls whether that scan runs at all.</comment>
                 </field>
-                <field id="refire_cooldown_days" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="refire_cooldown_days" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Minimum days before the same campaign can refire for the same customer</label>
-                    <comment>A customer who orders again (leaving inactivity) and later goes inactive again can trigger this same campaign once more after this many days.</comment>
+                    <comment>After this many days the campaign can start again for a customer who ordered and then stopped buying again.</comment>
                     <validate>validate-digits validate-greater-than-zero</validate>
                     <depends><field id="enabled">1</field></depends>
                 </field>
             </group>
             <group id="customer_anniversary_trigger" translate="label" type="text" sortOrder="96" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Customer Birthday / Anniversary Trigger (Campaign Builder)</label>
-                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>Each campaign's own "Customer Birthday / Registration Anniversary" trigger picks its own date source (Date of Birth or registration date) - this only controls whether that scan runs at all. No cooldown to configure - a birthday/anniversary can only genuinely recur once a calendar year.</comment>
                 </field>
             </group>
             <group id="segment_blast_trigger" translate="label" type="text" sortOrder="97" showInDefault="1" showInWebsite="1" showInStore="1">
-                <label>Segment Blast Trigger (Campaign Builder)</label>
-                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Segment Blast Trigger</label>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Each campaign's own "Segment Blast" trigger picks its own segment and optional start date/time - this only controls whether that scan runs at all. Dispatches at most once per segment member, ever.</comment>
+                    <comment>You choose the segment and the start date in the campaign. Each customer gets it once.</comment>
                 </field>
             </group>
             <group id="anomaly_alerts" translate="label" type="text" sortOrder="100" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Anomaly / Insight Alerts</label>
-                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>Flags a campaign's revenue dropping vs. its own trailing baseline, or a campaign's conversion rate deviating from its peers' average. See Anomaly Alerts (Diagnostics) for detected alerts.</comment>
                 </field>
-                <field id="lookback_days" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="lookback_days" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Rolling window (days)</label>
                     <comment>Compared against an equal-length trailing baseline window immediately before it.</comment>
                     <validate>validate-digits validate-greater-than-zero</validate>
                     <depends><field id="enabled">1</field></depends>
                 </field>
-                <field id="min_sample_size" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="min_sample_size" translate="label comment" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Minimum sent messages before a campaign is considered</label>
                     <comment>Guards against flagging noise on a just-launched or low-volume campaign.</comment>
                     <validate>validate-digits validate-greater-than-zero</validate>
@@ -425,7 +424,7 @@
                     <validate>validate-digits validate-greater-than-zero</validate>
                     <depends><field id="enabled">1</field></depends>
                 </field>
-                <field id="conversion_outlier_threshold_percent" translate="label" type="text" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="conversion_outlier_threshold_percent" translate="label comment" type="text" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Conversion rate outlier threshold (%)</label>
                     <comment>Deviation from the average conversion rate of every other qualifying campaign, either direction.</comment>
                     <validate>validate-digits validate-greater-than-zero</validate>
@@ -444,7 +443,7 @@
             <resource>Ordo_Automation::config</resource>
             <group id="credit_limit" translate="label" type="text" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Credit Limit Alert</label>
-                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>Requires setting a "Credit Limit" on customers you want to monitor (Customers grid → Edit Customer).</comment>
@@ -467,7 +466,7 @@
             </group>
             <group id="order_approval" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Order Approval Workflow</label>
-                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>Requires setting "Order Spend Limit" and "Order Approval Admin Email" on customers you want held for approval (Customers grid → Edit Customer).</comment>
@@ -490,7 +489,7 @@
             </group>
             <group id="sales_rep" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Sales Rep Signature &amp; Digest</label>
-                <field id="digest_enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="digest_enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Send weekly digest to reps</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>The rep signature on reorder/offer/credit emails is always active once a customer has "Assigned Sales Rep" fields set — this only controls the separate weekly summary email.</comment>
@@ -498,7 +497,7 @@
             </group>
             <group id="lead_routing" translate="label" type="text" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Lead Routing</label>
-                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>Master switch — routing rules and their rep pools are managed under Ordo Automation &gt; Lead Routing Rules (Ordo_Automation::lead_routing_rules), not this section.</comment>
@@ -511,22 +510,22 @@
             <resource>Ordo_Automation::config</resource>
             <group id="lead_scoring" translate="label" type="text" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Lead Scoring</label>
-                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>Master switch — demographic-attribute scoring rules are managed under Ordo Automation &gt; Score Rules (Ordo_Automation::score_rules), not this section.</comment>
                 </field>
-                <field id="score_threshold" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="score_threshold" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Score Threshold</label>
                     <validate>validate-number</validate>
                     <comment>Total lead score (behavioral + demographic) at which the "score_threshold_crossed" campaign trigger fires.</comment>
                 </field>
-                <field id="loyalty_silver_threshold" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="loyalty_silver_threshold" translate="label comment" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Loyalty Tier: Silver Threshold</label>
                     <validate>validate-number</validate>
                     <comment>Total lead score at which a customer's loyalty tier becomes Silver (below this, Bronze).</comment>
                 </field>
-                <field id="loyalty_gold_threshold" translate="label" type="text" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="loyalty_gold_threshold" translate="label comment" type="text" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Loyalty Tier: Gold Threshold</label>
                     <validate>validate-number</validate>
                     <comment>Total lead score at which a customer's loyalty tier becomes Gold.</comment>
@@ -597,7 +596,7 @@
                 <field id="enabled" translate="label comment" type="select" sortOrder="5" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Master switch for the "Send Email" campaign action - the one channel action this module sends (SMS/push/webhook all already have their own switch above/below) that had none of its own, so a campaign chain couldn't be paused for email alone without disabling the whole campaign or the lifecycle emails setting.</comment>
+                    <comment>Turn off to stop only the emails sent by campaigns. Other campaign actions and other emails keep working.</comment>
                 </field>
                 <field id="sendgrid_webhook_verification_key" translate="label comment" type="obscure" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>SendGrid Event Webhook Verification Key</label>
@@ -629,7 +628,7 @@
             </group>
             <group id="sms" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>SMS (Twilio)</label>
-                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>Master switch for the "Send SMS" campaign action. Requires setting "SMS Phone" on customers you want to reach (Customers grid → Edit Customer).</comment>
@@ -685,7 +684,7 @@
             </group>
             <group id="whatsapp" translate="label" type="text" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>WhatsApp (Meta Cloud API)</label>
-                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>Master switch for the "Send WhatsApp" campaign action. Requires setting "SMS Phone" on customers you want to reach (the same attribute send_sms uses) and at least one APPROVED template under Ordo Automation &gt; WhatsApp Templates.</comment>
@@ -777,7 +776,7 @@
                 </field>
                 <field id="max_requests_per_second" translate="label comment" type="text" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Max Requests Per Second</label>
-                    <comment>Paces outbound "Send Webhook" calls so a campaign/cron reaching many customers in one tick doesn't hammer the configured endpoint. Also paces the "Send GA4 Purchase Event"/"Send Meta Conversion Event" actions (Conversion Tracking, above), each on its own independent pace. 0 disables throttling entirely.</comment>
+                    <comment>Limits how fast webhooks are sent, so that your server can keep up. Google Analytics and Meta events have the same limit, counted separately. 0 means no limit.</comment>
                     <depends><field id="enabled">1</field></depends>
                 </field>
             </group>
@@ -837,20 +836,19 @@
                 <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Controls whether the tracker.js snippet renders at all (view/frontend/layout/default.xml only adds the block when this is enabled) and whether the /ordo/track/event endpoint stores anything it receives.</comment>
                 </field>
                 <field id="view_threshold" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Tag a customer after this many views of the same item</label>
                     <validate>validate-digits validate-greater-than-zero</validate>
                     <depends><field id="enabled">1</field></depends>
                 </field>
-                <field id="click_threshold" translate="label" type="text" sortOrder="25" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="click_threshold" translate="label comment" type="text" sortOrder="25" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Tag a customer after this many clicks on the same tracked element</label>
                     <comment>A click is higher-intent than a view — 1 is usually enough, unlike the view threshold above.</comment>
                     <validate>validate-digits validate-greater-than-zero</validate>
                     <depends><field id="enabled">1</field></depends>
                 </field>
-                <field id="retention_days" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="retention_days" translate="label comment" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Delete raw events older than this many days</label>
                     <comment>Only raw events are pruned — tags already derived from them are unaffected and stay permanently.</comment>
                     <validate>validate-digits validate-greater-than-zero</validate>
@@ -861,7 +859,7 @@
                     <comment>Tags of visitors who never logged in are deleted this many days after they were added, every night in small batches. Tags of customers are not affected. If the visitor shows the same behaviour again later, the tag is added again. Default 90.</comment>
                     <validate>validate-digits validate-greater-than-zero</validate>
                 </field>
-                <field id="popup_enabled" translate="label" type="select" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="popup_enabled" translate="label comment" type="select" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enable on-site popups</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>Lets a campaign's "Show Popup" action queue a banner for the visitor/customer's browser to pick up on its next poll (see tracker.js). Requires tracking to be enabled above.</comment>
@@ -942,20 +940,20 @@
                     <depends><field id="social_proof_enabled">1</field></depends>
                 </field>
                 <field id="low_stock_enabled" translate="label comment" type="select" sortOrder="160" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Enable "Only N left in stock" on the product page</label>
+                    <label>Show "Only N left in stock" on the product page</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Shows a message like "Only 3 left in stock" on the product page, based on real current stock. Needs a small one-time change in your theme to display it (ask your developer to call window.ordoRenderLowStock - see the module's documentation). Requires tracking to be enabled above.</comment>
+                    <comment>Your theme needs a small change to show it. Ask your developer; the steps are in the documentation. Requires "On-Site Behavior Tracking".</comment>
                     <depends><field id="enabled">1</field></depends>
                 </field>
                 <field id="low_stock_threshold" translate="label comment" type="text" sortOrder="170" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Show the message below this stock quantity</label>
-                    <comment>The message shows once a product's real stock quantity is at or below this number (but still above zero - zero in stock is a different message entirely).</comment>
+                    <label>Show the message at this stock quantity or less</label>
+                    <comment>Not shown when the product is out of stock.</comment>
                     <validate>validate-digits validate-greater-than-zero</validate>
                     <depends><field id="low_stock_enabled">1</field></depends>
                 </field>
                 <field id="low_stock_message_template" translate="label comment" type="text" sortOrder="180" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Message template</label>
-                    <comment>"{qty}" is replaced with the product's real current stock quantity. Default: "Only {qty} left in stock".</comment>
+                    <comment>{qty} is replaced with the quantity in stock. Default: "Only {qty} left in stock".</comment>
                     <depends><field id="low_stock_enabled">1</field></depends>
                 </field>
                 <field id="email_capture_enabled" translate="label comment" type="select" sortOrder="190" showInDefault="1" showInWebsite="1" showInStore="1">
@@ -997,9 +995,9 @@
                     <depends><field id="cross_sell_enabled">1</field></depends>
                 </field>
                 <field id="channel_consent_capture_enabled" translate="label comment" type="select" sortOrder="260" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Enable capturing a channel consent choice from the storefront</label>
+                    <label>Let customers choose message channels in the shop</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Lets a logged-in customer opt in/out of a message-delivery channel (e.g. SMS, WhatsApp) from wherever your theme adds a checkbox for it - a checkout SMS/WhatsApp consent checkbox is the typical use case. Needs a small one-time change in your theme (ask your developer to call window.ordoCaptureChannelConsent - see the module's documentation). Requires tracking to be enabled above.</comment>
+                    <comment>Saves the choice from a checkbox in your theme, for example consent to SMS at checkout. Your theme needs a small change. Ask your developer; the steps are in the documentation. Requires "On-Site Behavior Tracking".</comment>
                     <depends><field id="enabled">1</field></depends>
                 </field>
             </group>
@@ -1067,11 +1065,11 @@
                 <field id="tiktok_access_token" translate="label comment" type="obscure" sortOrder="80" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>TikTok Access Token</label>
                     <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
-                    <comment>From a TikTok for Developers app with the Audience Management scope, authorized against this ad account.</comment>
+                    <comment>From a TikTok for Developers app with the "Audience Management" scope, for this ad account.</comment>
                 </field>
                 <field id="tiktok_advertiser_id" translate="label comment" type="text" sortOrder="90" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>TikTok Advertiser ID</label>
-                    <comment>Found in TikTok Ads Manager account settings.</comment>
+                    <comment>In the account settings of TikTok Ads Manager.</comment>
                 </field>
             </group>
             <group id="conversion_tracking" translate="label" type="text" sortOrder="15" showInDefault="1" showInWebsite="1" showInStore="1">
@@ -1079,33 +1077,33 @@
                 <field id="ga4_enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enable GA4 server-side purchase events</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Lets a campaign's "Send GA4 Purchase Event" action report a real order straight to Google Analytics 4, bypassing ad blockers and browser privacy settings that often stop the regular on-page tracking tag from ever firing.</comment>
+                    <comment>Lets campaigns report orders straight to Google Analytics 4, also when the browser blocks tracking. Use the "Send GA4 Purchase Event" action.</comment>
                 </field>
                 <field id="ga4_measurement_id" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>GA4 Measurement ID</label>
-                    <comment>Starts with "G-", found in GA4 under Admin &gt; Data Streams &gt; your web stream.</comment>
+                    <comment>Starts with "G-". In GA4: Admin &gt; Data Streams &gt; your web stream.</comment>
                     <depends><field id="ga4_enabled">1</field></depends>
                 </field>
                 <field id="ga4_api_secret" translate="label comment" type="obscure" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>GA4 Measurement Protocol API Secret</label>
                     <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
-                    <comment>Created in the same Data Stream, under "Measurement Protocol API secrets".</comment>
+                    <comment>In the same data stream: "Measurement Protocol API secrets".</comment>
                     <depends><field id="ga4_enabled">1</field></depends>
                 </field>
                 <field id="meta_capi_enabled" translate="label comment" type="select" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enable Meta server-side purchase events</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Lets a campaign's "Send Meta Conversion Event" action report a real order straight to Meta's Conversions API, the same way GA4 above bypasses ad blockers. Separate from, and unrelated to, the Ad Audience Sync integration above - that pushes customer lists for targeting, this reports individual purchases for ad measurement/optimization.</comment>
+                    <comment>Lets campaigns report orders straight to Meta, also when the browser blocks tracking. Use the "Send Meta Conversion Event" action.</comment>
                 </field>
                 <field id="meta_capi_pixel_id" translate="label comment" type="text" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Meta Pixel ID</label>
-                    <comment>Found in Meta Events Manager, under your Pixel's settings.</comment>
+                    <comment>In Meta Events Manager, in the settings of your Pixel.</comment>
                     <depends><field id="meta_capi_enabled">1</field></depends>
                 </field>
                 <field id="meta_capi_access_token" translate="label comment" type="obscure" sortOrder="60" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Meta Conversions API Access Token</label>
                     <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
-                    <comment>Generated in Meta Events Manager, under your Pixel's "Settings" &gt; "Conversions API" section.</comment>
+                    <comment>In Meta Events Manager: Pixel &gt; Settings &gt; Conversions API.</comment>
                     <depends><field id="meta_capi_enabled">1</field></depends>
                 </field>
             </group>
@@ -1145,12 +1143,12 @@
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>Publishes a public JSON product feed for autonomous AI shopping agents at "/ordo/productfeed/aiagent" (refreshed every 6 hours, same as the Google Merchant/Meta Catalog feeds above) plus a discovery manifest at "/.well-known/ai-plugin.json" pointing at it.</comment>
                 </field>
-                <field id="name" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="name" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Name</label>
                     <comment>Short store name an agent displays to a user (manifest's "name_for_human"/"name_for_model").</comment>
                     <depends><field id="enabled">1</field></depends>
                 </field>
-                <field id="description" translate="label" type="textarea" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="description" translate="label comment" type="textarea" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Description</label>
                     <comment>What an agent should tell a user this store is for (manifest's "description_for_human"/"description_for_model").</comment>
                     <depends><field id="enabled">1</field></depends>
