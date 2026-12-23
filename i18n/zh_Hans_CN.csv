@@ -1285,6 +1285,7 @@
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","此流程有多个从未相互连接的触发器链（已高亮显示）。一个活动的所有触发器都必须引向同一组共享的条件/操作序列——请将它们连接起来，或将另一个创建为单独的活动。"
 "This free gift offer no longer exists.","此赠品活动已不存在。"
 "This lead routing rule no longer exists.","此潜客分配规则已不存在。"
+"This offer can no longer be extended.","此活动已无法再延期。"
 "This offer could not be found.","未找到此活动。"
 "This offer has already been extended the maximum of %1 time(s).","此活动已延期达到最大次数 %1 次。"
 "This offer was extended by another request just now. Please try again.","此优惠刚刚被另一个请求延期。请重试。"

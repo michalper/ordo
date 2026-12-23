@@ -99,6 +99,20 @@ class OfferReminderAfterExtensionTest extends TestCase
         self::assertSame([$this->inDays(1), $this->inDays(8)], $this->sentFor);
     }
 
+    public function testAnOfferClosedInTheMeantimeKeepsItsDate(): void
+    {
+        $offer = self::$objectManager->create(OfferRepository::class)->getById($this->offerId);
+        $table = $this->resource->getTableName('ordo_offer');
+        $this->connection->update($table, ['status' => 'accepted'], ['entity_id = ?' => $this->offerId]);
+
+        self::assertFalse(
+            self::$objectManager->get(OfferResource::class)->claimSelfExtension($offer, $this->inDays(8), 0)
+        );
+        self::assertSame($this->inDays(1), $this->connection->fetchOne(
+            $this->connection->select()->from($table, 'expires_at')->where('entity_id = ?', $this->offerId)
+        ));
+    }
+
     public function testAReminderSentBeforeTheUpgradeIsNotRepeated(): void
     {
         $this->connection->insert($this->resource->getTableName('ordo_offer_reminder_log'), [

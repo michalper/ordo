@@ -1285,6 +1285,7 @@
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","Dieser Ablauf hat mehr als eine Auslöserkette, die nie miteinander verbunden sind (hervorgehoben). Die Auslöser einer Kampagne müssen alle in dieselbe gemeinsame Abfolge von Bedingungen/Aktionen münden — verbinden Sie sie miteinander, oder erstellen Sie den anderen als separate Kampagne."
 "This free gift offer no longer exists.","Dieses Geschenkangebot existiert nicht mehr."
 "This lead routing rule no longer exists.","Diese Lead-Routing-Regel existiert nicht mehr."
+"This offer can no longer be extended.","Dieses Angebot kann nicht mehr verlängert werden."
 "This offer could not be found.","Dieses Angebot konnte nicht gefunden werden."
 "This offer has already been extended the maximum of %1 time(s).","Dieses Angebot wurde bereits die maximale Anzahl von %1 Mal(en) verlängert."
 "This offer was extended by another request just now. Please try again.","Dieses Angebot wurde gerade durch eine andere Anfrage verlängert. Bitte versuchen Sie es erneut."

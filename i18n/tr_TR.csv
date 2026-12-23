@@ -1285,6 +1285,7 @@
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","Bu akışın birbirine hiçbir zaman bağlanmayan birden fazla Tetikleyici zinciri vardır (vurgulanmıştır). Bir kampanyanın tetikleyicilerinin tümü aynı paylaşılan koşullar/eylemler dizisine yol açmalıdır; bunları birbirine bağlamalı veya diğerini ayrı bir kampanya olarak oluşturmalıdır."
 "This free gift offer no longer exists.","Bu ücretsiz hediye teklifi artık mevcut değil."
 "This lead routing rule no longer exists.","Bu müşteri adayı yönlendirme kuralı artık mevcut değil."
+"This offer can no longer be extended.","Bu teklif artık uzatılamaz."
 "This offer could not be found.","Bu teklif bulunamadı."
 "This offer has already been extended the maximum of %1 time(s).","Bu teklif zaten maksimum %1 kez uzatıldı."
 "This offer was extended by another request just now. Please try again.","Bu teklif az önce başka bir taleple genişletildi. Lütfen tekrar deneyin."

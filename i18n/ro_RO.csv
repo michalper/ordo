@@ -1285,6 +1285,7 @@
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","Acest flux are mai multe lanțuri de declanșare care nu se conectează niciodată între ele (evidențiate). Declanșatorii unei campanii trebuie să conducă cu toții la aceeași secvență comună de condiții/acțiuni — conectați-le împreună sau construiți-le pe celălalt ca o campanie separată."
 "This free gift offer no longer exists.","Această ofertă de cadou gratuit nu mai există."
 "This lead routing rule no longer exists.","Această regulă de rutare a clienților potențiali nu mai există."
+"This offer can no longer be extended.","Această ofertă nu mai poate fi extinsă."
 "This offer could not be found.","Această ofertă nu a putut fi găsită."
 "This offer has already been extended the maximum of %1 time(s).","Această ofertă a fost deja extinsă cu maximum %1 (de) ori."
 "This offer was extended by another request just now. Please try again.","Această ofertă a fost extinsă printr-o altă solicitare chiar acum. Vă rugăm să încercați din nou."

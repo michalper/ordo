@@ -1285,6 +1285,7 @@
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","Deze flow heeft meer dan één triggerketen die nooit met elkaar verbonden zijn (gemarkeerd). De triggers van een campagne moeten allemaal naar dezelfde gedeelde reeks voorwaarden/acties leiden — verbind ze met elkaar, of bouw de andere als een aparte campagne."
 "This free gift offer no longer exists.","Dit cadeau-aanbod bestaat niet meer."
 "This lead routing rule no longer exists.","Deze leadroutingregel bestaat niet meer."
+"This offer can no longer be extended.","Dit aanbod kan niet meer worden verlengd."
 "This offer could not be found.","Dit aanbod is niet gevonden."
 "This offer has already been extended the maximum of %1 time(s).","Dit aanbod is al het maximale aantal keer verlengd: %1."
 "This offer was extended by another request just now. Please try again.","Deze aanbieding is net verlengd door een ander verzoek. Probeer het opnieuw."

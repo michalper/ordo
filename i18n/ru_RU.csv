@@ -1285,6 +1285,7 @@
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","В этом потоке несколько цепочек триггеров, которые никогда не соединяются друг с другом (выделены). Все триггеры кампании должны вести к одной общей последовательности условий/действий — соедините их между собой или создайте другую как отдельную кампанию."
 "This free gift offer no longer exists.","Это предложение подарка больше не существует."
 "This lead routing rule no longer exists.","Это правило маршрутизации лидов больше не существует."
+"This offer can no longer be extended.","Это предложение больше нельзя продлить."
 "This offer could not be found.","Это предложение не найдено."
 "This offer has already been extended the maximum of %1 time(s).","Это предложение уже продлевалось максимальное число раз: %1."
 "This offer was extended by another request just now. Please try again.","Это предложение только что было продлено другим запросом. Попробуйте снова."

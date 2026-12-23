@@ -41,26 +41,17 @@ class OfferManagement implements OfferManagementInterface
             throw new NoSuchEntityException(__('Offer with id "%1" does not exist.', $offerId));
         }
 
-        $maxExtensions = $this->config->getOfferMaxSelfExtensions();
-        if (!$offer->canSelfExtend($maxExtensions)) {
-            throw new LocalizedException(
-                __('This offer has already been extended the maximum of %1 time(s).', $maxExtensions)
-            );
-        }
+        $this->assertExtendable($offer);
 
         $extensionDays = $this->config->getOfferSelfExtensionDays();
         $newExpiry = date('Y-m-d H:i:s', strtotime($offer->getExpiresAt() . " + {$extensionDays} days"));
 
         if (!$this->offerResource->claimSelfExtension($offer, $newExpiry, $offer->getExtensionCount())) {
             // Lost a race against another self-extend request for this same offer between the
-            // canSelfExtend() check above and this write - re-check against a fresh read rather
-            // than assume the loser is automatically "at the max" (it might not be).
-            $offer = $this->offerRepository->getById($offerId);
-            if (!$offer->canSelfExtend($maxExtensions)) {
-                throw new LocalizedException(
-                    __('This offer has already been extended the maximum of %1 time(s).', $maxExtensions)
-                );
-            }
+            // check above and this write, or the offer was just accepted, rejected or expired -
+            // re-check against a fresh read rather than assume the loser is automatically "at the
+            // max" (it might not be).
+            $this->assertExtendable($this->offerRepository->getById($offerId));
 
             throw new LocalizedException(
                 __('This offer was extended by another request just now. Please try again.')
@@ -68,5 +59,24 @@ class OfferManagement implements OfferManagementInterface
         }
 
         return $offer;
+    }
+
+    /**
+     * Only an offer the customer can still accept - the same rule that shows the "Extend" button.
+     *
+     * @throws LocalizedException
+     */
+    private function assertExtendable(OfferInterface $offer): void
+    {
+        if ($offer->getStatus() !== OfferInterface::STATUS_SENT) {
+            throw new LocalizedException(__('This offer can no longer be extended.'));
+        }
+
+        $maxExtensions = $this->config->getOfferMaxSelfExtensions();
+        if (!$offer->canSelfExtend($maxExtensions)) {
+            throw new LocalizedException(
+                __('This offer has already been extended the maximum of %1 time(s).', $maxExtensions)
+            );
+        }
     }
 }
