@@ -15,7 +15,7 @@ $confirmText = $block->getConfirmText();
      data-background-job-finished-at="<?= $escaper->escapeHtmlAttr((string) $jobStatus['finished_at']) ?>"
      data-background-job-result="<?= $escaper->escapeHtmlAttr((string) $jobStatus['result']) ?>">
     <?php if ($confirmText === ''): ?>
-        <a class="ordo-btn" data-background-job-run="1" href="<?= $escaper->escapeUrl($block->getRunUrl()) ?>">
+        <a class="ordo-btn ordo-btn-secondary" data-background-job-run="1" href="<?= $escaper->escapeUrl($block->getRunUrl()) ?>">
             <?= $escaper->escapeHtml($block->getButtonLabel()) ?>
         </a>
     <?php else: ?>
