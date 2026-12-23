@@ -102,13 +102,13 @@ define([
     // switcherConfig exactly, just expressed as a JS lookup instead of 6 separate declarative
     // fields (a group's own list isn't a declarative dynamicRows at all, see file docblock).
     /**
-     * SegmentMemberResolver::resolveCondition() returns [] (matches nobody) for these two -
+     * SegmentMemberResolver::resolveCondition() returns [] (matches nobody) for these -
      * they're per-event-context conditions with no meaning for a standing set-of-customers query,
      * correct only inside a Campaign's own trigger conditions. Correct but silent otherwise - see
      * the warning renderValueField() appends below for why a nested "group" row needs the same
      * notice ordo_segment_form.xml's own switcherConfig already surfaces for a top-level row.
      */
-    var EVENT_ONLY_TYPES = new Set(['order_total_gte', 'visitor_tag']);
+    var EVENT_ONLY_TYPES = new Set(['order_total_gte', 'cart_subtotal_gte', 'refund_total_gte', 'visitor_tag']);
 
     // 'tags' is list-valued (comma-separated in this modal's own simpler single-input editor,
     // unlike the top-level condition row's full chip-autocomplete widget - see
@@ -122,6 +122,8 @@ define([
     var VALUE_FIELD_BY_TYPE = {
         tag: {key: 'tags', label: 'Tags (comma-separated)'},
         order_total_gte: {key: 'amount', label: 'Amount'},
+        cart_subtotal_gte: {key: 'amount', label: 'Amount'},
+        refund_total_gte: {key: 'amount', label: 'Amount'},
         visitor_tag: {key: 'tags', label: 'Tags (comma-separated)'},
         score_at_least: {key: 'threshold', label: 'Minimum score'},
         recency_days_at_most: {key: 'days', label: 'Recency (days since last order, at most)'},
@@ -130,6 +132,7 @@ define([
         recency_percentile_at_least: {key: 'percentile', label: 'Percentile, at least (0-100)'},
         order_frequency_percentile_at_least: {key: 'percentile', label: 'Percentile, at least (0-100)'},
         monetary_percentile_at_least: {key: 'percentile', label: 'Percentile, at least (0-100)'},
+        clv_at_least: {key: 'amount', label: 'Minimum projected lifetime value'},
         purchased_sku: {key: 'sku', label: 'SKU'},
         purchased_category: {key: 'category_id', label: 'Category ID'},
         in_segment: {key: 'segment_id', label: 'Segment', select: true, optionsSelector: '[data-index="segment_id"] select'},
