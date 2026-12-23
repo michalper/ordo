@@ -5,8 +5,9 @@ namespace Ordo\Automation\Model\Recommendation;
 
 use Magento\Catalog\Model\Product;
 use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory as ProductCollectionFactory;
+use Magento\Catalog\Pricing\Price\FinalPrice;
 use Magento\Framework\Escaper;
-use Magento\Framework\Pricing\Helper\Data as PricingHelper;
+use Magento\Framework\Pricing\PriceCurrencyInterface;
 
 /**
  * Turns a list of SKUs into an inline-styled HTML fragment ("recommended for you" grid) suitable
@@ -39,7 +40,7 @@ class ProductRecommendationRenderer
     public function __construct(
         private readonly ProductCollectionFactory $productCollectionFactory,
         private readonly Escaper $escaper,
-        private readonly PricingHelper $pricingHelper,
+        private readonly PriceCurrencyInterface $priceCurrency,
         private readonly RenderedProductIds $renderedProductIds
     ) {
     }
@@ -114,8 +115,7 @@ class ProductRecommendationRenderer
         }
 
         $lines = array_map(
-            fn (Product $product): string => $product->getName() . ' - '
-                . $this->pricingHelper->currency($product->getFinalPrice(), true, false),
+            fn (Product $product): string => $product->getName() . ' - ' . $this->price($product),
             $products
         );
 
@@ -160,13 +160,23 @@ class ProductRecommendationRenderer
         return $products;
     }
 
+    /**
+     * The price of the product page: with tax when the store shows it, and already in the currency
+     * of the store.
+     */
+    private function price(Product $product): string
+    {
+        return $this->priceCurrency->format(
+            $product->getPriceInfo()->getPrice(FinalPrice::PRICE_CODE)->getAmount()->getValue(),
+            false
+        );
+    }
+
     private function renderProductCell(Product $product): string
     {
         $name = $this->escaper->escapeHtml($product->getName());
         $url = $this->escaper->escapeHtml((string) $product->getProductUrl());
-        $price = $this->escaper->escapeHtml(
-            (string) $this->pricingHelper->currency($product->getFinalPrice(), true, false)
-        );
+        $price = $this->escaper->escapeHtml($this->price($product));
 
         return '<td style="padding:10px;text-align:center;">'
             . '<a href="' . $url . '" style="text-decoration:none;color:#333333;">'
