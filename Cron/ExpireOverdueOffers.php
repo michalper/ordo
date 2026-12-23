@@ -5,6 +5,7 @@ namespace Ordo\Automation\Cron;
 
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
 use Ordo\Automation\Model\ResourceModel\Offer as OfferResource;
 
 /**
@@ -17,7 +18,8 @@ class ExpireOverdueOffers
     public function __construct(
         private readonly Config $config,
         private readonly OfferResource $offerResource,
-        private readonly CronRunLogger $cronRunLogger
+        private readonly CronRunLogger $cronRunLogger,
+        private readonly StoreSettingGroups $storeSettingGroups
     ) {
     }
 
@@ -28,11 +30,17 @@ class ExpireOverdueOffers
         // not just the reminder email. Found missing here during a full-repo /code-review -
         // every other Ordo cron is config-gated per feature (CLAUDE.md), this one wasn't, so
         // disabling Offer in admin never stopped it from still mutating offer status.
-        if (!$this->config->isOfferReminderEnabled()) {
+        $groups = $this->storeSettingGroups->group(
+            fn (int $storeId): ?array => $this->config->isOfferReminderEnabled($storeId) ? [] : null
+        );
+        if ($groups === []) {
             return;
         }
 
-        $expired = $this->offerResource->expireOverdue(date('Y-m-d'));
+        $expired = 0;
+        foreach ($groups as ['storeIds' => $storeIds]) {
+            $expired += $this->offerResource->expireOverdue(date('Y-m-d'), $storeIds);
+        }
 
         $this->cronRunLogger->logSummary(sprintf('marked %d offers as expired', $expired));
     }

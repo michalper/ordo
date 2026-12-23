@@ -15,7 +15,13 @@ only for a second store never sent.
 
 `Model\Cron\StoreSettingGroups` reads the settings of every store view, leaves out the ones where the
 feature is off, and groups the rest by equal settings. The cron runs its query once per group, filtered
-to the group's store views. The store view is the order's or cart's own.
+to the group's store views. The store view is the order's or cart's own, or the
+customer's (`Model\Cron\CustomerStoreFilter`) when the reminder is about neither.
+
+Tags that a feature adds and removes (`Model\Cron\StoreTagSync`) are changed only for customers of the
+store views where it is on. Customers of the others keep the tag they have, because nothing checks them.
+
+A guest's price watch has no store view, so it follows the default store view's switch.
 
 When all store views share the settings there is one group and no store filter, so the query is the
 same as before.

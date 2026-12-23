@@ -38,6 +38,7 @@ use Psr\Log\LoggerInterface;
 class SendCreditLimitAlertsTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+    use MakesStoreSettingGroupsTrait;
 
     private function makeSelect(): Select
     {
@@ -224,7 +225,9 @@ class SendCreditLimitAlertsTest extends TestCase
             $consentManager,
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
 
         self::assertSame([[5, 80, 85.06], [9, 100, 120.0]], $inserted);
@@ -346,7 +349,9 @@ class SendCreditLimitAlertsTest extends TestCase
             $consentManager,
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -460,7 +465,9 @@ class SendCreditLimitAlertsTest extends TestCase
             $this->makeConsentManager(),
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -506,7 +513,9 @@ class SendCreditLimitAlertsTest extends TestCase
             $this->makeConsentManager(),
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -556,7 +565,9 @@ class SendCreditLimitAlertsTest extends TestCase
             $this->makeConsentManager(),
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
-            $this->makeCustomerStoreResolver()
+            $this->makeCustomerStoreResolver(),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         );
     }
 

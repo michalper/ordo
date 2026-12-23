@@ -11,8 +11,10 @@ use Ordo\Automation\Model\ConsentManager;
 use Ordo\Automation\Model\ConsentTopic;
 use Ordo\Automation\Model\CreditLimitCalculator;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\CustomerStoreFilter;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
 use Ordo\Automation\Model\CustomerMapBuilder;
 use Ordo\Automation\Model\CustomerStoreResolver;
 use Ordo\Automation\Model\SalesRepEmailContext;
@@ -40,18 +42,23 @@ class SendCreditLimitAlerts
         private readonly ConsentManager $consentManager,
         private readonly TriggerOutcomeLogger $triggerOutcomeLogger,
         private readonly CronRunLogger $cronRunLogger,
-        private readonly CustomerStoreResolver $customerStoreResolver
+        private readonly CustomerStoreResolver $customerStoreResolver,
+        private readonly StoreSettingGroups $storeSettingGroups,
+        private readonly CustomerStoreFilter $customerStoreFilter
     ) {
     }
 
     public function execute(): void
     {
-        if (!$this->config->isCreditLimitAlertEnabled()) {
+        $groups = $this->storeSettingGroups->group(
+            fn (int $storeId): ?array => $this->config->isCreditLimitAlertEnabled($storeId) ? [
+                'warningThreshold' => $this->config->getCreditLimitWarningThreshold($storeId),
+                'cooldownDays' => $this->config->getCreditLimitAlertCooldownDays($storeId),
+            ] : null
+        );
+        if ($groups === []) {
             return;
         }
-
-        $warningThreshold = $this->config->getCreditLimitWarningThreshold();
-        $sent = 0;
 
         // Who is over the threshold is decided from the limit and used credit alone, two queries
         // for everyone, before any customer record is loaded: on a store with thousands of
@@ -60,6 +67,33 @@ class SendCreditLimitAlerts
         // One GROUP BY query for every customer here instead of one query per customer - found via
         // a performance audit, real impact at a few thousand credit-limit customers.
         $usedCreditByCustomer = $this->creditLimitCalculator->getUsedCreditForCustomers(array_keys($limits));
+
+        $sent = 0;
+        foreach ($groups as ['storeIds' => $storeIds, 'settings' => $settings]) {
+            $groupIds = array_flip($this->customerStoreFilter->keep(array_keys($limits), $storeIds));
+            $sent += $this->sendAlerts(
+                array_intersect_key($limits, $groupIds),
+                $usedCreditByCustomer,
+                $settings['warningThreshold'],
+                $settings['cooldownDays']
+            );
+        }
+
+        $this->cronRunLogger->logSummary(sprintf('sent %d credit limit alerts', $sent));
+    }
+
+    /**
+     * @param array<int, float> $limits
+     * @param array<int, float> $usedCreditByCustomer
+     * @return int how many alerts were sent
+     */
+    private function sendAlerts(
+        array $limits,
+        array $usedCreditByCustomer,
+        int $warningThreshold,
+        int $cooldownDays
+    ): int {
+        $sent = 0;
         $candidates = [];
         foreach ($limits as $customerId => $limit) {
             $used = $usedCreditByCustomer[$customerId] ?? 0.0;
@@ -92,7 +126,6 @@ class SendCreditLimitAlerts
         // customer_id: a customer can be alerted again once they cross into a different
         // utilization band within the same cooldown window, so this fetches every (customer,
         // band) pair already alerted within the cooldown up front, not just per-customer.
-        $cooldownDays = $this->config->getCreditLimitAlertCooldownDays();
         $cooldownCutoff = date('Y-m-d H:i:s', (int) strtotime("-{$cooldownDays} days"));
         $alertedRecently = $this->reminderLogStore->fetchExistingIdGroupPairs(
             self::REMINDER_LOG_TABLE,
@@ -130,7 +163,7 @@ class SendCreditLimitAlerts
                 // only a fast pre-filter, not the actual guard against a double-send.
                 $claimed = $this->reminderLogStore->claimAndRun(
                     self::REMINDER_LOG_TABLE,
-                    $this->alertLogMatchConditions($customerId, $band),
+                    $this->alertLogMatchConditions($customerId, $band, $cooldownDays),
                     $this->buildAlertLogRow($customerId, $band, $utilization),
                     function () use ($customer, $utilization, $limit, $used, $band, $customerId): void {
                         $this->sendAlert($customer, $utilization, $limit, $used, $band);
@@ -153,7 +186,7 @@ class SendCreditLimitAlerts
             }
         }
 
-        $this->cronRunLogger->logSummary(sprintf('sent %d credit limit alerts', $sent));
+        return $sent;
     }
 
     private function resolveBand(float $utilization, int $warningThreshold): ?int
@@ -172,9 +205,8 @@ class SendCreditLimitAlerts
     /**
      * @return array<string, int|string>
      */
-    private function alertLogMatchConditions(int $customerId, int $band): array
+    private function alertLogMatchConditions(int $customerId, int $band, int $cooldownDays): array
     {
-        $cooldownDays = $this->config->getCreditLimitAlertCooldownDays();
         $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$cooldownDays} days"));
 
         return [

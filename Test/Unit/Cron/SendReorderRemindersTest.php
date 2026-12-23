@@ -43,6 +43,7 @@ use Ordo\Automation\Test\Unit\Cron\MakesCronRunLoggerTrait;
 class SendReorderRemindersTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+    use MakesStoreSettingGroupsTrait;
 
     private function makeSelect(): Select
     {
@@ -154,6 +155,7 @@ class SendReorderRemindersTest extends TestCase
         $config->method('getReorderLeadDays')->willReturn(2);
 
         $collection = $this->createMock(Collection::class);
+        $collection->method('getSelect')->willReturn($this->createStub(Select::class));
         $collection->expects(self::once())->method('addDueTodayFilter');
         $collection->expects(self::once())->method('addNotRemindedSinceLastOrderFilter');
         $collection->method('getIterator')->willReturn(new \ArrayIterator([]));
@@ -186,6 +188,7 @@ class SendReorderRemindersTest extends TestCase
         $cycle->method('getAvgIntervalDays')->willReturn(30);
 
         $collection = $this->createStub(Collection::class);
+        $collection->method('getSelect')->willReturn($this->createStub(Select::class));
         $collection->method('addDueTodayFilter');
         $collection->method('getIterator')->willReturn(new \ArrayIterator([$cycle]));
 
@@ -227,6 +230,7 @@ class SendReorderRemindersTest extends TestCase
         $cycle->method('getAvgIntervalDays')->willReturn(30);
 
         $collection = $this->createStub(Collection::class);
+        $collection->method('getSelect')->willReturn($this->createStub(Select::class));
         $collection->method('addDueTodayFilter');
         $collection->method('getIterator')->willReturn(new \ArrayIterator([$cycle]));
 
@@ -261,6 +265,7 @@ class SendReorderRemindersTest extends TestCase
         $cycle->method('getCustomerId')->willReturn(5);
 
         $collection = $this->createStub(Collection::class);
+        $collection->method('getSelect')->willReturn($this->createStub(Select::class));
         $collection->method('addDueTodayFilter');
         $collection->method('getIterator')->willReturn(new \ArrayIterator([$cycle]));
 
@@ -300,7 +305,9 @@ class SendReorderRemindersTest extends TestCase
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
             $this->makeCustomerStoreResolver(),
             $this->createStub(ReorderReminderTemplateVars::class),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -312,6 +319,7 @@ class SendReorderRemindersTest extends TestCase
         $config->method('getReorderLeadDays')->willReturn(2);
 
         $collection = $this->createStub(Collection::class);
+        $collection->method('getSelect')->willReturn($this->createStub(Select::class));
         $collection->method('addDueTodayFilter');
         $collection->method('getIterator')->willReturn(new \ArrayIterator([]));
 
@@ -340,6 +348,7 @@ class SendReorderRemindersTest extends TestCase
         $cycle->method('getEntityId')->willReturn(3);
 
         $collection = $this->createStub(Collection::class);
+        $collection->method('getSelect')->willReturn($this->createStub(Select::class));
         $collection->method('addDueTodayFilter');
         $collection->method('getIterator')->willReturn(new \ArrayIterator([$cycle]));
 
@@ -371,6 +380,7 @@ class SendReorderRemindersTest extends TestCase
         $cycle->method('getCustomerId')->willReturn(5);
 
         $collection = $this->createStub(Collection::class);
+        $collection->method('getSelect')->willReturn($this->createStub(Select::class));
         $collection->method('addDueTodayFilter');
         $collection->method('getIterator')->willReturn(new \ArrayIterator([$cycle]));
 
@@ -412,7 +422,9 @@ class SendReorderRemindersTest extends TestCase
             $this->makeCronRunLogger($logger),
             $this->makeCustomerStoreResolver(),
             $this->createStub(ReorderReminderTemplateVars::class),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -428,6 +440,7 @@ class SendReorderRemindersTest extends TestCase
         $cycle->method('getCustomerId')->willReturn(5);
 
         $collection = $this->createStub(Collection::class);
+        $collection->method('getSelect')->willReturn($this->createStub(Select::class));
         $collection->method('addDueTodayFilter');
         $collection->method('getIterator')->willReturn(new \ArrayIterator([$cycle]));
 
@@ -466,7 +479,9 @@ class SendReorderRemindersTest extends TestCase
             $this->makeCronRunLogger($logger),
             $this->makeCustomerStoreResolver(),
             $this->createStub(ReorderReminderTemplateVars::class),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -517,7 +532,9 @@ class SendReorderRemindersTest extends TestCase
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
             $this->makeCustomerStoreResolver(),
             $this->createStub(ReorderReminderTemplateVars::class),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         );
     }
 }

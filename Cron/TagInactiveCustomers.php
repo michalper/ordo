@@ -6,6 +6,8 @@ namespace Ordo\Automation\Cron;
 use Magento\Framework\App\ResourceConnection;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
+use Ordo\Automation\Model\Cron\StoreTagSync;
 use Ordo\Automation\Model\CustomerTagManager;
 
 /**
@@ -21,17 +23,50 @@ class TagInactiveCustomers
         private readonly Config $config,
         private readonly ResourceConnection $resourceConnection,
         private readonly CustomerTagManager $customerTagManager,
-        private readonly CronRunLogger $cronRunLogger
+        private readonly CronRunLogger $cronRunLogger,
+        private readonly StoreSettingGroups $storeSettingGroups,
+        private readonly StoreTagSync $storeTagSync
     ) {
     }
 
     public function execute(): void
     {
-        if (!$this->config->isLifecycleEmailsEnabled()) {
+        $groups = $this->storeSettingGroups->group(
+            fn (int $storeId): ?array => $this->config->isLifecycleEmailsEnabled($storeId)
+                ? ['inactiveDays' => $this->config->getWinBackInactiveDays($storeId)]
+                : null
+        );
+        if ($groups === []) {
             return;
         }
 
-        $inactiveDays = $this->config->getWinBackInactiveDays();
+        // Anyone previously tagged "inactive" who has since ordered again is no longer inactive —
+        // the sync clears that tag; also clear the dependent win-back-sent tag for each one so a
+        // future dry spell can trigger a fresh win-back cycle instead of staying permanently marked
+        // as "already won back".
+        $result = $this->storeTagSync->sync(
+            $groups,
+            fn (array $settings, ?array $storeIds): array
+                => $this->fetchInactiveCustomerIds($settings['inactiveDays'], $storeIds),
+            self::TAG_INACTIVE
+        );
+        foreach ($result['untagged'] as $customerId) {
+            $this->customerTagManager->removeTag($customerId, SendWinBackEmails::TAG_WIN_BACK_SENT);
+        }
+
+        $this->cronRunLogger->logSummary(sprintf(
+            'tagged %d customers as inactive, cleared %d',
+            $result['tagged'],
+            count($result['untagged'])
+        ));
+    }
+
+    /**
+     * @param list<int>|null $storeIds
+     * @return int[]
+     */
+    private function fetchInactiveCustomerIds(int $inactiveDays, ?array $storeIds): array
+    {
         $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$inactiveDays} days"));
 
         $connection = $this->resourceConnection->getConnection();
@@ -52,24 +87,13 @@ class TagInactiveCustomers
             ->group('c.entity_id')
             ->having('last_order_at IS NULL OR last_order_at <= ?', $cutoff);
 
+        if ($storeIds !== null) {
+            $select->where('c.store_id IN (?)', $storeIds);
+        }
+
         /** @var array<int, int|string> $customerIds */
         $customerIds = $connection->fetchCol($select);
 
-        $stillInactiveIds = array_map(static fn (int|string $id): int => (int) $id, $customerIds);
-
-        // Anyone previously tagged "inactive" who has since ordered again is no longer inactive —
-        // syncTagForSet() clears that tag; also clear the dependent win-back-sent tag for each
-        // one so a future dry spell can trigger a fresh win-back cycle instead of staying
-        // permanently marked as "already won back".
-        $result = $this->customerTagManager->syncTagForSet($stillInactiveIds, self::TAG_INACTIVE);
-        foreach ($result['untagged'] as $customerId) {
-            $this->customerTagManager->removeTag($customerId, SendWinBackEmails::TAG_WIN_BACK_SENT);
-        }
-
-        $this->cronRunLogger->logSummary(sprintf(
-            'tagged %d customers as inactive, cleared %d',
-            $result['tagged'],
-            count($result['untagged'])
-        ));
+        return array_map(static fn (int|string $id): int => (int) $id, $customerIds);
     }
 }

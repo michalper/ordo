@@ -36,6 +36,7 @@ use Ordo\Automation\Test\Unit\Cron\MakesCronRunLoggerTrait;
 class SendWinBackEmailsTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+    use MakesStoreSettingGroupsTrait;
 
     /**
      * @param CustomerInterface[] $customers
@@ -149,7 +150,9 @@ class SendWinBackEmailsTest extends TestCase
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
             $this->makeCustomerStoreResolver(),
-            $this->makeRunTimeBudget()
+            $this->makeRunTimeBudget(),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -213,7 +216,9 @@ class SendWinBackEmailsTest extends TestCase
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
             $this->makeCustomerStoreResolver(),
-            $this->makeRunTimeBudget()
+            $this->makeRunTimeBudget(),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -266,7 +271,9 @@ class SendWinBackEmailsTest extends TestCase
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
             $this->makeCustomerStoreResolver(),
-            $this->makeRunTimeBudget()
+            $this->makeRunTimeBudget(),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -304,7 +311,9 @@ class SendWinBackEmailsTest extends TestCase
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
             $this->makeCustomerStoreResolver(),
-            $this->makeRunTimeBudget()
+            $this->makeRunTimeBudget(),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -333,7 +342,9 @@ class SendWinBackEmailsTest extends TestCase
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
             $this->makeCustomerStoreResolver(),
-            $this->makeRunTimeBudget()
+            $this->makeRunTimeBudget(),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -373,7 +384,9 @@ class SendWinBackEmailsTest extends TestCase
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
             $this->makeCustomerStoreResolver(),
-            $this->makeRunTimeBudget()
+            $this->makeRunTimeBudget(),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -396,7 +409,9 @@ class SendWinBackEmailsTest extends TestCase
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
             $this->makeCustomerStoreResolver(),
-            $this->makeRunTimeBudget()
+            $this->makeRunTimeBudget(),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         );
     }
 
@@ -439,7 +454,9 @@ class SendWinBackEmailsTest extends TestCase
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
             $this->makeCustomerStoreResolver(),
-            $this->makeRunTimeBudget()
+            $this->makeRunTimeBudget(),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
 
         self::assertSame([range(1, 500), range(501, 1000), [1001]], $batches);
@@ -499,7 +516,9 @@ class SendWinBackEmailsTest extends TestCase
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
             $this->makeCustomerStoreResolver(),
-            $budget
+            $budget,
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -535,7 +554,9 @@ class SendWinBackEmailsTest extends TestCase
             $this->makeCronRunLogger($logger),
             $this->makeCustomerStoreResolver(),
             // customer 1 within the budget, out of time before customer 2
-            $this->makeRunTimeBudget(false, true)
+            $this->makeRunTimeBudget(false, true),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -577,7 +598,9 @@ class SendWinBackEmailsTest extends TestCase
             $outcomeLogger,
             $this->makeCronRunLogger($logger),
             $this->makeCustomerStoreResolver(),
-            $this->makeRunTimeBudget()
+            $this->makeRunTimeBudget(),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -621,7 +644,9 @@ class SendWinBackEmailsTest extends TestCase
             $outcomeLogger,
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
             $this->makeCustomerStoreResolver(),
-            $this->makeRunTimeBudget()
+            $this->makeRunTimeBudget(),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
 
         self::assertSame([4, 5], $sentTo);

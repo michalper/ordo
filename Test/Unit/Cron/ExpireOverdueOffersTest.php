@@ -12,6 +12,7 @@ use Psr\Log\LoggerInterface;
 class ExpireOverdueOffersTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+    use MakesStoreSettingGroupsTrait;
 
     public function testExecuteSkipsWhenDisabled(): void
     {
@@ -21,7 +22,7 @@ class ExpireOverdueOffersTest extends TestCase
         $offerResource = $this->createMock(OfferResource::class);
         $offerResource->expects(self::never())->method('expireOverdue');
 
-        (new ExpireOverdueOffers($config, $offerResource, $this->makeCronRunLogger($this->createStub(LoggerInterface::class))))
+        (new ExpireOverdueOffers($config, $offerResource, $this->makeCronRunLogger($this->createStub(LoggerInterface::class)), $this->makeStoreSettingGroups()))
             ->execute();
     }
 
@@ -37,7 +38,7 @@ class ExpireOverdueOffersTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')->with(self::stringContains('marked 3 offers as expired'));
 
-        (new ExpireOverdueOffers($config, $offerResource, $this->makeCronRunLogger($logger)))->execute();
+        (new ExpireOverdueOffers($config, $offerResource, $this->makeCronRunLogger($logger), $this->makeStoreSettingGroups()))->execute();
     }
 
     public function testExecuteHandlesNoneOverdue(): void
@@ -51,6 +52,6 @@ class ExpireOverdueOffersTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')->with(self::stringContains('marked 0 offers as expired'));
 
-        (new ExpireOverdueOffers($config, $offerResource, $this->makeCronRunLogger($logger)))->execute();
+        (new ExpireOverdueOffers($config, $offerResource, $this->makeCronRunLogger($logger), $this->makeStoreSettingGroups()))->execute();
     }
 }

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Model\ResourceModel;
 
+use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\Model\ResourceModel\Db\AbstractDb;
 use Ordo\Automation\Api\Data\OfferInterface;
 
@@ -53,19 +54,27 @@ class Offer extends AbstractDb
      * batch UPDATE does the same thing in one round trip regardless of how many offers are due,
      * same shape as every other "mark these rows done" claim in this module.
      *
+     * @param list<int>|null $storeIds only offers of customers of these store views, null for all
      * @return int how many offers were actually marked expired, for the cron's own run summary.
      */
-    public function expireOverdue(string $today): int
+    public function expireOverdue(string $today, ?array $storeIds = null): int
     {
+        /** @var AdapterInterface $connection */
         $connection = $this->getConnection();
+        $where = [
+            'status = ?' => OfferInterface::STATUS_SENT,
+            'expires_at < ?' => $today,
+        ];
+        if ($storeIds !== null) {
+            $where['customer_id IN (?)'] = $connection->select()
+                ->from($this->getTable('customer_entity'), ['entity_id'])
+                ->where('store_id IN (?)', $storeIds);
+        }
 
         return (int) $connection->update(
             $this->getMainTable(),
             ['status' => OfferInterface::STATUS_EXPIRED],
-            [
-                'status = ?' => OfferInterface::STATUS_SENT,
-                'expires_at < ?' => $today,
-            ]
+            $where
         );
     }
 }

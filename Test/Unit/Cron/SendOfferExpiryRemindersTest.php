@@ -42,6 +42,7 @@ use Ordo\Automation\Test\Unit\Cron\MakesCronRunLoggerTrait;
 class SendOfferExpiryRemindersTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+    use MakesStoreSettingGroupsTrait;
 
     private function makeSelect(): Select
     {
@@ -150,6 +151,7 @@ class SendOfferExpiryRemindersTest extends TestCase
         $offer->method('canSelfExtend')->willReturn(true);
 
         $collection = $this->createStub(Collection::class);
+        $collection->method('getSelect')->willReturn($this->createStub(Select::class));
         $collection->method('addExpiringOnFilter');
         $collection->method('getIterator')->willReturn(new \ArrayIterator([$offer]));
 
@@ -191,6 +193,7 @@ class SendOfferExpiryRemindersTest extends TestCase
         $offer->method('canSelfExtend')->willReturn(true);
 
         $collection = $this->createStub(Collection::class);
+        $collection->method('getSelect')->willReturn($this->createStub(Select::class));
         $collection->method('addExpiringOnFilter');
         $collection->method('getIterator')->willReturn(new \ArrayIterator([$offer]));
 
@@ -225,6 +228,7 @@ class SendOfferExpiryRemindersTest extends TestCase
         $offer->method('getCustomerId')->willReturn(5);
 
         $collection = $this->createStub(Collection::class);
+        $collection->method('getSelect')->willReturn($this->createStub(Select::class));
         $collection->method('addExpiringOnFilter');
         $collection->method('getIterator')->willReturn(new \ArrayIterator([$offer]));
 
@@ -263,7 +267,9 @@ class SendOfferExpiryRemindersTest extends TestCase
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
             $this->makeCustomerStoreResolver(),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -275,6 +281,7 @@ class SendOfferExpiryRemindersTest extends TestCase
         $config->method('getOfferLeadDays')->willReturn(2);
 
         $collection = $this->createStub(Collection::class);
+        $collection->method('getSelect')->willReturn($this->createStub(Select::class));
         $collection->method('addExpiringOnFilter');
         $collection->method('getIterator')->willReturn(new \ArrayIterator([]));
 
@@ -304,6 +311,7 @@ class SendOfferExpiryRemindersTest extends TestCase
         $offer->method('getExpiresAt')->willReturn('2026-03-01');
 
         $collection = $this->createStub(Collection::class);
+        $collection->method('getSelect')->willReturn($this->createStub(Select::class));
         $collection->method('addExpiringOnFilter');
         $collection->method('getIterator')->willReturn(new \ArrayIterator([$offer]));
 
@@ -336,6 +344,7 @@ class SendOfferExpiryRemindersTest extends TestCase
         $offer->method('getExpiresAt')->willReturn('2026-03-08');
 
         $collection = $this->createStub(Collection::class);
+        $collection->method('getSelect')->willReturn($this->createStub(Select::class));
         $collection->method('getIterator')->willReturn(new \ArrayIterator([$offer]));
         $collectionFactory = $this->createStub(CollectionFactory::class);
         $collectionFactory->method('create')->willReturn($collection);
@@ -386,6 +395,7 @@ class SendOfferExpiryRemindersTest extends TestCase
             $offers[] = $offer;
         }
         $collection = $this->createStub(Collection::class);
+        $collection->method('getSelect')->willReturn($this->makeSelect());
         $collection->method('getIterator')->willReturn(new \ArrayIterator($offers));
         $collectionFactory = $this->createStub(CollectionFactory::class);
         $collectionFactory->method('create')->willReturn($collection);
@@ -438,6 +448,7 @@ class SendOfferExpiryRemindersTest extends TestCase
         $offer->method('getCustomerId')->willReturn(5);
 
         $collection = $this->createStub(Collection::class);
+        $collection->method('getSelect')->willReturn($this->createStub(Select::class));
         $collection->method('addExpiringOnFilter');
         $collection->method('getIterator')->willReturn(new \ArrayIterator([$offer]));
 
@@ -478,7 +489,9 @@ class SendOfferExpiryRemindersTest extends TestCase
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
             $this->makeCustomerStoreResolver(),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -494,6 +507,7 @@ class SendOfferExpiryRemindersTest extends TestCase
         $offer->method('getCustomerId')->willReturn(5);
 
         $collection = $this->createStub(Collection::class);
+        $collection->method('getSelect')->willReturn($this->createStub(Select::class));
         $collection->method('addExpiringOnFilter');
         $collection->method('getIterator')->willReturn(new \ArrayIterator([$offer]));
 
@@ -531,7 +545,9 @@ class SendOfferExpiryRemindersTest extends TestCase
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
             $this->makeCustomerStoreResolver(),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -581,7 +597,9 @@ class SendOfferExpiryRemindersTest extends TestCase
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
             $this->makeCustomerStoreResolver(),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         );
     }
 }

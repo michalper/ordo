@@ -5,6 +5,7 @@ namespace Ordo\Automation\Test\Unit\Cron;
 
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
+use Ordo\Automation\Model\Cron\CustomerStoreFilter;
 use Ordo\Automation\Model\Cron\StoreSettingGroups;
 
 trait MakesStoreSettingGroupsTrait
@@ -21,5 +22,16 @@ trait MakesStoreSettingGroupsTrait
         $storeManager->method('getStores')->willReturn($stores);
 
         return new StoreSettingGroups($storeManager);
+    }
+
+    /**
+     * Knows no customers: every list and query stays as it is.
+     */
+    private function makeCustomerStoreFilter(): CustomerStoreFilter
+    {
+        $filter = $this->createStub(CustomerStoreFilter::class);
+        $filter->method('keep')->willReturnArgument(0);
+
+        return $filter;
     }
 }
