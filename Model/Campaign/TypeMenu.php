@@ -42,7 +42,7 @@ class TypeMenu
             ],
             (string) __('About the customer') => [
                 'customer_registered', 'customer_anniversary', 'customer_inactive', 'tag_added',
-                'score_threshold_crossed', 'referral_signed_up', 'referral_converted',
+                'segment_joined', 'segment_left', 'score_threshold_crossed', 'referral_signed_up', 'referral_converted',
             ],
             (string) __('Products') => ['price_drop', 'back_in_stock', 'search_no_results'],
             (string) __('Expiring soon') => ['loyalty_points_expiring', 'coupon_expiring'],

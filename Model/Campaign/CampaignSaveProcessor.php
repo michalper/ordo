@@ -53,6 +53,8 @@ class CampaignSaveProcessor
         'customer_inactive' => ['days'],
         'customer_anniversary' => ['date_source'],
         'segment_blast' => ['segment_id', 'scheduled_at'],
+        'segment_joined' => ['segment_id'],
+        'segment_left' => ['segment_id'],
     ];
 
     public function __construct(

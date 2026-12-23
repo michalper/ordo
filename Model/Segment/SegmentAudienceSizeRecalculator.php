@@ -41,7 +41,8 @@ class SegmentAudienceSizeRecalculator
         private readonly SegmentAudienceSizeHistoryFactory $segmentAudienceSizeHistoryFactory,
         private readonly SegmentAudienceSizeHistoryResource $segmentAudienceSizeHistoryResource,
         private readonly AudienceSizeRecountState $recountState,
-        private readonly SegmentMemberStore $memberStore
+        private readonly SegmentMemberStore $memberStore,
+        private readonly MembershipChangePublisher $changePublisher
     ) {
     }
 
@@ -125,11 +126,17 @@ class SegmentAudienceSizeRecalculator
             $previousSize = $this->recountState->getStatus($segmentId)['size'] ?? null;
             $customerIds = $this->segmentMemberResolver->getMatchingCustomerIds($segmentId);
             $size = count($customerIds);
-            $this->memberStore->replace($segmentId, $customerIds, $now);
+            $hadList = $this->memberStore->getComputedAt($segmentId) !== null;
+            $changes = $this->memberStore->replace($segmentId, $customerIds, $now);
             $this->recountState->storeAndRelease($segmentId, $size, $now);
         } catch (\Throwable $e) {
             $this->recountState->release($segmentId);
             throw $e;
+        }
+
+        // Without a previous list for the same conditions everybody would count as new.
+        if ($hadList) {
+            $this->changePublisher->publish($segmentId, $changes);
         }
 
         if ($previousSize !== $size) {

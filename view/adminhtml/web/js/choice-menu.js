@@ -36,7 +36,7 @@ define(['Ordo_Automation/js/ordo-dom'], function (dom) {
             score_threshold_crossed: 'star', referral_signed_up: 'users', referral_converted: 'users',
             price_drop: 'coin', back_in_stock: 'grid', search_no_results: 'cursor',
             loyalty_points_expiring: 'medal', coupon_expiring: 'clock', scheduled_at: 'clock',
-            recurring_schedule: 'clock', segment_blast: 'users', visitor_tag_added: 'tag',
+            recurring_schedule: 'clock', segment_blast: 'users', segment_joined: 'users', segment_left: 'users', visitor_tag_added: 'tag',
             exit_intent: 'cursor', webhook_received: 'pin'
         },
         el = dom.el;

@@ -37,8 +37,9 @@ class SegmentMemberStore
      * not touched, so an hourly recount of a stable segment writes almost nothing.
      *
      * @param int[] $customerIds
+     * @return array{joined: int[], left: int[]}
      */
-    public function replace(int $segmentId, array $customerIds, string $computedAt): void
+    public function replace(int $segmentId, array $customerIds, string $computedAt): array
     {
         $connection = $this->resourceConnection->getConnection();
         $memberTable = $this->resourceConnection->getTableName(self::MEMBER_TABLE);
@@ -78,6 +79,8 @@ class SegmentMemberStore
             ['members_computed_at' => $computedAt],
             ['entity_id = ?' => $segmentId]
         );
+
+        return ['joined' => $toInsert, 'left' => $toDelete];
     }
 
     /**

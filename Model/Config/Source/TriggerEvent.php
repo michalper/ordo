@@ -89,6 +89,8 @@ class TriggerEvent implements OptionSourceInterface
                 'label' => __('Loyalty Points Expiring Soon'),
             ],
             ['value' => CampaignTriggerInterface::TRIGGER_COUPON_EXPIRING, 'label' => __('Coupon Expiring Soon')],
+            ['value' => CampaignTriggerInterface::TRIGGER_SEGMENT_JOINED, 'label' => __('Joined a Segment')],
+            ['value' => CampaignTriggerInterface::TRIGGER_SEGMENT_LEFT, 'label' => __('Left a Segment')],
         ];
     }
 }

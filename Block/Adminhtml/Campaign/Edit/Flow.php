@@ -176,8 +176,20 @@ class Flow extends Template
                 : ($this->actionPool->get($type)?->getParamFields() ?? []);
         }
 
+        $segmentChangeFields = [[
+            'name' => 'segment_id',
+            'label' => (string) __('Segment'),
+            'options' => OptionSourceFlattener::toMap($this->segmentOptions),
+            'notice' => (string) __(
+                'Noticed when the segment is counted, about once an hour. The first count after the segment'
+                . ' was saved starts nothing.'
+            ),
+        ]];
+
         return [
             'trigger' => [
+                CampaignTriggerInterface::TRIGGER_SEGMENT_JOINED => $segmentChangeFields,
+                CampaignTriggerInterface::TRIGGER_SEGMENT_LEFT => $segmentChangeFields,
                 CampaignTriggerInterface::TRIGGER_SCHEDULED_AT => [
                     [
                         'name' => 'scheduled_at',
