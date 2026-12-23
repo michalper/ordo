@@ -8,8 +8,10 @@ use Ordo\Automation\Model\ConsentChannel;
 use Ordo\Automation\Model\ConsentManager;
 use Ordo\Automation\Model\ConsentTopic;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\CustomerStoreFilter;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
 use Ordo\Automation\Model\Cron\RunTimeBudget;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
 use Ordo\Automation\Model\CustomerMapBuilder;
 use Ordo\Automation\Model\CustomerStoreResolver;
 use Ordo\Automation\Model\CustomerTagManager;
@@ -45,13 +47,19 @@ class SendWinBackEmails
         private readonly TriggerOutcomeLogger $triggerOutcomeLogger,
         private readonly CronRunLogger $cronRunLogger,
         private readonly CustomerStoreResolver $customerStoreResolver,
-        private readonly RunTimeBudget $runTimeBudget
+        private readonly RunTimeBudget $runTimeBudget,
+        private readonly StoreSettingGroups $storeSettingGroups,
+        private readonly CustomerStoreFilter $customerStoreFilter
     ) {
     }
 
     public function execute(): void
     {
-        if (!$this->config->isLifecycleEmailsEnabled()) {
+        // On or off is the only setting here, so there is at most one group.
+        $groups = $this->storeSettingGroups->group(
+            fn (int $storeId): ?array => $this->config->isLifecycleEmailsEnabled($storeId) ? [] : null
+        );
+        if ($groups === []) {
             return;
         }
 
@@ -69,6 +77,7 @@ class SendWinBackEmails
             $inactiveIds,
             static fn (int $customerId): bool => !isset($alreadySent[$customerId])
         ));
+        $customerIds = $this->customerStoreFilter->keep($customerIds, $groups[0]['storeIds']);
         $deadline = $this->runTimeBudget->deadline(self::RUN_SECONDS);
         $sent = 0;
         $outOfTime = false;

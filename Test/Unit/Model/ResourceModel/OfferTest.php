@@ -5,6 +5,7 @@ namespace Ordo\Automation\Test\Unit\Model\ResourceModel;
 
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Ordo\Automation\Api\Data\OfferInterface;
+use Magento\Framework\DB\Select;
 use Ordo\Automation\Model\ResourceModel\Offer;
 
 class OfferTest extends AbstractDbTestCase
@@ -94,6 +95,22 @@ class OfferTest extends AbstractDbTestCase
         $resource = new Offer($context);
 
         self::assertSame(3, $resource->expireOverdue('2026-11-23'));
+    }
+
+    public function testExpireOverdueCanBeLimitedToTheCustomersOfSomeStoreViews(): void
+    {
+        [$context, $connection] = $this->makeDbContextWithConnection();
+        $select = $this->createMock(Select::class);
+        $select->expects(self::once())->method('from')->with('customer_entity', ['entity_id'])->willReturnSelf();
+        $select->expects(self::once())->method('where')->with('store_id IN (?)', [2, 3])->willReturnSelf();
+        $connection->method('select')->willReturn($select);
+        $connection->expects(self::once())->method('update')->with(
+            self::anything(),
+            ['status' => 'expired'],
+            ['status = ?' => 'sent', 'expires_at < ?' => '2026-11-23', 'customer_id IN (?)' => $select]
+        )->willReturn(2);
+
+        self::assertSame(2, (new Offer($context))->expireOverdue('2026-11-23', [2, 3]));
     }
 
     public function testExpireOverdueReturnsZeroWhenNothingIsOverdue(): void

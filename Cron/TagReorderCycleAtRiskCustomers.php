@@ -5,7 +5,8 @@ namespace Ordo\Automation\Cron;
 
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Cron\CronRunLogger;
-use Ordo\Automation\Model\CustomerTagManager;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
+use Ordo\Automation\Model\Cron\StoreTagSync;
 use Ordo\Automation\Model\ReorderCycle\ReorderCycleDriftCalculator;
 
 /**
@@ -21,30 +22,35 @@ class TagReorderCycleAtRiskCustomers
     public function __construct(
         private readonly Config $config,
         private readonly ReorderCycleDriftCalculator $driftCalculator,
-        private readonly CustomerTagManager $customerTagManager,
-        private readonly CronRunLogger $cronRunLogger
+        private readonly StoreTagSync $storeTagSync,
+        private readonly CronRunLogger $cronRunLogger,
+        private readonly StoreSettingGroups $storeSettingGroups
     ) {
     }
 
     public function execute(): void
     {
-        if (!$this->config->isReorderReminderEnabled()) {
+        $groups = $this->storeSettingGroups->group(
+            fn (int $storeId): ?array => $this->config->isReorderReminderEnabled($storeId)
+                ? ['threshold' => $this->config->getReorderAtRiskDriftRatio($storeId)]
+                : null
+        );
+        if ($groups === []) {
             return;
         }
 
-        $threshold = $this->config->getReorderAtRiskDriftRatio();
-
-        $atRiskIds = [];
-        foreach ($this->driftCalculator->getDriftRatiosForAllCustomers() as $customerId => $ratio) {
-            if ($ratio >= $threshold) {
-                $atRiskIds[] = $customerId;
-            }
-        }
+        $ratios = $this->driftCalculator->getDriftRatiosForAllCustomers();
 
         // Anyone previously tagged whose drift ratio has since dropped back below the threshold
         // (they ordered again, or the cycle was recalculated) is no longer at risk -
-        // syncTagForSet() clears the tag so a future drift can flag them fresh.
-        $result = $this->customerTagManager->syncTagForSet($atRiskIds, self::TAG_REORDER_AT_RISK);
+        // StoreTagSync clears the tag so a future drift can flag them fresh.
+        $result = $this->storeTagSync->sync(
+            $groups,
+            static fn (array $settings): array => array_keys(
+                array_filter($ratios, static fn (float $ratio): bool => $ratio >= $settings['threshold'])
+            ),
+            self::TAG_REORDER_AT_RISK
+        );
 
         $this->cronRunLogger->logSummary(sprintf(
             'tagged %d customers as reorder-cycle-at-risk, cleared %d',

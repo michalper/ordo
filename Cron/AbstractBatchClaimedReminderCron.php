@@ -53,7 +53,7 @@ abstract class AbstractBatchClaimedReminderCron
         private readonly ConsentManager $consentManager,
         private readonly TriggerOutcomeLogger $triggerOutcomeLogger,
         private readonly CronRunLogger $cronRunLogger,
-        private readonly CustomerStoreResolver $customerStoreResolver,
+        protected readonly CustomerStoreResolver $customerStoreResolver,
         private readonly RunTimeBudget $runTimeBudget
     ) {
     }

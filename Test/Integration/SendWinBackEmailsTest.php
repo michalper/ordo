@@ -102,7 +102,7 @@ class SendWinBackEmailsTest extends TestCase
         $tagManager->addTag($alreadySent, SendWinBackEmails::TAG_WIN_BACK_SENT);
 
         $scopeConfig = self::$objectManager->create(MutableScopeConfig::class);
-        $scopeConfig->setValue('ordo_automation/lifecycle/enabled', 1, ScopeInterface::SCOPE_STORE);
+        $scopeConfig->setValue('ordo_automation/lifecycle/enabled', 1, ScopeInterface::SCOPE_STORE, '1');
         $config = self::$objectManager->create(Config::class, ['scopeConfig' => $scopeConfig]);
 
         $recordingBuilder = self::$objectManager->create(RecordingTransportBuilder::class);

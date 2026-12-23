@@ -8,9 +8,11 @@ use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\ConsentManager;
 use Ordo\Automation\Model\ConsentTopic;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\CustomerStoreFilter;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\Cron\RunTimeBudget;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
 use Ordo\Automation\Model\CustomerMapBuilder;
 use Ordo\Automation\Model\CustomerStoreResolver;
 use Ordo\Automation\Model\Offer;
@@ -44,7 +46,9 @@ class SendOfferExpiryReminders extends AbstractBatchClaimedReminderCron
         TriggerOutcomeLogger $triggerOutcomeLogger,
         CronRunLogger $cronRunLogger,
         CustomerStoreResolver $customerStoreResolver,
-        RunTimeBudget $runTimeBudget
+        RunTimeBudget $runTimeBudget,
+        private readonly StoreSettingGroups $storeSettingGroups,
+        private readonly CustomerStoreFilter $customerStoreFilter
     ) {
         parent::__construct(
             $config,
@@ -62,7 +66,19 @@ class SendOfferExpiryReminders extends AbstractBatchClaimedReminderCron
 
     protected function isEnabled(): bool
     {
-        return $this->config->isOfferReminderEnabled();
+        return $this->settingGroups() !== [];
+    }
+
+    /**
+     * @return list<array{storeIds: list<int>|null, settings: array{leadDays: int}}>
+     */
+    private function settingGroups(): array
+    {
+        return $this->storeSettingGroups->group(
+            fn (int $storeId): ?array => $this->config->isOfferReminderEnabled($storeId)
+                ? ['leadDays' => $this->config->getOfferLeadDays($storeId)]
+                : null
+        );
     }
 
     protected function reminderLogTable(): string
@@ -109,22 +125,22 @@ class SendOfferExpiryReminders extends AbstractBatchClaimedReminderCron
 
     protected function fetchDueRows(): array
     {
-        $leadDays = $this->config->getOfferLeadDays();
-        $targetDate = date('Y-m-d', (int) strtotime("+{$leadDays} days"));
-
-        $collection = $this->offerCollectionFactory->create();
-        $collection->addExpiringOnFilter($targetDate);
-
         $rows = [];
         $this->expiryDates = [];
-        foreach ($collection as $offer) {
-            /** @var Offer $offer */
-            $this->expiryDates[(int) $offer->getEntityId()] = $offer->getExpiresAt();
-            $rows[] = [
-                'id' => (int) $offer->getEntityId(),
-                'customerId' => (int) $offer->getCustomerId(),
-                'row' => $offer,
-            ];
+        foreach ($this->settingGroups() as ['storeIds' => $storeIds, 'settings' => ['leadDays' => $leadDays]]) {
+            $collection = $this->offerCollectionFactory->create();
+            $collection->addExpiringOnFilter(date('Y-m-d', (int) strtotime("+{$leadDays} days")));
+            $this->customerStoreFilter->apply($collection->getSelect(), 'main_table.customer_id', $storeIds);
+
+            foreach ($collection as $offer) {
+                /** @var Offer $offer */
+                $this->expiryDates[(int) $offer->getEntityId()] = $offer->getExpiresAt();
+                $rows[] = [
+                    'id' => (int) $offer->getEntityId(),
+                    'customerId' => (int) $offer->getCustomerId(),
+                    'row' => $offer,
+                ];
+            }
         }
 
         return $rows;
@@ -181,7 +197,9 @@ class SendOfferExpiryReminders extends AbstractBatchClaimedReminderCron
             'offer_total' => $row->getTotal(),
             'offer_currency' => $row->getCurrencyCode(),
             'offer_expires_at' => $row->getExpiresAt(),
-            'can_self_extend' => $row->canSelfExtend($this->config->getOfferMaxSelfExtensions()),
+            'can_self_extend' => $row->canSelfExtend(
+                $this->config->getOfferMaxSelfExtensions($this->customerStoreResolver->resolveStoreId($customer))
+            ),
         ], $this->salesRepEmailContext->getForLoadedCustomer($customer));
     }
 }

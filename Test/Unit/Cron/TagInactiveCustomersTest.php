@@ -9,6 +9,7 @@ use Magento\Framework\DB\Select;
 use Ordo\Automation\Cron\SendWinBackEmails;
 use Ordo\Automation\Cron\TagInactiveCustomers;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Cron\StoreTagSync;
 use Ordo\Automation\Model\CustomerTagManager;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
@@ -17,6 +18,7 @@ use Psr\Log\LoggerInterface;
 class TagInactiveCustomersTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+    use MakesStoreSettingGroupsTrait;
 
     private function makeSelect(): Select
     {
@@ -41,7 +43,7 @@ class TagInactiveCustomersTest extends TestCase
 
         $tagManager = $this->createMock(CustomerTagManager::class);
 
-        (new TagInactiveCustomers($config, $resourceConnection, $tagManager, $this->makeCronRunLogger($this->createStub(LoggerInterface::class))))->execute();
+        (new TagInactiveCustomers($config, $resourceConnection, $tagManager, $this->makeCronRunLogger($this->createStub(LoggerInterface::class)), $this->makeStoreSettingGroups(), new StoreTagSync($tagManager, $this->makeCustomerStoreFilter())))->execute();
     }
 
     #[AllowMockObjectsWithoutExpectations]
@@ -73,6 +75,6 @@ class TagInactiveCustomersTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')->with(self::stringContains('tagged 1 customers as inactive, cleared 1'));
 
-        (new TagInactiveCustomers($config, $resourceConnection, $tagManager, $this->makeCronRunLogger($logger)))->execute();
+        (new TagInactiveCustomers($config, $resourceConnection, $tagManager, $this->makeCronRunLogger($logger), $this->makeStoreSettingGroups(), new StoreTagSync($tagManager, $this->makeCustomerStoreFilter())))->execute();
     }
 }
