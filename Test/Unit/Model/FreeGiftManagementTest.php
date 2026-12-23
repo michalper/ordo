@@ -348,7 +348,10 @@ class FreeGiftManagementTest extends AbstractModelTestCase
         $this->cartRepository->method('get')->willReturn($quote);
         $this->cartRepository->expects(self::once())->method('save')->with($quote);
 
-        $product = $this->createStub(Product::class);
+        // The gift option goes on a copy: the repository's own object may still be added as paid.
+        $product = $this->createPartialMock(CatalogProductTestDouble::class, ['addCustomOption']);
+        $product->expects(self::once())->method('addCustomOption')
+            ->with(FreeGiftManagement::GIFT_LINE_OPTION, '1')->willReturnSelf();
         $this->productRepository->method('get')->willReturnMap([['SKU-A', $product]]);
 
         // setOriginalCustomPrice()/setIsSuperMode() are magic (__call via AbstractModel), not
@@ -363,7 +366,8 @@ class FreeGiftManagementTest extends AbstractModelTestCase
         $itemProduct = new CatalogProductTestDouble();
         $item->method('getProduct')->willReturn($itemProduct);
 
-        $quote->expects(self::once())->method('addProduct')->with($product, 1)->willReturn($item);
+        $quote->expects(self::once())->method('addProduct')
+            ->with(self::logicalNot(self::identicalTo($product)), 1)->willReturn($item);
 
         $giftItem = new QuoteGiftItem($this->makeModelContext(), $this->makeRegistry(), $this->makeModelResource());
         $this->giftItemFactory->method('create')->willReturn($giftItem);
@@ -430,7 +434,7 @@ class FreeGiftManagementTest extends AbstractModelTestCase
 
         $product = $this->createStub(Product::class);
         $this->productRepository->method('get')->willReturnMap([['SKU-A', $product]]);
-        $quote->method('addProduct')->willReturnMap([[$product, 1, 'Not enough stock.']]);
+        $quote->method('addProduct')->willReturn('Not enough stock.');
 
         $this->expectException(LocalizedException::class);
         $this->management->selectGifts(7, $this->selection(['SKU-A']));

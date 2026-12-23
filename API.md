@@ -360,6 +360,8 @@ PUT /rest/V1/ordo/carts/7/free-gifts         (customer token)
   selected gifts on that cart (idempotent — call again with a different list to change the
   selection). Requesting more SKUs than remaining_slots, or a SKU outside the pool, is rejected
   before anything is added.
+  A gift is always its own cart line with quantity 1, also when the same product is already in the
+  cart as a paid one.
 ```
 
 The request body wraps `skus` in a `selection` object (`Api\Data\FreeGiftSelectionInterface`)

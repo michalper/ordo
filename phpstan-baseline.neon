@@ -2584,12 +2584,6 @@ parameters:
 			path: Model/FreeGiftManagement.php
 
 		-
-			message: '#^Parameter \#1 \$product of method Magento\\Quote\\Model\\Quote\:\:addProduct\(\) expects Magento\\Catalog\\Model\\Product, Magento\\Catalog\\Api\\Data\\ProductInterface given\.$#'
-			identifier: argument.type
-			count: 1
-			path: Model/FreeGiftManagement.php
-
-		-
 			message: '#^Parameter \#1 \$quote of method Ordo\\Automation\\Model\\FreeGiftManagement\:\:activeOfferIds\(\) expects Magento\\Quote\\Model\\Quote, Magento\\Quote\\Api\\Data\\CartInterface given\.$#'
 			identifier: argument.type
 			count: 1
