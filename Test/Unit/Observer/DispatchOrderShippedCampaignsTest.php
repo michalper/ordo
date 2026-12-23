@@ -103,6 +103,24 @@ class DispatchOrderShippedCampaignsTest extends TestCase
         (new DispatchOrderShippedCampaigns($publisher))->execute($observer);
     }
 
+    /**
+     * Saved a second time in the request that created it: never loaded, so origData is still empty.
+     */
+    public function testExecuteDoesNothingWhenTheObjectThatCreatedTheShipmentIsSavedAgain(): void
+    {
+        $shipment = $this->createStub(Shipment::class);
+        $shipment->method('getOrigData')->willReturn(null);
+        $shipment->method('getStoredData')->willReturn(['entity_id' => 55]);
+
+        $observer = $this->createStub(EventObserver::class);
+        $observer->method('getEvent')->willReturn(new Event(['shipment' => $shipment]));
+
+        $publisher = $this->createMock(CampaignDispatchPublisher::class);
+        $publisher->expects(self::never())->method('publish');
+
+        (new DispatchOrderShippedCampaigns($publisher))->execute($observer);
+    }
+
     public function testExecuteDoesNothingWhenOrderHasNoCustomer(): void
     {
         $order = $this->createStub(Order::class);

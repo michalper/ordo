@@ -63,6 +63,24 @@ class DispatchOrderRefundedCampaignsTest extends TestCase
         (new DispatchOrderRefundedCampaigns($publisher))->execute($observer);
     }
 
+    /**
+     * Saved a second time in the request that created it: never loaded, so origData is still empty.
+     */
+    public function testExecuteDoesNothingWhenTheObjectThatCreatedTheCreditmemoIsSavedAgain(): void
+    {
+        $creditmemo = $this->createStub(Creditmemo::class);
+        $creditmemo->method('getOrigData')->willReturn(null);
+        $creditmemo->method('getStoredData')->willReturn(['entity_id' => 55]);
+
+        $observer = $this->createStub(EventObserver::class);
+        $observer->method('getEvent')->willReturn(new Event(['creditmemo' => $creditmemo]));
+
+        $publisher = $this->createMock(CampaignDispatchPublisher::class);
+        $publisher->expects(self::never())->method('publish');
+
+        (new DispatchOrderRefundedCampaigns($publisher))->execute($observer);
+    }
+
     public function testExecuteDoesNothingWhenOrderHasNoCustomer(): void
     {
         $order = $this->createStub(Order::class);
