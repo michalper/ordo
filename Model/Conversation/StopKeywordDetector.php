@@ -10,7 +10,8 @@ namespace Ordo\Automation\Model\Conversation;
  * and this module treats it the same way for WhatsApp even though Meta itself has no equivalent
  * auto-enforcement.
  *
- * Matches the WHOLE trimmed body case-insensitively, not a substring search — a customer typing
+ * Matches the WHOLE body case-insensitively, without the spaces, punctuation and quotes around it
+ * ("Stop." means the same as "STOP"), not a substring search — a customer typing
  * "please stop sending me these" in normal conversation must not be silently opted out. This is
  * the same one-word-keyword convention every SMS carrier/aggregator already trains customers to
  * expect ("Reply STOP to unsubscribe").
@@ -24,6 +25,8 @@ class StopKeywordDetector
 
     public function matches(string $body): bool
     {
-        return in_array(strtoupper(trim($body)), self::KEYWORDS, true);
+        $word = (string) preg_replace('/^[\s\p{P}]+|[\s\p{P}]+$/u', '', $body);
+
+        return in_array(strtoupper($word), self::KEYWORDS, true);
     }
 }

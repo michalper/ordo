@@ -34,6 +34,10 @@ class StopKeywordDetectorTest extends TestCase
             'quit' => ['quit'],
             'QUIT' => ['QUIT'],
             'padded with whitespace' => ['  stop  '],
+            'followed by a dot' => ['Stop.'],
+            'followed by an exclamation mark' => ['STOP!'],
+            'in the quotes copied from the message' => ['“STOP”'],
+            'on its own line' => ["\nstop\n"],
         ];
     }
 
@@ -52,7 +56,10 @@ class StopKeywordDetectorTest extends TestCase
             'ordinary reply' => ['Thanks, that helps!'],
             'contains stop as substring but is not the whole message' => ['please stop sending me these'],
             'empty body' => [''],
-            'stop with trailing punctuation' => ['STOP!'],
+            'only punctuation' => ['...'],
+            'a keyword inside a longer word' => ['nonstop'],
+            'a sentence that starts with a keyword' => ['Stop! That is funny'],
+            'text that is not valid UTF-8' => ["\xff"],
             'START, the opposite intent' => ['START'],
         ];
     }

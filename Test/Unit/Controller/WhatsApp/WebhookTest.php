@@ -640,7 +640,7 @@ class WebhookTest extends AbstractFrontendActionTestCase
         $this->request->method('getContent')->willReturn($rawBody);
 
         $this->inboundMessageProcessor->expects(self::once())->method('process')
-            ->with(ConsentChannel::WhatsApp, '15551234567', 'Thanks!', 'wamid.456');
+            ->with(ConsentChannel::WhatsApp, '+15551234567', 'Thanks!', 'wamid.456');
         $this->jsonResult->expects(self::once())->method('setData')->with(['ok' => true]);
 
         $controller->execute();
