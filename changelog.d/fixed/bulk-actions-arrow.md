@@ -1,0 +1,1 @@
+- The bulk actions of a segment have an arrow that shows they can be opened. Closed, the panel looked empty.
