@@ -33,3 +33,22 @@
     --ordo-weight-medium: 600;
     --ordo-weight-bold: 700;
 }
+
+/* The main button inside an Ordo page (Compare, Import, Send, Apply...) in Ordo's own colour, like
+   .ordo-btn-primary on the dashboard. The page header (Save, Add New...) stays Magento orange, as
+   on every other admin page. */
+.page-content [class*='ordo-'] .action-primary,
+.page-content .action-primary[class*='ordo-'] {
+    background: var(--ordo-color-primary);
+    border-color: var(--ordo-color-primary);
+    color: #fff;
+}
+
+.page-content [class*='ordo-'] .action-primary:hover,
+.page-content [class*='ordo-'] .action-primary:focus,
+.page-content .action-primary[class*='ordo-']:hover,
+.page-content .action-primary[class*='ordo-']:focus {
+    background: var(--ordo-color-accent-dark);
+    border-color: var(--ordo-color-accent-dark);
+    color: #fff;
+}
