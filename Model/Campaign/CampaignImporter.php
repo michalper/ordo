@@ -12,11 +12,14 @@ use Ordo\Automation\Model\CampaignConditionFactory;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\CampaignFactory;
 use Ordo\Automation\Model\CampaignTriggerFactory;
+use Ordo\Automation\Model\CampaignWebsiteFactory;
 use Ordo\Automation\Model\Config\Source\TriggerEvent;
 use Ordo\Automation\Model\ResourceModel\Campaign\Action as CampaignActionResource;
 use Ordo\Automation\Model\ResourceModel\Campaign as CampaignResource;
 use Ordo\Automation\Model\ResourceModel\Campaign\Condition as CampaignConditionResource;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger as CampaignTriggerResource;
+use Ordo\Automation\Model\ResourceModel\Campaign\Website as CampaignWebsiteResource;
+use Ordo\Automation\Model\Shared\WebsiteScopeTransfer;
 
 /**
  * The other half of Controller\Adminhtml\Campaign\Export - see
@@ -47,7 +50,10 @@ class CampaignImporter
         private readonly ConditionPool $conditionPool,
         private readonly ActionPool $actionPool,
         private readonly TriggerEvent $triggerEvent,
-        private readonly CacheInterface $cache
+        private readonly CacheInterface $cache,
+        private readonly WebsiteScopeTransfer $websiteScopeTransfer,
+        private readonly CampaignWebsiteFactory $campaignWebsiteFactory,
+        private readonly CampaignWebsiteResource $campaignWebsiteResource
     ) {
     }
 
@@ -72,7 +78,9 @@ class CampaignImporter
 
         $campaign = $this->campaignFactory->create();
         $campaign->setName($name);
-        $campaign->setEnabled(!empty($payload['enabled']));
+        $websiteIds = $this->websiteScopeTransfer->toIds($payload['websites'] ?? null);
+        // Without any of its websites it would reach the customers of all of them.
+        $campaign->setEnabled(!empty($payload['enabled']) && $websiteIds !== []);
         $conditionLogic = ($payload['condition_logic'] ?? 'all') === 'any' ? 'any' : 'all';
         $campaign->setConditionLogic($conditionLogic);
         $holdoutPercent = $payload['holdout_percent'] ?? null;
@@ -87,6 +95,12 @@ class CampaignImporter
         }
 
         $this->campaignResource->save($campaign);
+        foreach ($websiteIds ?? [] as $websiteId) {
+            $website = $this->campaignWebsiteFactory->create();
+            $website->setCampaignId((int) $campaign->getEntityId());
+            $website->setWebsiteId($websiteId);
+            $this->campaignWebsiteResource->save($website);
+        }
 
         $campaignId = (int) $campaign->getEntityId();
         $triggers = $payload['triggers'] ?? [];

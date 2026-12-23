@@ -790,6 +790,7 @@
 "No tags.","Sin etiquetas."
 "No trigger configured","No hay ningún disparador configurado"
 "None of the requested SKUs could be quoted.","No se pudo cotizar ninguno de los SKUs solicitados."
+"None of the websites named in the file exist here, so it was imported switched off. Choose the websites and switch it on.","Ninguno de los sitios web indicados en el archivo existe aquí, por lo que se importó desactivado. Elija los sitios web y actívelo."
 "Not Equals","No es igual a"
 "Not In Segment","No en segmento"
 "Not a secret - sent to every visitor's browser as-is. Generate a matching pair with `bin/magento ordo:push:vapid:generate`.","No es un secreto - se envía tal cual al navegador de cada visitante. Genera un par coincidente con `bin/magento ordo:push:vapid:generate`."

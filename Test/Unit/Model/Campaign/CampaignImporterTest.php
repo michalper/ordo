@@ -19,12 +19,17 @@ use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\CampaignFactory;
 use Ordo\Automation\Model\CampaignTrigger;
 use Ordo\Automation\Model\CampaignTriggerFactory;
+use Ordo\Automation\Model\CampaignWebsite;
+use Ordo\Automation\Model\CampaignWebsiteFactory;
 use Ordo\Automation\Model\Config\Source\TriggerEvent;
 use Ordo\Automation\Model\ResourceModel\Campaign as CampaignResource;
 use Ordo\Automation\Model\ResourceModel\Campaign\Action as CampaignActionResource;
 use Ordo\Automation\Model\ResourceModel\Campaign\Condition as CampaignConditionResource;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger as CampaignTriggerResource;
+use Ordo\Automation\Model\ResourceModel\Campaign\Website as CampaignWebsiteResource;
+use Ordo\Automation\Model\Shared\WebsiteScopeTransfer;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class CampaignImporterTest extends TestCase
@@ -46,6 +51,9 @@ class CampaignImporterTest extends TestCase
 
     /** @var list<array{string[], int}> cache tags cleaned, with the number of triggers saved by then */
     private array $cleaned = [];
+
+    /** @var list<array{int, int}> campaign id and website id */
+    private array $savedWebsites = [];
 
     protected function setUp(): void
     {
@@ -116,6 +124,26 @@ class CampaignImporterTest extends TestCase
 
             return true;
         });
+        $transfer = $this->createStub(WebsiteScopeTransfer::class);
+        $transfer->method('toIds')->willReturnCallback(static fn (mixed $codes): ?array => match ($codes) {
+            null => null,
+            ['base', 'shop_b'] => [1, 2],
+            default => [],
+        });
+        $websiteFactory = $this->createStub(CampaignWebsiteFactory::class);
+        $websiteFactory->method('create')->willReturnCallback(fn () => new CampaignWebsite(
+            $this->createStub(\Magento\Framework\Model\Context::class),
+            $this->createStub(\Magento\Framework\Registry::class),
+            $modelResource
+        ));
+        $websiteResource = $this->createStub(CampaignWebsiteResource::class);
+        $websiteResource->method('save')->willReturnCallback(
+            function (CampaignWebsite $website) use ($websiteResource): CampaignWebsiteResource {
+                $this->savedWebsites[] = [$website->getCampaignId(), $website->getWebsiteId()];
+
+                return $websiteResource;
+            }
+        );
         $this->importer = new CampaignImporter(
             $this->campaignFactory,
             $this->campaignResource,
@@ -128,7 +156,10 @@ class CampaignImporterTest extends TestCase
             $this->conditionPool,
             $this->actionPool,
             new TriggerEvent(),
-            $cache
+            $cache,
+            $transfer,
+            $websiteFactory,
+            $websiteResource
         );
     }
 
@@ -426,5 +457,38 @@ class CampaignImporterTest extends TestCase
         ]);
 
         self::assertSame(0, $this->savedActions[0]->getDelayMinutes());
+    }
+
+    /**
+     * @param list<array{int, int}> $savedWebsites
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    #[DataProvider('websitesInTheFile')]
+    public function testImportNeverReachesMoreWebsitesThanTheFileSays(
+        ?array $codes,
+        bool $enabled,
+        array $savedWebsites
+    ): void {
+        $campaign = $this->importer->import([
+            'export_type' => 'ordo_campaign',
+            'name' => 'VIPs',
+            'enabled' => true,
+            'websites' => $codes,
+        ]);
+
+        self::assertSame($enabled, $campaign->isEnabled());
+        self::assertSame($savedWebsites, $this->savedWebsites);
+    }
+
+    /**
+     * @return array<string, array{string[]|null, bool, list<array{int, int}>}>
+     */
+    public static function websitesInTheFile(): array
+    {
+        return [
+            'no websites named' => [null, true, []],
+            'both exist here' => [['base', 'shop_b'], true, [[9, 1], [9, 2]]],
+            'none exists here' => [['nowhere'], false, []],
+        ];
     }
 }

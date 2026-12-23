@@ -12,13 +12,16 @@ use Ordo\Automation\Model\CampaignAction;
 use Ordo\Automation\Model\CampaignCondition;
 use Ordo\Automation\Model\CampaignFactory;
 use Ordo\Automation\Model\CampaignTrigger;
+use Ordo\Automation\Model\ResourceModel\Campaign as CampaignResource;
 use Ordo\Automation\Model\ResourceModel\Campaign\Action\Collection as ActionCollection;
 use Ordo\Automation\Model\ResourceModel\Campaign\Action\CollectionFactory as ActionCollectionFactory;
-use Ordo\Automation\Model\ResourceModel\Campaign as CampaignResource;
 use Ordo\Automation\Model\ResourceModel\Campaign\Condition\Collection as ConditionCollection;
 use Ordo\Automation\Model\ResourceModel\Campaign\Condition\CollectionFactory as ConditionCollectionFactory;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\Collection as TriggerCollection;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as TriggerCollectionFactory;
+use Ordo\Automation\Model\ResourceModel\Campaign\Website\Collection as CampaignWebsiteCollection;
+use Ordo\Automation\Model\ResourceModel\Campaign\Website\CollectionFactory as CampaignWebsiteCollectionFactory;
+use Ordo\Automation\Model\Shared\WebsiteScopeTransfer;
 use Ordo\Automation\Test\Unit\Controller\AbstractAdminActionTestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 
@@ -42,7 +45,9 @@ class ExportTest extends AbstractAdminActionTestCase
             $this->createStub(CampaignResource::class),
             $this->createStub(TriggerCollectionFactory::class),
             $this->createStub(ConditionCollectionFactory::class),
-            $this->createStub(ActionCollectionFactory::class)
+            $this->createStub(ActionCollectionFactory::class),
+            $this->createStub(CampaignWebsiteCollectionFactory::class),
+            $this->createStub(WebsiteScopeTransfer::class)
         );
 
         self::assertSame($redirect, $controller->execute());
@@ -71,7 +76,9 @@ class ExportTest extends AbstractAdminActionTestCase
             $this->createStub(CampaignResource::class),
             $this->createStub(TriggerCollectionFactory::class),
             $this->createStub(ConditionCollectionFactory::class),
-            $this->createStub(ActionCollectionFactory::class)
+            $this->createStub(ActionCollectionFactory::class),
+            $this->createStub(CampaignWebsiteCollectionFactory::class),
+            $this->createStub(WebsiteScopeTransfer::class)
         );
 
         self::assertSame($redirect, $controller->execute());
@@ -123,12 +130,20 @@ class ExportTest extends AbstractAdminActionTestCase
         $actionCollectionFactory = $this->createStub(ActionCollectionFactory::class);
         $actionCollectionFactory->method('create')->willReturn($actionCollection);
 
+        $websiteCollection = $this->createMock(CampaignWebsiteCollection::class);
+        $websiteCollection->expects(self::once())->method('addCampaignFilter')->with(5)->willReturnSelf();
+        $websiteCollectionFactory = $this->createStub(CampaignWebsiteCollectionFactory::class);
+        $websiteCollectionFactory->method('create')->willReturn($websiteCollection);
+        $transfer = $this->createMock(WebsiteScopeTransfer::class);
+        $transfer->expects(self::once())->method('toCodes')->with($websiteCollection)->willReturn(['shop_b']);
+
         $raw = $this->createMock(Raw::class);
         $raw->expects(self::exactly(2))->method('setHeader')->willReturnSelf();
         $raw->expects(self::once())->method('setContents')
             ->with(self::callback(function ($json) {
                 $decoded = json_decode($json, true);
                 return $decoded['export_type'] === 'ordo_campaign'
+                    && $decoded['websites'] === ['shop_b']
                     && $decoded['name'] === 'Welcome series'
                     && $decoded['triggers'][0]['trigger_event'] === 'order_placed'
                     && $decoded['conditions'][0]['type'] === 'order_total_gte'
@@ -148,7 +163,9 @@ class ExportTest extends AbstractAdminActionTestCase
             $this->createStub(CampaignResource::class),
             $triggerCollectionFactory,
             $conditionCollectionFactory,
-            $actionCollectionFactory
+            $actionCollectionFactory,
+            $websiteCollectionFactory,
+            $transfer
         );
 
         self::assertSame($raw, $controller->execute());

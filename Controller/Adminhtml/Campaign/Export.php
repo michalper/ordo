@@ -12,6 +12,8 @@ use Ordo\Automation\Model\ResourceModel\Campaign\Action\CollectionFactory as Cam
 use Ordo\Automation\Model\ResourceModel\Campaign as CampaignResource;
 use Ordo\Automation\Model\ResourceModel\Campaign\Condition\CollectionFactory as CampaignConditionCollectionFactory;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as CampaignTriggerCollectionFactory;
+use Ordo\Automation\Model\ResourceModel\Campaign\Website\CollectionFactory as CampaignWebsiteCollectionFactory;
+use Ordo\Automation\Model\Shared\WebsiteScopeTransfer;
 
 /**
  * A JSON download of one campaign's full graph (triggers + conditions + actions), so a
@@ -31,7 +33,9 @@ class Export extends AbstractCampaignAction implements HttpGetActionInterface
         private readonly CampaignResource $campaignResource,
         private readonly CampaignTriggerCollectionFactory $triggerCollectionFactory,
         private readonly CampaignConditionCollectionFactory $conditionCollectionFactory,
-        private readonly CampaignActionCollectionFactory $actionCollectionFactory
+        private readonly CampaignActionCollectionFactory $actionCollectionFactory,
+        private readonly CampaignWebsiteCollectionFactory $websiteCollectionFactory,
+        private readonly WebsiteScopeTransfer $websiteScopeTransfer
     ) {
         parent::__construct($context);
     }
@@ -85,6 +89,9 @@ class Export extends AbstractCampaignAction implements HttpGetActionInterface
             'export_type' => 'ordo_campaign',
             'name' => $campaign->getName(),
             'enabled' => $campaign->isEnabled(),
+            'websites' => $this->websiteScopeTransfer->toCodes(
+                $this->websiteCollectionFactory->create()->addCampaignFilter($entityId)
+            ),
             'condition_logic' => $campaign->getConditionLogic(),
             'holdout_percent' => $campaign->getHoldoutPercent(),
             'exit_conditions' => ExitConditionSpecs::decode($campaign->getExitConditions()),
