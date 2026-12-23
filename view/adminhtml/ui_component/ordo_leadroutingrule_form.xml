@@ -67,10 +67,18 @@
                 <item name="config" xsi:type="array">
                     <item name="filterOptions" xsi:type="boolean">true</item>
                     <item name="multiple" xsi:type="boolean">false</item>
+                    <!-- The field has its label already. -->
+                    <item name="disableLabel" xsi:type="boolean">true</item>
+                    <!-- Names a saved code that is not on the list, instead of showing "Select...". -->
+                    <item name="isDisplayMissingValuePlaceholder" xsi:type="boolean">true</item>
+                    <!-- A blank attribute means "every customer", so a chosen one can be removed again. -->
+                    <item name="isRemoveSelectedIcon" xsi:type="boolean">true</item>
                 </item>
             </argument>
             <settings>
                 <dataType>text</dataType>
+                <!-- Without its own template this component is drawn as a plain text box. -->
+                <elementTmpl>ui/grid/filters/elements/ui-select</elementTmpl>
                 <label translate="true">Attribute</label>
                 <notice translate="true">Leave blank to match every customer (a catch-all/default pool rule)</notice>
             </settings>

@@ -1,0 +1,1 @@
+- The score rule and lead routing rule forms show a searchable list of customer attributes. Before, there was only a text box, and the attribute code had to be typed from memory.
