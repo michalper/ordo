@@ -1591,6 +1591,7 @@
 "This content block no longer exists.","Acest bloc de conținut nu mai există."
 "This customer has opted out of email - reminder not sent.","Acest client a renunțat la e-mail - memento nu a fost trimis."
 "This draft no longer exists.","Acest proiect nu mai există."
+"This email address does not exist, so Ordo stopped sending to it. Emails start again when the customer changes the address.","Această adresă de e-mail nu există, așa că Ordo nu mai trimite la ea. Trimiterea se reia când clientul schimbă adresa."
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","Acest flux are mai multe lanțuri de declanșare care nu se conectează niciodată între ele (evidențiate). Declanșatorii unei campanii trebuie să conducă cu toții la aceeași secvență comună de condiții/acțiuni — conectați-le împreună sau construiți-le pe celălalt ca o campanie separată."
 "This free gift offer no longer exists.","Această ofertă de cadou gratuit nu mai există."
 "This grid does not support deleting rows in bulk.","Această listă nu permite ștergerea mai multor rânduri odată."

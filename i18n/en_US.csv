@@ -790,6 +790,7 @@
 "This checks the order, cart or visitor that started a campaign. A segment has none of these, so nobody ever matches. Remove it and pick another condition.","This checks the order, cart or visitor that started a campaign. A segment has none of these, so nobody ever matches. Remove it and pick another condition."
 "This content block is not an RSS feed.","This content block is not an RSS feed."
 "This content block no longer exists.","This content block no longer exists."
+"This email address does not exist, so Ordo stopped sending to it. Emails start again when the customer changes the address.","This email address does not exist, so Ordo stopped sending to it. Emails start again when the customer changes the address."
 "This free gift offer no longer exists.","This free gift offer no longer exists."
 "This grid does not support deleting rows in bulk.","This grid does not support deleting rows in bulk."
 "This group is empty, so it matches nobody.","This group is empty, so it matches nobody."

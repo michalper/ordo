@@ -1591,6 +1591,7 @@
 "This content block no longer exists.","このコンテンツブロックはすでに存在しません。"
 "This customer has opted out of email - reminder not sent.","この顧客はメールをオプトアウトしています - リマインダーは送信されませんでした。"
 "This draft no longer exists.","このドラフトはもう存在しません。"
+"This email address does not exist, so Ordo stopped sending to it. Emails start again when the customer changes the address.","このメールアドレスは存在しないため、Ordo は送信を停止しました。顧客がアドレスを変更すると送信が再開されます。"
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","このフローには互いに接続されていないトリガーの連鎖が複数あります（ハイライト表示）。キャンペーンのすべてのトリガーは同じ共有の条件/アクションのシーケンスにつながる必要があります。それらを接続するか、もう一方を別のキャンペーンとして作成してください。"
 "This free gift offer no longer exists.","このノベルティオファーはすでに存在しません。"
 "This grid does not support deleting rows in bulk.","この一覧では複数の行をまとめて削除できません。"

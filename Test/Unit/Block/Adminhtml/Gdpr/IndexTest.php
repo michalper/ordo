@@ -67,6 +67,14 @@ class IndexTest extends TestCase
         self::assertSame('jan@example.com', $this->block->getCustomerEmail());
     }
 
+    public function testSaysWhetherEmailsStoppedBecauseOfABounce(): void
+    {
+        $this->registry->method('registry')->willReturnMap([['ordo_gdpr_customer_id', 42]]);
+        $this->consentManager->method('isEmailStoppedByBounce')->willReturnMap([[42, true]]);
+
+        self::assertTrue($this->block->isEmailStoppedByBounce());
+    }
+
     public function testIsCustomerResolvedIsFalseWithoutACustomerId(): void
     {
         $this->registry->method('registry')->willReturn(null);
