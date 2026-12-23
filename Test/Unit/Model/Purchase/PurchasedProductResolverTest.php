@@ -8,6 +8,7 @@ use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
 use Ordo\Automation\Model\Purchase\PurchasedProductResolver;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 class PurchasedProductResolverTest extends TestCase
@@ -38,7 +39,7 @@ class PurchasedProductResolverTest extends TestCase
     {
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->stubSelect());
-        $connection->method('fetchOne')->willReturn('2');
+        $connection->method('fetchOne')->willReturnOnConsecutiveCalls('7', '2');
 
         $resolver = new PurchasedProductResolver($this->stubResourceConnection($connection));
 
@@ -50,11 +51,51 @@ class PurchasedProductResolverTest extends TestCase
     {
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->stubSelect());
-        $connection->method('fetchOne')->willReturn('0');
+        $connection->method('fetchOne')->willReturnOnConsecutiveCalls('7', '0');
 
         $resolver = new PurchasedProductResolver($this->stubResourceConnection($connection));
 
         self::assertFalse($resolver->hasPurchasedSku(42, '24-MB01'));
+    }
+
+    /**
+     * An SKU that is not in the catalog must not match order lines with product id 0.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    #[TestWith(['7', "oi.sku = 'SHIRT' OR oi.product_id = 7"])]
+    #[TestWith([false, "oi.sku = 'SHIRT'"])]
+    public function testTheOrderLineIsFoundByTheProductAndByTheSku(string|false $productId, string $condition): void
+    {
+        $where = [];
+        $select = $this->createStub(Select::class);
+        foreach (['from', 'joinInner', 'distinct', 'columns'] as $method) {
+            $select->method($method)->willReturnSelf();
+        }
+        $select->method('where')->willReturnCallback(
+            static function (string $condition, mixed $value = null) use (&$where, $select): Select {
+                $where[] = [$condition, $value];
+
+                return $select;
+            }
+        );
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchOne')->willReturn($productId);
+        $connection->method('fetchCol')->willReturn(['1']);
+        $connection->method('quoteInto')->willReturnCallback(
+            static fn (string $text, mixed $value): string => str_replace('?', var_export($value, true), $text)
+        );
+        $resolver = new PurchasedProductResolver($this->stubResourceConnection($connection));
+        $line = [$condition, null];
+
+        $resolver->hasPurchasedSku(42, 'SHIRT');
+        self::assertContains(['sku = ?', 'SHIRT'], $where);
+        self::assertContains($line, $where);
+
+        $where = [];
+        $resolver->getCustomerIdsWhoPurchasedSku('SHIRT');
+        self::assertContains(['sku = ?', 'SHIRT'], $where);
+        self::assertContains($line, $where);
     }
 
     public function testHasPurchasedSkuFailsClosedOnInvalidInputWithoutQuerying(): void
