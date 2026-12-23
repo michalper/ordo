@@ -11,6 +11,7 @@ use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
 use Ordo\Automation\Model\CreditLimitCalculator;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class CreditLimitCalculatorTest extends TestCase
@@ -169,23 +170,35 @@ class CreditLimitCalculatorTest extends TestCase
     }
 
     /**
-     * Regression: Plugin\Quote\BlockOverLimitCheckout needs the pending quote's own total
-     * folded into "used" before dividing, since already-placed orders alone can't see the order
-     * currently being placed.
+     * @return array<string, array{string, string, float, bool}>
      */
+    public static function ordersAgainstTheLimit(): array
+    {
+        return [
+            'below the limit' => ['1000', '400', 599.99, false],
+            'exactly the whole limit' => ['1000', '400', 600.0, false],
+            'exact despite float rounding' => ['0.3', '0.1', 0.2, false],
+            'one cent over' => ['1000', '400', 600.01, true],
+            'small excess over a large limit' => ['1000000', '999990', 11.0, true],
+            'one large order, nothing used yet' => ['1000', '0', 50000.0, true],
+            'no limit set' => ['0', '0', 50000.0, false],
+        ];
+    }
+
+    #[DataProvider('ordersAgainstTheLimit')]
     #[AllowMockObjectsWithoutExpectations]
-    public function testGetProjectedUtilizationPercentFoldsInTheAdditionalAmount(): void
+    public function testWouldExceedLimit(string $limit, string $used, float $order, bool $expected): void
     {
         $customer = $this->createStub(CustomerInterface::class);
         $attribute = $this->createStub(AttributeInterface::class);
-        $attribute->method('getValue')->willReturn('1000');
+        $attribute->method('getValue')->willReturn($limit);
         $customer->method('getCustomAttribute')->willReturn($attribute);
 
         $customerRepository = $this->createMock(CustomerRepositoryInterface::class);
         $customerRepository->method('getById')->willReturn($customer);
 
         $connection = $this->makeConnectionMock();
-        $connection->method('fetchOne')->willReturn('0');
+        $connection->method('fetchOne')->willReturn($used);
 
         $resourceConnection = $this->createStub(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
@@ -193,8 +206,7 @@ class CreditLimitCalculatorTest extends TestCase
 
         $calculator = new CreditLimitCalculator($resourceConnection, $customerRepository);
 
-        // $0 already used, but a $50,000 pending order against a $1,000 limit is 5000%, not 0%.
-        self::assertSame(5000.0, $calculator->getProjectedUtilizationPercent(42, 50000.0));
+        self::assertSame($expected, $calculator->wouldExceedLimit(42, $order));
     }
 
     #[AllowMockObjectsWithoutExpectations]

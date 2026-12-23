@@ -83,16 +83,7 @@ class BlockOverLimitCheckout
         }
 
         try {
-            // getUtilizationPercent() alone only sees already-placed orders, not the order
-            // currently being placed - folding the quote's own grand total into "used" here is
-            // what actually blocks a single order that would itself blow past the limit, not
-            // just a later one once this order has already posted.
-            $projectedUsage = $this->creditLimitCalculator->getProjectedUtilizationPercent(
-                $customerId,
-                (float) $quote->getBaseGrandTotal()
-            );
-
-            if ($projectedUsage >= 100.0) {
+            if ($this->creditLimitCalculator->wouldExceedLimit($customerId, (float) $quote->getBaseGrandTotal())) {
                 throw new LocalizedException(
                     __(
                         'Your order could not be placed because your account has reached its '

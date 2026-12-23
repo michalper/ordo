@@ -1,0 +1,1 @@
+- With checkout blocking on, an order that uses up the credit limit exactly is now accepted. Only an order that would go over the limit is blocked.
