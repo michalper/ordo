@@ -8,17 +8,16 @@ use Magento\Framework\Data\OptionSourceInterface;
 
 /**
  * Every customer-entity attribute a score rule's attribute_code can be pointed at —
- * ScoreRuleEvaluator::getAttributeValue() resolves a code either via one of 4 hardcoded core
- * getters (group_id/website_id/email/store_id) or, for everything else, via
- * CustomerInterface::getCustomAttribute(), so the option list needs to cover both: real EAV
+ * ScoreRule\CustomerFieldReader reads a code either via the core getters or, for everything
+ * else, via CustomerInterface::getCustomAttribute(), so the option list needs to cover both: real EAV
  * custom attributes AND the core columns, since Magento's customer entity is itself fully
  * EAV-backed (group_id/website_id/email are all real eav_attribute rows for entity_type
  * "customer", not a separate namespace).
  *
  * addVisibleFilter() (is_visible=1) keeps the list to attributes an admin would recognize and
- * that can actually resolve via getCustomAttribute() — but store_id is itself is_visible=0 in a
- * stock Magento install (confirmed against a real database, not assumed) despite being one of
- * ScoreRuleEvaluator's 4 special-cased codes, so it's added back in explicitly below rather than
+ * that can actually be read — but store_id is itself is_visible=0 in a
+ * stock Magento install (confirmed against a real database, not assumed) despite being
+ * useful in a rule, so it's added back in explicitly below rather than
  * silently dropped from the picker.
  */
 class CustomerAttribute implements OptionSourceInterface
