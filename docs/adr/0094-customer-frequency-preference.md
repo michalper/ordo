@@ -51,5 +51,8 @@ channel/topic.
   `UserContextInterface`-dependent service layer is unit-tested only, consistent with this
   module's own established precedent for self-service "mine" endpoints (see
   `LoyaltyWalletPassEndpointTest`'s own docblock for the same reasoning).
+- **The customer's own value also applies when the store cap is off.** The page offers the field in
+  every store, so ignoring the value there broke a promise to the customer. The window length is the
+  store's setting (24 hours by default).
 - A store that never has any customer set this preference sees no behavior change at all - the
   admin-configured cap alone still applies, same as before this shipped.

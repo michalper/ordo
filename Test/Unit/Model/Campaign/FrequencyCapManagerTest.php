@@ -12,6 +12,7 @@ use Ordo\Automation\Model\Campaign\FrequencyCapManager;
 use Ordo\Automation\Model\ResourceModel\MessageLog\Collection as MessageLogCollection;
 use Ordo\Automation\Model\ResourceModel\MessageLog\CollectionFactory as MessageLogCollectionFactory;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class FrequencyCapManagerTest extends TestCase
@@ -63,6 +64,7 @@ class FrequencyCapManagerTest extends TestCase
     public function testHasCapacityIsAlwaysTrueWhenCapDisabled(): void
     {
         $this->config->method('isFrequencyCapEnabled')->willReturn(false);
+        $this->stubCustomerOwnMax(null);
 
         $this->collectionFactory->expects(self::never())->method('create');
 
@@ -74,10 +76,41 @@ class FrequencyCapManagerTest extends TestCase
     {
         $this->config->method('isFrequencyCapEnabled')->willReturn(true);
         $this->config->method('getFrequencyCapMaxMessages')->willReturn(0);
+        $this->stubCustomerOwnMax(null);
 
         $this->collectionFactory->expects(self::never())->method('create');
 
         self::assertTrue($this->manager->hasCapacity(42));
+    }
+
+    /**
+     * The "Communication Preferences" page always offers this limit, so it has to work in a store
+     * without a cap of its own (off, or on with no number set).
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    #[DataProvider('storesWithoutACap')]
+    public function testTheCustomersOwnLimitWorksWithoutAStoreCap(bool $enabled, int $sent, bool $expected): void
+    {
+        $this->config->method('isFrequencyCapEnabled')->willReturn($enabled);
+        $this->config->method('getFrequencyCapMaxMessages')->willReturn($enabled ? 0 : 1);
+        $this->config->method('getFrequencyCapWindowHours')->willReturn(24);
+        $this->stubCustomerOwnMax(2);
+        $this->collectionFactory->method('create')->willReturn($this->stubCollection($sent));
+
+        self::assertSame($expected, $this->manager->hasCapacity(42));
+    }
+
+    /**
+     * @return array<string, array{bool, int, bool}>
+     */
+    public static function storesWithoutACap(): array
+    {
+        return [
+            'cap off, one message left' => [false, 1, true],
+            'cap off, limit used up' => [false, 2, false],
+            'cap without a number, one message left' => [true, 1, true],
+            'cap without a number, limit used up' => [true, 2, false],
+        ];
     }
 
     private function stubCollection(int $size): MessageLogCollection
