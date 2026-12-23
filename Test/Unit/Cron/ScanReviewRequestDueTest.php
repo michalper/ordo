@@ -20,6 +20,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 class ScanReviewRequestDueTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+    use MakesStoreSettingGroupsTrait;
 
     private function makeSelect(): Select
     {
@@ -279,9 +280,37 @@ class ScanReviewRequestDueTest extends TestCase
         self::assertEqualsWithDelta($expected, strtotime((string) $whereCalls['o.created_at >= ?']), 60);
     }
 
+    #[AllowMockObjectsWithoutExpectations]
+    public function testEachStoreViewFollowsItsOwnSettings(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isReviewRequestEnabled')->willReturnCallback(static fn (?int $id): bool => $id !== 1);
+        $config->method('getReviewRequestDelayDays')->willReturnCallback(static fn (?int $id): int => $id === 3 ? 20 : 5);
+
+        $calls = [];
+        $select = $this->createStub(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('joinLeft')->willReturnSelf();
+        $select->method('where')->willReturnCallback(
+            function (string $condition, mixed $value = null) use (&$calls, $select): Select {
+                $calls[$condition][] = $value;
+
+                return $select;
+            }
+        );
+        $connection = $this->makeConnection([], select: $select);
+
+        $this->makeCron($config, $this->makeResourceConnection($connection), storeIds: [1, 2, 3, 4])->execute();
+
+        self::assertSame([[2, 4], [3]], $calls['o.store_id IN (?)']);
+        self::assertEqualsWithDelta(strtotime('-5 days'), strtotime((string) $calls['o.created_at <= ?'][0]), 60);
+        self::assertEqualsWithDelta(strtotime('-20 days'), strtotime((string) $calls['o.created_at <= ?'][1]), 60);
+    }
+
     /**
      * @param CampaignDispatcher|null $dispatcher a campaign listens for review_request_due unless
      *   the test configured hasCampaignsForTrigger() itself
+     * @param list<int> $storeIds
      */
     private function makeCron(
         Config $config,
@@ -289,7 +318,8 @@ class ScanReviewRequestDueTest extends TestCase
         ?CampaignDispatcher $dispatcher = null,
         ?LoggerInterface $logger = null,
         ?RunTimeBudget $runTimeBudget = null,
-        bool $hasListeners = true
+        bool $hasListeners = true,
+        array $storeIds = [1]
     ): ScanReviewRequestDue {
         $dispatcher ??= $this->createStub(CampaignDispatcher::class);
         $dispatcher->method('hasCampaignsForTrigger')->willReturnCallback(
@@ -308,7 +338,8 @@ class ScanReviewRequestDueTest extends TestCase
             $dispatcher,
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
             new ReminderLogStore($resourceConnection),
-            $runTimeBudget
+            $runTimeBudget,
+            $this->makeStoreSettingGroups(...$storeIds)
         );
     }
 }

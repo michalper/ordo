@@ -1,0 +1,25 @@
+<?php
+declare(strict_types=1);
+
+namespace Ordo\Automation\Test\Unit\Cron;
+
+use Magento\Store\Api\Data\StoreInterface;
+use Magento\Store\Model\StoreManagerInterface;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
+
+trait MakesStoreSettingGroupsTrait
+{
+    private function makeStoreSettingGroups(int ...$storeIds): StoreSettingGroups
+    {
+        $stores = [];
+        foreach ($storeIds === [] ? [1] : $storeIds as $storeId) {
+            $store = $this->createStub(StoreInterface::class);
+            $store->method('getId')->willReturn($storeId);
+            $stores[$storeId] = $store;
+        }
+        $storeManager = $this->createStub(StoreManagerInterface::class);
+        $storeManager->method('getStores')->willReturn($stores);
+
+        return new StoreSettingGroups($storeManager);
+    }
+}

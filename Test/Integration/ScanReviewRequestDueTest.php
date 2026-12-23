@@ -15,6 +15,7 @@ use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Cron\ScanReviewRequestDue;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
 use Ordo\Automation\Model\CampaignActionFactory;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\CampaignFactory;
@@ -180,6 +181,34 @@ class ScanReviewRequestDueTest extends TestCase
         self::$objectManager->create(ScanReviewRequestDue::class)->execute();
 
         self::assertFalse($this->tagManager->hasTag($customerId, $resultTag), 'A too-recent order is not due yet.');
+    }
+
+    /**
+     * The feature is on for the default store view only (see setUpBeforeClass()); the second
+     * order belongs to store 0, which stands in for a store view where it is off.
+     */
+    public function testAStoreViewWithTheFeatureOffIsLeftOut(): void
+    {
+        $this->createCampaignListeningOnReviewRequestDue('review-request-due-' . uniqid('', true));
+        $customerId = $this->createCustomer();
+        $orderId = $this->createOrder($customerId, daysAgo: 10);
+        $otherOrderId = $this->createOrder($customerId, daysAgo: 10);
+        $resource = self::$objectManager->get(ResourceConnection::class);
+        $resource->getConnection()->update(
+            $resource->getTableName('sales_order'),
+            ['store_id' => 0],
+            ['entity_id = ?' => $otherOrderId]
+        );
+
+        $realStoreManager = self::$objectManager->get(StoreManagerInterface::class);
+        $storeManager = $this->createStub(StoreManagerInterface::class);
+        $storeManager->method('getStores')->willReturn([$realStoreManager->getStore(), $realStoreManager->getStore(0)]);
+        self::$objectManager->create(ScanReviewRequestDue::class, [
+            'storeSettingGroups' => new StoreSettingGroups($storeManager),
+        ])->execute();
+
+        self::assertTrue($this->wasLogged($orderId));
+        self::assertFalse($this->wasLogged($otherOrderId));
     }
 
     // --- fixture builders ------------------------------------------------------------------

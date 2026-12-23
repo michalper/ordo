@@ -19,6 +19,7 @@ use Psr\Log\LoggerInterface;
 class SendAbandonedCartFallbackRemindersTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+    use MakesStoreSettingGroupsTrait;
 
     private function makeSelect(): Select
     {
@@ -66,7 +67,8 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $this->createStub(SendSms::class),
             $this->createStub(SendWhatsApp::class),
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups()
         );
 
         $cron->execute();
@@ -97,7 +99,8 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $this->createStub(SendSms::class),
             $this->createStub(SendWhatsApp::class),
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups()
         ))->execute();
 
         self::assertEqualsWithDelta(strtotime('-24 hours'), strtotime((string) $conditions['l.sent_at <= ?']), 5);
@@ -144,7 +147,8 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $sendSms,
             $sendWhatsApp,
             $this->makeCronRunLogger($logger),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups()
         );
 
         $cron->execute();
@@ -185,7 +189,8 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $sendSms,
             $sendWhatsApp,
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups()
         );
 
         $cron->execute();
@@ -223,7 +228,8 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $sendSms,
             $sendWhatsApp,
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups()
         );
 
         $cron->execute();
@@ -264,7 +270,8 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $sendSms,
             $this->createStub(SendWhatsApp::class),
             $this->makeCronRunLogger($logger),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups()
         );
 
         $cron->execute();
@@ -314,7 +321,8 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $sendSms,
             $this->createStub(SendWhatsApp::class),
             $this->makeCronRunLogger($logger),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups()
         );
 
         $cron->execute();
@@ -348,7 +356,8 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $this->createStub(SendSms::class),
             $this->createStub(SendWhatsApp::class),
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups()
         );
 
         $cron->execute();
@@ -377,7 +386,8 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $sendSms,
             $this->createStub(SendWhatsApp::class),
             $this->makeCronRunLogger($logger),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups()
         );
 
         $cron->execute();
@@ -413,7 +423,63 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
             $sendSms,
             $this->createStub(SendWhatsApp::class),
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
-            $budget
+            $budget,
+            $this->makeStoreSettingGroups()
         ))->execute();
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testEachStoreViewFollowsItsOwnSettings(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isAbandonedCartFallbackEnabled')->willReturnCallback(static fn (?int $id): bool => $id !== 1);
+        $config->method('getAbandonedCartFallbackDelayHours')->willReturn(24);
+        $config->method('getAbandonedCartFallbackChannel')->willReturnCallback(
+            static fn (?int $id): string => $id === 3
+                ? AbandonedCartFallbackChannel::WHATSAPP
+                : AbandonedCartFallbackChannel::SMS
+        );
+        $config->method('getAbandonedCartFallbackWhatsAppTemplateId')->willReturnCallback(
+            static fn (?int $id): int => $id === 3 ? 7 : 0
+        );
+
+        $stores = [];
+        $select = $this->createStub(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('joinInner')->willReturnSelf();
+        $select->method('joinLeft')->willReturnSelf();
+        $select->method('where')->willReturnCallback(
+            function (string $condition, mixed $value = null) use (&$stores, $select): Select {
+                if ($condition === 'q.store_id IN (?)') {
+                    $stores[] = $value;
+                }
+
+                return $select;
+            }
+        );
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('update')->willReturn(1);
+        $row = ['customer_email' => 'jan@example.com', 'customer_firstname' => 'Jan', 'subtotal' => 150.0];
+        $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [['log_entity_id' => 1, 'customer_id' => 5] + $row],
+            [['log_entity_id' => 2, 'customer_id' => 6] + $row]
+        );
+        $sendSms = $this->createMock(SendSms::class);
+        $sendSms->expects(self::once())->method('execute')->with(['customer_id' => 5]);
+        $sendWhatsApp = $this->createMock(SendWhatsApp::class);
+        $sendWhatsApp->expects(self::once())->method('execute')->with(['customer_id' => 6], ['template_id' => '7']);
+
+        (new SendAbandonedCartFallbackReminders(
+            $config,
+            $this->makeResourceConnection($connection),
+            $sendSms,
+            $sendWhatsApp,
+            $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
+            $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups(1, 2, 3)
+        ))->execute();
+
+        self::assertSame([[2], [3]], $stores);
     }
 }
