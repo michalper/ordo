@@ -136,6 +136,30 @@ QUnit.module('Ordo_Automation/js/segment-group-modal', function () {
         assert.strictEqual($wrap.find('.ordo-group-event-only-warning').length, 1);
     });
 
+    ['cart_subtotal_gte', 'refund_total_gte'].forEach(function (type) {
+        QUnit.test('renderValueField() renders an amount field and the fail-closed warning for ' + type, function (assert) {
+            const api = loadModule(MODULE_PATH);
+            const $wrap = global.$('<div></div>');
+
+            api.renderValueField($wrap, type, { amount: '50' });
+
+            assert.strictEqual($wrap.find('input').val(), '50');
+            assert.strictEqual($wrap.data('valueKey'), 'amount');
+            assert.strictEqual($wrap.find('.ordo-group-event-only-warning').length, 1);
+        });
+    });
+
+    QUnit.test('renderValueField() renders an amount field without a warning for clv_at_least', function (assert) {
+        const api = loadModule(MODULE_PATH);
+        const $wrap = global.$('<div></div>');
+
+        api.renderValueField($wrap, 'clv_at_least', { amount: '2000' });
+
+        assert.strictEqual($wrap.find('input').val(), '2000');
+        assert.strictEqual($wrap.data('valueKey'), 'amount');
+        assert.strictEqual($wrap.find('.ordo-group-event-only-warning').length, 0);
+    });
+
     QUnit.test('renderValueField() shows no warning for a type that has an effect inside a segment', function (assert) {
         const api = loadModule(MODULE_PATH);
         const $wrap = global.$('<div></div>');
