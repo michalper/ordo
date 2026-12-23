@@ -122,6 +122,7 @@ class ScanBackInStockAlertsTest extends TestCase
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->expects(self::once())->method('dispatch')->with(
             CampaignTriggerInterface::TRIGGER_BACK_IN_STOCK,
             ['customer_id' => 5, 'product_id' => 10, 'old_in_stock' => false, 'new_in_stock' => true]
@@ -169,6 +170,7 @@ class ScanBackInStockAlertsTest extends TestCase
 
         $announced = [];
         $dispatcher = $this->createStub(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->method('dispatch')->willReturnCallback(
             static function (string $trigger, array $context) use (&$announced): void {
                 $announced[] = $context['product_id'];
@@ -209,6 +211,7 @@ class ScanBackInStockAlertsTest extends TestCase
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->expects(self::never())->method('dispatch');
 
         $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher, inStock: false)->execute();
@@ -247,6 +250,7 @@ class ScanBackInStockAlertsTest extends TestCase
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->expects(self::never())->method('dispatch');
 
         $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher)->execute();
@@ -283,6 +287,7 @@ class ScanBackInStockAlertsTest extends TestCase
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->expects(self::never())->method('dispatch');
 
         $guestNotifier = $this->createMock(GuestPriceWatchNotifier::class);
@@ -329,6 +334,7 @@ class ScanBackInStockAlertsTest extends TestCase
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->expects(self::never())->method('dispatch');
 
         $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher)->execute();
@@ -360,6 +366,7 @@ class ScanBackInStockAlertsTest extends TestCase
         $productRepository->method('getList')->willReturn($this->makeSearchResults([]));
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->expects(self::never())->method('dispatch');
 
         $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher)->execute();
@@ -395,6 +402,7 @@ class ScanBackInStockAlertsTest extends TestCase
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->method('dispatch')->willThrowException(new \RuntimeException('dispatch failed'));
 
         $logger = $this->createMock(LoggerInterface::class);

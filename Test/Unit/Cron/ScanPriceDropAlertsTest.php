@@ -17,6 +17,7 @@ use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\PriceWatch\GuestPriceWatchNotifier;
+use Ordo\Automation\Model\PriceWatch\PriceWatchSubscription;
 use Ordo\Automation\Model\PriceWatch\WatchedPriceReader;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
@@ -138,6 +139,7 @@ class ScanPriceDropAlertsTest extends TestCase
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->expects(self::once())->method('dispatch')->with(
             CampaignTriggerInterface::TRIGGER_PRICE_DROP,
             ['customer_id' => 5, 'product_id' => 10, 'old_price' => 100.0, 'new_price' => 80.0]
@@ -182,6 +184,7 @@ class ScanPriceDropAlertsTest extends TestCase
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->expects(self::never())->method('dispatch');
 
         $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher)->execute();
@@ -226,6 +229,7 @@ class ScanPriceDropAlertsTest extends TestCase
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->expects(self::never())->method('dispatch');
 
         $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher)->execute();
@@ -262,6 +266,7 @@ class ScanPriceDropAlertsTest extends TestCase
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->expects(self::never())->method('dispatch');
 
         $guestNotifier = $this->createMock(GuestPriceWatchNotifier::class);
@@ -277,6 +282,44 @@ class ScanPriceDropAlertsTest extends TestCase
 
         $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher, $logger, $guestNotifier)
             ->execute();
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testACustomerGetsTheBuiltInEmailWhenNoCampaignUsesTheTrigger(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isPriceWatchEnabled')->willReturn(true);
+        $config->method('getPriceWatchScanBatchSize')->willReturn(200);
+
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
+        $connection->method('fetchAll')->willReturn([
+            ['entity_id' => '1', 'customer_id' => '5', 'product_id' => '10', 'last_known_price' => '100.0000'],
+        ]);
+        $connection->method('update')->willReturn(1);
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
+
+        $product = $this->createStub(Product::class);
+        $product->method('getId')->willReturn('10');
+        $this->currentPrice = 80.0;
+        $productRepository = $this->createStub(ProductRepositoryInterface::class);
+        $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
+
+        $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->expects(self::once())->method('hasCampaignsForTrigger')
+            ->with(CampaignTriggerInterface::TRIGGER_PRICE_DROP)->willReturn(false);
+        $dispatcher->expects(self::never())->method('dispatch');
+        $notifier = $this->createMock(GuestPriceWatchNotifier::class);
+        $notifier->expects(self::once())->method('notifyCustomer')->with(
+            5,
+            self::identicalTo($product),
+            PriceWatchSubscription::WATCH_TYPE_PRICE_DROP,
+            ['old_price' => 100.0, 'new_price' => 80.0]
+        );
+
+        $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher, null, $notifier)->execute();
     }
 
     #[AllowMockObjectsWithoutExpectations]
@@ -368,6 +411,7 @@ class ScanPriceDropAlertsTest extends TestCase
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->expects(self::never())->method('dispatch');
 
         $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher)->execute();
@@ -402,6 +446,7 @@ class ScanPriceDropAlertsTest extends TestCase
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->expects(self::never())->method('dispatch');
 
         $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher)->execute();
@@ -433,6 +478,7 @@ class ScanPriceDropAlertsTest extends TestCase
         $productRepository->method('getList')->willReturn($this->makeSearchResults([]));
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->expects(self::never())->method('dispatch');
 
         $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher)->execute();
@@ -471,6 +517,7 @@ class ScanPriceDropAlertsTest extends TestCase
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->method('dispatch')->willThrowException(new \RuntimeException('dispatch failed'));
 
         $logger = $this->createMock(LoggerInterface::class);
@@ -518,6 +565,7 @@ class ScanPriceDropAlertsTest extends TestCase
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->expects(self::never())->method('dispatch');
 
         $logger = $this->createMock(LoggerInterface::class);
@@ -638,6 +686,7 @@ class ScanPriceDropAlertsTest extends TestCase
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->expects(self::never())->method('dispatch');
 
         $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher)->execute();
@@ -680,6 +729,7 @@ class ScanPriceDropAlertsTest extends TestCase
             ->willReturn($this->makeSearchResults([$product]));
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->method('hasCampaignsForTrigger')->willReturn(true);
         $dispatcher->expects(self::exactly(2))->method('dispatch');
 
         $this->makeCron(
