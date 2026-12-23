@@ -39,6 +39,12 @@
         <fillField selector="(//input[contains(@name,'[email]')])[2]" userInput="rep-b@example.test" stepKey="fillSecondRepEmail"/>
         <fillField selector="(//input[contains(@name,'[name]')])[2]" userInput="Rep B" stepKey="fillSecondRepName"/>
 
+        <!-- A row added by mistake is removed again. Its empty required e-mail would block saving. -->
+        <click selector="//*[contains(text(), 'Add Rep')]" stepKey="addThirdRepRow"/>
+        <waitForElementVisible selector="(//input[contains(@name,'[email]')])[3]" stepKey="waitForThirdRepEmail"/>
+        <click selector="(//div[@data-index='reps']//button[contains(@class, 'action-delete')])[3]" stepKey="removeThirdRepRow"/>
+        <waitForElementNotVisible selector="(//input[contains(@name,'[email]')])[3]" stepKey="waitForThirdRepGone"/>
+
         <waitForElementClickable selector="#save" stepKey="waitForSaveButton"/>
         <click selector="#save" stepKey="clickSave"/>
         <waitForPageLoad stepKey="waitForSave"/>
