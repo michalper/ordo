@@ -62,10 +62,16 @@
                          same as new_category_form.xml's "parent" field does for the same
                          component. -->
                     <item name="multiple" xsi:type="boolean">false</item>
+                    <!-- The field has its label already. -->
+                    <item name="disableLabel" xsi:type="boolean">true</item>
+                    <!-- Names a saved code that is not on the list, instead of showing "Select...". -->
+                    <item name="isDisplayMissingValuePlaceholder" xsi:type="boolean">true</item>
                 </item>
             </argument>
             <settings>
                 <dataType>text</dataType>
+                <!-- Without its own template this component is drawn as a plain text box. -->
+                <elementTmpl>ui/grid/filters/elements/ui-select</elementTmpl>
                 <label translate="true">Attribute</label>
                 <notice translate="true">Searchable — includes core customer fields and EAV custom attributes</notice>
                 <validation>
