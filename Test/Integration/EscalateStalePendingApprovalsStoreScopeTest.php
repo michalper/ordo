@@ -94,13 +94,29 @@ class EscalateStalePendingApprovalsStoreScopeTest extends TestCase
 
     public function testEscalatesAStaleApprovalWhenApprovalIsEnabledOnlyForTheOrdersStore(): void
     {
+        self::assertSame(
+            [1, [['approver@example.com', '']]],
+            $this->escalateOrder(Order::STATE_NEW, AddPendingApprovalOrderStatus::STATUS_PENDING_APPROVAL)
+        );
+    }
+
+    public function testNobodyIsAskedToApproveAnOrderThatWasCanceledInTheAdmin(): void
+    {
+        self::assertSame([0, []], $this->escalateOrder(Order::STATE_CANCELED, Order::STATE_CANCELED));
+    }
+
+    /**
+     * @return array{0: int, 1: array<int, mixed>} the reminders counted on the approval and who got one
+     */
+    private function escalateOrder(string $state, string $status): array
+    {
         $resource = self::$objectManager->get(ResourceConnection::class);
         $connection = $resource->getConnection();
 
         $connection->insert($resource->getTableName('sales_order'), [
             'grand_total' => 500.0,
-            'state' => Order::STATE_NEW,
-            'status' => AddPendingApprovalOrderStatus::STATUS_PENDING_APPROVAL,
+            'state' => $state,
+            'status' => $status,
             'store_id' => $this->storeId,
             'created_at' => date('Y-m-d H:i:s', time() - 3 * 86400),
             'increment_id' => 'ORDOTEST-' . uniqid('', true),
@@ -131,7 +147,7 @@ class EscalateStalePendingApprovalsStoreScopeTest extends TestCase
         $remindersSent = (int) $connection->fetchOne(
             $connection->select()->from($approvalTable, ['reminders_sent'])->where('order_id = ?', $this->orderId)
         );
-        self::assertSame(1, $remindersSent);
-        self::assertSame([['approver@example.com', '']], $recordingBuilder->calls['to'] ?? []);
+
+        return [$remindersSent, $recordingBuilder->calls['to'] ?? []];
     }
 }
