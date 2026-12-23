@@ -786,7 +786,7 @@ class RfmCalculatorTest extends TestCase
             self::identicalTo([
                 'customer_id' => 'customer_id',
                 'frequency' => 'COUNT(*)',
-                'monetary' => 'SUM(base_grand_total)',
+                'monetary' => 'SUM(base_grand_total - COALESCE(base_total_refunded, 0))',
                 'last_order_at' => 'MAX(created_at)',
             ])
         )->willReturnSelf();

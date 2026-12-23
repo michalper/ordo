@@ -114,7 +114,7 @@ class ClvCalculatorTest extends TestCase
         $select = $this->createMock(Select::class);
         $select->expects(self::once())->method('from')->with(
             'sales_order',
-            ['customer_id' => 'customer_id', 'frequency' => 'COUNT(*)', 'monetary' => 'SUM(base_grand_total)', 'first_order_at' => 'MIN(created_at)']
+            ['customer_id' => 'customer_id', 'frequency' => 'COUNT(*)', 'monetary' => 'SUM(base_grand_total - COALESCE(base_total_refunded, 0))', 'first_order_at' => 'MIN(created_at)']
         )->willReturnSelf();
         $whereCalls = [];
         $select->method('where')->willReturnCallback(function (mixed ...$args) use (&$whereCalls, $select): Select {
