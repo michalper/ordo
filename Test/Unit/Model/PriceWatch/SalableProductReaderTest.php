@@ -14,14 +14,14 @@ class SalableProductReaderTest extends TestCase
     public function testReadsEveryProductOnceAndKeepsOnlyThoseInStock(): void
     {
         $collection = $this->createMock(Collection::class);
-        $collection->expects(self::once())->method('addIdFilter')->with([10, 11])->willReturnSelf();
-        $collection->method('getAllIds')->willReturn(['11']);
+        $collection->expects(self::once())->method('addIdFilter')->with([10, 11, 12])->willReturnSelf();
+        $collection->method('getAllIds')->willReturn(['11', '12']);
         $factory = $this->createStub(CollectionFactory::class);
         $factory->method('create')->willReturn($collection);
         $status = $this->createMock(Status::class);
         $status->expects(self::once())->method('addStockDataToCollection')->with($collection, true);
 
-        self::assertSame([11 => true], (new SalableProductReader($factory, $status))->read([10, 10, 11]));
+        self::assertSame([11 => true, 12 => true], (new SalableProductReader($factory, $status))->read([10, 10, 11, 12]));
     }
 
     public function testNoProductsNeedNoQuery(): void
