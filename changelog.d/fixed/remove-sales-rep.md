@@ -1,1 +1,0 @@
-- A sales rep can be removed from a lead routing rule. Before, a row added once stayed forever, and an empty one blocked saving.

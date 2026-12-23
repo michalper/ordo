@@ -1,1 +1,0 @@
-- The free gift offer form uses plain words ("How many gifts", "Gifts to choose from"), is fully translated, and shows under each tier how many gifts a customer gets in total at that amount.

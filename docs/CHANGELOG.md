@@ -13,6 +13,254 @@ release time. `## [Unreleased]` below stays empty.
 
 ## [Unreleased]
 
+## [1.24.0] - 2026-12-23
+
+### Added
+
+- **Count customers** on the segment form counts the conditions on the screen, saved or not, including on a
+  new segment. The counting runs in the background, so a big store stays fast.
+- **Show customers** opens the customer list with only the customers of that segment. The list also has an
+  **Ordo Segment** filter of its own.
+- Campaigns have a new condition, "Is in a counted segment". It uses the list from the last count of a segment
+  instead of checking all of the segment's conditions again for every customer.
+- Two new campaign triggers: "Joined a Segment" and "Left a Segment". A campaign starts for each customer whose
+  membership changed since the previous count of the segment. A new or edited segment starts nothing the first time.
+
+### Changed
+
+- The score rule, lead routing rule, ad audience, free gift, content block, WhatsApp template and email draft forms have the look of the segment form: labels above the fields and short fields for numbers. Attribute, operator and value are on one line.
+- The campaign flow editor looks like the rest of Ordo: white blocks with a colored line for a trigger, condition
+  or action, the same fields and buttons as on the segment form, and tidy A/B test variants.
+- A saved campaign with several conditions opens with them one below another, so the lines between blocks are no
+  longer hidden behind them and more of the campaign fits on the screen.
+- The list of campaigns shows the names of triggers ("Order Placed") instead of their codes ("order_placed"), and
+  its trigger filter is a list to choose from.
+- The campaign flow editor uses the same grouped menu as segments to choose a trigger, condition or action, and
+  its conditions have the same names as on the segment form. Saved campaigns don't change.
+- A saved segment is counted right away instead of waiting for the hourly run. In the segment list the
+  number of customers is now called "Customers", with the time it was counted next to it.
+- The free gift offer form uses plain words ("How many gifts", "Gifts to choose from"), is fully translated, and shows under each tier how many gifts a customer gets in total at that amount.
+- The descriptions above the lists in the admin are short, written in plain words and translated into all 19 languages. They were in English only, and some named internal parts of the code.
+- The main buttons inside Ordo pages (Compare, Import, Send, Apply) use Ordo's violet instead of a mix of violet and orange. Buttons in the page header stay as in the rest of Magento.
+- Refunded money no longer counts as customer spend in RFM scores, projected customer value and the customer view. Scores of customers with refunds change at the first nightly recount after the update.
+- Bulk actions on a segment open the same kind of menu as its conditions, and there are more of them: remove
+  a tag, give loyalty points and assign a sales rep, next to adding a tag and score points. Ordo asks for
+  confirmation, with the number of customers, before it runs anything.
+- The segment form reads like sentences: "Spent at least 500 in total and has the tag vip". Pick a
+  condition from a menu with plain names ("Total spent", "Late with a reorder"), fill it in where it stands, and click a single "and" or "or" to
+  switch just that one. Undo takes back the last change. Segments you already have stay as they are.
+- Conditions about the order, cart or visitor that started a campaign ("Order Total", "Cart Subtotal",
+  "Refund Total", "Visitor Has Tag") are no longer offered for a segment, where they never matched anyone.
+- Actions inside an A/B test variant have the same fields as anywhere else in a campaign, instead of a box for
+  typing JSON.
+
+### Fixed
+
+- The automatic A/B test winner is chosen from the current test only. After you changed the variants,
+  the results of the previous test could decide the new one within an hour. Changing a variant's
+  content or weight now starts the count again; saving a campaign without touching them doesn't.
+- The A/B test winner "by revenue" compares revenue per sent message. It used to compare the total,
+  so the variant with more traffic won.
+- The A/B test winner by click-through rate ignores messages that were never sent (failed, held back
+  by the frequency cap, or to customers who opted out).
+- Canceled orders no longer help an A/B test variant win.
+- Browse abandonment, wishlist abandonment and stalled payment reminders follow the settings of each
+  store view. Before, the default store view's settings applied to every customer. If your store views
+  have different settings, check them before updating: a store where a reminder is on starts sending.
+- The import page description and messages on the segment overlap page, the template test page and next to the "Refresh Now" and "Recalculate Now" buttons are now translated. They were always in English.
+- `{{customer_first_name}}` in the prompt of the "Generate AI Content" step is now replaced with the
+  customer's first name. Before, the AI got the placeholder itself.
+- Campaign comparison, revenue analytics, the RFM report, the campaign list and the campaign funnel show amounts as money, for example $1,234.50. Some showed the raw value (1234.5000) and none showed the currency.
+- Minimum amounts typed with a comma or with spaces ("500,00", "1 000", "1 000,50") now work. The
+  order total, cart subtotal and refund total conditions read them as zero and matched every order,
+  and the lifetime total and projected lifetime value conditions matched nobody. An empty order, cart
+  or refund minimum still means no minimum; one that isn't a clear number ("abc", "1,000") now
+  matches nothing, so check your campaigns if you typed one that way.
+- Birthday and anniversary campaigns use the day in the shop's own time zone. In American time zones they could go out
+  the evening before.
+- Rejecting an order that is already paid no longer does nothing while saying "rejected". The person
+  who clicks the link now sees that the order is paid and has to be refunded or handled in the admin,
+  and the approval stays open. Ordo never refunds a payment on its own.
+- Approving an order that was paid at checkout now gives it the status "Processing" instead of
+  "Pending".
+- The score rule and lead routing rule forms show a searchable list of customer attributes. Before, there was only a text box, and the attribute code had to be typed from memory.
+- "Back in stock" alerts wait until the product is really back. They went out at the next check, up to
+  15 minutes after the customer signed up, while the product was still out of stock.
+- The bulk actions of a segment have an arrow that shows they can be opened. Closed, the panel looked empty.
+- Lines between blocks in the campaign flow editor end at the blocks right after the page opens and when a block
+  grows. Before, they pointed beside a block until it was moved.
+- Campaign results count each order once. An order placed after several messages used to add its value
+  once per message, on the dashboard, in the campaign funnel and in the weekly summary email. Canceled
+  orders no longer count there or in the campaign comparison, which also no longer counts the control
+  group of a campaign as sent. Expect lower, correct numbers after the update.
+- Recommended products and content blocks in campaign emails are built in the customer's own store. Customers
+  of every other store got links, prices, currency and product names of the default one.
+- Saving a campaign no longer drops the customers who are waiting for one of its delayed steps. Even
+  renaming a campaign used to remove all of them without a message. Customers waiting for a step you
+  delete are still removed with it.
+- A segment blast with a start date Ordo can't read no longer goes out to the whole segment at once. It
+  does not start until the date is corrected.
+- The campaign editor refuses a start date it can't read and shows the right format. Before, a scheduled
+  campaign with such a date was saved and never started. Dates without seconds are accepted.
+- The "cheapest item free" cart rule looks only at the products the rule applies to, and prices a configurable product
+  correctly. It could give no discount at all, or give away a more expensive product.
+- A sold variant of a configurable product counts as one purchase in the Product Performance report and
+  the best sellers. It used to count twice. Numbers collected so far are corrected during the update.
+- Coupon codes that Ordo generates (campaigns, loyalty points, the prize wheel) now work with a cart
+  price rule of type "Specific Coupon" that doesn't have "Use Auto Generation" ticked. The cart used
+  to reject these codes as invalid. Existing campaigns need no change; codes already sent for such a
+  rule stay invalid.
+- With checkout blocking on, an order that uses up the credit limit exactly is now accepted. Only an order that would go over the limit is blocked.
+- Total orders and lifetime spend in the Customer 360 view no longer include canceled orders.
+- The dashboard counts campaigns for every trigger. It knew only the first six, left the others out, and showed a technical code such as `price_drop` as the trigger of a campaign.
+- Amounts in emails now have a currency and normal formatting, for example "€1,234.50" instead of
+  "1234.5000": the abandoned cart reminder (the cart's currency), the order approval request and its
+  reminder (the order's currency), the credit limit warning and the price drop alert for guests (the
+  shop's base currency). Your own versions of these templates improve too, without changes. If you
+  typed a currency next to the amount in such a template, remove it so it isn't shown twice.
+- When an email, SMS or WhatsApp message failed and its retry fell into quiet hours, the customer
+  got the later steps of the campaign twice. Now only the failed message waits and is sent once quiet
+  hours end. The same goes for a retry of an email that waits for the best send time.
+- A customer can extend only an offer that is still open. Accepted, rejected, expired and draft offers could be
+  extended through the API or an old copy of the page, although the button was hidden.
+- Choosing a free gift that is out of stock no longer leaves the previous gift in the cart uncounted, which let a
+  customer collect more free gifts than the cart had earned.
+- Products without an image are left out of the product feeds, as intended. They used to appear with a
+  broken image link.
+- Product feeds (Google, Meta, AI agents) give the same price as the product page. A shop that keeps prices without
+  tax and shows them with tax sent the lower price without tax, which Google and Meta reject as a mismatch.
+- Product feeds show the current price of a product, with special prices and catalog price rules. They
+  used to show the regular price, so ads could disagree with the store.
+- The "Send test" button in the campaign flow editor now sends the test message. It always answered that the send had failed.
+- A free gift is always one unit on its own cart line. A customer could raise the gift's quantity in
+  the cart and get all of it free, and picking a gift that was already in the cart as a paid product
+  made the paid units free too.
+- The campaign funnel no longer counts messages that never went out as "Sent": customers who had
+  opted out, messages stopped by the frequency cap and failed ones.
+- Erasing or exporting a customer's data (GDPR) now covers the referral program. The record of who invited whom,
+  with the IP address used at sign-up, was left behind and was missing from the export. When upgrading: repeat the
+  erasure for customers erased before this version.
+- A headless storefront can send every visitor event over GraphQL. `trackOrdoEvent` refused `exit_intent`,
+  `search_no_results`, `utm_source` and `utm_campaign`, so campaigns started by them did not work there.
+- Guests can pick a free gift. Two new API addresses, `/V1/ordo/guest-carts/:cartId/free-gift-eligibility` and
+  `/V1/ordo/guest-carts/:cartId/free-gifts`, take the guest cart id and need no login. The existing ones
+  refused everyone without a customer account.
+- Exporting and importing a campaign or segment keeps its websites, and for a segment also the setting that shows it
+  to customers. A campaign limited to one website used to reach the customers of all of them after an import. When
+  none of the websites exist in the new shop, it is imported switched off. Files exported before this version don't
+  name the websites: check them after importing.
+- An imported campaign that is enabled starts working at once. It could wait until the cache expired.
+- Lead routing rules on built-in customer fields (name, VAT number, date of birth, gender and others)
+  now work. "Equals" and "Contains" never matched and "Not Equals" always did, so leads went to the
+  wrong sales reps; only group, website, store and email worked. Reps already assigned stay as they
+  are.
+- Loyalty points expire, and the "points expiring" campaigns run, by the settings of the customer's own
+  store view. They used to follow the default store view for everyone. **If your store views have
+  different loyalty point expiry settings, check them before updating:** points of customers whose store
+  has a shorter period expire on the first run.
+- Switching on Loyalty Milestones no longer starts milestone campaigns for the whole customer base at once. The first
+  run only tags customers for what they reached before; campaigns start for milestones reached afterwards.
+- About 70 texts in the admin panel and the shop that stayed in English in every language are now translated, among them the unsubscribe page, the order approval page, loyalty point messages and the titles of edit pages. The setup guide, the segment overlap page and several field notes are shorter and no longer use technical terms.
+- "New Arrivals" product blocks show the newest products first. They showed the oldest products of the
+  category or rule.
+- An A/B test is no longer decided when nobody clicked or ordered, or when the best variants are equal. It used to end
+  for good with the first variant as the winner.
+- A customer's NPS score no longer disappears after they answer another survey. The "NPS Score At
+  Least" and "NPS Score At Most" conditions and the customer's 360 view looked at the last answer of
+  any kind, so one answered text or choice question removed the customer from promoter and detractor
+  segments. They now use the customer's latest NPS answer.
+- The reminder about an expiring offer writes the amount the way the customer account does, "USD 1,234.50" instead of
+  "USD 1234.5", and the message after extending an offer gives the new date without "00:00:00".
+- When a customer extends an offer, they now get a new reminder before the new expiry date. Before,
+  an offer was reminded about only once, so an extended offer could expire without notice.
+- "Order Placed" campaigns run once per order. They ran twice when Magento saved a new order twice
+  in a row, for example when an admin edited an order. The same is fixed for "Order Shipped" and
+  "Order Refunded".
+- A customer's own limit of marketing messages (the Communication Preferences page) now works also in a store
+  that has no frequency cap of its own. It was saved but ignored. When upgrading: customers who set a limit
+  will get fewer messages from now on.
+- Inside a condition group of a segment, "NPS score at most", "Survey response equals", "Event occurred" and "Message
+  engaged" have normal fields instead of a box for raw JSON.
+- The popup frequency cap also covers popups that were waiting while the customer was away. They used
+  to appear one after another on the next visit. Now one is shown and the rest wait until the cap
+  allows the next one.
+- A popup frequency cap longer than 24 hours works. The record of a shown popup was deleted after a day, so with a cap
+  of a week the next popup could come the day after.
+- A logged-in customer who asked for a price drop or back in stock alert gets the built-in email when no campaign uses
+  that trigger. Before, the alert was used up and nothing was sent.
+- Price drop alerts now also work for sales made with a catalog price rule, and for customer group
+  prices. Each customer's alert follows the price of their own group and website; a guest's follows
+  the price of the default store. After the upgrade the first check only records the current prices,
+  so a sale that is already running is not announced as new.
+- A customer can no longer change their own sales representative through the REST API.
+- The "Purchased Product (SKU)" condition now works for configurable products. An order keeps the SKU
+  of the chosen variant, so choosing the configurable product itself matched nobody. Segments and
+  campaigns that use a configurable product's SKU start to include its buyers.
+- Recommended products, "You might also like" and category or rule product blocks no longer show products
+  that are disabled, sold out or not sold in the current website. The next ones on the list take their place.
+- Recommendations show the product a bought variant belongs to. After a sale of a red shirt they used to link to the
+  variant itself, and the link ended with a "not found" page. Product blocks skip products without a page of their own.
+- Recommended products show the same price as their page. In a store that shows prices with tax the recommendation gave
+  the lower price without it, and the price of a product with variants was converted to the store's currency twice.
+- Reorder and offer reminders, offer expiry, credit limit alerts, win-back emails and the at-risk and
+  inactive tags follow the settings of each store view. Before, the default store view's settings
+  applied to every customer. If your store views have different settings, check them before updating: a
+  store where a feature is on starts sending. Where a tag's feature is off, customers keep the tag they
+  have.
+- Review requests and the follow-up SMS or WhatsApp for an abandoned cart use the settings of the store
+  view the order or cart belongs to. They used to follow the default store view for every store, so
+  switching one of them off for a single store had no effect. **Check these settings on your other store
+  views before updating.**
+- A sales rep can be removed from a lead routing rule. Before, a row added once stayed forever, and an empty one blocked saving.
+- "Score threshold crossed" campaigns now also start when a campaign or a bulk action adds the points
+  that take a customer over the lead score threshold. Before, only score rules started them. They
+  start once per crossing, and a campaign started this way cannot start itself again by adding
+  points. Lead scoring has to be switched on, as before.
+- Saving a segment again while it is being counted starts the count over with the new conditions. The
+  number and the list of the old conditions used to be stored as if they were the new ones.
+- The segment page no longer warns about unsaved changes right after it opens.
+- The segment form shows the right fields for every condition. "CLV At Least" and "Survey Response
+  Equals" had no field to fill in, so a segment using them matched nobody; open such a segment, enter
+  the value and save it. "Cart Subtotal" and "Refund Total" now show the note that they only work in
+  a campaign. The same amounts can be entered inside a condition group without writing JSON.
+- A segment limited to chosen websites is now limited everywhere. The members list and the audience
+  size respected the websites, but cart price rules, campaign conditions ("In Segment" and "Not In
+  Segment"), the REST API and the storefront GraphQL query also counted customers of other websites,
+  so a discount or a message meant for one website could reach customers of another.
+- With SendGrid, opens, clicks, unsubscribes and spam reports are matched to the message they belong to. SendGrid leaves
+  the usual message ID out of these events, so they were ignored. This works for messages sent after the update.
+- The store settings are fully translated: 58 names and descriptions were missing, and about 20 more had a translation that was never shown. The new descriptions are short and no longer mention internal parts of the code.
+- The stalled payment reminder is now sent after 4 hours by default instead of 24. Magento cancels
+  unpaid orders on its own after 8 hours, so with the old default nobody ever got the reminder. A
+  value you saved yourself is not changed: if it is above Magento's "Pending Payment Order Lifetime",
+  lower it. The setting's description now explains this.
+- The "Survey Response Equals" condition ignores upper and lower case everywhere. "Blue" and "blue"
+  counted as the same answer in a segment's members list, but as different answers when a campaign or
+  a cart price rule checked one customer.
+- Churn risk and loyalty milestone tags, anniversary and inactivity campaigns and price watch follow
+  the settings of each store view. Before, the default store view's settings applied to every customer.
+  If your store views have different settings, check them before updating: a store where a feature is on
+  starts sending. Guests' price watches follow the default store view.
+- Opening the unsubscribe link in an email now shows a page with an Unsubscribe button instead of unsubscribing right
+  away, so mail scanners that open every link no longer opt customers out. The one-click button in mail apps works as
+  before.
+- The "Send Webhook" step sent the event name `campaign_action` when its event name was left blank.
+  It now sends the name of the trigger that started the campaign, e.g. `order_placed`, as its hint
+  says. If your system filters on `campaign_action`, type that name into the step to keep it.
+- Campaigns started by the "Webhook Received" trigger can now reach a customer. Put `customer_id`,
+  `customer_email` or `email` of a registered customer at the top level of the JSON you send, and the
+  emails, tags and other steps of the campaign apply to that customer. Before, such a campaign ran
+  but every step that needs a customer was skipped. **Check your webhook campaigns before updating:** if the
+  data you send already names a registered customer, they will start getting messages.
+- A customer who replies STOP on WhatsApp is opted out of WhatsApp messages. The reply was saved in
+  Conversations without a customer and nothing else happened, because WhatsApp sends the number without
+  "+". If you use WhatsApp, look in Conversations for older STOP replies with no customer, and opt those
+  customers out by hand.
+- "Stop.", "STOP!" and the other opt-out words with punctuation around them now count too, on SMS and
+  WhatsApp.
+- The wishlist reminder is no longer sent to a customer who already bought a variant (e.g. a size or
+  color) of the product on their wishlist.
+
 ## [1.23.1] - 2026-12-23
 
 ### Security

@@ -1,1 +1,0 @@
-- Total orders and lifetime spend in the Customer 360 view no longer include canceled orders.

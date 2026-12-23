@@ -1,1 +1,0 @@
-- The "Send test" button in the campaign flow editor now sends the test message. It always answered that the send had failed.
