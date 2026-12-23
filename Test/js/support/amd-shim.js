@@ -193,15 +193,14 @@ function loadAmdModule(loadModule) {
                 };
             }
             if (dep === 'mage/translate') {
-                // Real usage only imports this for its side effect (registering $.mage.__() on
-                // jQuery, same role Magento_Ui/js/modal/modal plays for $.fn.modal() above) - an
-                // identity passthrough is indistinguishable from the real translator for a test
+                // Registers $.mage.__() on jQuery and hands the same function back, like the real
+                // module - an identity passthrough is indistinguishable from the real translator for a test
                 // that never switches locale.
                 global.$.mage = global.$.mage || {};
                 global.$.mage.__ = global.$.mage.__ || function (text) {
                     return text;
                 };
-                return undefined;
+                return global.$.mage.__;
             }
             if (dep.startsWith('Ordo_Automation/js/')) {
                 // A real file under view/adminhtml/web/js, not a stand-in: RequireJS resolves

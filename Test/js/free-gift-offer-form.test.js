@@ -85,14 +85,6 @@ QUnit.module('Ordo_Automation/js/free-gift-offer-form', function () {
         assert.false(api.isTierField(global.$('<input name="tiers[tiers][1][other]">')));
     });
 
-    QUnit.test('formatMoney() fixes a numeric value to 2 decimals, leaves a non-numeric value untouched', function (assert) {
-        const api = loadModule(MODULE_PATH);
-
-        assert.strictEqual(api.formatMoney(5), '5.00');
-        assert.strictEqual(api.formatMoney('19.5'), '19.50');
-        assert.strictEqual(api.formatMoney('not-a-number'), 'not-a-number');
-    });
-
     QUnit.test('sleep() resolves via setTimeout with the given delay, not before it fires', async function (assert) {
         const api = loadModule(MODULE_PATH);
         const originalSetTimeout = global.setTimeout;
@@ -436,17 +428,23 @@ QUnit.module('Ordo_Automation/js/free-gift-offer-form', function () {
         const $row = global.$('[data-index="tiers"] tr.data-row');
 
         assert.strictEqual($row.find('.ordo-tier-own-label').length, 2);
-        assert.strictEqual($row.find('.ordo-tier-note').text(), 'Customer gets 2 gifts after reaching $50.00.');
+        assert.strictEqual($row.find('.ordo-tier-note').text(), 'Gifts in total: 2');
         assert.strictEqual($row.find('.ordo-tier-duplicate').length, 1);
     });
 
-    QUnit.test('the tier note uses singular wording for exactly one gift slot', function (assert) {
+    QUnit.test('each tier shows its own gifts plus those of the lower tiers, in any row order', function (assert) {
         loadModule(
             MODULE_PATH,
-            '<div data-index="tiers"><table><tbody>' + tierRowMarkup(0, '25', '1') + '</tbody></table></div>'
+            '<div data-index="tiers"><table><tbody>'
+            + tierRowMarkup(0, '100', '3') + tierRowMarkup(1, '25', '1') + tierRowMarkup(2, '', '5')
+            + '</tbody></table></div>'
         );
 
-        assert.strictEqual(global.$('.ordo-tier-note').text(), 'Customer gets 1 gift after reaching $25.00.');
+        const totals = () => global.$('.ordo-tier-note').get().map((note) => note.textContent);
+        assert.deepEqual(totals(), ['Gifts in total: 4', 'Gifts in total: 1', '']);
+
+        global.$('input[name="tiers[tiers][1][gift_slots]"]').val('2').trigger('input');
+        assert.deepEqual(totals(), ['Gifts in total: 5', 'Gifts in total: 2', ''], 'a change updates every tier');
     });
 
     QUnit.test('the tier note is cleared for an invalid gift slot count and re-rendered once fixed', function (assert) {
@@ -459,7 +457,7 @@ QUnit.module('Ordo_Automation/js/free-gift-offer-form', function () {
 
         global.$('input[name$="[gift_slots]"]').val('3').trigger('input');
 
-        assert.strictEqual(global.$('.ordo-tier-note').text(), 'Customer gets 3 gifts after reaching $25.00.');
+        assert.strictEqual(global.$('.ordo-tier-note').text(), 'Gifts in total: 3');
     });
 
     QUnit.test('clicking "Sort tiers by subtotal" reorders row values ascending and refreshes their microcopy', function (assert) {
@@ -476,7 +474,7 @@ QUnit.module('Ordo_Automation/js/free-gift-offer-form', function () {
 
         assert.strictEqual($rows.eq(0).find('input[name$="[min_subtotal]"]').val(), '25');
         assert.strictEqual($rows.eq(0).find('input[name$="[gift_slots]"]').val(), '1');
-        assert.strictEqual($rows.eq(0).find('.ordo-tier-note').text(), 'Customer gets 1 gift after reaching $25.00.');
+        assert.strictEqual($rows.eq(0).find('.ordo-tier-note').text(), 'Gifts in total: 1');
         assert.strictEqual($rows.eq(1).find('input[name$="[min_subtotal]"]').val(), '100');
         assert.strictEqual($rows.eq(1).find('input[name$="[gift_slots]"]').val(), '3');
     });

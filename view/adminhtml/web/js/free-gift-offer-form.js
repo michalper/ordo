@@ -6,8 +6,8 @@
  *  - "+ Choose from Catalog": a modal listing/searching products with checkboxes, for adding
  *    several at once instead of one "Add SKU" click per product.
  *  - Tiers: a "Sort tiers" button (ascending by minimum cart subtotal) and a "Duplicate" button
- *    per row, plus inline microcopy under each row ("Customer gets N gift(s) after reaching $X")
- *    so the tier's own logic is readable without doing the math by hand.
+ *    per row, plus the total number of gifts under each row: tiers add up, so without it the admin
+ *    would have to do the math by hand.
  *
  * Deliberately does NOT touch dynamicRows' internal Knockout row-management API (adding/
  * reordering/removing rows via its own observableArray) except through its own public surface
@@ -30,11 +30,6 @@ function sleep(ms) {
     return new Promise(function (resolve) { setTimeout(resolve, ms); });
 }
 
-function formatMoney(value) {
-    var num = Number.parseFloat(value);
-    return Number.isNaN(num) ? value : num.toFixed(2);
-}
-
 /**
  * @param {jQuery} $el
  * @return {Boolean}
@@ -48,9 +43,10 @@ define([
     'jquery',
     'underscore',
     'Ordo_Automation/js/sku-suggest',
+    'mage/translate',
     'Magento_Ui/js/modal/modal',
     'domReady!'
-], function ($, _, skuSuggest) {
+], function ($, _, skuSuggest, $t) {
     'use strict';
 
     var searchUrl = (window.BASE_URL || '') + 'freegiftoffer/productsearch';
@@ -258,18 +254,17 @@ define([
     function buildModalMarkup() {
         return $(
             '<div class="ordo-picker-modal">' +
-                '<input type="text" class="admin__control-text ordo-picker-modal-search" ' +
-                    'placeholder="Search by name or SKU…">' +
+                '<input type="text" class="admin__control-text ordo-picker-modal-search">' +
                 '<div class="ordo-picker-modal-results"></div>' +
             '</div>'
-        );
+        ).find('.ordo-picker-modal-search').attr('placeholder', $t('Search by name or SKU…')).end();
     }
 
     function renderModalResults($modal, items) {
         var $results = $modal.find('.ordo-picker-modal-results').empty();
 
         if (!items.length) {
-            $results.append('<p class="ordo-picker-modal-empty">No matching products.</p>');
+            $('<p class="ordo-picker-modal-empty"></p>').text($t('No matching products.')).appendTo($results);
             return;
         }
 
@@ -306,7 +301,7 @@ define([
         });
 
         $modalContent.modal({
-            title: 'Choose Products from Catalog',
+            title: $t('Choose Products from Catalog'),
             modalClass: 'ordo-picker-modal-wrapper',
             buttons: [
                 {
@@ -316,7 +311,7 @@ define([
                     // never initialized as a modal widget, which threw ("cannot call methods
                     // on modal prior to initialization") and silently aborted the whole
                     // handler, so nothing after it (adding the selected products) ever ran.
-                    text: 'Add Selected',
+                    text: $t('Add Selected'),
                     class: 'action-primary',
                     click: function () {
                         var selected = $modalContent.find('.ordo-picker-modal-results input:checked')
@@ -328,7 +323,7 @@ define([
                     }
                 },
                 {
-                    text: 'Cancel',
+                    text: $t('Cancel'),
                     click: function () { $modalContent.modal('closeModal'); }
                 }
             ]
@@ -343,7 +338,8 @@ define([
             return;
         }
 
-        $('<button type="button" class="ordo-picker-bulk-button">+ Choose from Catalog</button>')
+        $('<button type="button" class="ordo-picker-bulk-button"></button>')
+            .text('+ ' + $t('Choose from Catalog'))
             .on('click', openBulkPickerModal)
             .insertAfter($addButton);
     }
@@ -354,38 +350,48 @@ define([
 
     /**
      * @param {jQuery} $row
+     * @return {{subtotal: Number, gifts: Number}} NaN for a value not filled in yet
      */
-    function updateTierMicrocopy($row) {
-        var subtotal = $row.find('input[name$="[min_subtotal]"]').val(),
-            slots = $row.find('input[name$="[gift_slots]"]').val(),
-            // The gift_slots field's own cell, NOT the row's last <td> - actionDelete's own cell
-            // is now the last one (it's declared after gift_slots in the form XML), and stuffing
-            // the microcopy/duplicate button in there fought with the delete icon for space.
-            $targetCell = $row.find('[data-index="gift_slots"]').closest('td'),
-            $note = $row.find('.ordo-tier-note'),
-            subtotalNum = Number.parseFloat(subtotal),
-            slotsNum = Number.parseInt(slots, 10);
+    function tierValues($row) {
+        return {
+            subtotal: Number.parseFloat($row.find('input[name$="[min_subtotal]"]').val()),
+            gifts: Number.parseInt($row.find('input[name$="[gift_slots]"]').val(), 10)
+        };
+    }
 
-        if (!$note.length) {
-            $note = $('<div class="ordo-tier-note"></div>');
-            $targetCell.append($note);
-        }
+    /**
+     * Shows under each tier how many gifts a customer has in total there: its own gifts plus those
+     * of every lower tier. Changing one tier changes the totals of the others, so all are redrawn.
+     */
+    function updateTierTotals() {
+        var $rows = $('[data-index="tiers"] tbody tr.data-row'),
+            tiers = $rows.map(function () { return tierValues($(this)); }).get();
 
-        if (Number.isNaN(subtotalNum) || Number.isNaN(slotsNum) || slotsNum <= 0) {
-            $note.text('');
-            return;
-        }
+        $rows.each(function (index) {
+            var $note = $(this).find('.ordo-tier-note'),
+                tier = tiers[index],
+                total = tiers.reduce(function (sum, other) {
+                    return other.subtotal <= tier.subtotal && other.gifts > 0 ? sum + other.gifts : sum;
+                }, 0),
+                text = tier.gifts > 0 && total > 0 ? $t('Gifts in total: %1').replace('%1', String(total)) : '';
 
-        $note.text(
-            'Customer gets ' + slotsNum + (slotsNum === 1 ? ' gift' : ' gifts') +
-            ' after reaching $' + formatMoney(subtotalNum) + '.'
-        );
+            if (!$note.length) {
+                // The gift_slots field's own cell, NOT the row's last <td>: that one holds the
+                // delete icon, and the two would fight for space.
+                $note = $('<div class="ordo-tier-note"></div>')
+                    .appendTo($(this).find('[data-index="gift_slots"]').closest('td'));
+            }
+
+            if ($note.text() !== text) {
+                $note.text(text);
+            }
+        });
     }
 
     $(document).on('input change', 'input', function () {
         var $input = $(this);
         if (isTierField($input)) {
-            updateTierMicrocopy($input.closest('tr.data-row'));
+            updateTierTotals();
         }
     });
 
@@ -415,7 +421,6 @@ define([
 
             $row.find('input[name$="[min_subtotal]"]').val(sorted.min_subtotal).trigger('input').trigger('change');
             $row.find('input[name$="[gift_slots]"]').val(sorted.gift_slots).trigger('input').trigger('change');
-            updateTierMicrocopy($row);
         });
     }
 
@@ -445,7 +450,7 @@ define([
                     .val(sourceValues.min_subtotal).trigger('input').trigger('change');
                 $newRow.find('input[name$="[gift_slots]"]')
                     .val(sourceValues.gift_slots).trigger('input').trigger('change');
-                updateTierMicrocopy($newRow);
+                updateTierTotals();
                 return;
             }
         }
@@ -472,19 +477,21 @@ define([
     }
 
     function injectTierRowControls() {
+        updateTierTotals();
         $('[data-index="tiers"] tbody tr.data-row').each(function () {
             var $row = $(this),
                 $targetCell = $row.find('[data-index="gift_slots"]').closest('td');
 
-            ensureOwnLabel($row, 'min_subtotal', 'Minimum cart subtotal');
-            ensureOwnLabel($row, 'gift_slots', 'Gift slots this tier adds');
-            updateTierMicrocopy($row);
+            ensureOwnLabel($row, 'min_subtotal', $t('Cart subtotal from'));
+            ensureOwnLabel($row, 'gift_slots', $t('Gifts added at this amount'));
 
             if ($targetCell.find('.ordo-tier-duplicate').length) {
                 return;
             }
 
-            $('<button type="button" class="ordo-tier-duplicate" title="Duplicate this tier">Duplicate</button>')
+            $('<button type="button" class="ordo-tier-duplicate"></button>')
+                .attr('title', $t('Duplicate this tier'))
+                .text($t('Duplicate'))
                 .on('click', function () { void duplicateTierRow($row); })
                 .appendTo($targetCell);
         });
@@ -498,7 +505,8 @@ define([
             return;
         }
 
-        $('<button type="button" class="ordo-tier-sort-button">Sort tiers by subtotal</button>')
+        $('<button type="button" class="ordo-tier-sort-button"></button>')
+            .text($t('Sort tiers by subtotal'))
             .on('click', sortTiers)
             .insertAfter($addButton);
     }
@@ -535,7 +543,6 @@ define([
     return {
         isProductSkuField: isProductSkuField,
         sleep: sleep,
-        formatMoney: formatMoney,
         isTierField: isTierField,
         searchProducts: searchProducts,
         renderChip: renderChip
