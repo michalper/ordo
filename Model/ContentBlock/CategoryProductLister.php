@@ -7,8 +7,8 @@ use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory as ProductColl
 use Ordo\Automation\Model\Recommendation\SellableProductFilter;
 
 /**
- * SKUs of products that can be bought now and are directly assigned to a category, bounded by
- * $limit — the "source": "category" branch of a product_feed content block.
+ * SKUs of products that can be bought now and are directly assigned to a category, newest first,
+ * bounded by $limit — the "source": "category" branch of a product_feed content block.
  */
 class CategoryProductLister
 {
@@ -31,6 +31,8 @@ class CategoryProductLister
         $collection->addAttributeToSelect('sku');
         $collection->addCategoriesFilter(['eq' => [$categoryId]]);
         $this->sellableProductFilter->apply($collection);
+        // The block is called "New Arrivals", and the page size alone would keep the oldest ones.
+        $collection->addAttributeToSort('entity_id', 'DESC');
         $collection->setPageSize($limit);
 
         $skus = [];
