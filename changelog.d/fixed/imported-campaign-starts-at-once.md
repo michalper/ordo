@@ -1,0 +1,1 @@
+- An imported campaign that is enabled starts working at once. It could wait until the cache expired.

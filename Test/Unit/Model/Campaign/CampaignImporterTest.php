@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Model\Campaign;
 
+use Magento\Framework\App\CacheInterface;
 use Ordo\Automation\Api\Campaign\ActionInterface;
 use Ordo\Automation\Api\Campaign\ConditionInterface;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
@@ -14,6 +15,7 @@ use Ordo\Automation\Model\CampaignAction;
 use Ordo\Automation\Model\CampaignActionFactory;
 use Ordo\Automation\Model\CampaignCondition;
 use Ordo\Automation\Model\CampaignConditionFactory;
+use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\CampaignFactory;
 use Ordo\Automation\Model\CampaignTrigger;
 use Ordo\Automation\Model\CampaignTriggerFactory;
@@ -41,6 +43,9 @@ class CampaignImporterTest extends TestCase
     private array $savedConditions;
     /** @var array<int, CampaignAction> */
     private array $savedActions;
+
+    /** @var list<array{string[], int}> cache tags cleaned, with the number of triggers saved by then */
+    private array $cleaned = [];
 
     protected function setUp(): void
     {
@@ -105,6 +110,12 @@ class CampaignImporterTest extends TestCase
             ['tag_customer', $this->createStub(ActionInterface::class)],
         ]);
 
+        $cache = $this->createStub(CacheInterface::class);
+        $cache->method('clean')->willReturnCallback(function (array $tags): bool {
+            $this->cleaned[] = [$tags, count($this->savedTriggers)];
+
+            return true;
+        });
         $this->importer = new CampaignImporter(
             $this->campaignFactory,
             $this->campaignResource,
@@ -116,7 +127,8 @@ class CampaignImporterTest extends TestCase
             $campaignActionResource,
             $this->conditionPool,
             $this->actionPool,
-            new TriggerEvent()
+            new TriggerEvent(),
+            $cache
         );
     }
 
@@ -130,6 +142,21 @@ class CampaignImporterTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->importer->import(['export_type' => 'ordo_campaign', 'name' => '']);
+    }
+
+    /**
+     * Without it an enabled campaign waits until the cached list of its trigger expires.
+     */
+    public function testTheNewCampaignIsVisibleToItsTriggerAtOnce(): void
+    {
+        $this->importer->import([
+            'export_type' => 'ordo_campaign',
+            'name' => 'Welcome Series',
+            'enabled' => true,
+            'triggers' => [['trigger_event' => CampaignTriggerInterface::TRIGGER_CUSTOMER_REGISTERED]],
+        ]);
+
+        self::assertSame([[[CampaignDispatcher::CACHE_TAG], 1]], $this->cleaned);
     }
 
     #[AllowMockObjectsWithoutExpectations]
