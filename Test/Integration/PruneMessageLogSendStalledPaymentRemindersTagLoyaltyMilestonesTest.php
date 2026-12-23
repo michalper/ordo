@@ -337,7 +337,7 @@ class PruneMessageLogSendStalledPaymentRemindersTagLoyaltyMilestonesTest extends
         }
 
         $scopeConfig = self::$objectManager->create(MutableScopeConfig::class);
-        $scopeConfig->setValue('ordo_automation/loyalty_milestones/enabled', 1, ScopeInterface::SCOPE_STORE);
+        $scopeConfig->setValue('ordo_automation/loyalty_milestones/enabled', 1, ScopeInterface::SCOPE_STORE, '1');
         $config = self::$objectManager->create(Config::class, ['scopeConfig' => $scopeConfig]);
 
         self::$objectManager->create(TagLoyaltyMilestones::class, ['config' => $config])->execute();

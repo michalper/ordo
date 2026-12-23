@@ -5,6 +5,8 @@ namespace Ordo\Automation\Cron;
 
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\CustomerStoreFilter;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
 use Ordo\Automation\Model\CustomerScoreManager;
 use Ordo\Automation\Model\CustomerTagManager;
 use Ordo\Automation\Model\LoyaltyTierCalculator;
@@ -44,17 +46,24 @@ class TagLoyaltyMilestones
         private readonly CustomerScoreManager $customerScoreManager,
         private readonly LoyaltyTierCalculator $loyaltyTierCalculator,
         private readonly CustomerTagManager $customerTagManager,
-        private readonly CronRunLogger $cronRunLogger
+        private readonly CronRunLogger $cronRunLogger,
+        private readonly StoreSettingGroups $storeSettingGroups,
+        private readonly CustomerStoreFilter $customerStoreFilter
     ) {
     }
 
     public function execute(): void
     {
-        if (!$this->config->isLoyaltyMilestonesEnabled()) {
+        // On or off is the only setting here, so there is at most one group.
+        $groups = $this->storeSettingGroups->group(
+            fn (int $storeId): ?array => $this->config->isLoyaltyMilestonesEnabled($storeId) ? [] : null
+        );
+        if ($groups === []) {
             return;
         }
 
-        $tagged = $this->tagOrderCountMilestones() + $this->tagTierMilestones();
+        $storeIds = $groups[0]['storeIds'];
+        $tagged = $this->tagOrderCountMilestones($storeIds) + $this->tagTierMilestones($storeIds);
 
         $this->cronRunLogger->logSummary(sprintf('tagged %d new loyalty milestone(s)', $tagged));
     }
@@ -66,8 +75,10 @@ class TagLoyaltyMilestones
      * earned both the 1st-order and 5th-order badges too, not only a "reached 10" one. Tagged in
      * bulk per milestone level (CustomerTagManager::addTagToCustomers()) - this can run over the
      * whole customer base.
+     *
+     * @param list<int>|null $storeIds
      */
-    private function tagOrderCountMilestones(): int
+    private function tagOrderCountMilestones(?array $storeIds): int
     {
         $aggregates = $this->rfmCalculator->getAggregatesForAllCustomers();
         $tagged = 0;
@@ -85,7 +96,7 @@ class TagLoyaltyMilestones
             }
 
             $tagged += $this->customerTagManager->addTagToCustomers(
-                $qualifyingIds,
+                $this->customerStoreFilter->keep($qualifyingIds, $storeIds),
                 $this->orderCountTag($milestone)
             );
         }
@@ -98,8 +109,10 @@ class TagLoyaltyMilestones
      * definition, already crossed the (lower) Silver threshold too, so both fire for them, not
      * just Gold. Bronze is the implicit floor every customer starts at, not an achievement, so
      * it gets no milestone tag at all.
+     *
+     * @param list<int>|null $storeIds
      */
-    private function tagTierMilestones(): int
+    private function tagTierMilestones(?array $storeIds): int
     {
         $tagged = 0;
 
@@ -110,7 +123,10 @@ class TagLoyaltyMilestones
             }
 
             $tagged += $this->customerTagManager->addTagToCustomers(
-                $this->customerScoreManager->getCustomerIdsWithScoreAtLeast($threshold),
+                $this->customerStoreFilter->keep(
+                    $this->customerScoreManager->getCustomerIdsWithScoreAtLeast($threshold),
+                    $storeIds
+                ),
                 $this->tierTag($tier)
             );
         }

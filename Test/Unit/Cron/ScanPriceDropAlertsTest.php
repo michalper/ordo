@@ -25,6 +25,7 @@ use Psr\Log\LoggerInterface;
 class ScanPriceDropAlertsTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+    use MakesStoreSettingGroupsTrait;
 
     private ?float $currentPrice = null;
 
@@ -84,6 +85,8 @@ class ScanPriceDropAlertsTest extends TestCase
             $guestNotifier ?? $this->createStub(GuestPriceWatchNotifier::class),
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
             $runTimeBudget ?? $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter(),
             $watchedPriceReader
         );
     }

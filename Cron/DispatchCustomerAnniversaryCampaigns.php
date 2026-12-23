@@ -9,8 +9,10 @@ use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\CampaignTrigger;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\CustomerStoreFilter;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\Cron\RunTimeBudget;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as CampaignTriggerCollectionFactory;
 
 /**
@@ -40,7 +42,9 @@ class DispatchCustomerAnniversaryCampaigns extends AbstractTriggerRowClaimedDisp
         CampaignDispatcher $campaignDispatcher,
         ReminderLogStore $reminderLogStore,
         CronRunLogger $cronRunLogger,
-        RunTimeBudget $runTimeBudget
+        RunTimeBudget $runTimeBudget,
+        private readonly StoreSettingGroups $storeSettingGroups,
+        private readonly CustomerStoreFilter $customerStoreFilter
     ) {
         parent::__construct(
             $campaignTriggerCollectionFactory,
@@ -53,7 +57,19 @@ class DispatchCustomerAnniversaryCampaigns extends AbstractTriggerRowClaimedDisp
 
     protected function isEnabled(): bool
     {
-        return $this->config->isCustomerAnniversaryTriggerEnabled();
+        return $this->settingGroups() !== [];
+    }
+
+    /**
+     * On or off is the only setting here, so there is at most one group.
+     *
+     * @return list<array{storeIds: list<int>|null, settings: array{}}>
+     */
+    private function settingGroups(): array
+    {
+        return $this->storeSettingGroups->group(
+            fn (int $storeId): ?array => $this->config->isCustomerAnniversaryTriggerEnabled($storeId) ? [] : null
+        );
     }
 
     protected function triggerEventCode(): string
@@ -71,15 +87,16 @@ class DispatchCustomerAnniversaryCampaigns extends AbstractTriggerRowClaimedDisp
         $rawDateSource = $trigger->getParams()['date_source'] ?? '';
         $dateSource = is_string($rawDateSource) ? $rawDateSource : '';
 
+        $storeIds = $this->settingGroups()[0]['storeIds'];
         if ($dateSource === self::DATE_SOURCE_FIRST_ORDER) {
-            return $this->findCustomersWithFirstOrderAnniversaryToday();
+            return $this->customerStoreFilter->keep($this->findCustomersWithFirstOrderAnniversaryToday(), $storeIds);
         }
 
         if ($dateSource !== self::DATE_SOURCE_DOB && $dateSource !== self::DATE_SOURCE_REGISTRATION) {
             return null;
         }
 
-        return $this->findCustomersWithAnniversaryToday($dateSource);
+        return $this->customerStoreFilter->keep($this->findCustomersWithAnniversaryToday($dateSource), $storeIds);
     }
 
     protected function claimMatchConditions(CampaignTrigger $trigger): array

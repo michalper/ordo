@@ -73,7 +73,8 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
         $scopeConfig->setValue(
             'ordo_automation/customer_anniversary_trigger/enabled',
             1,
-            ScopeInterface::SCOPE_STORE
+            ScopeInterface::SCOPE_STORE,
+            '1'
         );
 
         return self::$objectManager->create(Config::class, ['scopeConfig' => $scopeConfig]);

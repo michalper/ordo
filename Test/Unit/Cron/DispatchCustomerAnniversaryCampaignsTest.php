@@ -23,6 +23,7 @@ use PHPUnit\Framework\TestCase;
 class DispatchCustomerAnniversaryCampaignsTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+    use MakesStoreSettingGroupsTrait;
 
     /** @var array<int, array{string, mixed}> every Select::where() call, in order */
     private array $whereCalls = [];
@@ -116,7 +117,9 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
             $dispatcher ?? $this->createStub(CampaignDispatcher::class),
             new ReminderLogStore($resourceConnection),
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
-            new RunTimeBudget($this->createStub(DateTime::class))
+            new RunTimeBudget($this->createStub(DateTime::class)),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         );
     }
 

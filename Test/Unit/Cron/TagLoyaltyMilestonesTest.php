@@ -17,6 +17,7 @@ use Psr\Log\LoggerInterface;
 class TagLoyaltyMilestonesTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+    use MakesStoreSettingGroupsTrait;
 
     #[AllowMockObjectsWithoutExpectations]
     public function testExecuteSkipsWhenDisabled(): void
@@ -36,7 +37,9 @@ class TagLoyaltyMilestonesTest extends TestCase
             $scoreManager,
             $this->createStub(LoyaltyTierCalculator::class),
             $this->createMock(CustomerTagManager::class),
-            $this->makeCronRunLogger($this->createStub(LoggerInterface::class))
+            $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 
@@ -169,7 +172,9 @@ class TagLoyaltyMilestonesTest extends TestCase
             $scoreManager,
             $loyaltyTierCalculator,
             $tagManager,
-            $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class))
+            $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         ))->execute();
     }
 }

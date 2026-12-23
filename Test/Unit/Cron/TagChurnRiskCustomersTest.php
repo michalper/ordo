@@ -6,6 +6,7 @@ namespace Ordo\Automation\Test\Unit\Cron;
 use Ordo\Automation\Cron\TagChurnRiskCustomers;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\ChurnRisk\ChurnRiskCalculator;
+use Ordo\Automation\Model\Cron\StoreTagSync;
 use Ordo\Automation\Model\CustomerTagManager;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
@@ -14,6 +15,7 @@ use Psr\Log\LoggerInterface;
 class TagChurnRiskCustomersTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+    use MakesStoreSettingGroupsTrait;
 
     #[AllowMockObjectsWithoutExpectations]
     public function testExecuteSkipsWhenChurnRiskDigestDisabled(): void
@@ -29,8 +31,9 @@ class TagChurnRiskCustomersTest extends TestCase
         (new TagChurnRiskCustomers(
             $config,
             $churnRiskCalculator,
-            $tagManager,
-            $this->makeCronRunLogger($this->createStub(LoggerInterface::class))
+            new StoreTagSync($tagManager, $this->makeCustomerStoreFilter()),
+            $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
+            $this->makeStoreSettingGroups()
         ))->execute();
     }
 
@@ -59,8 +62,9 @@ class TagChurnRiskCustomersTest extends TestCase
         (new TagChurnRiskCustomers(
             $config,
             $churnRiskCalculator,
-            $tagManager,
-            $this->makeCronRunLogger($logger)
+            new StoreTagSync($tagManager, $this->makeCustomerStoreFilter()),
+            $this->makeCronRunLogger($logger),
+            $this->makeStoreSettingGroups()
         ))->execute();
     }
 }

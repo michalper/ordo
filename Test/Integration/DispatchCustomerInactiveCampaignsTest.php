@@ -76,12 +76,14 @@ class DispatchCustomerInactiveCampaignsTest extends TestCase
         $scopeConfig->setValue(
             'ordo_automation/customer_inactive_trigger/enabled',
             1,
-            ScopeInterface::SCOPE_STORE
+            ScopeInterface::SCOPE_STORE,
+            '1'
         );
         $scopeConfig->setValue(
             'ordo_automation/customer_inactive_trigger/refire_cooldown_days',
             30,
-            ScopeInterface::SCOPE_STORE
+            ScopeInterface::SCOPE_STORE,
+            '1'
         );
 
         return self::$objectManager->create(Config::class, ['scopeConfig' => $scopeConfig]);

@@ -11,7 +11,9 @@ use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\CustomerStoreFilter;
 use Ordo\Automation\Model\Cron\RunTimeBudget;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
 use Ordo\Automation\Model\PriceWatch\GuestPriceWatchNotifier;
 use Ordo\Automation\Model\PriceWatch\PriceWatchSubscription;
 use Ordo\Automation\Model\PriceWatch\WatchedPriceReader;
@@ -50,6 +52,8 @@ class ScanPriceDropAlerts extends AbstractPriceWatchScanCron
         GuestPriceWatchNotifier $guestPriceWatchNotifier,
         CronRunLogger $cronRunLogger,
         RunTimeBudget $runTimeBudget,
+        StoreSettingGroups $storeSettingGroups,
+        CustomerStoreFilter $customerStoreFilter,
         private readonly WatchedPriceReader $watchedPriceReader
     ) {
         parent::__construct(
@@ -60,7 +64,9 @@ class ScanPriceDropAlerts extends AbstractPriceWatchScanCron
             $campaignDispatcher,
             $guestPriceWatchNotifier,
             $cronRunLogger,
-            $runTimeBudget
+            $runTimeBudget,
+            $storeSettingGroups,
+            $customerStoreFilter
         );
     }
 
