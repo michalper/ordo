@@ -6,7 +6,7 @@
             <features value="Ordo Automation"/>
             <stories value="Credit limit"/>
             <title value="A customer already over their credit limit is blocked from placing a second real order at checkout"/>
-            <description value="Closes a real gap SCENARIOS.md's own scope-check got wrong: it claims credit limit 'has no storefront UI at all', but Plugin/Quote/BlockOverLimitCheckout.php is a real, storefront-visible checkout failure - an around-plugin on CartManagementInterface::placeOrder() that hard-throws once CreditLimitCalculator::getUtilizationPercent() reaches 100%, independent of the REST API and of SendCreditLimitAlerts' own cron-driven email (already covered by AdminSendCreditLimitAlertTest). Only unit-tested before this (Test/Unit/Plugin/Quote/BlockOverLimitCheckoutTest.php) - never proven against a real checkout. A real low credit limit, a first real order that itself pushes utilization over 100% (its own unpaid total_due IS the 'used credit', no separate ledger), then a second real checkout attempt that must fail with the plugin's own error text instead of reaching the success page."/>
+            <description value="Closes a real gap SCENARIOS.md's own scope-check got wrong: it claims credit limit 'has no storefront UI at all', but Plugin/Quote/BlockOverLimitCheckout.php is a real, storefront-visible checkout failure - an around-plugin on CartManagementInterface::placeOrder() that hard-throws once the order would take the customer over the limit, independent of the REST API and of SendCreditLimitAlerts' own cron-driven email (already covered by AdminSendCreditLimitAlertTest). Only unit-tested before this (Test/Unit/Plugin/Quote/BlockOverLimitCheckoutTest.php) - never proven against a real checkout. A real low credit limit, a first real order that itself pushes utilization over 100% (its own unpaid total_due IS the 'used credit', no separate ledger), then a second real checkout attempt that must fail with the plugin's own error text instead of reaching the success page."/>
             <severity value="CRITICAL"/>
             <group value="ordo_automation"/>
             <group value="lifecycle"/>
@@ -26,11 +26,10 @@
 
         <!-- Step 1: a real, low credit limit - same admin form field/tab as AdminSendCreditLimitAlertTest.
              Set to 150, deliberately ABOVE SimpleProduct2's fixture price (123.00):
-             BlockOverLimitCheckout folds the quote's OWN grand total into the projected
-             utilization check (CreditLimitCalculator::getProjectedUtilizationPercent()), so a
-             limit at or below 123 would incorrectly block even this FIRST order on its own
-             (123/limit alone would already be >= 100%). 150 keeps a single order under the
-             threshold (123/150 = 82%) while still letting two orders combined clear it. -->
+             BlockOverLimitCheckout adds the quote's OWN grand total to the used credit
+             (CreditLimitCalculator::wouldExceedLimit()), so a limit below 123 would block even
+             this FIRST order on its own. 150 lets a single order through while two orders
+             combined (246) go over it. -->
         <amOnPage url="{{AdminEditCustomerPage.url($$createCustomer.id$$)}}" stepKey="goToCustomerEditPage"/>
         <waitForPageLoad stepKey="waitForCustomerEditPage"/>
         <actionGroup ref="AdminOpenAccountInformationTabFromCustomerEditPageActionGroup" stepKey="openAccountInformationTab"/>
@@ -41,7 +40,7 @@
 
         <!-- Step 2: the FIRST real order - placed normally. The plugin folds this order's own
              grand total into the projected check (0 existing + 123 this order = 123/150 = 82%),
-             still under the 100% threshold. Its own total_due (unpaid, no invoice) becomes part
+             still within the limit. Its own total_due (unpaid, no invoice) becomes part
              of the "used credit" for every check from here on. -->
         <actionGroup ref="LoginToStorefrontActionGroup" stepKey="loginAsCustomer">
             <argument name="Customer" value="$$createCustomer$$"/>
@@ -56,8 +55,8 @@
         <actionGroup ref="PlaceOrderWithLoggedUserActionGroup" stepKey="placeFirstOrder"/>
 
         <!-- Step 3: the SECOND real checkout attempt - projected utilization is now
-             (123.00 already placed + 123.00 this order) / 150.00 = 164%, well past the plugin's
-             >= 100% threshold, so this one must be blocked before the order is ever created.
+             (123.00 already placed + 123.00 this order) / 150.00 = 164%, well over
+             the limit, so this one must be blocked before the order is ever created.
              Built manually (not PlaceOrderWithLoggedUserActionGroup, which asserts the SUCCESS
              page) since the point here is the FAILURE path. -->
         <amOnPage url="$createProduct.custom_attributes[url_key]$.html" stepKey="goToProductPageSecondOrder"/>

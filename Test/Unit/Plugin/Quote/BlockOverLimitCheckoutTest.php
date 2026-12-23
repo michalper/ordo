@@ -71,7 +71,7 @@ class BlockOverLimitCheckoutTest extends TestCase
         $quote = $this->createQuoteStub(null, 0.0);
         $this->cartRepository->method('get')->willReturnMap([[42, $quote]]);
 
-        $this->creditLimitCalculator->expects(self::never())->method('getProjectedUtilizationPercent');
+        $this->creditLimitCalculator->expects(self::never())->method('wouldExceedLimit');
 
         $result = $this->plugin->aroundPlaceOrder($this->subject, $this->proceedReturning(42), 42);
 
@@ -86,7 +86,7 @@ class BlockOverLimitCheckoutTest extends TestCase
         $quote = $this->createQuoteStub(7, 50.0);
         $this->cartRepository->method('get')->willReturnMap([[42, $quote]]);
 
-        $this->creditLimitCalculator->method('getProjectedUtilizationPercent')->willReturnMap([[7, 50.0, 99.99]]);
+        $this->creditLimitCalculator->method('wouldExceedLimit')->willReturnMap([[7, 50.0, false]]);
 
         $result = $this->plugin->aroundPlaceOrder($this->subject, $this->proceedReturning(42), 42);
 
@@ -101,7 +101,7 @@ class BlockOverLimitCheckoutTest extends TestCase
         $quote = $this->createQuoteStub(7, 50000.0);
         $this->cartRepository->method('get')->willReturnMap([[42, $quote]]);
 
-        $this->creditLimitCalculator->method('getProjectedUtilizationPercent')->willReturnMap([[7, 50000.0, 150.0]]);
+        $this->creditLimitCalculator->method('wouldExceedLimit')->willReturnMap([[7, 50000.0, true]]);
 
         $proceedCalled = false;
         $proceed = function () use (&$proceedCalled): int {
@@ -122,21 +122,6 @@ class BlockOverLimitCheckoutTest extends TestCase
         }
     }
 
-    #[AllowMockObjectsWithoutExpectations]
-    public function testBlocksExactlyAtLimitBoundary(): void
-    {
-        $this->config->method('isCreditLimitCheckoutBlockEnabled')->willReturn(true);
-
-        $quote = $this->createQuoteStub(7, 50.0);
-        $this->cartRepository->method('get')->willReturnMap([[42, $quote]]);
-
-        $this->creditLimitCalculator->method('getProjectedUtilizationPercent')->willReturnMap([[7, 50.0, 100.0]]);
-
-        $this->expectException(LocalizedException::class);
-
-        $this->plugin->aroundPlaceOrder($this->subject, $this->proceedReturning(42), 42);
-    }
-
     /**
      * Regression: a single order can blow straight past the limit without ever being blocked if
      * only already-placed orders count as "used" - the quote's own grand total (not yet an
@@ -151,9 +136,9 @@ class BlockOverLimitCheckoutTest extends TestCase
         $this->cartRepository->method('get')->willReturnMap([[42, $quote]]);
 
         // $0 already used, but this quote's own $50,000 pushes projected usage over the limit.
-        $this->creditLimitCalculator->expects(self::once())->method('getProjectedUtilizationPercent')
+        $this->creditLimitCalculator->expects(self::once())->method('wouldExceedLimit')
             ->with(7, 50000.0)
-            ->willReturn(5000.0);
+            ->willReturn(true);
 
         $this->expectException(LocalizedException::class);
 
@@ -161,7 +146,7 @@ class BlockOverLimitCheckoutTest extends TestCase
     }
 
     /**
-     * Regression: the real fix this test class is extended for. getProjectedUtilizationPercent()
+     * Regression: the real fix this test class is extended for. wouldExceedLimit()
      * only sees already-placed orders, so without a lock held across the real placement, two
      * concurrent placeOrder() calls for the same customer could both pass the check before
      * either order commits. Simulating that here directly (mocking the race) isn't possible at
@@ -176,7 +161,7 @@ class BlockOverLimitCheckoutTest extends TestCase
 
         $quote = $this->createQuoteStub(7, 50.0);
         $this->cartRepository->method('get')->willReturnMap([[42, $quote]]);
-        $this->creditLimitCalculator->method('getProjectedUtilizationPercent')->willReturnMap([[7, 50.0, 10.0]]);
+        $this->creditLimitCalculator->method('wouldExceedLimit')->willReturnMap([[7, 50.0, false]]);
 
         $queries = [];
         $this->connection->method('query')->willReturnCallback(function (string $sql) use (&$queries) {
@@ -217,7 +202,7 @@ class BlockOverLimitCheckoutTest extends TestCase
             $this->resourceConnection
         );
 
-        $this->creditLimitCalculator->expects(self::never())->method('getProjectedUtilizationPercent');
+        $this->creditLimitCalculator->expects(self::never())->method('wouldExceedLimit');
         $this->expectException(LocalizedException::class);
 
         $this->plugin->aroundPlaceOrder($this->subject, $this->proceedReturning(42), 42);

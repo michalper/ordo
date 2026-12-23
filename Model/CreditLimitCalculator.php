@@ -95,28 +95,24 @@ class CreditLimitCalculator
      */
     public function getUtilizationPercent(int $customerId): float
     {
-        return $this->getProjectedUtilizationPercent($customerId, 0.0);
+        $limit = $this->getCreditLimit($customerId);
+
+        return $limit > 0.0 ? round($this->getUsedCredit($customerId) / $limit * 100, 2) : 0.0;
     }
 
     /**
-     * Same as getUtilizationPercent(), plus $additionalAmount folded into "used" before dividing
-     * - Plugin\Quote\BlockOverLimitCheckout's own reason for this: getUsedCredit() only sums
-     * already-PLACED orders, so checking utilization alone at checkout time can't see the order
-     * currently being placed. A customer with $0 used credit and a $1,000 limit placing a single
-     * $50,000 order would otherwise compute 0% utilization and sail straight through, over the
-     * limit, before that order itself ever counts as "used."
+     * Whether an order for $additionalAmount would take the customer over the limit. Using the
+     * limit up exactly is allowed: a customer with a 1000 limit may buy for 1000. Compared as
+     * amounts, not as a rounded percentage, so that a small excess over a large limit still counts.
      *
-     * @return float 0-100+ (can exceed 100 if the customer is already over, or would be put
-     *     over, the limit)
+     * getUsedCredit() sums only orders already placed, so the order being placed is passed in: a
+     * customer with nothing used and a 1000 limit must not get a single 50000 order through.
      */
-    public function getProjectedUtilizationPercent(int $customerId, float $additionalAmount): float
+    public function wouldExceedLimit(int $customerId, float $additionalAmount): bool
     {
         $limit = $this->getCreditLimit($customerId);
-        if ($limit <= 0.0) {
-            return 0.0;
-        }
 
-        return round((($this->getUsedCredit($customerId) + $additionalAmount) / $limit) * 100, 2);
+        return $limit > 0.0 && round($this->getUsedCredit($customerId) + $additionalAmount - $limit, 2) > 0.0;
     }
 
     /**
