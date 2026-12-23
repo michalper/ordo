@@ -45,7 +45,7 @@ class ScanBackInStockAlerts extends AbstractPriceWatchScanCron
         return 'back in stock';
     }
 
-    protected function readCurrentValue(ProductInterface $product): mixed
+    protected function readCurrentValue(ProductInterface $product, mixed $loadedValue): mixed
     {
         return $product->isSalable();
     }

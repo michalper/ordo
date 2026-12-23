@@ -4,13 +4,22 @@ declare(strict_types=1);
 namespace Ordo\Automation\Cron;
 
 use Magento\Catalog\Api\Data\ProductInterface;
+use Magento\Catalog\Api\ProductRepositoryInterface;
+use Magento\Framework\Api\SearchCriteriaBuilder;
+use Magento\Framework\App\ResourceConnection;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
+use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\CampaignDispatcher;
+use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
+use Ordo\Automation\Model\PriceWatch\GuestPriceWatchNotifier;
 use Ordo\Automation\Model\PriceWatch\PriceWatchSubscription;
+use Ordo\Automation\Model\PriceWatch\WatchedPriceReader;
 
 /**
  * Scans ordo_price_watch_subscription rows with watch_type `price_drop` and no notified_at yet
  * (see PriceWatchSubscriptionManager::register(), which clears notified_at whenever a watch is
- * (re-)armed), loads each watched product's current price, and dispatches a `price_drop`
+ * (re-)armed), reads the price each watcher pays (WatchedPriceReader), and dispatches a `price_drop`
  * campaign trigger the first time the current price is genuinely lower than the row's own
  * last_known_price — a snapshot captured at registration time (or the last time this cron
  * updated it), not the product's original/list price, so a subscription only ever fires once per
@@ -32,6 +41,29 @@ use Ordo\Automation\Model\PriceWatch\PriceWatchSubscription;
  */
 class ScanPriceDropAlerts extends AbstractPriceWatchScanCron
 {
+    public function __construct(
+        Config $config,
+        ResourceConnection $resourceConnection,
+        ProductRepositoryInterface $productRepository,
+        SearchCriteriaBuilder $searchCriteriaBuilder,
+        CampaignDispatcher $campaignDispatcher,
+        GuestPriceWatchNotifier $guestPriceWatchNotifier,
+        CronRunLogger $cronRunLogger,
+        RunTimeBudget $runTimeBudget,
+        private readonly WatchedPriceReader $watchedPriceReader
+    ) {
+        parent::__construct(
+            $config,
+            $resourceConnection,
+            $productRepository,
+            $searchCriteriaBuilder,
+            $campaignDispatcher,
+            $guestPriceWatchNotifier,
+            $cronRunLogger,
+            $runTimeBudget
+        );
+    }
+
     protected function watchType(): string
     {
         return PriceWatchSubscription::WATCH_TYPE_PRICE_DROP;
@@ -52,9 +84,22 @@ class ScanPriceDropAlerts extends AbstractPriceWatchScanCron
         return 'price drop';
     }
 
-    protected function readCurrentValue(ProductInterface $product): mixed
+    protected function loadBatchValues(array $rows): array
     {
-        return (float) $product->getFinalPrice();
+        $watches = [];
+        foreach ($rows as $row) {
+            $watches[(int) $row['entity_id']] = [
+                'product_id' => (int) $row['product_id'],
+                'customer_id' => $row['customer_id'] !== null ? (int) $row['customer_id'] : null,
+            ];
+        }
+
+        return $this->watchedPriceReader->read($watches);
+    }
+
+    protected function readCurrentValue(ProductInterface $product, mixed $loadedValue): mixed
+    {
+        return $loadedValue;
     }
 
     protected function isNotifiableChange(mixed $oldValue, mixed $newValue): bool

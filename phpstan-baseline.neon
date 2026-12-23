@@ -1111,15 +1111,9 @@ parameters:
 			path: Cron/ScanBackInStockAlerts.php
 
 		-
-			message: '#^Call to an undefined method Magento\\Catalog\\Api\\Data\\ProductInterface\:\:getFinalPrice\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: Cron/ScanPriceDropAlerts.php
-
-		-
 			message: '#^Cannot cast mixed to float\.$#'
 			identifier: cast.double
-			count: 3
+			count: 2
 			path: Cron/ScanPriceDropAlerts.php
 
 

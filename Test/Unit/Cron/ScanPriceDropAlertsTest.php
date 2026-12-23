@@ -17,6 +17,7 @@ use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\PriceWatch\GuestPriceWatchNotifier;
+use Ordo\Automation\Model\PriceWatch\WatchedPriceReader;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -24,6 +25,11 @@ use Psr\Log\LoggerInterface;
 class ScanPriceDropAlertsTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+
+    private ?float $currentPrice = null;
+
+    /** @var array<int, array<int, array{product_id: int, customer_id: int|null}>> */
+    private array $readWatches = [];
 
     private function makeSelect(): Select
     {
@@ -63,6 +69,12 @@ class ScanPriceDropAlertsTest extends TestCase
         ?SearchCriteriaBuilder $searchCriteriaBuilder = null,
         ?RunTimeBudget $runTimeBudget = null
     ): ScanPriceDropAlerts {
+        $watchedPriceReader = $this->createStub(WatchedPriceReader::class);
+        $watchedPriceReader->method('read')->willReturnCallback(function (array $watches): array {
+            $this->readWatches[] = $watches;
+            return $this->currentPrice === null ? [] : array_map(fn (): float => (float) $this->currentPrice, $watches);
+        });
+
         return new ScanPriceDropAlerts(
             $config,
             $resourceConnection,
@@ -71,7 +83,8 @@ class ScanPriceDropAlertsTest extends TestCase
             $dispatcher ?? $this->createStub(CampaignDispatcher::class),
             $guestNotifier ?? $this->createStub(GuestPriceWatchNotifier::class),
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
-            $runTimeBudget ?? $this->createStub(RunTimeBudget::class)
+            $runTimeBudget ?? $this->createStub(RunTimeBudget::class),
+            $watchedPriceReader
         );
     }
 
@@ -117,7 +130,7 @@ class ScanPriceDropAlertsTest extends TestCase
 
         $product = $this->createStub(Product::class);
         $product->method('getId')->willReturn(10);
-        $product->method('getFinalPrice')->willReturn(80.0);
+        $this->currentPrice = 80.0;
         $productRepository = $this->createStub(ProductRepositoryInterface::class);
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
@@ -161,7 +174,7 @@ class ScanPriceDropAlertsTest extends TestCase
 
         $product = $this->createStub(Product::class);
         $product->method('getId')->willReturn(10);
-        $product->method('getFinalPrice')->willReturn(80.0);
+        $this->currentPrice = 80.0;
         $productRepository = $this->createStub(ProductRepositoryInterface::class);
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
@@ -205,7 +218,7 @@ class ScanPriceDropAlertsTest extends TestCase
 
         $product = $this->createStub(Product::class);
         $product->method('getId')->willReturn(10);
-        $product->method('getFinalPrice')->willReturn(80.0);
+        $this->currentPrice = 80.0;
         $productRepository = $this->createStub(ProductRepositoryInterface::class);
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
@@ -241,7 +254,7 @@ class ScanPriceDropAlertsTest extends TestCase
 
         $product = $this->createStub(Product::class);
         $product->method('getId')->willReturn(10);
-        $product->method('getFinalPrice')->willReturn(80.0);
+        $this->currentPrice = 80.0;
         $productRepository = $this->createStub(ProductRepositoryInterface::class);
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
@@ -295,7 +308,7 @@ class ScanPriceDropAlertsTest extends TestCase
 
         $product = $this->createStub(Product::class);
         $product->method('getId')->willReturn(10);
-        $product->method('getFinalPrice')->willReturn(80.0);
+        $this->currentPrice = 80.0;
         $productRepository = $this->createStub(ProductRepositoryInterface::class);
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
@@ -319,6 +332,49 @@ class ScanPriceDropAlertsTest extends TestCase
         self::assertSame(['last_known_price' => '100.0000', 'notified_at' => null], $updates[1]);
     }
 
+    /**
+     * A product without a price in the watcher's website right now (e.g. out of stock and hidden)
+     * keeps its known price, so a drop is still noticed when the product is back.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteOnlyAdvancesTheCursorWhenTheProductHasNoPriceNow(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isPriceWatchEnabled')->willReturn(true);
+        $config->method('getPriceWatchScanBatchSize')->willReturn(200);
+
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
+        $connection->method('fetchAll')->willReturn([
+            ['entity_id' => '1', 'customer_id' => '5', 'product_id' => '10', 'last_known_price' => '100.0000'],
+            ['entity_id' => '2', 'customer_id' => null, 'product_id' => '10', 'last_known_price' => '100.0000'],
+        ]);
+        $connection->expects(self::once())->method('update')->with(
+            self::anything(),
+            self::callback(static fn (array $data): bool => array_keys($data) === ['last_scanned_at']),
+            ['entity_id IN (?)' => [1, 2]]
+        );
+
+        $resourceConnection = $this->createMock(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
+
+        $product = $this->createStub(Product::class);
+        $product->method('getId')->willReturn(10);
+        $productRepository = $this->createStub(ProductRepositoryInterface::class);
+        $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
+
+        $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+
+        $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher)->execute();
+
+        self::assertSame(
+            [[1 => ['product_id' => 10, 'customer_id' => 5], 2 => ['product_id' => 10, 'customer_id' => null]]],
+            $this->readWatches
+        );
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testExecuteDoesNotDispatchWhenPriceHasNotDropped(): void
     {
@@ -338,7 +394,7 @@ class ScanPriceDropAlertsTest extends TestCase
 
         $product = $this->createStub(Product::class);
         $product->method('getId')->willReturn(10);
-        $product->method('getFinalPrice')->willReturn(120.0);
+        $this->currentPrice = 120.0;
         $productRepository = $this->createStub(ProductRepositoryInterface::class);
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
@@ -407,7 +463,7 @@ class ScanPriceDropAlertsTest extends TestCase
 
         $product = $this->createStub(Product::class);
         $product->method('getId')->willReturn(10);
-        $product->method('getFinalPrice')->willReturn(80.0);
+        $this->currentPrice = 80.0;
         $productRepository = $this->createStub(ProductRepositoryInterface::class);
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
@@ -454,7 +510,7 @@ class ScanPriceDropAlertsTest extends TestCase
 
         $product = $this->createStub(Product::class);
         $product->method('getId')->willReturn(10);
-        $product->method('getFinalPrice')->willReturn(80.0);
+        $this->currentPrice = 80.0;
         $productRepository = $this->createStub(ProductRepositoryInterface::class);
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
@@ -498,7 +554,7 @@ class ScanPriceDropAlertsTest extends TestCase
 
         $product = $this->createStub(Product::class);
         $product->method('getId')->willReturn(10);
-        $product->method('getFinalPrice')->willReturn(80.0);
+        $this->currentPrice = 80.0;
         $productRepository = $this->createStub(ProductRepositoryInterface::class);
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
@@ -574,7 +630,7 @@ class ScanPriceDropAlertsTest extends TestCase
         // Same price as the snapshot ('100.0000' as the raw DB value) - no change to record.
         $product = $this->createStub(Product::class);
         $product->method('getId')->willReturn(10);
-        $product->method('getFinalPrice')->willReturn(100.0);
+        $this->currentPrice = 100.0;
         $productRepository = $this->createStub(ProductRepositoryInterface::class);
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
@@ -609,7 +665,7 @@ class ScanPriceDropAlertsTest extends TestCase
 
         $product = $this->createStub(Product::class);
         $product->method('getId')->willReturn(10);
-        $product->method('getFinalPrice')->willReturn(80.0);
+        $this->currentPrice = 80.0;
 
         $searchCriteriaBuilder = $this->createMock(SearchCriteriaBuilder::class);
         $searchCriteriaBuilder->expects(self::once())->method('addFilter')
@@ -741,7 +797,7 @@ class ScanPriceDropAlertsTest extends TestCase
 
         $product = $this->createStub(Product::class);
         $product->method('getId')->willReturn(10);
-        $product->method('getFinalPrice')->willReturn(80.0);
+        $this->currentPrice = 80.0;
         $productRepository = $this->createStub(ProductRepositoryInterface::class);
         $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
 
