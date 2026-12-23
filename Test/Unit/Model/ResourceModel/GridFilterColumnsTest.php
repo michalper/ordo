@@ -117,12 +117,13 @@ class GridFilterColumnsTest extends TestCase
         yield 'revenue campaign' => [
             RevenueAnalyticsCollection::class,
             'campaign_name',
-            'main_table.entity_id IN (SELECT outcome.order_id FROM ordo_campaign_outcome_log AS outcome'
+            'main_table.entity_id IN (SELECT matching.order_id FROM (SELECT DISTINCT outcome.order_id'
+            . ' FROM ordo_campaign_outcome_log AS outcome'
             . ' INNER JOIN ordo_campaign AS campaign ON campaign.entity_id = outcome.campaign_id'
             . " WHERE outcome.order_id IS NOT NULL AND campaign.name = 'x'"
             . ' AND NOT EXISTS (SELECT 1 FROM ordo_campaign_outcome_log AS lower_outcome'
             . ' WHERE lower_outcome.order_id = outcome.order_id'
-            . ' AND lower_outcome.campaign_id < outcome.campaign_id))',
+            . ' AND lower_outcome.campaign_id < outcome.campaign_id)) AS matching)',
         ];
         yield 'revenue coupon campaign' => [
             RevenueAnalyticsCollection::class,
