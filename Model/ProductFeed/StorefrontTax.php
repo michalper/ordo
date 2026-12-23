@@ -38,8 +38,7 @@ class StorefrontTax
      */
     private function factor(Product $product, Store $store): float
     {
-        $taxClassId = $product->getData('tax_class_id');
-        $key = $store->getId() . '-' . (is_numeric($taxClassId) ? (int) $taxClassId : 0);
+        $key = json_encode([$store->getId(), $product->getData('tax_class_id')], JSON_THROW_ON_ERROR);
 
         return $this->factors[$key] ??= $this->catalogHelper->getTaxPrice(
             $product,
