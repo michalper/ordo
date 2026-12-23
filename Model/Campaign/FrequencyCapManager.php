@@ -27,7 +27,8 @@ use Ordo\Automation\Setup\Patch\Data\AddCustomerMaxMessagesPerWindowAttribute;
  * setMyMaxMessagesPerWindow() on the storefront "Communication Preferences" page) into account -
  * see docs/adr/0094. Always the TIGHTER of the admin cap and the customer's own value, never the
  * looser - a customer's own preference can only restrict contact, never expand beyond what the
- * admin already allows.
+ * admin already allows. It applies on its own when the store has no cap, counted over the same
+ * rolling window setting.
  */
 class FrequencyCapManager
 {
@@ -40,21 +41,12 @@ class FrequencyCapManager
 
     public function hasCapacity(int $customerId, ?int $storeId = null): bool
     {
-        if (!$this->config->isFrequencyCapEnabled($storeId)) {
+        $limits = array_filter([
+            $this->getStoreMaxMessages($storeId),
+            $this->getCustomerOwnMaxMessages($customerId),
+        ]);
+        if ($limits === []) {
             return true;
-        }
-
-        $maxMessages = $this->config->getFrequencyCapMaxMessages($storeId);
-        if ($maxMessages <= 0) {
-            // Misconfiguration (or a store that hasn't set this yet) shouldn't silently block
-            // every send - a real cap is always a positive number, so treat <= 0 as "no cap"
-            // rather than "cap at zero", the safer failure direction for a feature this reaching.
-            return true;
-        }
-
-        $customerMax = $this->getCustomerOwnMaxMessages($customerId);
-        if ($customerMax !== null && $customerMax < $maxMessages) {
-            $maxMessages = $customerMax;
         }
 
         $windowHours = $this->config->getFrequencyCapWindowHours($storeId);
@@ -65,7 +57,23 @@ class FrequencyCapManager
         $collection->addSentSinceFilter($sentSince);
         $collection->addRealSendAttemptFilter();
 
-        return $collection->getSize() < $maxMessages;
+        return $collection->getSize() < min($limits);
+    }
+
+    /**
+     * Null means the store has no cap. A cap that is on but set to 0 or less is a misconfiguration
+     * (or a store that hasn't set it yet) and must not silently block every send, so it counts as
+     * no cap too.
+     */
+    private function getStoreMaxMessages(?int $storeId): ?int
+    {
+        if (!$this->config->isFrequencyCapEnabled($storeId)) {
+            return null;
+        }
+
+        $maxMessages = $this->config->getFrequencyCapMaxMessages($storeId);
+
+        return $maxMessages > 0 ? $maxMessages : null;
     }
 
     /**

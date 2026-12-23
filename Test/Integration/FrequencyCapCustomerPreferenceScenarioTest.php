@@ -104,20 +104,23 @@ class FrequencyCapCustomerPreferenceScenarioTest extends TestCase
         }
     }
 
-    private function makeEnabledConfig(int $adminMaxMessages): Config
+    /**
+     * @param int|null $adminMaxMessages null when the store has no cap
+     */
+    private function makeConfig(?int $adminMaxMessages): Config
     {
         $scopeConfig = self::$objectManager->create(MutableScopeConfig::class);
-        $scopeConfig->setValue('ordo_channels/frequency_cap/enabled', 1, ScopeInterface::SCOPE_STORE);
+        $scopeConfig->setValue('ordo_channels/frequency_cap/enabled', (int) ($adminMaxMessages !== null), ScopeInterface::SCOPE_STORE);
         $scopeConfig->setValue('ordo_channels/frequency_cap/max_messages', $adminMaxMessages, ScopeInterface::SCOPE_STORE);
         $scopeConfig->setValue('ordo_channels/frequency_cap/window_hours', 24, ScopeInterface::SCOPE_STORE);
 
         return self::$objectManager->create(Config::class, ['scopeConfig' => $scopeConfig]);
     }
 
-    private function makeManager(int $adminMaxMessages): FrequencyCapManager
+    private function makeManager(?int $adminMaxMessages): FrequencyCapManager
     {
         return self::$objectManager->create(FrequencyCapManager::class, [
-            'config' => $this->makeEnabledConfig($adminMaxMessages),
+            'config' => $this->makeConfig($adminMaxMessages),
         ]);
     }
 
@@ -139,6 +142,16 @@ class FrequencyCapCustomerPreferenceScenarioTest extends TestCase
         // The customer asked for a looser cap (10) than the admin allows (5) - the admin cap
         // must still win.
         self::assertFalse($this->makeManager(adminMaxMessages: 5)->hasCapacity($customerId));
+    }
+
+    public function testACustomersOwnLimitWorksInAStoreWithoutACap(): void
+    {
+        $customerId = $this->createCustomer(maxMessagesPerWindow: 2);
+        $this->recordSentMessages($customerId, 1);
+        self::assertTrue($this->makeManager(adminMaxMessages: null)->hasCapacity($customerId));
+
+        $this->recordSentMessages($customerId, 1);
+        self::assertFalse($this->makeManager(adminMaxMessages: null)->hasCapacity($customerId));
     }
 
     public function testACustomerWithNoPreferenceUsesTheAdminCapAlone(): void
