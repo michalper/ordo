@@ -7,7 +7,10 @@ use Magento\Catalog\Model\Product;
 use Magento\Catalog\Model\ResourceModel\Product\Collection as ProductCollection;
 use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory as ProductCollectionFactory;
 use Magento\Framework\Escaper;
-use Magento\Framework\Pricing\Helper\Data as PricingHelper;
+use Magento\Framework\Pricing\Amount\AmountInterface;
+use Magento\Framework\Pricing\Price\PriceInterface;
+use Magento\Framework\Pricing\PriceCurrencyInterface;
+use Magento\Framework\Pricing\PriceInfoInterface;
 use Ordo\Automation\Model\Recommendation\ProductRecommendationRenderer;
 use Ordo\Automation\Model\Recommendation\RenderedProductIds;
 use PHPUnit\Framework\TestCase;
@@ -24,16 +27,16 @@ class ProductRecommendationRendererTest extends TestCase
     /** @var list<array{select: mixed, filter: mixed, urlRewrite: bool}> what each collection load asked for */
     private array $loads = [];
     private Escaper $escaper;
-    private PricingHelper $pricingHelper;
+    private PriceCurrencyInterface $priceCurrency;
     private RenderedProductIds $renderedProductIds;
 
     protected function setUp(): void
     {
         $this->escaper = new Escaper();
         $this->renderedProductIds = new RenderedProductIds();
-        $this->pricingHelper = $this->createStub(PricingHelper::class);
-        $this->pricingHelper->method('currency')->willReturnCallback(
-            static fn (float $amount) => '$' . number_format($amount, 2)
+        $this->priceCurrency = $this->createStub(PriceCurrencyInterface::class);
+        $this->priceCurrency->method('format')->willReturnCallback(
+            static fn (float $amount, bool $inTag): string => ($inTag ? '<span>' : '') . '$' . number_format($amount, 2)
         );
     }
 
@@ -45,7 +48,7 @@ class ProductRecommendationRendererTest extends TestCase
         return new ProductRecommendationRenderer(
             $factory,
             $this->escaper,
-            $this->pricingHelper,
+            $this->priceCurrency,
             $this->renderedProductIds
         );
     }
@@ -98,7 +101,13 @@ class ProductRecommendationRendererTest extends TestCase
         $product->method('getId')->willReturn((string) $id);
         $product->method('getName')->willReturn($name);
         $product->method('getProductUrl')->willReturn($url);
-        $product->method('getFinalPrice')->willReturn($price);
+        $amount = $this->createStub(AmountInterface::class);
+        $amount->method('getValue')->willReturn($price);
+        $finalPrice = $this->createStub(PriceInterface::class);
+        $finalPrice->method('getAmount')->willReturn($amount);
+        $priceInfo = $this->createStub(PriceInfoInterface::class);
+        $priceInfo->method('getPrice')->willReturnMap([['final_price', $finalPrice]]);
+        $product->method('getPriceInfo')->willReturn($priceInfo);
 
         return $product;
     }
