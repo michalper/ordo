@@ -23,7 +23,8 @@ class PriceWatchSubscriptionManager
     public function __construct(
         private readonly PriceWatchSubscriptionResource $priceWatchSubscriptionResource,
         private readonly CollectionFactory $collectionFactory,
-        private readonly ProductRepositoryInterface $productRepository
+        private readonly ProductRepositoryInterface $productRepository,
+        private readonly WatchedPriceReader $watchedPriceReader
     ) {
     }
 
@@ -50,7 +51,10 @@ class PriceWatchSubscriptionManager
 
         $subscription->setProductId($productId);
         $subscription->setWatchType($watchType);
-        $subscription->setLastKnownPrice((float) $product->getFinalPrice());
+        // Read exactly like the scan reads it: two ways to compute a price can differ, and that
+        // difference would look like a price drop.
+        $prices = $this->watchedPriceReader->read([['product_id' => $productId, 'customer_id' => $customerId]]);
+        $subscription->setLastKnownPrice($prices[0] ?? null);
         $subscription->setLastKnownInStock($product->isSalable());
         $subscription->setNotifiedAt(null);
 
@@ -117,6 +121,8 @@ class PriceWatchSubscriptionManager
             }
 
             $subscription->setCustomerId($customerId);
+            // The known price is a guest's; a customer group's lower price is not a price drop.
+            $subscription->setLastKnownPrice(null);
             try {
                 $this->priceWatchSubscriptionResource->save($subscription);
             } catch (AlreadyExistsException) {

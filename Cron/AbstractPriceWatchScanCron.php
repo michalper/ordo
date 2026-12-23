@@ -70,11 +70,13 @@ abstract class AbstractPriceWatchScanCron
     abstract protected function triggerLabel(): string;
 
     /**
-     * Reads the current value to compare against the row's snapshot straight off the product
-     * (e.g. its final price, or whether it's currently salable).
+     * The current value to compare against the row's snapshot (e.g. the price this watcher pays, or
+     * whether the product is currently salable). Null when there is none to compare: the row is left
+     * as it is until the next scan.
      *
+     * @param mixed $loadedValue what loadBatchValues() returned for this row, null if nothing
      */
-    abstract protected function readCurrentValue(ProductInterface $product): mixed;
+    abstract protected function readCurrentValue(ProductInterface $product, mixed $loadedValue): mixed;
 
     /**
      * @param mixed $oldValue the row's raw snapshot value before this scan (null if never set)
@@ -87,6 +89,22 @@ abstract class AbstractPriceWatchScanCron
      *   with customer_id/product_id.
      */
     abstract protected function triggerPayload(mixed $oldValue, mixed $newValue): array;
+
+    /**
+     * Values that must be loaded for the whole batch at once, because they are not on the product.
+     *
+     * @param array<int, array{
+     *     entity_id: int|string,
+     *     customer_id: int|string|null,
+     *     guest_email: string|null,
+     *     product_id: int|string
+     * }> $rows
+     * @return array<int, mixed> by the row's entity_id
+     */
+    protected function loadBatchValues(array $rows): array
+    {
+        return [];
+    }
 
     public function execute(): void
     {
@@ -169,6 +187,7 @@ abstract class AbstractPriceWatchScanCron
     private function scanBatch(array $rows, int $deadline): int
     {
         $productMap = $this->loadProductMap($rows);
+        $loadedValues = $this->loadBatchValues($rows);
 
         $dispatched = 0;
         $unstamped = [];
@@ -178,7 +197,7 @@ abstract class AbstractPriceWatchScanCron
             }
 
             try {
-                if ($this->processRow($row, $productMap, $unstamped)) {
+                if ($this->processRow($row, $productMap, $loadedValues, $unstamped)) {
                     $dispatched++;
                 }
             } catch (\Throwable $e) {
@@ -241,10 +260,11 @@ abstract class AbstractPriceWatchScanCron
      *     product_id: int|string
      * } $row
      * @param array<int, Product> $productMap
+     * @param array<int, mixed> $loadedValues
      * @param int[] $unstamped collects the rows whose cursor the caller stamps in one query
      * @return bool whether a campaign trigger or a guest notification was actually sent for this row
      */
-    private function processRow(array $row, array $productMap, array &$unstamped): bool
+    private function processRow(array $row, array $productMap, array $loadedValues, array &$unstamped): bool
     {
         $entityId = (int) $row['entity_id'];
         $productId = (int) $row['product_id'];
@@ -260,7 +280,12 @@ abstract class AbstractPriceWatchScanCron
             return false;
         }
 
-        $newValue = $this->readCurrentValue($product);
+        $newValue = $this->readCurrentValue($product, $loadedValues[$entityId] ?? null);
+        if ($newValue === null) {
+            $unstamped[] = $entityId;
+            return false;
+        }
+
         $isNotifiable = $this->isNotifiableChange($oldValue, $newValue);
         $customerId = !empty($row['customer_id']) ? (int) $row['customer_id'] : null;
         $guestEmail = !empty($row['guest_email']) ? (string) $row['guest_email'] : null;
@@ -382,8 +407,8 @@ abstract class AbstractPriceWatchScanCron
 
     private function snapshotChanged(mixed $oldValue, mixed $newValue): bool
     {
-        if ($oldValue === null || $newValue === null) {
-            return $oldValue !== $newValue;
+        if ($oldValue === null) {
+            return true;
         }
 
         // Loose by design: $oldValue is the raw DB value ('100.0000', '1'), $newValue the typed

@@ -13,6 +13,7 @@ use Ordo\Automation\Model\ResourceModel\PriceWatch\PriceWatchSubscription\Collec
     as PriceWatchSubscriptionCollection;
 use Ordo\Automation\Model\ResourceModel\PriceWatch\PriceWatchSubscription\CollectionFactory
     as PriceWatchSubscriptionCollectionFactory;
+use Ordo\Automation\Model\PriceWatch\WatchedPriceReader;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -22,6 +23,7 @@ class PriceWatchSubscriptionManagerTest extends TestCase
     private PriceWatchSubscriptionResource&MockObject $resource;
     private PriceWatchSubscriptionCollectionFactory&MockObject $collectionFactory;
     private ProductRepositoryInterface&MockObject $productRepository;
+    private WatchedPriceReader&MockObject $watchedPriceReader;
     private PriceWatchSubscriptionManager $manager;
 
     protected function setUp(): void
@@ -29,10 +31,12 @@ class PriceWatchSubscriptionManagerTest extends TestCase
         $this->resource = $this->createMock(PriceWatchSubscriptionResource::class);
         $this->collectionFactory = $this->createMock(PriceWatchSubscriptionCollectionFactory::class);
         $this->productRepository = $this->createMock(ProductRepositoryInterface::class);
+        $this->watchedPriceReader = $this->createMock(WatchedPriceReader::class);
         $this->manager = new PriceWatchSubscriptionManager(
             $this->resource,
             $this->collectionFactory,
-            $this->productRepository
+            $this->productRepository,
+            $this->watchedPriceReader
         );
     }
 
@@ -55,10 +59,9 @@ class PriceWatchSubscriptionManagerTest extends TestCase
         return $collection;
     }
 
-    private function makeProduct(float $price = 100.0, bool $salable = true): Product&MockObject
+    private function makeProduct(bool $salable = true): Product&MockObject
     {
         $product = $this->createMock(Product::class);
-        $product->method('getFinalPrice')->willReturn($price);
         $product->method('isSalable')->willReturn($salable);
 
         return $product;
@@ -71,10 +74,12 @@ class PriceWatchSubscriptionManagerTest extends TestCase
         $noRow->method('getId')->willReturn(null);
         $this->collectionFactory->method('create')->willReturn($this->makeCollection($noRow));
         $this->productRepository->expects(self::once())->method('getById')->with(5)
-            ->willReturn($this->makeProduct(99.0, true));
+            ->willReturn($this->makeProduct());
 
         $noRow->expects(self::once())->method('setProductId')->with(5);
         $noRow->expects(self::once())->method('setWatchType')->with(PriceWatchSubscription::WATCH_TYPE_PRICE_DROP);
+        $this->watchedPriceReader->expects(self::once())->method('read')
+            ->with([['product_id' => 5, 'customer_id' => null]])->willReturn([99.0]);
         $noRow->expects(self::once())->method('setLastKnownPrice')->with(99.0);
         $noRow->expects(self::once())->method('setLastKnownInStock')->with(true);
         $noRow->expects(self::once())->method('setNotifiedAt')->with(null);
@@ -156,10 +161,11 @@ class PriceWatchSubscriptionManagerTest extends TestCase
         $existing = $this->createMock(PriceWatchSubscription::class);
         $existing->method('getId')->willReturn(7);
         $this->collectionFactory->method('create')->willReturn($this->makeCollection($existing));
-        $this->productRepository->method('getById')->willReturn($this->makeProduct(50.0, false));
+        $this->productRepository->method('getById')->willReturn($this->makeProduct(false));
 
         $existing->expects(self::never())->method('setCreatedAt');
         $existing->expects(self::never())->method('setVisitorId');
+        $this->watchedPriceReader->method('read')->willReturn([50.0]);
         $existing->expects(self::once())->method('setLastKnownPrice')->with(50.0);
         $existing->expects(self::once())->method('setLastKnownInStock')->with(false);
         $existing->expects(self::once())->method('setNotifiedAt')->with(null);
@@ -240,6 +246,7 @@ class PriceWatchSubscriptionManagerTest extends TestCase
         $this->collectionFactory->method('create')->willReturn($collection);
 
         $row->expects(self::once())->method('setCustomerId')->with(42);
+        $row->expects(self::once())->method('setLastKnownPrice')->with(null);
         $this->resource->expects(self::once())->method('save')->with($row);
 
         $this->manager->attributeVisitorToCustomer('visitor-1', 42);

@@ -201,6 +201,8 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
 - `Model/PriceWatch/PriceWatchSubscription.php`, `Model/PriceWatch/PriceWatchSubscriptionManager.php`
   — CRUD, idempotent by identity + product_id + watch_type, capturing the product's current
   price/stock state at registration time
+- `Model/PriceWatch/WatchedPriceReader.php` — the price each watcher pays (customer group, website,
+  catalog price rules), read from Magento's price index for many watches at once
 - `Controller/Track/RegisterPriceWatch.php` — public endpoint a PDP "Notify me" button posts to
   (`window.ordoSubscribeToPriceWatch()` in `view/frontend/web/js/tracker.js`)
 - `Cron/ScanPriceDropAlerts.php`, `Cron/ScanBackInStockAlerts.php` — batched scan crons dispatching
