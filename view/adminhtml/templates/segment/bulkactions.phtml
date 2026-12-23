@@ -5,75 +5,38 @@ if (!$block->isSegmentSaved()) {
     return;
 }
 ?>
-<!--
-    <details>, collapsed by default (no "open" attribute) - this panel fires a real, immediate,
-    asynchronously-applied action against every customer currently matching the segment, so it's
-    deliberately NOT rendered open-by-default directly under the conditions fieldset above (an
-    admin scrolling through conditions used to land straight on "Run Bulk Action" with nothing
-    separating the two). Native <details>/<summary> needs no JS to collapse/expand and is
-    keyboard/screen-reader accessible out of the box.
--->
-<details class="admin__fieldset-wrapper ordo-bulk-actions-panel">
-    <summary class="admin__fieldset-wrapper-title">
-        <strong><?= $escaper->escapeHtml(__('Bulk actions on current members')) ?></strong>
-    </summary>
-    <div class="admin__fieldset-wrapper-content">
-        <p><?= $escaper->escapeHtml(
-            __(
-                'Runs against everyone currently matching this segment\'s conditions. '
-                . 'The action is queued and applied asynchronously.'
-            )
-        ) ?></p>
-        <form action="<?= $escaper->escapeUrl($block->getFormAction()) ?>" method="post">
-            <?= $block->getBlockHtml('formkey') ?>
-            <input type="hidden" name="segment_id" value="<?= (int) $block->getSegmentId() ?>"/>
-            <div class="admin__field">
-                <label class="admin__field-label" for="ordo-segment-bulk-action-type">
-                    <span><?= $escaper->escapeHtml(__('Action')) ?></span>
-                </label>
-                <div class="admin__field-control">
-                    <select id="ordo-segment-bulk-action-type" name="action_type" class="admin__control-select"
-                            data-bulk-action-select="1">
-                        <option value="add_tag"><?= $escaper->escapeHtml(__('Add Tag')) ?></option>
-                        <option value="add_points"><?= $escaper->escapeHtml(__('Add Points')) ?></option>
-                    </select>
-                </div>
-            </div>
-            <!--
-                Each field below is tagged with data-bulk-action-field="<action key>" - only the
-                field(s) matching the currently-selected Action show, toggled by the small inline
-                script at the bottom of this template. Reported directly: both Tag and Points sat
-                visible at once regardless of which action was selected ("Add Points" chosen, Tag
-                field still shown right above it) - confusing on its own, and would only get worse
-                field-by-field as more bulk actions are added (this form has no ui_component/
-                switcherConfig to lean on - see BulkActions.php's own docblock for why it's plain
-                HTML). Adding a future action means adding one more <option> here plus one more
-                data-bulk-action-field block with a matching key - the toggle script itself never
-                needs to change, it just reads whatever keys are present in the DOM.
-            -->
-            <div class="admin__field" data-bulk-action-field="add_tag">
-                <label class="admin__field-label" for="ordo-segment-bulk-tag">
-                    <span><?= $escaper->escapeHtml(__('Tag')) ?></span>
-                </label>
-                <div class="admin__field-control">
-                    <input type="text" id="ordo-segment-bulk-tag" name="tag" class="admin__control-text"/>
-                </div>
-            </div>
-            <div class="admin__field" data-bulk-action-field="add_points">
-                <label class="admin__field-label" for="ordo-segment-bulk-points">
-                    <span><?= $escaper->escapeHtml(__('Points')) ?></span>
-                </label>
-                <div class="admin__field-control">
-                    <input type="number" id="ordo-segment-bulk-points" name="points" class="admin__control-text"/>
-                </div>
-            </div>
-            <div class="admin__field ordo-bulk-actions-submit">
-                <button type="submit" class="action-primary">
-                    <span><?= $escaper->escapeHtml(__('Run Bulk Action')) ?></span>
-                </button>
-            </div>
-        </form>
-    </div>
+<details class="ordo-bulk-actions-panel" data-bulk-actions="<?= $escaper->escapeHtmlAttr($block->getConfigJson()) ?>">
+    <summary><?= $escaper->escapeHtml(__('Bulk actions on current members')) ?></summary>
+    <p><?= $escaper->escapeHtml(
+        __('Done once, in the background, for everyone who matches the saved segment at that moment.')
+    ) ?></p>
+    <form action="<?= $escaper->escapeUrl($block->getFormAction()) ?>" method="post">
+        <?= $block->getBlockHtml('formkey') ?>
+        <input type="hidden" name="segment_id" value="<?= (int) $block->getSegmentId() ?>"/>
+        <input type="hidden" name="action_type" value=""/>
+        <div class="ordo-bulk-actions-choice">
+            <strong data-bulk-action-name="1" hidden></strong>
+            <?php /* A field shows only for the actions named in data-bulk-action-field, and only then is it sent. */ ?>
+            <input type="text" name="tag" class="admin__control-text" required disabled hidden
+                   data-bulk-action-field="add_tag remove_tag"
+                   placeholder="<?= $escaper->escapeHtmlAttr(__('Tag')) ?>"
+                   aria-label="<?= $escaper->escapeHtmlAttr(__('Tag')) ?>"/>
+            <input type="number" name="points" class="admin__control-text" step="1" required disabled hidden
+                   data-bulk-action-field="add_points"
+                   placeholder="<?= $escaper->escapeHtmlAttr(__('Points')) ?>"
+                   aria-label="<?= $escaper->escapeHtmlAttr(__('Points')) ?>"/>
+            <input type="number" name="points" class="admin__control-text" step="1" min="1" required disabled hidden
+                   data-bulk-action-field="add_loyalty_points"
+                   placeholder="<?= $escaper->escapeHtmlAttr(__('Points')) ?>"
+                   aria-label="<?= $escaper->escapeHtmlAttr(__('Points')) ?>"/>
+            <button type="submit" class="ordo-bulk-actions-button ordo-bulk-actions-run" hidden>
+                <?= $escaper->escapeHtml(__('Run')) ?>
+            </button>
+            <button type="button" class="ordo-bulk-actions-button" data-bulk-action-choose="1">
+                <?= $escaper->escapeHtml(__('Choose an action')) ?>
+            </button>
+        </div>
+    </form>
 </details>
 <script>
 require(['Ordo_Automation/js/segment-bulk-actions']);

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<actionGroups xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:mftf:Test/etc/actionGroupSchema.xsd">
+    <actionGroup name="AdminRunSegmentBulkActionActionGroup">
+        <annotations>
+            <description>On the page of a saved segment: opens "Bulk actions on current members" (closed until clicked), chooses the action from the menu, fills in its value and confirms.</description>
+        </annotations>
+        <arguments>
+            <argument name="action" type="string"/>
+            <argument name="field" type="string" defaultValue="tag"/>
+            <argument name="value" type="string"/>
+        </arguments>
+        <click selector=".ordo-bulk-actions-panel summary" stepKey="openPanel"/>
+        <waitForElementClickable selector="[data-bulk-action-choose]" stepKey="waitForChoose"/>
+        <click selector="[data-bulk-action-choose]" stepKey="openMenu"/>
+        <waitForElementClickable selector="[data-ordo-choice='{{action}}']" stepKey="waitForAction"/>
+        <click selector="[data-ordo-choice='{{action}}']" stepKey="chooseAction"/>
+        <fillField selector=".ordo-bulk-actions-panel [name='{{field}}']:not([hidden])" userInput="{{value}}" stepKey="fillValue"/>
+        <click selector=".ordo-bulk-actions-panel [type='submit']" stepKey="run"/>
+        <waitForElementClickable selector=".modal-popup.confirm .action-accept" stepKey="waitForConfirmation"/>
+        <click selector=".modal-popup.confirm .action-accept" stepKey="confirm"/>
+        <waitForPageLoad stepKey="waitForRedirect"/>
+    </actionGroup>
+</actionGroups>

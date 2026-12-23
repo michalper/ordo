@@ -372,22 +372,16 @@ QUnit.test('countries show their names and are saved as the comma-separated code
 
 QUnit.module('segment-condition-builder: adding, removing, undo');
 
-QUnit.test('the picker searches, adds the chosen type and moves the cursor to its field', (assert) => {
+QUnit.test('the menu adds the chosen type and moves the cursor to its field', (assert) => {
     const page = mount({ logic: 'all', items: [] });
 
     assert.equal(page.find('p').textContent, 'empty');
     page.find('[data-ordo-add-condition="top"]').click();
-    assert.equal(page.all('[data-ordo-condition-type]').length, 4);
-    assert.deepEqual(page.all('.ordo-cb-picker h3').map((node) => node.textContent), ['Profile', 'Orders']);
+    assert.equal(page.all('[data-ordo-choice]').length, 4);
+    assert.deepEqual(page.all('.ordo-menu h3').map((node) => node.textContent), ['Profile', 'Orders']);
+    page.find('[data-ordo-choice="spent"]').click();
 
-    page.type(page.find('.ordo-cb-picker input'), 'SPEN', 'input');
-    assert.deepEqual(page.all('[data-ordo-condition-type]').map((node) => node.dataset.ordoConditionType), ['spent']);
-    page.type(page.find('.ordo-cb-picker input'), 'zzz', 'input');
-    assert.equal(page.find('.ordo-cb-picker p').textContent, 'nothingFound');
-    page.type(page.find('.ordo-cb-picker input'), '', 'input');
-    page.find('[data-ordo-condition-type="spent"]').click();
-
-    assert.notOk(page.find('.ordo-cb-picker'));
+    assert.notOk(page.find('.ordo-menu'));
     assert.equal(show(page.tree), 'spent');
     assert.equal(document.activeElement, page.field('[0][amount]'));
 });
@@ -397,17 +391,17 @@ QUnit.test('the picker closes by its button, the backdrop and the Escape key, no
     const open = () => {
         page.find('[data-ordo-add-condition="top"]').click();
 
-        return page.find('.ordo-cb-picker');
+        return page.find('.ordo-menu');
     };
 
-    open().querySelector('.ordo-cb-link').click();
-    assert.notOk(page.find('.ordo-cb-picker'));
+    open().querySelector('.ordo-menu-close').click();
+    assert.notOk(page.find('.ordo-menu'));
     open().querySelector('h3').click();
-    assert.ok(page.find('.ordo-cb-picker'));
-    page.find('.ordo-cb-picker').click();
-    assert.notOk(page.find('.ordo-cb-picker'));
+    assert.ok(page.find('.ordo-menu'));
+    page.find('.ordo-menu').click();
+    assert.notOk(page.find('.ordo-menu'));
     global.$(open()).trigger('close');
-    assert.notOk(page.find('.ordo-cb-picker'));
+    assert.notOk(page.find('.ordo-menu'));
 
     window.HTMLDialogElement.prototype.showModal = function () {
         this.shown = true;
@@ -421,7 +415,7 @@ QUnit.test('groups: add, fill, nest, remove; field names follow the nesting', (a
     page.find('[data-ordo-add-group="top"]').click();
     assert.equal(page.find('.ordo-cb-group > p').textContent, 'emptyGroup');
     page.find('.ordo-cb-group [data-ordo-add-condition="group"]').click();
-    page.find('[data-ordo-condition-type="spent"]').click();
+    page.find('[data-ordo-choice="spent"]').click();
     page.find('.ordo-cb-group [data-ordo-add-group="group"]').click();
     assert.equal(show(page.tree), 'spent and [spent or []]');
     assert.equal(page.tree.items[1].items[1].logic, 'all');

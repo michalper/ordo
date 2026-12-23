@@ -192,11 +192,6 @@
     background: var(--ordo-accent-tint);
 }
 
-.ordo-cb-search {
-    flex: 1;
-    min-width: 0;
-}
-
 .ordo-cb-muted {
     margin: 0;
     color: var(--ordo-muted);
@@ -207,73 +202,6 @@
     margin: 0;
     color: #9a3412;
     font-size: var(--ordo-font-sm);
-}
-
-.ordo-cb-picker {
-    width: min(760px, 92vw);
-    max-height: 86vh;
-    margin-top: 7vh;
-    padding: 0;
-    border: 0;
-    border-radius: var(--ordo-radius);
-    box-shadow: 0 12px 40px rgba(27, 31, 42, .3);
-    color: var(--ordo-ink);
-}
-
-.ordo-cb-picker::backdrop {
-    background: rgba(27, 31, 42, .4);
-}
-
-.ordo-cb-picker-head {
-    position: sticky;
-    top: 0;
-    display: flex;
-    gap: 12px;
-    padding: 14px 16px;
-    background: #fff;
-    border-bottom: 1px solid var(--ordo-border);
-}
-
-.ordo-cb-picker-list {
-    columns: 300px 2;
-    column-gap: 16px;
-    padding: 4px 8px 12px;
-}
-
-.ordo-cb-picker-list section {
-    break-inside: avoid;
-}
-
-.ordo-cb-picker-list h3 {
-    margin: 0 8px 2px;
-    padding-top: 12px;
-    color: var(--ordo-muted);
-    font-size: var(--ordo-font-sm);
-    font-weight: var(--ordo-weight-medium);
-}
-
-.ordo-condition-builder .ordo-cb-picker-list button {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    width: 100%;
-    min-height: 34px;
-    padding: 4px 8px;
-    background: none;
-    border: 0;
-    border-radius: 6px;
-    color: inherit;
-    font-size: var(--ordo-font-md);
-    font-weight: var(--ordo-weight-regular);
-    text-align: left;
-}
-
-.ordo-condition-builder .ordo-cb-picker-list button:hover {
-    background: var(--ordo-accent-tint);
-}
-
-.ordo-cb-picker-list svg {
-    color: var(--ordo-accent);
 }
 
 /* Name and "Enabled" on one line, lined up with the conditions below. The page title already names

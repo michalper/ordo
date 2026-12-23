@@ -91,6 +91,13 @@ function loadAmdModule(loadModule) {
 
                 return undefined;
             }
+            if (dep === 'Magento_Ui/js/modal/confirm') {
+                // Keeps the options of the last question, so a test can read it and answer it with
+                // global.lastConfirm.actions.confirm().
+                return function (options) {
+                    global.lastConfirm = options;
+                };
+            }
             if (dep === 'uiRegistry') {
                 // Stub matching Magento_Ui's own registry.get(name, callback) shape. A test that
                 // wants to drive the "Apply flow to form" save path registers a fake provider by

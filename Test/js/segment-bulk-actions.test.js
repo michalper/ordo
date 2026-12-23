@@ -3,62 +3,86 @@
 const QUnit = require('qunit');
 const { loadModule } = require('./support/load-module');
 
-const MODULE_PATH = 'view/adminhtml/web/js/segment-bulk-actions.js';
+const CONFIG = {
+    menu: [
+        { label: 'Tags', items: [{ value: 'add_tag', label: 'Add a tag' }, { value: 'remove_tag', label: 'Remove a tag' }] },
+        { label: 'Other', items: [
+            { value: 'add_points', label: 'Add points' }, { value: 'assign_lead_routing_rule', label: 'Assign' }
+        ] }
+    ],
+    texts: { title: 'Choose', chooseAnother: 'Another', close: 'Close', confirm: 'Sure?' }
+};
 
-const PANEL_HTML = '<div class="ordo-bulk-actions-panel">'
-    + '<select data-bulk-action-select="1">'
-    + '<option value="add_tag" selected>Add Tag</option>'
-    + '<option value="add_points">Add Points</option>'
-    + '</select>'
-    + '<div data-bulk-action-field="add_tag">tag field</div>'
-    + '<div data-bulk-action-field="add_points">points field</div>'
-    + '</div>';
+function mount() {
+    loadModule(
+        'view/adminhtml/web/js/segment-bulk-actions.js',
+        `<details class="ordo-bulk-actions-panel" data-bulk-actions='${JSON.stringify(CONFIG)}'><form>
+            <input type="hidden" name="action_type" value="">
+            <strong data-bulk-action-name hidden></strong>
+            <input type="text" name="tag" disabled hidden data-bulk-action-field="add_tag remove_tag">
+            <input type="number" name="points" disabled hidden data-bulk-action-field="add_points">
+            <button type="submit" hidden>Run</button>
+            <button type="button" data-bulk-action-choose>Choose an action</button>
+        </form></details>`
+    );
+    const form = document.querySelector('form');
+    const find = (selector) => form.closest('details').querySelector(selector);
 
-QUnit.module('Ordo_Automation/js/segment-bulk-actions', function () {
-    QUnit.test('on load, shows only the field matching the select\'s initial value', function (assert) {
-        loadModule(MODULE_PATH, PANEL_HTML);
+    form.submitted = 0;
+    form.submit = () => { form.submitted++; };
+    global.lastConfirm = null;
 
-        assert.true(global.$('[data-bulk-action-field="add_tag"]').css('display') !== 'none');
-        assert.false(global.$('[data-bulk-action-field="add_points"]').css('display') !== 'none');
-    });
+    return {
+        form,
+        find,
+        choose: (action) => {
+            find('[data-bulk-action-choose]').click();
+            find(`[data-ordo-choice="${action}"]`).click();
+        },
+        sent: () => [...form.elements].filter((node) => node.name && !node.disabled).map((node) => node.name)
+    };
+}
 
-    QUnit.test('switching the select toggles which field is shown', function (assert) {
-        loadModule(MODULE_PATH, PANEL_HTML);
+QUnit.module('segment-bulk-actions');
 
-        global.$('[data-bulk-action-select]').val('add_points').trigger('change');
+QUnit.test('shows and sends only the field of the chosen action', (assert) => {
+    const page = mount();
 
-        assert.false(global.$('[data-bulk-action-field="add_tag"]').css('display') !== 'none');
-        assert.true(global.$('[data-bulk-action-field="add_points"]').css('display') !== 'none');
-    });
+    assert.true(page.find('[type="submit"]').hidden, 'nothing to run yet');
+    page.choose('remove_tag');
 
-    QUnit.test('syncVisibility() is scoped to the select\'s own .ordo-bulk-actions-panel', function (assert) {
-        // Two independent panels on the same page (not a real scenario today, but the selector
-        // scoping in segment-bulk-actions.js's syncVisibility() is written to support it) -
-        // changing one panel's Action must not touch the other panel's fields.
-        const api = loadModule(
-            MODULE_PATH,
-            '<div class="ordo-bulk-actions-panel" id="panel-a">'
-            + '<select data-bulk-action-select="1">'
-            + '<option value="add_tag" selected>Add Tag</option>'
-            + '<option value="add_points">Add Points</option>'
-            + '</select>'
-            + '<div data-bulk-action-field="add_tag">a-tag</div>'
-            + '<div data-bulk-action-field="add_points">a-points</div>'
-            + '</div>'
-            + '<div class="ordo-bulk-actions-panel" id="panel-b">'
-            + '<select data-bulk-action-select="1">'
-            + '<option value="add_tag" selected>Add Tag</option>'
-            + '<option value="add_points">Add Points</option>'
-            + '</select>'
-            + '<div data-bulk-action-field="add_tag">b-tag</div>'
-            + '<div data-bulk-action-field="add_points">b-points</div>'
-            + '</div>'
-        );
+    assert.equal(page.form.elements.action_type.value, 'remove_tag');
+    assert.equal(page.find('[data-bulk-action-name]').textContent, 'Remove a tag');
+    assert.ok(page.find('[data-bulk-action-name] svg'));
+    assert.false(page.find('[type="submit"]').hidden);
+    assert.false(page.find('[name="tag"]').hidden);
+    assert.deepEqual(page.sent(), ['action_type', 'tag']);
+    assert.equal(document.activeElement, page.find('[name="tag"]'));
+    assert.equal(page.find('[data-bulk-action-choose]').textContent, 'Another');
 
-        api.syncVisibility(global.$('#panel-b [data-bulk-action-select]').val('add_points'));
+    page.choose('add_points');
+    assert.equal(page.find('[data-bulk-action-name]').textContent, 'Add points');
+    assert.true(page.find('[name="tag"]').hidden);
+    assert.deepEqual(page.sent(), ['action_type', 'points']);
 
-        assert.true(global.$('#panel-a [data-bulk-action-field="add_tag"]').css('display') !== 'none', 'panel A is untouched');
-        assert.false(global.$('#panel-b [data-bulk-action-field="add_tag"]').css('display') !== 'none');
-        assert.true(global.$('#panel-b [data-bulk-action-field="add_points"]').css('display') !== 'none');
-    });
+    page.choose('assign_lead_routing_rule');
+    assert.deepEqual(page.sent(), ['action_type']);
+});
+
+QUnit.test('runs only after it was confirmed', (assert) => {
+    const page = mount();
+
+    page.choose('add_tag');
+    page.find('[name="tag"]').value = '<b>vip</b>';
+    global.$(page.form).trigger('submit');
+
+    assert.equal(page.form.submitted, 0);
+    assert.equal(global.lastConfirm.title, 'Add a tag: &lt;b&gt;vip&lt;/b&gt;');
+    assert.equal(global.lastConfirm.content, 'Sure?');
+    global.lastConfirm.actions.confirm();
+    assert.equal(page.form.submitted, 1);
+
+    page.choose('assign_lead_routing_rule');
+    global.$(page.form).trigger('submit');
+    assert.equal(global.lastConfirm.title, 'Assign');
 });

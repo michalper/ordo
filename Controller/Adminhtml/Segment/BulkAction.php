@@ -6,9 +6,9 @@ namespace Ordo\Automation\Controller\Adminhtml\Segment;
 use Magento\Backend\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\Exception\LocalizedException;
-use Ordo\Automation\Model\Queue\SegmentBulkActionConsumer;
 use Ordo\Automation\Model\Queue\SegmentBulkActionPublisher;
 use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
+use Ordo\Automation\Model\Segment\BulkActionMenu;
 use Ordo\Automation\Model\SegmentFactory;
 
 /**
@@ -19,16 +19,12 @@ use Ordo\Automation\Model\SegmentFactory;
  */
 class BulkAction extends AbstractSegmentAction implements HttpPostActionInterface
 {
-    private const array ACTION_LABELS = [
-        SegmentBulkActionConsumer::ACTION_ADD_TAG => 'Add Tag',
-        SegmentBulkActionConsumer::ACTION_ADD_POINTS => 'Add Points',
-    ];
-
     public function __construct(
         Context $context,
         private readonly SegmentFactory $segmentFactory,
         private readonly SegmentResource $segmentResource,
-        private readonly SegmentBulkActionPublisher $segmentBulkActionPublisher
+        private readonly SegmentBulkActionPublisher $segmentBulkActionPublisher,
+        private readonly BulkActionMenu $bulkActionMenu
     ) {
         parent::__construct($context);
     }
@@ -41,11 +37,13 @@ class BulkAction extends AbstractSegmentAction implements HttpPostActionInterfac
         $resultRedirect->setPath('*/*/edit', ['entity_id' => $segmentId]);
 
         try {
-            [$params, $lastCountedSize] = $this->validateAndBuildParams($segmentId, $actionType);
+            $lastCountedSize = $this->getLastCountedSize($segmentId);
+            $label = $this->bulkActionMenu->getLabel($actionType)
+                ?? throw new LocalizedException(__('Invalid bulk action type.'));
+            $params = $this->buildParams($actionType);
 
             $this->segmentBulkActionPublisher->publishForSegment($segmentId, $actionType, $params);
 
-            $label = self::ACTION_LABELS[$actionType] ?? $actionType;
             $this->messageManager->addSuccessMessage($lastCountedSize === null
                 ? __('Queued "%1" for everyone in this segment. It runs in the background.', $label)
                 : __(
@@ -62,10 +60,9 @@ class BulkAction extends AbstractSegmentAction implements HttpPostActionInterfac
     }
 
     /**
-     * @return array{0: array<string, mixed>, 1: int|null} the action params and the segment's
-     *   last counted audience size (null if never counted)
+     * @return int|null null if the segment was never counted
      */
-    private function validateAndBuildParams(int $segmentId, string $actionType): array
+    private function getLastCountedSize(int $segmentId): ?int
     {
         if ($segmentId <= 0) {
             throw new LocalizedException(__('Invalid segment.'));
@@ -78,29 +75,45 @@ class BulkAction extends AbstractSegmentAction implements HttpPostActionInterfac
             throw new LocalizedException(__('This segment no longer exists.'));
         }
 
-        if (!isset(self::ACTION_LABELS[$actionType])) {
-            throw new LocalizedException(__('Invalid bulk action type.'));
+        $size = $segment->getData('estimated_audience_size');
+
+        return is_numeric($size) ? (int) $size : null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildParams(string $actionType): array
+    {
+        return match ($actionType) {
+            'add_tag', 'remove_tag' => ['tags' => [$this->getTag()]],
+            // Points of the score can be taken away; loyalty points can only be given.
+            'add_points' => ['points' => $this->getPoints(PHP_INT_MIN)],
+            'add_loyalty_points' => ['points' => $this->getPoints(1)],
+            default => [],
+        };
+    }
+
+    private function getTag(): string
+    {
+        $tag = $this->getRequest()->getParam('tag');
+        $tag = is_string($tag) ? trim($tag) : '';
+
+        if ($tag === '') {
+            throw new LocalizedException(__('Please enter a tag.'));
         }
 
-        $rawSize = $segment->getData('estimated_audience_size');
-        $lastCountedSize = is_numeric($rawSize) ? (int) $rawSize : null;
+        return $tag;
+    }
 
-        if ($actionType === SegmentBulkActionConsumer::ACTION_ADD_TAG) {
-            $tag = trim((string) $this->getRequest()->getParam('tag'));
+    private function getPoints(int $minimum): int
+    {
+        $points = filter_var($this->getRequest()->getParam('points'), FILTER_VALIDATE_INT);
 
-            if ($tag === '') {
-                throw new LocalizedException(__('Please enter a tag.'));
-            }
-
-            return [['tags' => [$tag]], $lastCountedSize];
-        }
-
-        $points = $this->getRequest()->getParam('points');
-
-        if ($points === null || $points === '' || !is_numeric($points)) {
+        if ($points === false || $points === 0 || $points < $minimum) {
             throw new LocalizedException(__('Please enter a valid number of points.'));
         }
 
-        return [['points' => (int) $points], $lastCountedSize];
+        return $points;
     }
 }
