@@ -22,6 +22,7 @@ class SplitWinnerCalculatorTest extends TestCase
     {
         $select = $this->createStub(Select::class);
         $select->method('from')->willReturnSelf();
+        $select->method('columns')->willReturnSelf();
         $select->method('joinInner')->willReturnSelf();
         $select->method('where')->willReturnSelf();
         $select->method('group')->willReturnSelf();
@@ -333,6 +334,137 @@ class SplitWinnerCalculatorTest extends TestCase
 
         $saved = json_decode((string) $savedParamsJson, true);
         self::assertSame('b', $saved['winner']);
+    }
+
+    /**
+     * The variant with more traffic brings in more in total, but less per message sent.
+     */
+    public function testRevenueIsComparedPerSendNotInTotal(): void
+    {
+        $saved = $this->decide(
+            AbTestDecisionMetric::REVENUE,
+            ['variants' => [['key' => 'a', 'weight' => 90], ['key' => 'b', 'weight' => 10]]],
+            $this->createStub(AdapterInterface::class),
+            [
+                ['campaign_id' => 1, 'variant' => 'a', 'sent' => 900, 'converted' => 9, 'conversion_rate' => 1.0, 'revenue' => 900.0],
+                ['campaign_id' => 1, 'variant' => 'b', 'sent' => 100, 'converted' => 5, 'conversion_rate' => 5.0, 'revenue' => 500.0],
+            ]
+        );
+
+        self::assertSame('b', $saved['winner']);
+    }
+
+    public function testClickRateCountsOnlyMessagesThatWentOutSinceTheTestStarted(): void
+    {
+        $conditions = [];
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturnCallback(
+            function () use (&$conditions): Select {
+                return $this->makeRecordingSelect($conditions);
+            }
+        );
+        $connection->method('fetchPairs')->willReturnOnConsecutiveCalls(['a' => 100, 'b' => 100], ['a' => 20, 'b' => 25]);
+
+        $saved = $this->decide(AbTestDecisionMetric::CTR, [
+            'variants' => [['key' => 'a', 'weight' => 50], ['key' => 'b', 'weight' => 50]],
+            'test_started_at' => '2026-01-02 03:04:05',
+        ], $connection, []);
+
+        self::assertSame('b', $saved['winner']);
+        $sentMessages = [
+            ['ml.campaign_id = ?', 1],
+            ['ml.variant IN (?)', ['a', 'b']],
+            ['ml.status NOT IN (?)', ['failed', 'suppressed']],
+            ['ml.status != ? OR ml.provider_message_id IS NOT NULL', 'opted_out'],
+            ['ml.sent_at >= ?', '2026-01-02 03:04:05'],
+        ];
+        self::assertSame([...$sentMessages, ...$sentMessages, ['mle.event_type = ?', 'clicked']], $conditions);
+    }
+
+    public function testOutcomesAreCountedSinceTheTestStarted(): void
+    {
+        $conditions = [];
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturnCallback(
+            function () use (&$conditions): Select {
+                return $this->makeRecordingSelect($conditions);
+            }
+        );
+        $connection->method('fetchAll')->willReturn([
+            ['variant' => 'a', 'sent' => '200', 'converted' => '10', 'revenue' => '100.5'],
+            ['variant' => 'b', 'sent' => '100', 'converted' => '8', 'revenue' => null],
+        ]);
+        $params = [
+            'variants' => [['key' => 'a', 'weight' => 50], ['key' => 'b', 'weight' => 50]],
+            'test_started_at' => '2026-01-02 03:04:05',
+        ];
+        // The numbers of every send ever made, which would pick the other variant each time.
+        $allTime = [
+            ['campaign_id' => 1, 'variant' => 'a', 'sent' => 500, 'converted' => 400, 'conversion_rate' => 80.0, 'revenue' => 0.0],
+            ['campaign_id' => 1, 'variant' => 'b', 'sent' => 500, 'converted' => 0, 'conversion_rate' => 0.0, 'revenue' => 9000.0],
+        ];
+
+        self::assertSame('b', $this->decide(AbTestDecisionMetric::CONVERSION_RATE, $params, $connection, $allTime)['winner']);
+        self::assertSame([
+            ['campaign_id = ?', 1],
+            ['variant IN (?)', ['a', 'b']],
+            ['is_holdout = ?', 0],
+            ['sent_at >= ?', '2026-01-02 03:04:05'],
+        ], $conditions);
+        self::assertSame('a', $this->decide(AbTestDecisionMetric::REVENUE, $params, $connection, $allTime)['winner']);
+    }
+
+    /**
+     * @param array<int, array{string, mixed}> $conditions
+     */
+    private function makeRecordingSelect(array &$conditions): Select
+    {
+        $select = $this->createStub(Select::class);
+        foreach (['from', 'columns', 'joinInner', 'joinLeft', 'group'] as $method) {
+            $select->method($method)->willReturnSelf();
+        }
+        $select->method('where')->willReturnCallback(
+            static function (string $condition, mixed $value) use (&$conditions, $select): Select {
+                $conditions[] = [$condition, $value];
+
+                return $select;
+            }
+        );
+
+        return $select;
+    }
+
+    /**
+     * Runs one pass over a single split action and returns the params it saved.
+     *
+     * @param array<string, mixed> $params
+     * @param array<int, array<string, mixed>> $allTimeStats
+     * @return array<string, mixed>
+     */
+    private function decide(string $metric, array $params, AdapterInterface $connection, array $allTimeStats): array
+    {
+        $saved = '';
+        $actionRow = $this->createStub(CampaignAction::class);
+        $actionRow->method('getCampaignId')->willReturn(1);
+        $actionRow->method('getParams')->willReturn($params);
+        $actionRow->method('setParamsJson')->willReturnCallback(
+            static function (string $json) use (&$saved, $actionRow): CampaignAction {
+                $saved = $json;
+
+                return $actionRow;
+            }
+        );
+
+        $calculator = new SplitWinnerCalculator(
+            $this->makeConfig(enabled: true, metric: $metric),
+            $this->makeResourceConnection($connection),
+            $this->makeCollectionFactory([$actionRow]),
+            $this->createStub(CampaignActionResource::class),
+            $this->makeOutcomeLogger($allTimeStats)
+        );
+        self::assertSame(1, $calculator->decideWinners());
+
+        return json_decode($saved, true);
     }
 
     public function testDecideWinnersSkipsWhenSampleSizeNotYetReachedUnderOutcomeMetric(): void
