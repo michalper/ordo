@@ -8,9 +8,10 @@
 
 /**
  * @param {jQuery} $panel the .ordo-segment-overlap wrapper
+ * @param {Function} $t mage/translate
  * @return {Promise}
  */
-function compute($panel) {
+function compute($panel, $t) {
     const segmentIdA = $panel.find('[data-overlap-segment="a"]').val(),
         segmentIdB = $panel.find('[data-overlap-segment="b"]').val(),
         $result = $panel.find('[data-overlap-result]'),
@@ -22,7 +23,7 @@ function compute($panel) {
     $result.hide();
 
     if (!segmentIdA || !segmentIdB) {
-        $error.text('Pick two segments first.').show();
+        $error.text($t('Pick two segments first.')).show();
         return Promise.resolve();
     }
 
@@ -37,7 +38,7 @@ function compute($panel) {
         })
         .then(function (data) {
             if (!data || data.error) {
-                $error.text(data?.error ? data.error : 'Could not compute overlap.').show();
+                $error.text(data?.error ? data.error : $t('Could not compare the segments. Try again.')).show();
                 return;
             }
 
@@ -49,7 +50,7 @@ function compute($panel) {
             $result.show();
         })
         .catch(function () {
-            $error.text('Could not compute overlap.').show();
+            $error.text($t('Could not compare the segments. Try again.')).show();
         })
         .finally(function () {
             $button.prop('disabled', false);
@@ -58,21 +59,24 @@ function compute($panel) {
 
 define([
     'jquery',
+    'mage/translate',
     'domReady!'
-], function ($) {
+], function ($, $t) {
     'use strict';
 
     $('[data-overlap-compute]').on('click', function () {
         // `void`: compute()'s own chain ends in .catch().finally(), so the promise it hands back
         // can't reject and there's nothing left for a click handler to do with it. Returned only
         // so the tests can await the render it drives.
-        void compute($(this).closest('.ordo-segment-overlap'));
+        void compute($(this).closest('.ordo-segment-overlap'), $t);
     });
 
     // Exposed for Test/js/segment-overlap.test.js - see segment-sku-autocomplete.js's own return
     // statement for why this is safe (side-effect-only module, nothing else requires() its return
     // value).
     return {
-        compute: compute
+        compute: function ($panel) {
+            return compute($panel, $t);
+        }
     };
 });
