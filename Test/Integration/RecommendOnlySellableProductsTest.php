@@ -75,7 +75,7 @@ class RecommendOnlySellableProductsTest extends TestCase
         );
     }
 
-    public function testACategoryBlockListsOnlyProductsThatCanBeBought(): void
+    public function testACategoryBlockListsTheNewestProductsThatCanBeBought(): void
     {
         $category = self::$objectManager->get(CategoryInterfaceFactory::class)->create();
         $category->setName('Ordo sellable')->setIsActive(true)
@@ -85,10 +85,9 @@ class RecommendOnlySellableProductsTest extends TestCase
             self::$objectManager->get(CategoryLinkManagementInterface::class)->assignProductToCategories($sku, [$categoryId]);
         }
 
-        self::assertEqualsCanonicalizing(
-            [$this->skus['first'], $this->skus['second']],
-            self::$objectManager->create(CategoryProductLister::class)->getSkus($categoryId, 10)
-        );
+        $lister = self::$objectManager->create(CategoryProductLister::class);
+        self::assertSame([$this->skus['second'], $this->skus['first']], $lister->getSkus($categoryId, 10));
+        self::assertSame([$this->skus['second']], $lister->getSkus($categoryId, 1));
     }
 
     private function createProduct(int $status = Status::STATUS_ENABLED, int $qty = 5, bool $inWebsite = true): string

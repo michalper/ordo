@@ -103,8 +103,9 @@ class RuleProductLister
             $collection->addAttributeToSelect('*');
             $this->candidateFilter->apply($collection, $combine);
             $this->sellableProductFilter->apply($collection);
-            // Without an order the database may repeat or skip products between pages.
-            $collection->addAttributeToSort('entity_id');
+            // Newest first, because the block is called "New Arrivals". Some order is needed anyway:
+            // without one the database may repeat or skip products between pages.
+            $collection->addAttributeToSort('entity_id', 'DESC');
             $collection->setPageSize(self::PAGE_SIZE);
             $collection->setCurPage($page);
 

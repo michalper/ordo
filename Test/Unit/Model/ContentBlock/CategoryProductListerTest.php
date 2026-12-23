@@ -42,6 +42,7 @@ class CategoryProductListerTest extends TestCase
             $this->makeProductStub('SKU-1'),
             $this->makeProductStub('SKU-2'),
         ]));
+        $collection->expects(self::once())->method('addAttributeToSort')->with('entity_id', 'DESC');
         $this->sellableProductFilter->expects(self::once())->method('apply')->with($collection);
 
         $this->productCollectionFactory->expects(self::once())->method('create')->willReturn($collection);
