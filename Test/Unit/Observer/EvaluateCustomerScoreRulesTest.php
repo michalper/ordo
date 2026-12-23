@@ -12,6 +12,7 @@ use Magento\Framework\Event\Observer as EventObserver;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CustomerScoreManager;
 use Ordo\Automation\Model\ScoreRule\ScoreRuleEvaluator;
+use Ordo\Automation\Model\ScoreThresholdNotifier;
 use Ordo\Automation\Observer\EvaluateCustomerScoreRules;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
@@ -68,7 +69,7 @@ class EvaluateCustomerScoreRulesTest extends TestCase
             $this->config,
             $this->scoreRuleEvaluator,
             $this->customerScoreManager,
-            $this->eventManager,
+            new ScoreThresholdNotifier($this->config, $this->eventManager),
             $this->customerRepository,
             $this->customerRegistry,
             $this->logger

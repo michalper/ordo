@@ -6,12 +6,12 @@ namespace Ordo\Automation\Observer;
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Customer\Model\CustomerRegistry;
-use Magento\Framework\Event\ManagerInterface as EventManagerInterface;
 use Magento\Framework\Event\Observer as EventObserver;
 use Magento\Framework\Event\ObserverInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CustomerScoreManager;
 use Ordo\Automation\Model\ScoreRule\ScoreRuleEvaluator;
+use Ordo\Automation\Model\ScoreThresholdNotifier;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -47,7 +47,7 @@ class EvaluateCustomerScoreRules implements ObserverInterface
         private readonly Config $config,
         private readonly ScoreRuleEvaluator $scoreRuleEvaluator,
         private readonly CustomerScoreManager $customerScoreManager,
-        private readonly EventManagerInterface $eventManager,
+        private readonly ScoreThresholdNotifier $scoreThresholdNotifier,
         private readonly CustomerRepositoryInterface $customerRepository,
         private readonly CustomerRegistry $customerRegistry,
         private readonly LoggerInterface $logger
@@ -89,9 +89,6 @@ class EvaluateCustomerScoreRules implements ObserverInterface
             return;
         }
 
-        $threshold = $this->config->getScoreThreshold();
-        if ($result['scoreBefore'] < $threshold && $result['scoreAfter'] >= $threshold) {
-            $this->eventManager->dispatch('ordo_customer_score_threshold_crossed', ['customer_id' => $customerId]);
-        }
+        $this->scoreThresholdNotifier->notifyIfCrossed($customerId, $result['scoreBefore'], $result['scoreAfter']);
     }
 }

@@ -22,6 +22,7 @@ class DispatchScoreThresholdCampaignsTest extends TestCase
         $publisher = $this->createMock(CampaignDispatchPublisher::class);
         $publisher->expects(self::once())->method('publish')->with('score_threshold_crossed', [
             'customer_id' => 42,
+            '_score_threshold_crossed' => true,
         ]);
 
         (new DispatchScoreThresholdCampaigns($publisher))->execute($observer);

@@ -5,6 +5,8 @@ namespace Ordo\Automation\Model\Campaign\Action;
 
 use Ordo\Automation\Api\Campaign\ActionInterface;
 use Ordo\Automation\Model\CustomerScoreManager;
+use Ordo\Automation\Model\ScoreThresholdNotifier;
+use Ordo\Automation\Observer\DispatchScoreThresholdCampaigns;
 
 /**
  * Params: {"points": "10"}. Context must include "customer_id". Points can be negative (a
@@ -14,7 +16,8 @@ use Ordo\Automation\Model\CustomerScoreManager;
 class AddPoints implements ActionInterface
 {
     public function __construct(
-        private readonly CustomerScoreManager $customerScoreManager
+        private readonly CustomerScoreManager $customerScoreManager,
+        private readonly ScoreThresholdNotifier $scoreThresholdNotifier
     ) {
     }
 
@@ -27,7 +30,11 @@ class AddPoints implements ActionInterface
             return;
         }
 
-        $this->customerScoreManager->addPoints($customerId, $points);
+        $scoreBefore = $this->customerScoreManager->addPoints($customerId, $points);
+
+        if (empty($context[DispatchScoreThresholdCampaigns::CONTEXT_FLAG])) {
+            $this->scoreThresholdNotifier->notifyIfCrossed($customerId, $scoreBefore, $scoreBefore + $points);
+        }
     }
 
     public function getParamFields(): array

@@ -20,20 +20,36 @@ class CustomerScoreManager
     ) {
     }
 
-    public function addPoints(int $customerId, int $points): void
+    /**
+     * The upsert locks the customer's row until the commit, so of several awards at the same time
+     * each one gets its own "before" and only one of them sees a threshold crossed.
+     *
+     * @return int the score before these points
+     */
+    public function addPoints(int $customerId, int $points): int
     {
         $connection = $this->resourceConnection->getConnection();
         $table = $this->resourceConnection->getTableName('ordo_customer_score');
 
-        // ON DUPLICATE KEY UPDATE has no equivalent in Magento's query builder API; parameters
-        // are still bound below, not interpolated, and the table name comes from
-        // getTableName()/quoteIdentifier(), never from user input.
-        $connection->query(
-            // phpcs:ignore Magento2.SQL.RawQuery.FoundRawSql
-            'INSERT INTO ' . $connection->quoteIdentifier($table) . ' (customer_id, score) VALUES (?, ?) '
-            . 'ON DUPLICATE KEY UPDATE score = score + VALUES(score)',
-            [$customerId, $points]
-        );
+        $connection->beginTransaction();
+        try {
+            // ON DUPLICATE KEY UPDATE has no equivalent in Magento's query builder API; parameters
+            // are still bound below, not interpolated, and the table name comes from
+            // getTableName()/quoteIdentifier(), never from user input.
+            $connection->query(
+                // phpcs:ignore Magento2.SQL.RawQuery.FoundRawSql
+                'INSERT INTO ' . $connection->quoteIdentifier($table) . ' (customer_id, score) VALUES (?, ?) '
+                . 'ON DUPLICATE KEY UPDATE score = score + VALUES(score)',
+                [$customerId, $points]
+            );
+            $scoreAfter = $this->getScore($customerId);
+            $connection->commit();
+        } catch (\Throwable $e) {
+            $connection->rollBack();
+            throw $e;
+        }
+
+        return $scoreAfter - $points;
     }
 
     public function getScore(int $customerId): int
