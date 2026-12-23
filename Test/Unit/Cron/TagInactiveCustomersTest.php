@@ -77,4 +77,56 @@ class TagInactiveCustomersTest extends TestCase
 
         (new TagInactiveCustomers($config, $resourceConnection, $tagManager, $this->makeCronRunLogger($logger), $this->makeStoreSettingGroups(), new StoreTagSync($tagManager, $this->makeCustomerStoreFilter())))->execute();
     }
+
+    public function testEachStoreViewUsesItsOwnNumberOfDaysAndOnlyItsCustomers(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isLifecycleEmailsEnabled')->willReturnCallback(static fn (?int $id): bool => $id !== 1);
+        $config->method('getWinBackInactiveDays')->willReturnCallback(static fn (?int $id): int => $id === 2 ? 60 : 90);
+
+        $conditions = [];
+        $select = $this->createStub(Select::class);
+        foreach (['from', 'joinLeft', 'group'] as $method) {
+            $select->method($method)->willReturnSelf();
+        }
+        foreach (['where', 'having'] as $method) {
+            $select->method($method)->willReturnCallback(
+                static function (string $condition, mixed $value) use (&$conditions, $select): Select {
+                    $conditions[] = [$condition, is_string($value) ? substr($value, 0, 10) : $value];
+
+                    return $select;
+                }
+            );
+        }
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchCol')->willReturnOnConsecutiveCalls(['5'], ['7']);
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnArgument(0);
+
+        $tagManager = $this->createMock(CustomerTagManager::class);
+        $tagManager->method('getCustomerIdsWithTag')->willReturn([]);
+        $tagManager->expects(self::once())->method('syncTagForSet')
+            ->with([5, 7], TagInactiveCustomers::TAG_INACTIVE)
+            ->willReturn(['tagged' => 2, 'untagged' => []]);
+
+        (new TagInactiveCustomers(
+            $config,
+            $resourceConnection,
+            $tagManager,
+            $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
+            $this->makeStoreSettingGroups(1, 2, 3),
+            new StoreTagSync($tagManager, $this->makeCustomerStoreFilter())
+        ))->execute();
+
+        $expected = [];
+        foreach ([2 => 60, 3 => 90] as $storeId => $days) {
+            $cutoff = date('Y-m-d', (int) strtotime("-{$days} days"));
+            $expected[] = ['c.created_at <= ?', $cutoff];
+            $expected[] = ['last_order_at IS NULL OR last_order_at <= ?', $cutoff];
+            $expected[] = ['c.store_id IN (?)', [$storeId]];
+        }
+        self::assertSame($expected, $conditions);
+    }
 }
