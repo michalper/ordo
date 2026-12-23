@@ -9,6 +9,7 @@ use Magento\Framework\DB\Select;
 use Ordo\Automation\Model\Recommendation\BestSellerRanking;
 use Ordo\Automation\Model\Recommendation\CoPurchaseIndex;
 use Ordo\Automation\Model\Recommendation\ProductRecommender;
+use Ordo\Automation\Model\Recommendation\SellableProductFilter;
 use PHPUnit\Framework\TestCase;
 
 class ProductRecommenderTest extends TestCase
@@ -37,12 +38,14 @@ class ProductRecommenderTest extends TestCase
     /**
      * @param string[] $related what the co-purchase index returns
      * @param string[] $bestSellers the stored best-seller ranking
+     * @param string[] $unsellable what can't be bought right now
      */
     private function makeRecommender(
         AdapterInterface $connection,
         array $related = [],
         array $bestSellers = [],
-        ?BestSellerRanking $bestSellerRanking = null
+        ?BestSellerRanking $bestSellerRanking = null,
+        array $unsellable = []
     ): ProductRecommender {
         $resourceConnection = $this->createStub(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
@@ -62,7 +65,17 @@ class ProductRecommenderTest extends TestCase
             }
         );
 
-        return new ProductRecommender($resourceConnection, $bestSellerRanking, $coPurchaseIndex);
+        $sellableProductFilter = $this->createStub(SellableProductFilter::class);
+        $sellableProductFilter->method('filter')->willReturnCallback(
+            static fn (array $skus): array => array_values(array_diff($skus, $unsellable))
+        );
+
+        return new ProductRecommender(
+            $resourceConnection,
+            $bestSellerRanking,
+            $coPurchaseIndex,
+            $sellableProductFilter
+        );
     }
 
     public function testCoPurchaseSignalIsReadFromTheIndexForTheCustomersOwnSkus(): void
@@ -73,7 +86,7 @@ class ProductRecommenderTest extends TestCase
         );
 
         self::assertSame(['SKU-B', 'SKU-C', 'SKU-D', 'SKU-E'], $recommender->getRecommendedSkus(42, 4));
-        self::assertSame([[['SKU-A', 'SKU-Q'], 4]], $this->indexCalls);
+        self::assertSame([[['SKU-A', 'SKU-Q'], 24]], $this->indexCalls);
     }
 
     public function testBestSellerFallbackFillsGapWhenNoCoPurchaseSignal(): void
@@ -133,5 +146,26 @@ class ProductRecommenderTest extends TestCase
         $recommender = $this->makeRecommender($this->makeConnection(['SKU-A']), ['SKU-B', 'SKU-C'], [], $bestSellerRanking);
 
         self::assertSame(['SKU-B', 'SKU-C'], $recommender->getRecommendedSkus(42, 2));
+    }
+
+    public function testProductsThatCannotBeBoughtAreReplacedByTheNextOnes(): void
+    {
+        $recommender = $this->makeRecommender(
+            $this->makeConnection(['SKU-A']),
+            ['SKU-OFF', 'SKU-B', 'SKU-C'],
+            [],
+            null,
+            ['SKU-OFF']
+        );
+        self::assertSame(['SKU-B', 'SKU-C'], $recommender->getRecommendedSkus(42, 2));
+
+        $recommender = $this->makeRecommender(
+            $this->makeConnection(['SKU-A']),
+            ['SKU-OFF', 'SKU-B'],
+            ['SKU-SOLD-OUT', 'SKU-X', 'SKU-Y', 'SKU-Z'],
+            null,
+            ['SKU-OFF', 'SKU-SOLD-OUT']
+        );
+        self::assertSame(['SKU-B', 'SKU-X', 'SKU-Y'], $recommender->getRecommendedSkus(42, 3));
     }
 }

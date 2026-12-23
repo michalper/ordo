@@ -18,6 +18,9 @@ use Magento\Framework\App\ResourceConnection;
  *     best-sellers (by total qty ordered), excluding SKUs already picked or already owned. The
  *     ranking is precomputed by a cron (see BestSellerRanking), never scanned in this call.
  *
+ * Both lists are longer than needed, because products that can't be bought right now are dropped
+ * from them (SellableProductFilter).
+ *
  * Neither step 3 nor step 4 touches the order history of other customers inside the call: both
  * used to be live aggregates and cost seconds per storefront request on a big store
  * (docs/adr/0128).
@@ -27,7 +30,8 @@ class ProductRecommender
     public function __construct(
         private readonly ResourceConnection $resourceConnection,
         private readonly BestSellerRanking $bestSellerRanking,
-        private readonly CoPurchaseIndex $coPurchaseIndex
+        private readonly CoPurchaseIndex $coPurchaseIndex,
+        private readonly SellableProductFilter $sellableProductFilter
     ) {
     }
 
@@ -45,13 +49,13 @@ class ProductRecommender
 
         $recommended = [];
         if ($ownSkus !== []) {
-            $recommended = $this->coPurchaseIndex->relatedSkus($ownSkus, $limit);
+            $related = $this->coPurchaseIndex->relatedSkus($ownSkus, $limit + CoPurchaseIndex::RELATED_PER_SKU);
+            $recommended = $this->sellableProductFilter->filter($related);
         }
 
         if (count($recommended) < $limit) {
             $exclude = array_merge($ownSkus, $recommended);
-            $needed = $limit - count($recommended);
-            $recommended = array_merge($recommended, $this->bestSellerSkus($exclude, $needed));
+            $recommended = array_merge($recommended, $this->bestSellerSkus($exclude));
         }
 
         return array_slice(array_values(array_unique($recommended)), 0, $limit);
@@ -85,17 +89,14 @@ class ProductRecommender
      * @param string[] $exclude
      * @return string[]
      */
-    private function bestSellerSkus(array $exclude, int $limit): array
+    private function bestSellerSkus(array $exclude): array
     {
-        // No guard for $limit<=0 here — the only caller (getRecommendedSkus()) computes
-        // $limit as `$limit - count($recommended)` inside an `if (count($recommended) < $limit)`
-        // block, so it's always positive by the time it gets here.
         $excludeSet = array_flip($exclude);
         $ranked = array_filter(
             $this->bestSellerRanking->getRankedSkus(),
             static fn (string $sku): bool => !isset($excludeSet[$sku])
         );
 
-        return array_slice(array_values($ranked), 0, $limit);
+        return $this->sellableProductFilter->filter($ranked);
     }
 }

@@ -7,17 +7,21 @@ use Magento\Catalog\Model\Product;
 use Magento\Catalog\Model\ResourceModel\Product\Collection as ProductCollection;
 use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory as ProductCollectionFactory;
 use Ordo\Automation\Model\ContentBlock\CategoryProductLister;
+use Ordo\Automation\Model\Recommendation\SellableProductFilter;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 
 class CategoryProductListerTest extends TestCase
 {
     private ProductCollectionFactory&\PHPUnit\Framework\MockObject\MockObject $productCollectionFactory;
+    private SellableProductFilter&\PHPUnit\Framework\MockObject\MockObject $sellableProductFilter;
     private CategoryProductLister $lister;
 
     protected function setUp(): void
     {
         $this->productCollectionFactory = $this->createMock(ProductCollectionFactory::class);
-        $this->lister = new CategoryProductLister($this->productCollectionFactory);
+        $this->sellableProductFilter = $this->createMock(SellableProductFilter::class);
+        $this->lister = new CategoryProductLister($this->productCollectionFactory, $this->sellableProductFilter);
     }
 
     private function makeProductStub(string $sku): Product
@@ -38,12 +42,14 @@ class CategoryProductListerTest extends TestCase
             $this->makeProductStub('SKU-1'),
             $this->makeProductStub('SKU-2'),
         ]));
+        $this->sellableProductFilter->expects(self::once())->method('apply')->with($collection);
 
         $this->productCollectionFactory->expects(self::once())->method('create')->willReturn($collection);
 
         self::assertSame(['SKU-1', 'SKU-2'], $this->lister->getSkus(15, 4));
     }
 
+    #[AllowMockObjectsWithoutExpectations]
     public function testReturnsEmptyArrayWhenCategoryIdIsZeroOrNegative(): void
     {
         $this->productCollectionFactory->expects(self::never())->method('create');
@@ -52,6 +58,7 @@ class CategoryProductListerTest extends TestCase
         self::assertSame([], $this->lister->getSkus(-1, 4));
     }
 
+    #[AllowMockObjectsWithoutExpectations]
     public function testReturnsEmptyArrayWhenLimitIsZeroOrNegative(): void
     {
         $this->productCollectionFactory->expects(self::never())->method('create');
@@ -60,6 +67,7 @@ class CategoryProductListerTest extends TestCase
         self::assertSame([], $this->lister->getSkus(15, -1));
     }
 
+    #[AllowMockObjectsWithoutExpectations]
     public function testReturnsEmptyArrayWhenCollectionHasNoProducts(): void
     {
         $collection = $this->createMock(ProductCollection::class);

@@ -11,6 +11,7 @@ use Magento\Framework\ObjectManagerInterface;
 use Ordo\Automation\Cron\RefreshCoPurchaseIndex;
 use Ordo\Automation\Model\Recommendation\CoPurchaseIndex;
 use Ordo\Automation\Model\Recommendation\ProductRecommender;
+use Ordo\Automation\Model\Recommendation\SellableProductFilter;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -76,10 +77,13 @@ class CoPurchaseIndexTest extends TestCase
             )
         );
 
+        // The orders above have no products behind them, so nothing may be filtered out here.
+        $everythingSells = $this->createStub(SellableProductFilter::class);
+        $everythingSells->method('filter')->willReturnArgument(0);
         self::assertSame(
             [self::PREFIX . 'STRONG', self::PREFIX . 'WEAK'],
             array_slice(
-                self::$objectManager->create(ProductRecommender::class)
+                self::$objectManager->create(ProductRecommender::class, ['sellableProductFilter' => $everythingSells])
                     ->getRecommendedSkus($this->customerIds[3], 2),
                 0,
                 2

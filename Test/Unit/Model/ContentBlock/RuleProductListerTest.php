@@ -15,12 +15,14 @@ use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Model\ContentBlock\RuleCandidateFilter;
 use Ordo\Automation\Model\ContentBlock\RuleProductLister;
+use Ordo\Automation\Model\Recommendation\SellableProductFilter;
 use PHPUnit\Framework\TestCase;
 
 class RuleProductListerTest extends TestCase
 {
     private RuleFactory&\PHPUnit\Framework\MockObject\MockObject $ruleFactory;
     private ProductCollectionFactory&\PHPUnit\Framework\MockObject\MockObject $productCollectionFactory;
+    private SellableProductFilter $sellableProductFilter;
     private RuleProductLister $lister;
     private CacheInterface $cache;
 
@@ -29,6 +31,7 @@ class RuleProductListerTest extends TestCase
         $this->ruleFactory = $this->createMock(RuleFactory::class);
         $this->productCollectionFactory = $this->createMock(ProductCollectionFactory::class);
         $this->cache = $this->createStub(CacheInterface::class);
+        $this->sellableProductFilter = $this->createStub(SellableProductFilter::class);
         $this->lister = $this->makeLister();
     }
 
@@ -45,7 +48,8 @@ class RuleProductListerTest extends TestCase
             $this->cache,
             new Json(),
             $storeManager,
-            $this->createStub(RuleCandidateFilter::class)
+            $this->createStub(RuleCandidateFilter::class),
+            $this->sellableProductFilter
         );
     }
 
@@ -125,6 +129,9 @@ class RuleProductListerTest extends TestCase
         }
 
         $collection = $this->createMock(ProductCollection::class);
+        $this->sellableProductFilter = $this->createMock(SellableProductFilter::class);
+        $this->sellableProductFilter->expects(self::once())->method('apply')->with($collection);
+        $this->lister = $this->makeLister();
         $collection->expects(self::once())->method('getItems')->willReturn($products);
 
         $this->productCollectionFactory->expects(self::once())->method('create')->willReturn($collection);
