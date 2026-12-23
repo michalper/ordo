@@ -74,7 +74,7 @@ class FreeGiftManagement implements FreeGiftManagementInterface
             }
         }
 
-        $this->removeExistingGiftItems($quote);
+        $replacedMarkers = $this->removeExistingGiftItems($quote);
 
         $addedItems = [];
         foreach ($skus as $sku) {
@@ -83,6 +83,12 @@ class FreeGiftManagement implements FreeGiftManagementInterface
 
         $quote->collectTotals();
         $this->cartRepository->save($quote);
+
+        // Only now: when a new gift can't be added, the old one stays in the cart and must stay
+        // counted, or it would be a free product on top of the slots the cart has earned.
+        foreach ($replacedMarkers as $marker) {
+            $this->giftItemResource->delete($marker);
+        }
 
         // Quote items only get a real item_id once the quote itself has been persisted — the
         // objects added above are the same in-memory instances Magento's save path populates,
@@ -144,18 +150,23 @@ class FreeGiftManagement implements FreeGiftManagementInterface
         return $result;
     }
 
-    private function removeExistingGiftItems(Quote $quote): void
+    /**
+     * @return QuoteGiftItem[] the marker rows of the removed items, for the caller to delete
+     */
+    private function removeExistingGiftItems(Quote $quote): array
     {
-        $rows = $this->giftItemCollectionFactory->create()->addQuoteFilter((int) $quote->getId());
+        /** @var QuoteGiftItem[] $rows */
+        $rows = $this->giftItemCollectionFactory->create()->addQuoteFilter((int) $quote->getId())->getItems();
         foreach ($rows as $row) {
             try {
                 $quote->removeItem((int) $row->getQuoteItemId());
             } catch (\Exception) {
                 // Item already gone from the quote (e.g. removed by the customer directly) —
-                // the marker row is still stale and must be cleaned up below regardless.
+                // the marker row is still stale and is deleted with the others.
             }
-            $this->giftItemResource->delete($row);
         }
+
+        return $rows;
     }
 
     /**
