@@ -66,4 +66,13 @@ class SegmentTest extends AbstractModelTestCase
 
         self::assertSame('all', $model->getConditionLogic());
     }
+
+    public function testLoadedWebsiteIdsAreIntegersAndEmptyForAnUnlimitedSegment(): void
+    {
+        $model = $this->makeModel();
+        self::assertSame([], $model->getLoadedWebsiteIds());
+
+        $model->setData(Segment::LOADED_WEBSITE_IDS, '1,12');
+        self::assertSame([1, 12], $model->getLoadedWebsiteIds());
+    }
 }

@@ -13,6 +13,9 @@ use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
  */
 class Segment extends AbstractNamedToggleableEntityModel implements SegmentInterface
 {
+    /** Filled only by ResourceModel\Segment::load(), not when segments are read as a collection. */
+    public const string LOADED_WEBSITE_IDS = 'loaded_website_ids';
+
     protected function _construct(): void
     {
         $this->_init(SegmentResource::class);
@@ -44,6 +47,19 @@ class Segment extends AbstractNamedToggleableEntityModel implements SegmentInter
     {
         $this->setData('customer_facing', $customerFacing);
         return $this;
+    }
+
+    /**
+     * The websites this segment is limited to; empty means every website. Only for a segment read
+     * with ResourceModel\Segment::load().
+     *
+     * @return int[]
+     */
+    public function getLoadedWebsiteIds(): array
+    {
+        $websiteIds = $this->getData(self::LOADED_WEBSITE_IDS);
+
+        return is_string($websiteIds) ? array_map('intval', explode(',', $websiteIds)) : [];
     }
 
     /**

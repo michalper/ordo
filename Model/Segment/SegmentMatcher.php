@@ -30,6 +30,9 @@ use Ordo\Automation\Model\SegmentFactory;
  * A disabled segment never matches anyone either: "Enabled" off means the segment is switched off,
  * not that its conditions are ignored. See isSegmentEnabled() for the exclusion side.
  *
+ * A segment limited to some websites only matches customers of those websites, the same as
+ * SegmentMemberResolver::filterByWebsite(); a segment without websites covers all of them.
+ *
  * A segment with zero conditions never matches anyone regardless of condition_logic — an empty
  * AND is vacuously true and an empty OR is vacuously false in boolean logic, but "matches every
  * customer" is almost certainly not what an admin who forgot to add conditions to a new segment
@@ -84,6 +87,11 @@ class SegmentMatcher
 
         $segment = $this->loadSegment($segmentId);
         if (!$segment->isEnabled()) {
+            return false;
+        }
+
+        $websiteIds = $segment->getLoadedWebsiteIds();
+        if ($websiteIds !== [] && !$this->segmentResource->isCustomerOnWebsites($customerId, $websiteIds)) {
             return false;
         }
 

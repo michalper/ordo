@@ -61,11 +61,12 @@ class SegmentMatcherTest extends TestCase
         );
     }
 
-    private function stubSegmentConditionLogic(string $logic, bool $enabled = true): void
+    private function stubSegmentConditionLogic(string $logic, bool $enabled = true, array $websiteIds = []): void
     {
         $segment = $this->createStub(Segment::class);
         $segment->method('getConditionLogic')->willReturn($logic);
         $segment->method('isEnabled')->willReturn($enabled);
+        $segment->method('getLoadedWebsiteIds')->willReturn($websiteIds);
         $this->segmentStub = $segment;
     }
 
@@ -119,6 +120,34 @@ class SegmentMatcherTest extends TestCase
 
         self::assertFalse($this->matcher->isCustomerInSegment(3, 42));
         self::assertFalse($this->matcher->isSegmentEnabled(3));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testASegmentLimitedToWebsitesMatchesOnlyTheirCustomers(): void
+    {
+        $row = $this->makeConditionRow('tag', ['tag' => 'vip']);
+        $this->collection->method('getIterator')->willReturn(new \ArrayIterator([$row]));
+        $this->stubSegmentConditionLogic('all', true, [2]);
+        $this->segmentResource->method('isCustomerOnWebsites')->willReturnMap([[42, [2], true], [43, [2], false]]);
+        $condition = $this->createStub(ConditionInterface::class);
+        $condition->method('isSatisfied')->willReturn(true);
+        $this->conditionPool->method('get')->willReturn($condition);
+
+        self::assertTrue($this->matcher->isCustomerInSegment(3, 42));
+        self::assertFalse($this->matcher->isCustomerInSegment(3, 43));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAnUnlimitedSegmentDoesNotReadTheCustomersWebsite(): void
+    {
+        $row = $this->makeConditionRow('tag', ['tag' => 'vip']);
+        $this->collection->method('getIterator')->willReturn(new \ArrayIterator([$row]));
+        $this->segmentResource->expects(self::never())->method('isCustomerOnWebsites');
+        $condition = $this->createStub(ConditionInterface::class);
+        $condition->method('isSatisfied')->willReturn(true);
+        $this->conditionPool->method('get')->willReturn($condition);
+
+        self::assertTrue($this->matcher->isCustomerInSegment(3, 42));
     }
 
     #[AllowMockObjectsWithoutExpectations]
