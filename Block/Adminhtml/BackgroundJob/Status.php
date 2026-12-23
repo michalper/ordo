@@ -12,8 +12,8 @@ use Ordo\Automation\Model\BackgroundJob\BackgroundJobState;
  * (Model\Queue\BackgroundJobPublisher): "queued"/"running" while it waits or runs, otherwise when
  * it last finished and with what result. Configured per page in layout XML: `job_code`,
  * `run_route` (the controller that queues it), `status_route` (the JSON status endpoint polled by
- * view/adminhtml/web/js/background-job-status.js) and `button_label`. Rendering costs one
- * primary-key read.
+ * view/adminhtml/web/js/background-job-status.js) and `button_label`. With `confirm_text` the button asks first and the job is
+ * requested with POST. Rendering costs one primary-key read.
  */
 class Status extends Template
 {
@@ -45,6 +45,16 @@ class Status extends Template
     {
         // Not translate="true" in the layout: Magento caches the layout for all languages together.
         return (string) __($this->stringData('button_label'));
+    }
+
+    /**
+     * The question asked before the job is started, empty for none.
+     */
+    public function getConfirmText(): string
+    {
+        $text = $this->stringData('confirm_text');
+
+        return $text === '' ? '' : (string) __($text);
     }
 
     /**

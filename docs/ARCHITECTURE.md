@@ -229,6 +229,8 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
 - `Controller/Adminhtml/Gdpr/` — admin export/erase/set-consent actions
 - `Controller/Email/StatusCallback.php` stops email to an address that bounced for good;
   `Observer/ResumeEmailAfterAddressChange.php` starts it again when the customer changes the address
+- `Observer/SyncNewsletterConsent.php` — joining/leaving Magento's newsletter allows/stops promotional
+  email; `Model/BackgroundJob/NewsletterConsentJob.php` does it once for customers who joined earlier
 - `Api/ConsentPreferencesManagementInterface.php` — the one service every self-service transport
   calls: `GET/PUT /V1/ordo/consent-preferences/mine*` REST, `ordoConsentPreferences`/
   `setOrdoConsent`/`setOrdoConsentTopic` GraphQL, and `Controller/Consent/*` (a storefront

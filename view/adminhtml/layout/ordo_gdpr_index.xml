@@ -7,7 +7,18 @@
     <body>
         <referenceContainer name="content">
             <block class="Ordo\Automation\Block\Adminhtml\Gdpr\Index" name="ordo_gdpr_index"
-                   template="Ordo_Automation::gdpr/index.phtml"/>
+                   template="Ordo_Automation::gdpr/index.phtml">
+                <block class="Ordo\Automation\Block\Adminhtml\BackgroundJob\Status" name="ordo_gdpr_newsletter_consent"
+                       as="newsletter_consent">
+                    <arguments>
+                        <argument name="job_code" xsi:type="string">newsletter_consent</argument>
+                        <argument name="run_route" xsi:type="string">ordo/gdpr/allownewsletter</argument>
+                        <argument name="status_route" xsi:type="string">ordo/gdpr/newsletterstatus</argument>
+                        <argument name="button_label" xsi:type="string">Allow for current subscribers</argument>
+                        <argument name="confirm_text" xsi:type="string">Allow promotional emails for all customers who are newsletter subscribers now? Do this only if your newsletter sign-up says that you send offers.</argument>
+                    </arguments>
+                </block>
+            </block>
         </referenceContainer>
     </body>
 </page>

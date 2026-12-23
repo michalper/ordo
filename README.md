@@ -145,7 +145,8 @@ access to that data.
 - Consent & preferences — per-channel/per-topic opt-out tracked admin-side (GDPR export/erase included), plus a
   self-service storefront/headless "Communication Preferences" page (REST + GraphQL) a logged-in customer can
   manage themselves — including their own message-frequency cap, always the tighter of it and the admin-wide
-  cap — and a no-login one-click unsubscribe (RFC 8058) on every `send_email` send.
+  cap — and a no-login one-click unsubscribe (RFC 8058) on every `send_email` send. Joining Magento's
+  newsletter counts as consent to promotional email, leaving it takes the consent back.
 - Health warning — a message at the top of the admin when Ordo's scheduled jobs stop running or its queued
   campaign work gets stuck, so a stopped cron doesn't go unnoticed.
 - Send test mode — for a staging or test copy of a live store: every email goes to one test address and SMS,

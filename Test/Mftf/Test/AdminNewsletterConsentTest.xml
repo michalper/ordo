@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tests xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="urn:magento:mftf:Test/etc/testSchema.xsd">
+    <test name="AdminNewsletterConsentTest">
+        <annotations>
+            <features value="Ordo Automation"/>
+            <stories value="Consent"/>
+            <title value="Joining the newsletter allows promotional emails, leaving it stops them"/>
+            <description value="A customer joins and leaves the newsletter in their account; the GDPR page shows the promotional email consent following each step (Observer/SyncNewsletterConsent). Then the button for customers who joined earlier asks first and queues its job."/>
+            <severity value="CRITICAL"/>
+            <group value="ordo_automation"/>
+            <group value="lifecycle"/>
+        </annotations>
+        <before>
+            <createData entity="Simple_US_Customer" stepKey="createCustomer"/>
+            <helper class="\Ordo\Automation\Test\Mftf\Helper\BackgroundJobTestHelper" method="resetJob" stepKey="resetJob">
+                <argument name="jobCode">newsletter_consent</argument>
+            </helper>
+            <actionGroup ref="AdminLoginActionGroup" stepKey="loginAsAdmin"/>
+            <actionGroup ref="LoginToStorefrontActionGroup" stepKey="loginAsCustomer">
+                <argument name="Customer" value="$$createCustomer$$"/>
+            </actionGroup>
+        </before>
+        <after>
+            <helper class="\Ordo\Automation\Test\Mftf\Helper\BackgroundJobTestHelper" method="resetJob" stepKey="resetJobAfter">
+                <argument name="jobCode">newsletter_consent</argument>
+            </helper>
+            <deleteData createDataKey="createCustomer" stepKey="deleteCustomer"/>
+            <actionGroup ref="AdminLogoutActionGroup" stepKey="logoutAsAdmin"/>
+        </after>
+
+        <amOnPage url="admin/ordo/gdpr/index?email=$createCustomer.email$" stepKey="openConsentBefore"/>
+        <waitForPageLoad stepKey="waitForConsentBefore"/>
+        <see selector="//h3[normalize-space()='Email']/following-sibling::div[1]/div[contains(., 'Promotional')]//span[contains(@class, 'ordo-badge')]" userInput="Opted out" stepKey="seeNotAllowedAtFirst"/>
+
+        <amOnPage url="newsletter/manage/" stepKey="openNewsletterSettings"/>
+        <waitForPageLoad stepKey="waitForNewsletterSettings"/>
+        <checkOption selector="#subscription" stepKey="joinNewsletter"/>
+        <click selector="#form-validate button.save" stepKey="saveJoin"/>
+        <waitForElementVisible selector=".message-success" stepKey="waitForJoined"/>
+
+        <amOnPage url="admin/ordo/gdpr/index?email=$createCustomer.email$" stepKey="openConsentJoined"/>
+        <waitForPageLoad stepKey="waitForConsentJoined"/>
+        <see selector="//h3[normalize-space()='Email']/following-sibling::div[1]/div[contains(., 'Promotional')]//span[contains(@class, 'ordo-badge')]" userInput="Opted in" stepKey="seeAllowed"/>
+
+        <amOnPage url="newsletter/manage/" stepKey="openNewsletterSettingsAgain"/>
+        <waitForPageLoad stepKey="waitForNewsletterSettingsAgain"/>
+        <uncheckOption selector="#subscription" stepKey="leaveNewsletter"/>
+        <click selector="#form-validate button.save" stepKey="saveLeave"/>
+        <waitForElementVisible selector=".message-success" stepKey="waitForLeft"/>
+
+        <amOnPage url="admin/ordo/gdpr/index?email=$createCustomer.email$" stepKey="openConsentLeft"/>
+        <waitForPageLoad stepKey="waitForConsentLeft"/>
+        <see selector="//h3[normalize-space()='Email']/following-sibling::div[1]/div[contains(., 'Promotional')]//span[contains(@class, 'ordo-badge')]" userInput="Opted out" stepKey="seeStopped"/>
+
+        <!-- Nothing is queued before the question is answered. -->
+        <click selector=".ordo-background-job button[type='submit']" stepKey="clickAllowForCurrent"/>
+        <waitForElementVisible selector=".modal-popup.confirm .action-primary" stepKey="waitForQuestion"/>
+        <see selector=".modal-popup.confirm" userInput="Allow promotional emails for all customers who are newsletter subscribers now?" stepKey="seeQuestion"/>
+        <see selector=".ordo-background-job-status" userInput="Not run from this page yet." stepKey="seeNotStarted"/>
+        <click selector=".modal-popup.confirm .action-primary" stepKey="confirmAllow"/>
+        <waitForPageLoad stepKey="waitForStarted"/>
+        <see selector=".message-success" userInput="Started. It runs in the background" stepKey="seeStarted"/>
+    </test>
+</tests>

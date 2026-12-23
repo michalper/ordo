@@ -166,4 +166,17 @@
             </div>
         </div>
     <?php endif; ?>
+
+    <div class="ordo-gdpr-card">
+        <div class="ordo-section-head">
+            <h2><?= $escaper->escapeHtml(__('Newsletter subscribers')) ?></h2>
+        </div>
+        <p class="ordo-listing-intro">
+            <?= $escaper->escapeHtml(__(
+                'Customers who joined the newsletter in the past may not get promotional emails from Ordo yet.'
+                . ' You can allow them here. Customers who opted out stay opted out.'
+            )) ?>
+        </p>
+        <?= $block->getChildHtml('newsletter_consent') ?>
+    </div>
 </div>

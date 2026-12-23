@@ -9,6 +9,7 @@ use Magento\Framework\ObjectManagerInterface;
 use Magento\Framework\UrlInterface;
 use Ordo\Automation\Block\Adminhtml\BackgroundJob\Status;
 use Ordo\Automation\Model\BackgroundJob\BackgroundJobState;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -56,6 +57,15 @@ class StatusTest extends TestCase
         self::assertSame('https://admin.test/ordo/thing/status', $block->getStatusUrl());
         self::assertSame('Run Now', $block->getButtonLabel());
         self::assertSame($status, $block->getJobStatus());
+        self::assertSame('', $block->getConfirmText());
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExposesTheConfirmationQuestion(): void
+    {
+        $block = new Status($this->context, $this->jobState, ['confirm_text' => 'Sure?']);
+
+        self::assertSame('Sure?', $block->getConfirmText());
     }
 
     public function testMissingOrNonStringArgumentsReadAsEmpty(): void
