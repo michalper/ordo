@@ -114,7 +114,8 @@ class Customer360SnapshotBuilder
                 $orderTable,
                 ['order_count' => 'COUNT(*)', 'order_total' => 'COALESCE(SUM(base_grand_total), 0)']
             )
-            ->where('customer_id = ?', $customerId);
+            ->where('customer_id = ?', $customerId)
+            ->where('state IS NULL OR state != ?', 'canceled');
 
         $row = $connection->fetchRow($select);
         if (!$row) {

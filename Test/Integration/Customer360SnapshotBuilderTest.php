@@ -351,6 +351,13 @@ class Customer360SnapshotBuilderTest extends TestCase
         // base_grand_total (25.0 + 45.0 = 70.0), not grand_total (30.0 + 50.0 = 80.0).
         $this->createOrderDaysAgo($customerId, daysAgo: 20, grandTotal: 30.0, baseGrandTotal: 25.0);
         $this->createOrderDaysAgo($customerId, daysAgo: 10, grandTotal: 50.0, baseGrandTotal: 45.0);
+        $canceledId = $this->createOrderDaysAgo($customerId, daysAgo: 5, grandTotal: 500.0, baseGrandTotal: 500.0);
+        $resource = self::$objectManager->get(ResourceConnection::class);
+        $resource->getConnection()->update(
+            $resource->getTableName('sales_order'),
+            ['state' => 'canceled', 'status' => 'canceled'],
+            ['entity_id = ?' => $canceledId]
+        );
 
         $tag = 'customer360-test-' . uniqid('', true);
         $tagManager = self::$objectManager->get(CustomerTagManagementInterface::class);
