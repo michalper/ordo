@@ -184,6 +184,11 @@
                         <label translate="true">Phone</label>
                     </settings>
                 </field>
+                <actionDelete sortOrder="40">
+                    <settings>
+                        <componentType>actionDelete</componentType>
+                    </settings>
+                </actionDelete>
             </container>
         </dynamicRows>
     </fieldset>
