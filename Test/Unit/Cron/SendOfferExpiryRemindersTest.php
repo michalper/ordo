@@ -175,8 +175,15 @@ class SendOfferExpiryRemindersTest extends TestCase
 
         $this->makeCron($config, $collectionFactory, $resourceConnection, $logger)->execute();
 
-        self::assertSame('1,234.50', $this->sentVars['offer_total']);
-        self::assertSame('PLN', $this->sentVars['offer_currency']);
+        self::assertSame([
+            'customer_name' => 'Jan',
+            'offer_reference' => 'OFR-1',
+            'offer_total' => '1,234.50',
+            'offer_currency' => 'PLN',
+            'offer_expires_at' => '2026-03-01',
+            'can_self_extend' => true,
+            'sender_name' => 'Ann',
+        ], array_diff_key($this->sentVars, ['store' => 1]));
     }
 
     /**
@@ -590,7 +597,7 @@ class SendOfferExpiryRemindersTest extends TestCase
         $transportBuilder->method('getTransport')->willReturn($this->createStub(TransportInterface::class));
 
         $salesRepEmailContext = $this->createStub(SalesRepEmailContext::class);
-        $salesRepEmailContext->method('getForCustomer')->willReturn([]);
+        $salesRepEmailContext->method('getForLoadedCustomer')->willReturn(['sender_name' => 'Ann']);
 
         return new SendOfferExpiryReminders(
             $config,
