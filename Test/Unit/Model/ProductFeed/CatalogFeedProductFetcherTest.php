@@ -97,9 +97,22 @@ class CatalogFeedProductFetcherTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testGetImageUrlReturnsNullWhenHelperResolvesToPlaceholder(): void
+    public function testAProductWithoutAnImageHasNoImageUrlInsteadOfAPlaceholder(): void
+    {
+        $this->catalogImageHelper->expects(self::never())->method('init');
+        foreach ([null, '', 'no_selection'] as $image) {
+            $product = $this->createStub(Product::class);
+            $product->method('getData')->willReturn($image);
+
+            self::assertNull($this->fetcher->getImageUrl($product));
+        }
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testGetImageUrlReturnsNullWhenHelperResolvesToNothing(): void
     {
         $product = $this->createStub(Product::class);
+        $product->method('getData')->willReturn('/a/b/1.jpg');
         $this->catalogImageHelper->method('init')->willReturnSelf();
         $this->catalogImageHelper->method('getUrl')->willReturn('');
 
@@ -110,6 +123,7 @@ class CatalogFeedProductFetcherTest extends TestCase
     public function testGetImageUrlReturnsTheResolvedUrl(): void
     {
         $product = $this->createStub(Product::class);
+        $product->method('getData')->willReturn('/a/b/1.jpg');
         $this->catalogImageHelper->method('init')->willReturnSelf();
         $this->catalogImageHelper->method('getUrl')->willReturn('https://example.test/media/1.jpg');
 

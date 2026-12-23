@@ -14,6 +14,10 @@
         <before>
             <magentoCLI command="config:set ordo_integrations/shopping_feed/enabled 1" stepKey="enableShoppingFeed"/>
             <createData entity="SimpleProduct2" stepKey="createProduct"/>
+            <!-- A product without an image is not in the feed. -->
+            <createData entity="ApiProductAttributeMediaGalleryEntryTestImage" stepKey="createProductImage">
+                <requiredEntity createDataKey="createProduct"/>
+            </createData>
             <actionGroup ref="AdminLoginActionGroup" stepKey="loginAsAdmin"/>
         </before>
         <after>
