@@ -697,7 +697,7 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor initCampaignFlowEditor()',
         assert.ok(marker, 'the marker is injected into the document');
         assert.strictEqual(marker.getAttribute('markerWidth'), '16');
         assert.strictEqual(marker.getAttribute('markerHeight'), '16');
-        assert.strictEqual(path.getAttribute('fill'), '#c026d3', 'matches .main-path\'s own stroke color');
+        assert.strictEqual(path.getAttribute('fill'), '#a5a9b8', 'matches .main-path\'s own stroke color');
     });
 
     QUnit.test('buildChain() fans multiple consecutive triggers into the same next node', function (assert) {
@@ -1584,7 +1584,7 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor initCampaignFlowEditor()',
         assert.strictEqual($node.find('[data-field="group_conditions_json"]').val(), '[]');
     });
 
-    QUnit.test('adding a row to a group node redraws that node\'s connection lines', function (assert) {
+    QUnit.test('a node that changes its size gets its connection lines redrawn', function (assert) {
         const Drawflow = require('../../view/adminhtml/web/lib/drawflow/drawflow.min.js');
         const original = Drawflow.prototype.updateConnectionNodes;
         const redrawn = [];
@@ -1601,9 +1601,15 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor initCampaignFlowEditor()',
             ]);
 
             redrawn.length = 0;
-            global.$('#node-' + nodeIds[1]).find('.ordo-flow-group-add').trigger('click');
+            const node = document.getElementById('node-' + nodeIds[1]);
+            const observer = global.resizeObservers.find((item) => item.element === node);
 
-            assert.true(redrawn.includes('node-' + nodeIds[1]));
+            observer.resize();
+            assert.deepEqual(redrawn, ['node-' + nodeIds[1]]);
+
+            node.remove();
+            observer.resize();
+            assert.strictEqual(redrawn.length, 1, 'a removed node has no lines to redraw');
         } finally {
             Drawflow.prototype.updateConnectionNodes = original;
         }

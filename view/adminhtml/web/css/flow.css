@@ -5,7 +5,7 @@
 
     margin-bottom: 24px;
     background: #fff;
-    border: 1px solid #e2e2e2;
+    border: 1px solid var(--ordo-color-border);
     border-radius: 8px;
     padding: 20px 24px 24px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
@@ -15,12 +15,12 @@
     margin: 0 0 4px;
     font-size: var(--ordo-font-xl);
     font-weight: var(--ordo-weight-medium);
-    color: #11263c;
+    color: var(--ordo-color-ink);
 }
 
 .ordo-flow-head p {
     margin: 0 0 16px;
-    color: #767676;
+    color: var(--ordo-color-muted);
     font-size: var(--ordo-font-sm);
     max-width: 720px;
     line-height: 1.5;
@@ -50,7 +50,7 @@
 
 .ordo-flow-toolbar button {
     margin: 0;
-    border-radius: 20px;
+    border-radius: 6px;
     padding: 7px 18px;
     font-size: var(--ordo-font-sm);
     font-weight: var(--ordo-weight-medium);
@@ -59,27 +59,27 @@
 }
 
 .ordo-flow-toolbar button.action-secondary {
-    background: #f4f5f6;
-    border-color: #dadfe3;
-    color: #41454b;
+    background: #fff;
+    border-color: var(--ordo-color-border);
+    color: var(--ordo-color-ink);
 }
 
 .ordo-flow-toolbar button.action-secondary:hover {
-    background: #e9ebee;
+    background: var(--ordo-color-accent-tint);
 }
 
 .ordo-flow-undo,
 .ordo-flow-redo {
-    background: #f4f5f6;
-    border-color: #dadfe3;
-    color: #41454b;
+    background: #fff;
+    border-color: var(--ordo-color-border);
+    color: var(--ordo-color-ink);
     padding: 7px 12px !important;
     font-size: 14px !important;
 }
 
 .ordo-flow-undo:hover:not(:disabled),
 .ordo-flow-redo:hover:not(:disabled) {
-    background: #e9ebee;
+    background: var(--ordo-color-accent-tint);
 }
 
 .ordo-flow-undo:disabled,
@@ -90,16 +90,16 @@
 
 .ordo-flow-fit,
 .ordo-flow-fullscreen {
-    background: #f4f5f6;
-    border-color: #dadfe3;
-    color: #41454b;
+    background: #fff;
+    border-color: var(--ordo-color-border);
+    color: var(--ordo-color-ink);
     padding: 7px 12px !important;
     font-size: 14px !important;
 }
 
 .ordo-flow-fit:hover,
 .ordo-flow-fullscreen:hover {
-    background: #e9ebee;
+    background: var(--ordo-color-accent-tint);
 }
 
 /* Full Screen (button above) puts the whole Flow card into the browser's native full-screen
@@ -131,15 +131,13 @@
 }
 
 .ordo-flow-toolbar button[data-flow-action="apply"] {
-    /* Brand accent violet, shared with the dashboard's --ordo-primary; #7c3aed against
-       white text reaches ~5.5:1, above WCAG AA's 4.5:1 for normal text. */
-    background: var(--ordo-color-primary);
+    background: var(--ordo-color-accent);
     color: #fff;
     margin-left: auto;
 }
 
 .ordo-flow-toolbar button[data-flow-action="apply"]:hover {
-    background: #6425c9;
+    background: var(--ordo-color-accent-dark);
 }
 
 /* "Load a Template" dropdown — same <details>/<summary> mechanism as the palette groups below,
@@ -155,13 +153,13 @@
     list-style: none;
     cursor: pointer;
     margin: 0;
-    border-radius: 20px;
+    border-radius: 6px;
     padding: 7px 18px;
     font-size: var(--ordo-font-sm);
     font-weight: var(--ordo-weight-medium);
-    background: #f4f5f6;
-    border: 1px solid #dadfe3;
-    color: #41454b;
+    background: #fff;
+    border: 1px solid var(--ordo-color-border);
+    color: var(--ordo-color-ink);
 }
 
 .ordo-flow-templates summary::-webkit-details-marker { display: none; }
@@ -176,7 +174,7 @@
 }
 
 .ordo-flow-templates summary:hover {
-    background: #e9ebee;
+    background: var(--ordo-color-accent-tint);
 }
 
 .ordo-flow-templates-menu {
@@ -188,7 +186,7 @@
     flex-direction: column;
     min-width: 260px;
     background: #fff;
-    border: 1px solid #dde3e8;
+    border: 1px solid var(--ordo-color-border);
     border-radius: 8px;
     box-shadow: 0 4px 16px rgba(0, 0, 0, .12);
     padding: 6px;
@@ -201,12 +199,12 @@
     border-radius: 6px;
     padding: 8px 10px;
     font-size: var(--ordo-font-sm);
-    color: #2f3944;
+    color: var(--ordo-color-ink);
     cursor: pointer;
 }
 
 .ordo-flow-templates-menu button:hover {
-    background: #f4f5f6;
+    background: #fff;
     color: var(--ordo-color-primary);
 }
 
@@ -221,7 +219,7 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
-    border: 1px solid #e6e9ec;
+    border: 1px solid var(--ordo-color-border);
     border-radius: 8px;
     background: #fbfcfd;
     padding: 12px;
@@ -233,7 +231,7 @@
     width: 100%;
     box-sizing: border-box;
     padding: 6px 8px;
-    border: 1px solid #e6e9ec;
+    border: 1px solid var(--ordo-color-border);
     border-radius: 6px;
     font-size: 12px;
 }
@@ -261,7 +259,7 @@
     font-weight: var(--ordo-weight-medium);
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #6b7680;
+    color: var(--ordo-color-muted);
     cursor: pointer;
     user-select: none;
     list-style: none;
@@ -287,11 +285,11 @@
     position: relative;
     padding: 7px 10px 7px 20px;
     margin-bottom: 6px;
-    border: 1px solid #dde3e8;
+    border: 1px solid var(--ordo-color-border);
     border-radius: 6px;
     background: #fff;
     font-size: var(--ordo-font-sm);
-    color: #2f3944;
+    color: var(--ordo-color-ink);
     cursor: grab;
     user-select: none;
 }
@@ -316,8 +314,8 @@
 }
 
 .ordo-flow-palette-item:hover {
-    border-color: #0ea5e9;
-    background: #eaf7fe;
+    border-color: var(--ordo-color-accent);
+    background: var(--ordo-color-accent-tint);
 }
 
 .ordo-flow-palette-item:active {
@@ -329,7 +327,7 @@
     flex: 1 1 auto;
     min-width: 0;
     height: 460px;
-    border: 1px solid #e6e9ec;
+    border: 1px solid var(--ordo-color-border);
     border-radius: 8px;
     background-color: #fbfcfd;
     background-image: radial-gradient(#dde3e8 1px, transparent 1px);
@@ -359,13 +357,13 @@
 }
 
 .ordo-flow-canvas .drawflow-node.selected {
-    box-shadow: 0 0 0 2px #0ea5e9, 0 4px 10px rgba(0, 0, 0, .12);
+    box-shadow: 0 0 0 2px var(--ordo-color-accent), 0 4px 10px rgba(27, 31, 42, .12);
 }
 
 .ordo-flow-node {
     padding: 12px 14px 14px;
     font-size: var(--ordo-font-sm);
-    color: #fff;
+    color: var(--ordo-color-ink);
     width: 100%;
     box-sizing: border-box;
 }
@@ -377,9 +375,7 @@
     margin-bottom: 8px;
     font-weight: var(--ordo-weight-medium);
     font-size: var(--ordo-font-sm);
-    letter-spacing: .3px;
-    text-transform: uppercase;
-    opacity: .9;
+    color: var(--ordo-flow-kind-color);
 }
 
 .ordo-flow-delete {
@@ -390,11 +386,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: rgba(0, 0, 0, .18);
+    background: none;
     border: 0;
     margin: 0;
     padding: 0;
-    color: #fff;
+    color: var(--ordo-color-muted);
     cursor: pointer;
     line-height: 1;
     width: 20px;
@@ -406,7 +402,8 @@
 }
 
 .ordo-flow-delete:hover {
-    background: rgba(0, 0, 0, .32);
+    background: var(--ordo-color-accent-tint);
+    color: var(--ordo-color-ink);
 }
 
 .ordo-flow-duplicate {
@@ -416,11 +413,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: rgba(0, 0, 0, .18);
+    background: none;
     border: 0;
     margin: 0 4px;
     padding: 0 6px;
-    color: #fff;
+    color: var(--ordo-color-muted);
     cursor: pointer;
     line-height: 1;
     height: 20px;
@@ -431,16 +428,17 @@
 }
 
 .ordo-flow-duplicate:hover {
-    background: rgba(0, 0, 0, .32);
+    background: var(--ordo-color-accent-tint);
+    color: var(--ordo-color-ink);
 }
 
 .ordo-flow-test-send {
     box-sizing: border-box;
-    background: rgba(0, 0, 0, .18);
+    background: none;
     border: 0;
     margin: 0 4px;
     padding: 2px 8px;
-    color: #fff;
+    color: var(--ordo-color-muted);
     cursor: pointer;
     line-height: 1.4;
     border-radius: 10px;
@@ -452,7 +450,8 @@
 }
 
 .ordo-flow-test-send:hover {
-    background: rgba(0, 0, 0, .32);
+    background: var(--ordo-color-accent-tint);
+    color: var(--ordo-color-ink);
 }
 
 .ordo-flow-test-send-result {
@@ -464,7 +463,7 @@
     line-height: 1.4;
     text-transform: none;
     letter-spacing: normal;
-    background: rgba(255, 255, 255, .15);
+    background: var(--ordo-color-accent-tint);
 }
 
 .ordo-flow-test-send-result-success {
@@ -482,11 +481,11 @@
     box-sizing: border-box;
     font-size: var(--ordo-font-xs);
     margin-bottom: 6px;
-    color: #2b2b2b;
-    border: none;
-    border-radius: 5px;
+    color: var(--ordo-color-ink);
+    border: 1px solid var(--ordo-color-border);
+    border-radius: 6px;
     padding: 6px 8px;
-    background: rgba(255, 255, 255, .92);
+    background: #fff;
 }
 
 .ordo-flow-params-textarea {
@@ -498,19 +497,17 @@
 
 .ordo-flow-field-label {
     display: block;
-    font-size: var(--ordo-font-2xs);
-    font-weight: var(--ordo-weight-medium);
-    text-transform: uppercase;
-    letter-spacing: .3px;
-    opacity: .85;
     margin: 0 0 3px;
+    color: var(--ordo-color-muted);
+    font-size: var(--ordo-font-xs);
 }
 
 .ordo-flow-field-notice {
     display: block;
-    font-size: var(--ordo-font-2xs);
-    opacity: .7;
     margin: 3px 0 0;
+    color: var(--ordo-color-muted);
+    font-size: var(--ordo-font-2xs);
+    line-height: 1.4;
 }
 
 .ordo-flow-field-input {
@@ -519,11 +516,11 @@
     box-sizing: border-box;
     font-size: var(--ordo-font-xs);
     margin-bottom: 8px;
-    color: #2b2b2b;
-    border: none;
-    border-radius: 5px;
+    color: var(--ordo-color-ink);
+    border: 1px solid var(--ordo-color-border);
+    border-radius: 6px;
     padding: 6px 8px;
-    background: rgba(255, 255, 255, .92);
+    background: #fff;
 }
 
 .ordo-flow-field-input:last-child,
@@ -531,64 +528,44 @@
     margin-bottom: 0;
 }
 
-/* Palette matches the README hero banner (.github/assets/hero.svg)'s "Deep Logic Magenta" /
-   "Blueprint Cyan" identity — trigger/action nodes there are both magenta with a violet third
-   hue would blur into it, so Action gets its own distinct point on the same cool-vivid family
-   (violet, between magenta and cyan) rather than literally reusing Trigger's exact color —
-   the hero mockup only needed 2 hues for a 2-connector illustration, but the real editor needs
-   3 to stay tell-apart-at-a-glance for node type, which "Trigger === Action" would undermine.
-   drawflow.min.css's own `.drawflow .drawflow-node { background: #0ff; border: 2px solid #000 }`
-   is two classes deep (specificity 0,2,0) — a bare `.ordo-flow-trigger {...}` (0,1,0) loses to
-   it regardless of stylesheet load order, so every one of these repeats the
-   `.ordo-flow-canvas .drawflow-node` prefix to outrank it. */
-.ordo-flow-canvas .drawflow-node.ordo-flow-trigger {
-    background: linear-gradient(135deg, #e879f9, #c026d3);
-    border: none;
-}
-
-.ordo-flow-canvas .drawflow-node.ordo-flow-condition {
-    /* #0ea5e9 (the hero banner's exact cyan) as a gradient stop only reaches ~2.8:1 contrast
-       against this node's white text — well below WCAG AA's 4.5:1 for normal text (same
-       problem the "Apply flow to form & Save" button's own comment already documents fixing
-       for #2196f3). #0369a1 keeps the same blue hue family (Tailwind's sky-700) at ~5.9:1. */
-    background: linear-gradient(135deg, #38bdf8, #0369a1);
-    border: none;
-}
-
+/* White cards like the rows of the segment form; the kind shows in the line on top and in its name.
+   drawflow.min.css styles `.drawflow .drawflow-node`, so these need the longer selector to win. */
+.ordo-flow-canvas .drawflow-node.ordo-flow-trigger,
+.ordo-flow-canvas .drawflow-node.ordo-flow-condition,
 .ordo-flow-canvas .drawflow-node.ordo-flow-action {
-    background: linear-gradient(135deg, #c084fc, var(--ordo-color-primary));
-    border: none;
+    background: #fff;
+    border: 1px solid var(--ordo-color-border);
+    border-top: 3px solid var(--ordo-flow-kind-color);
 }
 
-/* Connection lines/dots — Drawflow's defaults are thin and grey by default; make them read
-   clearly against the dotted canvas background above, in the same magenta/cyan pair the hero
-   banner's own connector paths use. The arrowhead marker itself is defined once as an inline
-   SVG <marker> injected by campaign-flow-editor.js (Drawflow's own paths have no direction
-   indicator at all otherwise). */
+.ordo-flow-canvas .ordo-flow-trigger { --ordo-flow-kind-color: #c026d3; }
+.ordo-flow-canvas .ordo-flow-condition { --ordo-flow-kind-color: #0369a1; }
+.ordo-flow-canvas .ordo-flow-action { --ordo-flow-kind-color: var(--ordo-color-primary); }
+
+/* Connection lines and dots. campaign-flow-editor.js adds the arrowhead. */
 .ordo-flow-canvas .connection .main-path {
-    stroke: #c026d3;
-    stroke-width: 3px;
+    stroke: #a5a9b8;
+    stroke-width: 2px;
     marker-end: url(#ordo-flow-arrowhead);
 }
 
 .ordo-flow-canvas .drawflow .connection .point {
-    stroke: #0ea5e9;
+    stroke: var(--ordo-color-accent);
     fill: #fff;
 }
 
 .ordo-flow-canvas .drawflow .input,
 .ordo-flow-canvas .drawflow .output {
     background: #fff;
-    border: 3px solid #6b7580;
-    height: 16px;
-    width: 16px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+    border: 2px solid #a5a9b8;
+    height: 14px;
+    width: 14px;
     transition: transform .1s ease, border-color .1s ease;
 }
 
 .ordo-flow-canvas .drawflow .output:hover,
 .ordo-flow-canvas .drawflow .input:hover {
-    border-color: #c026d3;
+    border-color: var(--ordo-color-accent);
     transform: scale(1.25);
     cursor: crosshair;
 }
@@ -628,7 +605,7 @@
 .ordo-flow-group-panel .ordo-flow-group-panel {
     margin-top: 6px;
     padding-left: 8px;
-    border-left: 2px solid rgba(255, 255, 255, .6);
+    border-left: 2px solid var(--ordo-color-accent-border);
 }
 
 .ordo-flow-group-logic,
@@ -639,17 +616,17 @@
     width: 100%;
     box-sizing: border-box;
     font-size: var(--ordo-font-xs);
-    color: #2b2b2b;
-    border: none;
-    border-radius: 5px;
+    color: var(--ordo-color-ink);
+    border: 1px solid var(--ordo-color-border);
+    border-radius: 6px;
     padding: 5px 7px;
     margin-bottom: 6px;
-    background: rgba(255, 255, 255, .92);
+    background: #fff;
 }
 
 .ordo-flow-group-row {
     padding: 6px 0;
-    border-top: 1px dashed rgba(255, 255, 255, .45);
+    border-top: 1px solid var(--ordo-color-border);
 }
 
 .ordo-flow-group-row-head {
@@ -662,15 +639,26 @@
     flex: 1;
 }
 
-.ordo-flow-group-row-remove,
-.ordo-flow-group-add {
-    font-size: var(--ordo-font-xs);
-    border: none;
-    border-radius: 5px;
-    cursor: pointer;
-    background: rgba(255, 255, 255, .25);
-    color: #fff;
+.ordo-flow-node .ordo-flow-group-row-remove,
+.ordo-flow-node .ordo-flow-group-add,
+.ordo-flow-node .ordo-flow-variant-remove,
+.ordo-flow-node .ordo-flow-variant-add,
+.ordo-flow-node .ordo-flow-variant-action-add,
+.ordo-flow-node .ordo-flow-variant-action-remove {
     padding: 4px 8px;
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    color: var(--ordo-color-accent);
+    font-size: var(--ordo-font-xs);
+    font-weight: var(--ordo-weight-medium);
+    cursor: pointer;
+}
+
+.ordo-flow-node .ordo-flow-group-row-remove,
+.ordo-flow-node .ordo-flow-variant-remove,
+.ordo-flow-node .ordo-flow-variant-action-remove {
+    color: var(--ordo-color-muted);
 }
 
 .ordo-flow-group-add:disabled {
@@ -685,4 +673,27 @@
 
 .ordo-flow-node .ordo-choice-button {
     margin-bottom: 6px;
+}
+
+/* A/B test variants */
+.ordo-flow-variant-block {
+    margin-bottom: 8px;
+    padding: 8px;
+    border: 1px solid var(--ordo-color-border);
+    border-radius: 6px;
+}
+
+.ordo-flow-variant-key,
+.ordo-flow-variant-weight,
+.ordo-flow-variant-action-params {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 2px 0 6px;
+    padding: 6px 8px;
+    background: #fff;
+    border: 1px solid var(--ordo-color-border);
+    border-radius: 6px;
+    color: var(--ordo-color-ink);
+    font-size: var(--ordo-font-xs);
 }

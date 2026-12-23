@@ -1125,7 +1125,7 @@ define([
                 marker.setAttribute('orient', 'auto');
 
                 path.setAttribute('d', 'M0,0 L10,5 L0,10 z');
-                path.setAttribute('fill', '#c026d3');
+                path.setAttribute('fill', '#a5a9b8');
 
                 marker.appendChild(path);
                 svg.innerHTML = '<defs></defs>';
@@ -1431,6 +1431,20 @@ define([
             }
 
             /**
+             * Drawflow draws the lines of a node again only when it is dragged, but its dots also move
+             * whenever its fields change its height, the first time right after the page has loaded.
+             *
+             * @param {HTMLElement} node
+             */
+            function keepLinesAttached(node) {
+                new window.ResizeObserver(function () {
+                    if (node.isConnected) {
+                        editor.updateConnectionNodes(node.id);
+                    }
+                }).observe(node);
+            }
+
+            /**
              * @param {jQuery} $node
              * @param {String} kind
              */
@@ -1463,6 +1477,7 @@ define([
                     updateTestSendButtonVisibility($node, $(this).val());
                 });
                 offerMenu($typeSelect, kind, typesConfig);
+                keepLinesAttached($node.closest('.drawflow-node')[0]);
             }
 
             if (flowData?.drawflow) {
@@ -1488,17 +1503,6 @@ define([
                 '.ordo-flow-field-input, .ordo-flow-type-select, .ordo-flow-params-textarea',
                 scheduleHistoryPush
             );
-
-            // A condition group node grows/shrinks as rows are added or removed, which moves its
-            // own input/output dots - Drawflow only redraws a node's connection lines when the
-            // node itself is dragged, so they'd otherwise keep pointing at the old dot position.
-            $(container).on('change', '[data-field="group_conditions_json"]', function () {
-                var nodeElId = $(this).closest('.drawflow-node').attr('id');
-
-                if (nodeElId) {
-                    editor.updateConnectionNodes(nodeElId);
-                }
-            });
 
             // Baseline entry so the very first undo has something to go back to, and so
             // updateHistoryButtons() starts both buttons correctly disabled (nothing to undo/redo
