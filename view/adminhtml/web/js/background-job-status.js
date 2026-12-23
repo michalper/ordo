@@ -18,18 +18,19 @@ function setBackgroundJobText($panel, text) {
 define([
     'jquery',
     'Ordo_Automation/js/job-status-client',
+    'mage/translate',
     'domReady!'
-], function ($, jobStatusClient) {
+], function ($, jobStatusClient, $t) {
     'use strict';
 
     // 3 polls at 3 s, 3 at 5 s, then every 10 s.
     const POLL_DELAYS_MS = [3000, 3000, 3000, 5000, 5000, 5000, 10000],
         POLL_TIMEOUT_MS = 600000,
-        MSG_QUEUED = 'Queued - it runs in the background, you can leave this page.',
-        MSG_RUNNING = 'Running in the background...',
-        MSG_STILL_RUNNING = 'Still running - check back later.',
-        MSG_NEVER_RUN = 'Not run from this page yet.',
-        MSG_STATUS_UNKNOWN = 'Could not load the status - reload the page to check.',
+        MSG_QUEUED = $t('Queued - it runs in the background, you can leave this page.'),
+        MSG_RUNNING = $t('Running in the background...'),
+        MSG_STILL_RUNNING = $t('Still running - check back later.'),
+        MSG_NEVER_RUN = $t('Not run from this page yet.'),
+        MSG_STATUS_UNKNOWN = $t('Could not load the status - reload the page to check.'),
         // Swappable by the tests, so polling can be driven without real waiting.
         timers = {
             setTimeout: function (fn, ms) {
@@ -69,7 +70,7 @@ define([
             return MSG_NEVER_RUN;
         }
 
-        return 'Last run from this page: ' + data.finished_at + ' UTC' + (data.result ? ' - ' + data.result : '');
+        return $t('Last run from this page: %1 UTC').replace('%1', data.finished_at) + (data.result ? ' - ' + data.result : '');
     }
 
     /**

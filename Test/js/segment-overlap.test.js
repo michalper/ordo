@@ -85,7 +85,7 @@ QUnit.module('Ordo_Automation/js/segment-overlap', function () {
         global.$('[data-overlap-segment="b"]').val('2');
 
         return api.compute(global.$('.ordo-segment-overlap')).then(function () {
-            assert.strictEqual(global.$('[data-overlap-error]').text(), 'Could not compute overlap.');
+            assert.strictEqual(global.$('[data-overlap-error]').text(), 'Could not compare the segments. Try again.');
         });
     });
 
@@ -99,7 +99,7 @@ QUnit.module('Ordo_Automation/js/segment-overlap', function () {
         global.$('[data-overlap-segment="b"]').val('2');
 
         return api.compute(global.$('.ordo-segment-overlap')).then(function () {
-            assert.strictEqual(global.$('[data-overlap-error]').text(), 'Could not compute overlap.');
+            assert.strictEqual(global.$('[data-overlap-error]').text(), 'Could not compare the segments. Try again.');
         });
     });
 
