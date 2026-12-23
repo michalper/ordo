@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\Campaign\Action;
 
 use Ordo\Automation\Api\Campaign\ActionInterface;
+use Ordo\Automation\Model\Campaign\CustomerStoreRunner;
 use Ordo\Automation\Model\Recommendation\ProductRecommendationRenderer;
 use Ordo\Automation\Model\Recommendation\ProductRecommender;
 
@@ -27,7 +28,8 @@ class AddProductRecommendations implements ActionInterface
 
     public function __construct(
         private readonly ProductRecommender $productRecommender,
-        private readonly ProductRecommendationRenderer $productRecommendationRenderer
+        private readonly ProductRecommendationRenderer $productRecommendationRenderer,
+        private readonly CustomerStoreRunner $customerStoreRunner
     ) {
     }
 
@@ -43,8 +45,8 @@ class AddProductRecommendations implements ActionInterface
             $count = self::DEFAULT_COUNT;
         }
 
-        $skus = $this->productRecommender->getRecommendedSkus($customerId, $count);
-        $rendered = $this->productRecommendationRenderer->render($skus);
+        $rendered = $this->customerStoreRunner->run($customerId, fn (): array => $this->productRecommendationRenderer
+            ->render($this->productRecommender->getRecommendedSkus($customerId, $count)));
         $context['recommended_products_html'] = $rendered['html'];
         $context['recommended_products_text'] = $rendered['text'];
     }
