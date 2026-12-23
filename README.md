@@ -171,6 +171,12 @@ bin/magento setup:upgrade
 bin/magento cache:flush
 ```
 
+### Before removing the module
+
+Cart price rules are stored by Magento and stay after the module is gone. Rules that use something from this module then
+fail, and carts with them. Before `composer remove`, delete or change every cart price rule that uses the "cheapest item
+free" action or a segment condition.
+
 ## Documentation
 
 - [ROADMAP.md](ROADMAP.md) — what's still open.
