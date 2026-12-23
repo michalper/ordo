@@ -86,6 +86,33 @@ class CampaignFunnelStatsTest extends TestCase
         );
     }
 
+    public function testMessagesThatWereNeverSentAreLeftOutOfSent(): void
+    {
+        $where = [];
+        $select = $this->createStub(Select::class);
+        foreach (['from', 'joinInner', 'group', 'columns'] as $method) {
+            $select->method($method)->willReturnSelf();
+        }
+        $select->method('where')->willReturnCallback(
+            function (string $condition, mixed $value = null) use (&$where, $select): Select {
+                $where[$condition] = $value;
+
+                return $select;
+            }
+        );
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchAll')->willReturn([]);
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $campaignOutcomeLogger = $this->createStub(CampaignOutcomeLogger::class);
+        $campaignOutcomeLogger->method('getStats')->willReturn([]);
+
+        self::assertSame([], (new CampaignFunnelStats($resourceConnection, $campaignOutcomeLogger))->getForCampaign(5));
+        self::assertSame(['suppressed', 'failed'], $where['l.status NOT IN (?)'] ?? null);
+        self::assertSame('opted_out', $where['l.status != ? OR l.provider_message_id IS NOT NULL'] ?? null);
+    }
+
     /**
      * An event row for a variant that never showed up in the send/delivered query (e.g. a split
      * variant since deleted from the campaign definition, or a stray row from a bad webhook

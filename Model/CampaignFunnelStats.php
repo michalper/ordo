@@ -95,6 +95,10 @@ class CampaignFunnelStats
                     'delivered' => 'SUM(CASE WHEN l.status = \'delivered\' THEN 1 ELSE 0 END)',
                 ])
                 ->where('l.campaign_id = ?', $campaignId)
+                ->where('l.status NOT IN (?)', [MessageLog::STATUS_SUPPRESSED, MessageLog::STATUS_FAILED])
+                // A row the provider never saw: the customer had already opted out. An unsubscribe
+                // after a real send gets the same status, but keeps the provider's message id.
+                ->where('l.status != ? OR l.provider_message_id IS NOT NULL', MessageLog::STATUS_OPTED_OUT)
                 ->group('variant')
         );
 
