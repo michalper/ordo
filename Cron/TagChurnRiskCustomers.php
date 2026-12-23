@@ -6,7 +6,8 @@ namespace Ordo\Automation\Cron;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\ChurnRisk\ChurnRiskCalculator;
 use Ordo\Automation\Model\Cron\CronRunLogger;
-use Ordo\Automation\Model\CustomerTagManager;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
+use Ordo\Automation\Model\Cron\StoreTagSync;
 
 /**
  * Nightly pass tagging customers whose churn-risk ratio (ChurnRiskCalculator - elapsed days
@@ -24,30 +25,35 @@ class TagChurnRiskCustomers
     public function __construct(
         private readonly Config $config,
         private readonly ChurnRiskCalculator $churnRiskCalculator,
-        private readonly CustomerTagManager $customerTagManager,
-        private readonly CronRunLogger $cronRunLogger
+        private readonly StoreTagSync $storeTagSync,
+        private readonly CronRunLogger $cronRunLogger,
+        private readonly StoreSettingGroups $storeSettingGroups
     ) {
     }
 
     public function execute(): void
     {
-        if (!$this->config->isChurnRiskDigestEnabled()) {
+        $groups = $this->storeSettingGroups->group(
+            fn (int $storeId): ?array => $this->config->isChurnRiskDigestEnabled($storeId)
+                ? ['threshold' => $this->config->getChurnRiskAtRiskRatio($storeId)]
+                : null
+        );
+        if ($groups === []) {
             return;
         }
 
-        $threshold = $this->config->getChurnRiskAtRiskRatio();
-
-        $atRiskIds = [];
-        foreach ($this->churnRiskCalculator->getChurnRiskRatiosForAllCustomers() as $customerId => $ratio) {
-            if ($ratio >= $threshold) {
-                $atRiskIds[] = $customerId;
-            }
-        }
+        $ratios = $this->churnRiskCalculator->getChurnRiskRatiosForAllCustomers();
 
         // Anyone previously tagged whose ratio has since dropped back below the threshold (they
-        // ordered again) is no longer at risk - syncTagForSet() clears the tag so a future
+        // ordered again) is no longer at risk - StoreTagSync clears the tag so a future
         // drift can flag them fresh.
-        $result = $this->customerTagManager->syncTagForSet($atRiskIds, self::TAG_CHURN_RISK);
+        $result = $this->storeTagSync->sync(
+            $groups,
+            static fn (array $settings): array => array_keys(
+                array_filter($ratios, static fn (float $ratio): bool => $ratio >= $settings['threshold'])
+            ),
+            self::TAG_CHURN_RISK
+        );
 
         $this->cronRunLogger->logSummary(
             sprintf('tagged %d customers as churn-risk, cleared %d', $result['tagged'], count($result['untagged']))

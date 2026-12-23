@@ -11,6 +11,7 @@ use Ordo\Automation\Model\CampaignTrigger;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\Cron\RunTimeBudget;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as CampaignTriggerCollectionFactory;
 
 /**
@@ -48,7 +49,8 @@ class DispatchCustomerInactiveCampaigns extends AbstractTriggerRowClaimedDispatc
         CampaignDispatcher $campaignDispatcher,
         ReminderLogStore $reminderLogStore,
         CronRunLogger $cronRunLogger,
-        RunTimeBudget $runTimeBudget
+        RunTimeBudget $runTimeBudget,
+        private readonly StoreSettingGroups $storeSettingGroups
     ) {
         parent::__construct(
             $campaignTriggerCollectionFactory,
@@ -61,7 +63,19 @@ class DispatchCustomerInactiveCampaigns extends AbstractTriggerRowClaimedDispatc
 
     protected function isEnabled(): bool
     {
-        return $this->config->isCustomerInactiveTriggerEnabled();
+        return $this->settingGroups() !== [];
+    }
+
+    /**
+     * @return list<array{storeIds: list<int>|null, settings: array{cooldownDays: int}}>
+     */
+    private function settingGroups(): array
+    {
+        return $this->storeSettingGroups->group(
+            fn (int $storeId): ?array => $this->config->isCustomerInactiveTriggerEnabled($storeId)
+                ? ['cooldownDays' => $this->config->getCustomerInactiveRefireCooldownDays($storeId)]
+                : null
+        );
     }
 
     protected function triggerEventCode(): string
@@ -81,12 +95,27 @@ class DispatchCustomerInactiveCampaigns extends AbstractTriggerRowClaimedDispatc
             return null;
         }
 
-        return $this->findInactiveCustomerIds($days, $trigger->getCampaignId());
+        $customerIds = [];
+        foreach ($this->settingGroups() as ['storeIds' => $storeIds, 'settings' => $settings]) {
+            $customerIds[] = $this->findInactiveCustomerIds(
+                $days,
+                $trigger->getCampaignId(),
+                $settings['cooldownDays'],
+                $storeIds
+            );
+        }
+
+        return array_merge(...$customerIds);
     }
 
     protected function claimMatchConditions(CampaignTrigger $trigger): array
     {
-        $cooldownDays = $this->config->getCustomerInactiveRefireCooldownDays();
+        // The claim has no customer to read a store view from. The candidate query has already applied
+        // each store view's own cooldown; the shortest one is enough to stop two overlapping runs.
+        $cooldownDays = min([PHP_INT_MAX, ...array_map(
+            static fn (array $group): int => $group['settings']['cooldownDays'],
+            $this->settingGroups()
+        )]);
         $cooldownCutoff = date('Y-m-d H:i:s', (int) strtotime("-{$cooldownDays} days"));
 
         return [
@@ -122,9 +151,10 @@ class DispatchCustomerInactiveCampaigns extends AbstractTriggerRowClaimedDispatc
      * Also drops customers this campaign already fired for during the current inactivity spell
      * (last fire at or after their last order, or registration if they never ordered).
      *
+     * @param list<int>|null $storeIds
      * @return int[]
      */
-    private function findInactiveCustomerIds(int $days, int $campaignId): array
+    private function findInactiveCustomerIds(int $days, int $campaignId, int $cooldownDays, ?array $storeIds): array
     {
         $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$days} days"));
 
@@ -148,7 +178,14 @@ class DispatchCustomerInactiveCampaigns extends AbstractTriggerRowClaimedDispatc
             ->where('c.created_at <= ?', $cutoff)
             ->group('c.entity_id')
             ->having('last_order_at IS NULL OR last_order_at <= ?', $cutoff)
-            ->having('last_fired_at IS NULL OR last_fired_at < COALESCE(last_order_at, registered_at)');
+            ->having('last_fired_at IS NULL OR last_fired_at < COALESCE(last_order_at, registered_at)')
+            ->having(
+                'last_fired_at IS NULL OR last_fired_at < ?',
+                date('Y-m-d H:i:s', (int) strtotime("-{$cooldownDays} days"))
+            );
+        if ($storeIds !== null) {
+            $select->where('c.store_id IN (?)', $storeIds);
+        }
 
         /** @var array<int, int|string> $customerIds */
         $customerIds = $connection->fetchCol($select);

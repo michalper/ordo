@@ -11,7 +11,9 @@ use Magento\Framework\App\ResourceConnection;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\CustomerStoreFilter;
 use Ordo\Automation\Model\Cron\RunTimeBudget;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
 use Ordo\Automation\Model\PriceWatch\GuestPriceWatchNotifier;
 
 /**
@@ -44,7 +46,9 @@ abstract class AbstractPriceWatchScanCron
         private readonly CampaignDispatcher $campaignDispatcher,
         private readonly GuestPriceWatchNotifier $guestPriceWatchNotifier,
         private readonly CronRunLogger $cronRunLogger,
-        private readonly RunTimeBudget $runTimeBudget
+        private readonly RunTimeBudget $runTimeBudget,
+        private readonly StoreSettingGroups $storeSettingGroups,
+        private readonly CustomerStoreFilter $customerStoreFilter
     ) {
     }
 
@@ -108,7 +112,11 @@ abstract class AbstractPriceWatchScanCron
 
     public function execute(): void
     {
-        if (!$this->config->isPriceWatchEnabled()) {
+        // On or off is the only setting read per store view, so there is at most one group.
+        $groups = $this->storeSettingGroups->group(
+            fn (int $storeId): ?array => $this->config->isPriceWatchEnabled($storeId) ? [] : null
+        );
+        if ($groups === []) {
             return;
         }
 
@@ -122,7 +130,7 @@ abstract class AbstractPriceWatchScanCron
         do {
             // A row this run has already read means the rotation has come full circle.
             $rows = array_filter(
-                $this->fetchBatch($batchSize),
+                $this->fetchBatch($batchSize, $groups[0]['storeIds']),
                 static fn (array $row): bool => !isset($seen[(int) $row['entity_id']])
             );
             foreach ($rows as $row) {
@@ -135,6 +143,7 @@ abstract class AbstractPriceWatchScanCron
     }
 
     /**
+     * @param list<int>|null $storeIds
      * @return array<int, array{
      *     entity_id: int|string,
      *     customer_id: int|string|null,
@@ -142,7 +151,7 @@ abstract class AbstractPriceWatchScanCron
      *     product_id: int|string
      * }>
      */
-    private function fetchBatch(int $batchSize): array
+    private function fetchBatch(int $batchSize, ?array $storeIds): array
     {
         $connection = $this->resourceConnection->getConnection();
 
@@ -161,6 +170,11 @@ abstract class AbstractPriceWatchScanCron
             // read product by product, so a product is loaded in one or two batches, not in dozens.
             ->order(['last_scanned_at ASC', 'product_id ASC'])
             ->limit($batchSize);
+        if ($storeIds !== null) {
+            // A guest's store view is not stored with the watch: the default one decides.
+            $customers = $this->customerStoreFilter->condition('customer_id', $storeIds);
+            $select->where($this->config->isPriceWatchEnabled() ? "customer_id IS NULL OR {$customers}" : $customers);
+        }
 
         /**
          * @var array<int, array{

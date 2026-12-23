@@ -24,6 +24,7 @@ use Psr\Log\LoggerInterface;
 class ScanBackInStockAlertsTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+    use MakesStoreSettingGroupsTrait;
 
     private function makeSelect(): Select
     {
@@ -70,7 +71,9 @@ class ScanBackInStockAlertsTest extends TestCase
             $dispatcher ?? $this->createStub(CampaignDispatcher::class),
             $guestNotifier ?? $this->createStub(GuestPriceWatchNotifier::class),
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
-            $runTimeBudget ?? $this->createStub(RunTimeBudget::class)
+            $runTimeBudget ?? $this->createStub(RunTimeBudget::class),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         );
     }
 
