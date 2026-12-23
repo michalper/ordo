@@ -113,11 +113,7 @@ class SplitWinnerCalculator
             default => $this->fetchClickStats($campaignId, $keys, $since),
         };
 
-        // $keys is never empty here (the count($keys) < 2 guard above already returned), and
-        // every metric's own score is always >= 0.0 > this loop's own initial -1.0, so its first
-        // iteration always sets $bestKey - there is no code path where it stays unset.
-        $bestKey = $keys[0];
-        $bestScore = -1.0;
+        $scores = [];
         foreach ($keys as $key) {
             ['sent' => $sent, 'total' => $total] = $stats[$key];
             if ($sent < $minSampleSize) {
@@ -127,12 +123,16 @@ class SplitWinnerCalculator
             }
 
             // Per send, not in total: a variant with more traffic would win on volume alone.
-            $score = $sent > 0 ? $total / $sent : 0.0;
-            if ($score > $bestScore) {
-                $bestScore = $score;
-                $bestKey = $key;
-            }
+            $scores[$key] = $sent > 0 ? $total / $sent : 0.0;
         }
+
+        $bestScore = max($scores);
+        $bestKeys = array_keys($scores, $bestScore, true);
+        if ($bestScore <= 0.0 || count($bestKeys) > 1) {
+            // No clicks or orders at all, or a tie: nothing has won yet, and a decision is final.
+            return false;
+        }
+        $bestKey = (string) $bestKeys[0];
 
         foreach ($variants as &$variant) {
             if (is_array($variant) && ($variant['key'] ?? null) === $bestKey) {

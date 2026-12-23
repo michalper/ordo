@@ -207,6 +207,42 @@ class SplitWinnerCalculatorTest extends TestCase
         self::assertSame([['type' => 'send_email']], $saved['variants'][0]['actions']);
     }
 
+    /**
+     * @param array<string, int> $clicked
+     */
+    #[DataProvider('undecidedTests')]
+    public function testNothingIsDecidedWithoutAClearLeader(array $clicked): void
+    {
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturnCallback(fn () => $this->makeSelect());
+        $connection->method('fetchPairs')->willReturnOnConsecutiveCalls(['a' => 120, 'b' => 240, 'c' => 120], $clicked);
+        $resource = $this->createMock(CampaignActionResource::class);
+        $resource->expects(self::never())->method('save');
+
+        $calculator = new SplitWinnerCalculator(
+            $this->makeConfig(enabled: true, minSampleSize: 100),
+            $this->makeResourceConnection($connection),
+            $this->makeCollectionFactory([
+                $this->makeActionRow(1, ['variants' => [['key' => 'a'], ['key' => 'b'], ['key' => 'c']]]),
+            ]),
+            $resource,
+            $this->makeOutcomeLogger([])
+        );
+
+        self::assertSame(0, $calculator->decideWinners());
+    }
+
+    /**
+     * @return array<string, array{array<string, int>}>
+     */
+    public static function undecidedTests(): array
+    {
+        return [
+            'nobody clicked' => [[]],
+            'the same share clicked' => [['a' => 6, 'b' => 12, 'c' => 1]],
+        ];
+    }
+
     public function testDecideWinnersSkipsASingleVariantSplit(): void
     {
         $connection = $this->createMock(AdapterInterface::class);
@@ -446,8 +482,8 @@ class SplitWinnerCalculatorTest extends TestCase
     public static function missingRowCases(): array
     {
         return [
-            'no clicks at all is 0%, not less' => [['a' => 100, 'b' => 100], ['b' => 0], 100, 'a'],
-            'no clicks at all is 0%, not more' => [['a' => 100, 'b' => 100], ['a' => 0], 100, 'a'],
+            'no clicks at all is 0%, not less' => [['a' => 100, 'b' => 100], ['b' => 0], 100, null],
+            'no clicks at all is 0%, not more' => [['a' => 100, 'b' => 100], ['a' => 0], 100, null],
             'nothing sent is below the minimum' => [['a' => 100], ['a' => 5], 1, null],
             'nothing sent and no minimum' => [['b' => 100], ['b' => 5], 0, 'b'],
         ];
