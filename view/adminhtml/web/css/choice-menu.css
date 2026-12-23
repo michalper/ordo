@@ -118,7 +118,7 @@ select[hidden] {
     min-width: 0;
     padding: 6px 8px;
     background: #fff;
-    border: 0;
+    border: 1px solid var(--ordo-color-border);
     border-radius: 6px;
     color: var(--ordo-color-ink);
     font-size: var(--ordo-font-xs);

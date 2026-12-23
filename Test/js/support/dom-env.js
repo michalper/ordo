@@ -33,6 +33,15 @@ function createDomEnv(bodyHtml) {
     // test (confirmed directly: the guard doesn't throw, it just evaluates to false).
     global.MutationObserver = dom.window.MutationObserver;
 
+    // jsdom lays nothing out, so it has no ResizeObserver. A test calls
+    // global.resizeObservers[n].resize() to say that what it observes has changed its size.
+    global.resizeObservers = [];
+    dom.window.ResizeObserver = function (callback) {
+        this.observe = (element) => {
+            global.resizeObservers.push({ element: element, resize: callback });
+        };
+    };
+
     delete require.cache[jqueryModulePath];
     const $ = require('jquery');
 
