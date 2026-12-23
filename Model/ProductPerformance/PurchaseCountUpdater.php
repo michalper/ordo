@@ -31,12 +31,13 @@ use Magento\Framework\FlagManager;
 class PurchaseCountUpdater
 {
     private const string TABLE = 'ordo_product_performance';
-    private const string ORDER_WATERMARK_FLAG = 'ordo_automation_product_performance_order_watermark';
+    public const string ORDER_WATERMARK_FLAG = 'ordo_automation_product_performance_order_watermark';
     private const string CANCEL_WATERMARK_FLAG = 'ordo_automation_product_performance_cancel_watermark';
     private const int ORDER_BATCH_SIZE = 5000;
     private const int MAX_ORDER_BATCHES = 100;
     private const int SKU_CHUNK_SIZE = 500;
     private const int MAX_SKU_LENGTH = 64;
+    private const string CONFIGURABLE_TYPE = 'configurable';
 
     public function __construct(
         private readonly ResourceConnection $resourceConnection,
@@ -158,6 +159,9 @@ class PurchaseCountUpdater
     /**
      * Units ordered per SKU over non-canceled orders - the same order/order item join and
      * cancel rule the report used to run live. Callers add the order range or SKU filter.
+     *
+     * A configurable product is two order lines, itself and the chosen variant, both with the
+     * variant's SKU and quantity; only the variant's line counts. A bundle's own line has its own SKU.
      */
     private function purchasesSelect(AdapterInterface $connection): Select
     {
@@ -169,6 +173,7 @@ class PurchaseCountUpdater
                 ['sku' => 'oi.sku', 'purchase_count' => new \Zend_Db_Expr('SUM(oi.qty_ordered)')]
             )
             ->where('o.state != ?', 'canceled')
+            ->where('oi.product_type IS NULL OR oi.product_type != ?', self::CONFIGURABLE_TYPE)
             ->where('CHAR_LENGTH(oi.sku) <= ?', self::MAX_SKU_LENGTH)
             ->group('oi.sku');
     }

@@ -138,6 +138,7 @@ class PurchaseCountUpdaterTest extends TestCase
                 ['sku' => 'oi.sku', 'purchase_count' => 'SUM(oi.qty_ordered)'],
             ]],
             ['where', ['o.state != ?', 'canceled']],
+            ['where', ['oi.product_type IS NULL OR oi.product_type != ?', 'configurable']],
             ['where', ['CHAR_LENGTH(oi.sku) <= ?', 64]],
             ['group', ['oi.sku']],
         ];
@@ -170,7 +171,7 @@ class PurchaseCountUpdaterTest extends TestCase
         self::assertSame(['where', ['entity_id > ?', 5000]], $this->selectCalls[2][1]);
         self::assertSame(
             [['where', ['o.entity_id > ?', 5000]], ['where', ['o.entity_id <= ?', 5002]]],
-            array_slice($this->selectCalls[3], 5)
+            array_slice($this->selectCalls[3], 6)
         );
         self::assertCount(4, $this->selectCalls, 'a short page ends the loop without another lookup');
 
