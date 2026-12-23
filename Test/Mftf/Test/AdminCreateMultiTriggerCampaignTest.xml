@@ -89,8 +89,8 @@
         <see selector="table.data-grid" userInput="Test Multi-Trigger Campaign" stepKey="seeCampaignInGrid"/>
         <!-- The grid's Triggers column aggregates both trigger rows via GROUP_CONCAT
              (Model/ResourceModel/Campaign/Grid/Collection.php), with no ORDER BY — check both
-             event values are present rather than asserting one fixed concatenation order. -->
-        <see selector="table.data-grid" userInput="order_placed" stepKey="seeFirstTriggerInGrid"/>
-        <see selector="table.data-grid" userInput="customer_registered" stepKey="seeSecondTriggerInGrid"/>
+             names are present rather than asserting one fixed concatenation order. -->
+        <see selector="table.data-grid" userInput="Order Placed" stepKey="seeFirstTriggerInGrid"/>
+        <see selector="table.data-grid" userInput="Customer Registered" stepKey="seeSecondTriggerInGrid"/>
     </test>
 </tests>

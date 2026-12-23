@@ -113,11 +113,13 @@
         </column>
         <!-- A campaign can fire on more than one trigger event now (CampaignTriggerInterface
              is its own child entity) — "triggers" is a GROUP_CONCAT aggregate the grid
-             collection computes (see Model/ResourceModel/Campaign/Grid/Collection.php), not a
-             plain column, so it's text-filterable only, not a select of one fixed value. -->
-        <column name="triggers">
+             collection computes (see Model/ResourceModel/Campaign/Grid/Collection.php), which
+             also handles its filter: campaigns that have the chosen trigger among theirs. -->
+        <column name="triggers" class="Ordo\Automation\Ui\Component\Listing\Column\CampaignTriggers">
             <settings>
-                <filter>text</filter>
+                <filter>select</filter>
+                <options class="Ordo\Automation\Model\Config\Source\TriggerEvent"/>
+                <dataType>select</dataType>
                 <sortable>false</sortable>
                 <label translate="true">Triggers</label>
             </settings>

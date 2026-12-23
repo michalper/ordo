@@ -27,12 +27,6 @@ class TypeMenu
      */
     public function getTriggers(): array
     {
-        $labels = [];
-        foreach ($this->triggerEvent->toOptionArray() as $option) {
-            // "Exit Intent (anonymous)": the name of the group says what the brackets do.
-            $labels[$option['value']] = (string) preg_replace('/\s*[(（].*$/u', '', (string) $option['label']);
-        }
-
         return $this->group([
             (string) __('Orders') => [
                 'order_placed', 'order_shipped', 'order_canceled', 'order_refunded', 'review_request_due',
@@ -49,7 +43,21 @@ class TypeMenu
             (string) __('At a chosen time') => ['scheduled_at', 'recurring_schedule', 'segment_blast'],
             (string) __('Visitors without an account') => ['visitor_tag_added', 'exit_intent'],
             (string) __('Other systems') => ['webhook_received'],
-        ], $labels);
+        ], $this->getTriggerLabels());
+    }
+
+    /**
+     * @return array<string, string> trigger event => name without the note in brackets
+     */
+    public function getTriggerLabels(): array
+    {
+        $labels = [];
+        foreach ($this->triggerEvent->toOptionArray() as $option) {
+            // "Exit Intent (anonymous)": the name of the group says what the brackets do.
+            $labels[$option['value']] = (string) preg_replace('/\s*[(（].*$/u', '', (string) $option['label']);
+        }
+
+        return $labels;
     }
 
     /**
