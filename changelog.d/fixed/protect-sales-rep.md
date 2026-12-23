@@ -1,0 +1,1 @@
+- A customer can no longer change their own sales representative through the REST API.

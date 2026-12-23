@@ -52,10 +52,13 @@ class ProtectAdminOnlyCustomerAttributesPluginTest extends TestCase
             'ordo_credit_limit' => '987654',
             'ordo_order_spend_limit' => '0',
             'ordo_approval_admin_email' => 'me@example.com',
+            'ordo_sales_rep_name' => 'Me',
+            'ordo_sales_rep_email' => 'me@example.com',
+            'ordo_sales_rep_phone' => '123',
             'some_other_attribute' => 'kept',
         ]);
         $set = [];
-        $posted->expects(self::exactly(3))->method('setCustomAttribute')->willReturnCallback(
+        $posted->expects(self::exactly(6))->method('setCustomAttribute')->willReturnCallback(
             static function (string $code, mixed $value) use (&$set, $posted): CustomerInterface {
                 $set[$code] = $value;
 
@@ -64,7 +67,11 @@ class ProtectAdminOnlyCustomerAttributesPluginTest extends TestCase
         );
         $repository = $this->createMock(CustomerRepositoryInterface::class);
         $repository->expects(self::once())->method('getById')->with(7)->willReturn(
-            $this->customer(7, ['ordo_credit_limit' => '100', 'ordo_order_spend_limit' => '50'])
+            $this->customer(7, [
+                'ordo_credit_limit' => '100',
+                'ordo_order_spend_limit' => '50',
+                'ordo_sales_rep_email' => 'rep@example.com',
+            ])
         );
 
         $result = $this->plugin(UserContextInterface::USER_TYPE_CUSTOMER)->beforeSave($repository, $posted, 'hash');
@@ -74,6 +81,9 @@ class ProtectAdminOnlyCustomerAttributesPluginTest extends TestCase
             'ordo_credit_limit' => '100',
             'ordo_order_spend_limit' => '50',
             'ordo_approval_admin_email' => null,
+            'ordo_sales_rep_name' => null,
+            'ordo_sales_rep_email' => 'rep@example.com',
+            'ordo_sales_rep_phone' => null,
         ], $set);
     }
 
