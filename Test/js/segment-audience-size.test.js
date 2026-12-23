@@ -407,6 +407,16 @@ QUnit.module('Ordo_Automation/js/segment-audience-size', function () {
         });
     });
 
+    /**
+     * An event as the browser sends it for a real edit; jsdom can only create untrusted ones.
+     *
+     * @param {String} type
+     * @return {jQuery.Event}
+     */
+    function typed(type) {
+        return global.$.Event(type, {originalEvent: {isTrusted: true}});
+    }
+
     QUnit.test('clicking Refresh triggers the request', function (assert) {
         const done = assert.async();
 
@@ -426,15 +436,24 @@ QUnit.module('Ordo_Automation/js/segment-audience-size', function () {
 
         assert.strictEqual(global.$('[data-audience-size-unsaved-warning]').css('display'), 'none');
 
-        global.$('#segment-condition-field').val('changed').trigger('input');
+        global.$('#segment-condition-field').val('changed').trigger(typed('input'));
 
         assert.notStrictEqual(global.$('[data-audience-size-unsaved-warning]').css('display'), 'none');
+    });
+
+    QUnit.test('a change event fired by a script while the form loads does not show the warning', function (assert) {
+        loadModule(MODULE_PATH, panelHtmlWithConditionFormAndBulkActionsPanel());
+
+        global.$('#segment-condition-field').val('saved').trigger('change');
+        global.$('#segment-condition-field')[0].dispatchEvent(new global.window.Event('change', {bubbles: true}));
+
+        assert.strictEqual(global.$('[data-audience-size-unsaved-warning]').css('display'), 'none');
     });
 
     QUnit.test('editing a field inside the bulk-actions panel does not show the warning', function (assert) {
         loadModule(MODULE_PATH, panelHtmlWithConditionFormAndBulkActionsPanel());
 
-        global.$('#bulk-action-type').trigger('change');
+        global.$('#bulk-action-type').trigger(typed('change'));
 
         assert.strictEqual(global.$('[data-audience-size-unsaved-warning]').css('display'), 'none');
     });
