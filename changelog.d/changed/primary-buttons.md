@@ -1,1 +1,0 @@
-- The main buttons inside Ordo pages (Compare, Import, Send, Apply) use Ordo's violet instead of a mix of violet and orange. Buttons in the page header stay as in the rest of Magento.

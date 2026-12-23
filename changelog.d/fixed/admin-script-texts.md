@@ -1,1 +1,0 @@
-- The import page description and messages on the segment overlap page, the template test page and next to the "Refresh Now" and "Recalculate Now" buttons are now translated. They were always in English.

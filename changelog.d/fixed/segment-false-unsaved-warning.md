@@ -1,1 +1,0 @@
-- The segment page no longer warns about unsaved changes right after it opens.

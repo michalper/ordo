@@ -1,1 +1,0 @@
-- Refunded money no longer counts as customer spend in RFM scores, projected customer value and the customer view. Scores of customers with refunds change at the first nightly recount after the update.

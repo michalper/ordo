@@ -1,1 +1,0 @@
-- The store settings are fully translated: 58 names and descriptions were missing, and about 20 more had a translation that was never shown. The new descriptions are short and no longer mention internal parts of the code.
