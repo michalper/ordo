@@ -74,7 +74,8 @@ class CampaignSaveProcessor
         private readonly CampaignWebsiteCollectionFactory $campaignWebsiteCollectionFactory,
         private readonly WebsiteScopeSaver $websiteScopeSaver,
         private readonly CacheInterface $cache,
-        private readonly ResourceConnection $resourceConnection
+        private readonly ResourceConnection $resourceConnection,
+        private readonly TriggerStartDate $triggerStartDate
     ) {
     }
 
@@ -171,7 +172,9 @@ class CampaignSaveProcessor
             $trigger->setData([
                 'campaign_id' => $campaignId,
                 'trigger_event' => $triggerEvent,
-                'params' => ParamFieldsNormalizer::normalizeRowParams($row, $fields),
+                'params' => $this->triggerStartDate->normalize(
+                    ParamFieldsNormalizer::normalizeRowParams($row, $fields)
+                ),
             ]);
             $this->campaignTriggerResource->save($trigger);
         }

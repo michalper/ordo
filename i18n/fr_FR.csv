@@ -1270,6 +1270,7 @@
 "The score rule has been saved.","La règle de scoring a été enregistrée."
 "The segment has been deleted.","Le segment a été supprimé."
 "The segment has been saved.","Le segment a été enregistré."
+"The start date must look like this: 2026-11-28 09:00:00.","La date de début doit avoir ce format : 2026-11-28 09:00:00."
 "The template has been submitted to Meta for approval.","Le modèle a été soumis à Meta pour approbation."
 "The test failed.","Le test a échoué."
 "The test send failed.","L'envoi du test a échoué."

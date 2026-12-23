@@ -1270,6 +1270,7 @@
 "The score rule has been saved.","スコアルールを保存しました。"
 "The segment has been deleted.","セグメントを削除しました。"
 "The segment has been saved.","セグメントを保存しました。"
+"The start date must look like this: 2026-11-28 09:00:00.","開始日時は次の形式で入力してください: 2026-11-28 09:00:00"
 "The template has been submitted to Meta for approval.","テンプレートを承認のためMetaに送信しました。"
 "The test failed.","テストは失敗しました。"
 "The test send failed.","テスト送信に失敗しました。"

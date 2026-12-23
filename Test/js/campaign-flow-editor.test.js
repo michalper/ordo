@@ -1527,6 +1527,35 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor initCampaignFlowEditor()',
         assert.true(global.$('.ordo-flow-error').text().includes('at least one Action'));
     });
 
+    [
+        ['28.11.2026 09:00', false],
+        ['tomorrow', false],
+        ['2026-02-30 09:00:00', false],
+        ['2026-11-28 25:00:00', false],
+        ['2026-11-28 09:00:00', true],
+        ['2026-11-28T09:00', true],
+        ['2026-11-28', true],
+        ['', true]
+    ].forEach(function ([typed, accepted]) {
+        QUnit.test('Apply ' + (accepted ? 'accepts' : 'refuses') + ' the start date "' + typed + '"', function (assert) {
+            initEditor(Object.assign({}, TYPES_CONFIG, {
+                triggers: ['order_placed', 'scheduled_at'],
+                fields: Object.assign({}, TYPES_CONFIG.fields, {
+                    trigger: { scheduled_at: [{ name: 'scheduled_at', label: 'Date' }] }
+                })
+            }));
+            const nodeIds = global.window.ordoFlowTestHook.buildChain([
+                { kind: 'trigger', type: 'scheduled_at', fields: { scheduled_at: typed } },
+                { kind: 'action', type: 'add_tag', fields: { tag: 'vip' } }
+            ]);
+
+            global.$('[data-flow-action="apply"]').trigger('click');
+
+            assert.strictEqual(global.$('.ordo-flow-error').text().includes('must look like this'), !accepted);
+            assert.strictEqual(global.$('#node-' + nodeIds[0]).hasClass('ordo-flow-node-error'), !accepted);
+        });
+    });
+
     QUnit.test('Apply highlights a condition node with no outgoing connection as a dead end', function (assert) {
         initEditor();
         const nodeIds = global.window.ordoFlowTestHook.buildChain([

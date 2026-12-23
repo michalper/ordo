@@ -1270,6 +1270,7 @@
 "The score rule has been saved.","점수 규칙이 저장되었습니다."
 "The segment has been deleted.","세그먼트가 삭제되었습니다."
 "The segment has been saved.","세그먼트가 저장되었습니다."
+"The start date must look like this: 2026-11-28 09:00:00.","시작 날짜는 다음 형식이어야 합니다: 2026-11-28 09:00:00"
 "The template has been submitted to Meta for approval.","템플릿이 승인을 위해 Meta에 제출되었습니다."
 "The test failed.","테스트가 실패했습니다."
 "The test send failed.","테스트 전송에 실패했습니다."

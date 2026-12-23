@@ -1270,6 +1270,7 @@
 "The score rule has been saved.","A pontozási szabály el lett mentve."
 "The segment has been deleted.","A szegmens törölve lett."
 "The segment has been saved.","A szegmens mentése megtörtént."
+"The start date must look like this: 2026-11-28 09:00:00.","A kezdő dátumnak így kell kinéznie: 2026-11-28 09:00:00."
 "The template has been submitted to Meta for approval.","A sablont jóváhagyásra elküldtük a Metának."
 "The test failed.","A teszt nem sikerült."
 "The test send failed.","A tesztküldés nem sikerült."

@@ -1270,6 +1270,7 @@
 "The score rule has been saved.","评分规则已保存。"
 "The segment has been deleted.","客户群组已删除。"
 "The segment has been saved.","客户群组已保存。"
+"The start date must look like this: 2026-11-28 09:00:00.","开始日期必须采用以下格式：2026-11-28 09:00:00。"
 "The template has been submitted to Meta for approval.","模板已提交给 Meta 审批。"
 "The test failed.","测试失败。"
 "The test send failed.","测试发送失败。"

@@ -1270,6 +1270,7 @@
 "The score rule has been saved.","Pravidlo skóre bolo uložené."
 "The segment has been deleted.","Segment bol odstránený."
 "The segment has been saved.","Segment bol uložený."
+"The start date must look like this: 2026-11-28 09:00:00.","Dátum začiatku musí vyzerať takto: 2026-11-28 09:00:00."
 "The template has been submitted to Meta for approval.","Šablóna bola odoslaná spoločnosti Meta na schválenie."
 "The test failed.","Test zlyhal."
 "The test send failed.","Testovacie odoslanie zlyhalo."

@@ -1270,6 +1270,7 @@
 "The score rule has been saved.","Puan kuralı kaydedildi."
 "The segment has been deleted.","Segment silindi."
 "The segment has been saved.","Segment kaydedildi."
+"The start date must look like this: 2026-11-28 09:00:00.","Başlangıç tarihi şu biçimde olmalıdır: 2026-11-28 09:00:00."
 "The template has been submitted to Meta for approval.","Şablon onay için Meta'ya gönderildi."
 "The test failed.","Test başarısız oldu."
 "The test send failed.","Test gönderimi başarısız oldu."

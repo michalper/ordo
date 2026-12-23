@@ -269,6 +269,23 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
         self::assertSame([], $tagManager->getCustomerIdsWithTagFromSet([$customerId], 'segment_blast_received'));
     }
 
+    /**
+     * Such a date can't be saved in the editor any more, but older campaigns and imports have them.
+     */
+    public function testNobodyIsReachedWhileTheStartDateCannotBeRead(): void
+    {
+        $tag = 'segment-blast-bad-date-' . uniqid('', true);
+        $customerId = $this->createCustomer();
+        $tagManager = self::$objectManager->get(CustomerTagManager::class);
+        $tagManager->addTag($customerId, $tag);
+        $this->createCampaignWithSegmentBlastTrigger($this->createTagSegment($tag), scheduledAt: '28/11/2026 at 9');
+        $this->flushCampaignCache();
+
+        $this->makeCron()->execute();
+
+        self::assertSame([], $tagManager->getCustomerIdsWithTagFromSet([$customerId], 'segment_blast_received'));
+    }
+
     public function testASecondRunDoesNotDispatchAgainForAnAlreadyClaimedCustomer(): void
     {
         $tag = 'segment-blast-second-run-' . uniqid('', true);

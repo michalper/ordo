@@ -90,7 +90,7 @@ class DispatchSegmentBlastCampaigns extends AbstractTriggerRowClaimedDispatchCro
 
         $rawScheduledAt = $params['scheduled_at'] ?? '';
         $scheduledAt = trim(is_string($rawScheduledAt) ? $rawScheduledAt : '');
-        if ($scheduledAt !== '' && $this->isInTheFuture($scheduledAt)) {
+        if ($scheduledAt !== '' && !$this->hasStarted($scheduledAt)) {
             // Not due yet - the admin scheduled a future start, same gate TRIGGER_SCHEDULED_AT's
             // own ScheduledTriggerScanner applies.
             return null;
@@ -124,9 +124,10 @@ class DispatchSegmentBlastCampaigns extends AbstractTriggerRowClaimedDispatchCro
 
     /**
      * The admin types the start time in the store's timezone (the field's own label says so).
-     * Unparsable text counts as "not in the future", same as strtotime() returning false did.
+     * A date nobody can read never starts the blast: sending to a whole segment at the wrong moment
+     * can't be taken back.
      */
-    private function isInTheFuture(string $scheduledAt): bool
+    private function hasStarted(string $scheduledAt): bool
     {
         try {
             $startAt = new \DateTimeImmutable($scheduledAt, new \DateTimeZone($this->timezone->getConfigTimezone()));
@@ -134,6 +135,6 @@ class DispatchSegmentBlastCampaigns extends AbstractTriggerRowClaimedDispatchCro
             return false;
         }
 
-        return $startAt->getTimestamp() > time();
+        return $startAt->getTimestamp() <= time();
     }
 }

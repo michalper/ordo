@@ -11,6 +11,7 @@ use Ordo\Automation\Api\Campaign\ConditionInterface;
 use Ordo\Automation\Model\Campaign;
 use Ordo\Automation\Model\Campaign\ActionPool;
 use Ordo\Automation\Model\Campaign\CampaignSaveProcessor;
+use Ordo\Automation\Model\Campaign\TriggerStartDate;
 use Ordo\Automation\Model\Campaign\ConditionPool;
 use Ordo\Automation\Model\CampaignAction;
 use Ordo\Automation\Model\CampaignActionFactory;
@@ -193,7 +194,8 @@ class CampaignSaveProcessorTest extends TestCase
             $this->websiteCollectionFactory,
             new WebsiteScopeSaver(),
             $this->cache,
-            $this->resourceConnection
+            $this->resourceConnection,
+            new TriggerStartDate()
         );
     }
 
@@ -405,7 +407,7 @@ class CampaignSaveProcessorTest extends TestCase
             'entity_id' => 0,
             'name' => 'Black Friday',
             'triggers' => ['triggers' => [
-                ['trigger_event' => 'scheduled_at', 'scheduled_at' => '2026-11-28 09:00:00'],
+                ['trigger_event' => 'scheduled_at', 'scheduled_at' => '2026-11-28 09:00'],
             ]],
         ]);
     }
