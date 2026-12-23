@@ -658,31 +658,19 @@ define([
     }
 
     /**
-     * One variant's own action row inside the variant editor widget - a type <select> (every
-     * real action type except 'split') plus a JSON textarea for that action's params.
-     * Deliberately the "advanced JSON" shape (not the full per-type dedicated-field rendering
-     * renderFields() itself gives top-level condition/action nodes) - reusing that here would
-     * mean these nested inputs also carry `data-field` attributes, which collectNodeFields()'s
-     * `$node.find('[data-field]')` (a DEEP descendant search) would then incorrectly fold into
-     * the SPLIT action's own row alongside its real fields. Keeping nested-action state out of
-     * `[data-field]` entirely and only ever serializing it into the split's own single hidden
-     * `data-field="variants"` input (see renderVariantEditor() below) avoids that collision by
-     * construction.
+     * One action of an A/B test variant: its type and the same fields the action has as a block of its
+     * own. Like in a condition group, the inputs have no data-field: collectNodeFields() would take
+     * them for fields of the test itself, whose only one is the hidden data-field="variants".
      *
-     * Module-level (a sibling of initCampaignFlowEditor, not nested inside it) rather than a
-     * closure over a live `typesConfig` - takes it as an explicit parameter instead, same
-     * reasoning as buildSplitVariantActionTypeOptionsHtml() above: independently testable
-     * without needing a real Drawflow instance (initCampaignFlowEditor()'s own body constructs
-     * one for real, which Test/js/support's stub Drawflow can't stand in for).
-     *
-     * @param {Object} action {type, params}
+     * @param {Object} action {type, params}, mutated in place
      * @param {Object} typesConfig
      * @param {function(): void} onChange
      * @param {function(): void} onRemove
      * @return {jQuery}
      */
     function renderVariantActionRow(action, typesConfig, onChange, onRemove) {
-        var $typeSelect = $('<select class="ordo-flow-variant-action-type"></select>')
+        var $fields = $('<div class="ordo-flow-variant-action-fields"></div>'),
+            $typeSelect = $('<select class="ordo-flow-variant-action-type"></select>')
                 .html(buildSplitVariantActionTypeOptionsHtml(
                     typesConfig.actions,
                     typesConfig.labels.action || {},
@@ -691,32 +679,24 @@ define([
                 ))
                 .on('change', function () {
                     action.type = $(this).val();
+                    action.params = {};
+                    renderFields();
                     onChange();
                 }),
-            $paramsTextarea = $('<textarea class="ordo-flow-variant-action-params" placeholder="' +
-                escapeHtml($t('Params (JSON)')) + '"></textarea>')
-                .val(Object.keys(action.params).length ? JSON.stringify(action.params) : '')
-                .on('input', function () {
-                    var raw = $(this).val().trim();
-                    try {
-                        // Only a successfully-parsed object replaces the in-memory params -
-                        // invalid/mid-edit JSON is left as whatever it last validly was, rather
-                        // than corrupting the model collectRows()/save() reads from.
-                        action.params = raw ? JSON.parse(raw) : {};
-                    } catch (e) {
-                        return;
-                    }
-                    onChange();
-                }),
-            $removeButton = $('<button type="button" class="ordo-flow-variant-action-remove" title="' +
-                escapeHtml($t('Remove action')) + '" aria-label="' + escapeHtml($t('Remove action')) + '">&times;</button>')
+            $removeButton = $('<button type="button" class="ordo-flow-variant-action-remove">&times;</button>')
+                .attr({ title: $t('Remove action'), 'aria-label': $t('Remove action') })
                 .on('click', onRemove),
-            $row = $('<div class="ordo-flow-variant-action-row"></div>')
-                .append($typeSelect, $paramsTextarea, $removeButton);
+            $head = $('<div class="ordo-flow-group-row-head"></div>').append($typeSelect, $removeButton);
 
+        function renderFields() {
+            $fields.empty();
+            renderGroupLeafFields($fields, action, typesConfig.fields?.action?.[action.type] || [], onChange);
+        }
+
+        renderFields();
         offerMenu($typeSelect, 'action', typesConfig);
 
-        return $row;
+        return $('<div class="ordo-flow-variant-action-row"></div>').append($head, $fields);
     }
 
     /**
@@ -856,9 +836,7 @@ define([
      * @param {Object} typesConfig
      * @param {function(): void} onChange
      */
-    function renderGroupLeafFields($wrap, item, typesConfig, onChange) {
-        var descriptors = typesConfig.fields?.condition?.[item.type] || [];
-
+    function renderGroupLeafFields($wrap, item, descriptors, onChange) {
         if (!descriptors.length) {
             $('<textarea class="ordo-flow-group-params"></textarea>')
                 .attr('placeholder', $t('Params (JSON)'))
@@ -868,7 +846,7 @@ define([
 
                     try {
                         // Only valid JSON replaces the params - mid-edit text keeps the last
-                        // valid value, same as the split variant editor's own params textarea.
+                        // valid value.
                         item.params = raw ? JSON.parse(raw) : {};
                     } catch (e) {
                         return;
@@ -910,7 +888,7 @@ define([
             if (item.type === 'group') {
                 $value.append(renderGroupPanel(item.params, typesConfig, onChange));
             } else {
-                renderGroupLeafFields($value, item, typesConfig, onChange);
+                renderGroupLeafFields($value, item, typesConfig.fields?.condition?.[item.type] || [], onChange);
             }
         }
 
