@@ -24,7 +24,8 @@ use Ordo\Automation\Model\RetryRecordInterface;
  * against the same stored context+params — the same "just resume it" idea
  * Cron\RetryFailedCampaignActions already uses for scheduled-action resumes. That re-runs the
  * action's own consent/quiet-hours/frequency-cap checks too, which is correct: a customer who
- * opted out between the original attempt and this retry must not get sent to anyway.
+ * opted out between the original attempt and this retry must not get sent to anyway. A retry that
+ * falls into quiet hours (or away from the optimal send hour) waits in this same row.
  *
  * @extends AbstractRetryFailedCron<MessageSendRetry>
  */
@@ -72,6 +73,19 @@ class RetryFailedMessageSends extends AbstractRetryFailedCron
         $context = $retry->getContext();
         $context[MessageSendRetryQueue::RETRY_CONTEXT_FLAG] = true;
         $action->execute($context, $retry->getParams());
+
+        $postponedUntil = $context[MessageSendRetryQueue::RETRY_POSTPONED_UNTIL] ?? null;
+        if (is_string($postponedUntil)) {
+            unset(
+                $context[MessageSendRetryQueue::RETRY_POSTPONED_UNTIL],
+                $context[MessageSendRetryQueue::RETRY_CONTEXT_FLAG]
+            );
+            // Saved too: it records that the wait for the optimal send hour already happened.
+            $retry->setContext($context);
+            $retry->setNextRetryAt($postponedUntil);
+
+            return RetryAttemptOutcome::Postponed;
+        }
 
         return RetryAttemptOutcome::Sent;
     }

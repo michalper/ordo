@@ -10,6 +10,7 @@ use Ordo\Automation\Model\Campaign\ActionPool;
 use Ordo\Automation\Model\Campaign\CampaignEntryGuard;
 use Ordo\Automation\Model\Campaign\ExitConditionSpecs;
 use Ordo\Automation\Model\Campaign\HoldoutSelector;
+use Ordo\Automation\Model\Campaign\MessageSendRetryQueue;
 use Ordo\Automation\Model\Campaign\SplitVariantSelector;
 use Ordo\Automation\Model\Condition\ConditionGroupEvaluator;
 use Ordo\Automation\Model\ResourceModel\Campaign\Action\CollectionFactory as CampaignActionCollectionFactory;
@@ -946,10 +947,19 @@ class CampaignDispatcher
      * CampaignEntryGuard's pending-entry dedup both apply to a deferred send automatically, with
      * no extra code on either side.
      *
+     * A retried send only reports the time back to Cron\RetryFailedMessageSends, which postpones
+     * the retry itself: the rest of the chain already ran after the first attempt failed, and a
+     * resume from this action would run it again.
+     *
      * @param array<string, mixed> $context
      */
     public function deferActionUntil(int $campaignId, int $actionId, string $runAtUtc, array &$context): void
     {
+        if (!empty($context[MessageSendRetryQueue::RETRY_CONTEXT_FLAG])) {
+            $context[MessageSendRetryQueue::RETRY_POSTPONED_UNTIL] = $runAtUtc;
+            return;
+        }
+
         $this->writeScheduledAction($campaignId, $actionId, $context, $runAtUtc);
         $context[self::DEFERRED_CONTEXT_FLAG] = true;
     }

@@ -13,6 +13,7 @@ use Ordo\Automation\Model\Campaign\ActionPool;
 use Ordo\Automation\Model\Campaign\CampaignEntryGuard;
 use Ordo\Automation\Model\Campaign\ConditionPool;
 use Ordo\Automation\Model\Campaign\HoldoutSelector;
+use Ordo\Automation\Model\Campaign\MessageSendRetryQueue;
 use Ordo\Automation\Model\Campaign\SplitVariantSelector;
 use Ordo\Automation\Model\CampaignAction;
 use Ordo\Automation\Model\CampaignActionFactory;
@@ -2066,6 +2067,26 @@ class CampaignDispatcherTest extends TestCase
         $this->makeDispatcher()->deferActionUntil(3, 15, '2026-01-16 08:00:00', $context);
 
         self::assertTrue($context['ordo_action_deferred'] ?? false);
+    }
+
+    /**
+     * A retried send already had the rest of its chain run after the first attempt failed, so
+     * a resume from that action would send the later steps twice.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDeferActionUntilOnlyReportsTheTimeBackDuringARetry(): void
+    {
+        $this->campaignScheduledActionFactory->expects(self::never())->method('create');
+        $this->campaignScheduledActionResource->expects(self::never())->method('save');
+
+        $context = ['customer_id' => 9, MessageSendRetryQueue::RETRY_CONTEXT_FLAG => true];
+        $this->makeDispatcher()->deferActionUntil(3, 15, '2026-01-16 08:00:00', $context);
+
+        self::assertSame([
+            'customer_id' => 9,
+            MessageSendRetryQueue::RETRY_CONTEXT_FLAG => true,
+            MessageSendRetryQueue::RETRY_POSTPONED_UNTIL => '2026-01-16 08:00:00',
+        ], $context);
     }
 
     /**
