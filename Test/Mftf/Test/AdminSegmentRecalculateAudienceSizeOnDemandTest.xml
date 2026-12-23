@@ -76,8 +76,9 @@
         <click selector="[data-audience-size-customers]" stepKey="clickShowCustomers"/>
         <waitForPageLoad stepKey="waitForCustomerGrid"/>
         <waitForText selector=".admin__data-grid-filters-current" userInput="Recalculate Audience Test Segment" stepKey="seeSegmentFilter"/>
-        <waitForText selector=".data-grid" userInput="$createCustomer1.email$" stepKey="seeSegmentCustomer"/>
-        <dontSee selector=".data-grid" userInput="$createCustomer2.email$" stepKey="dontSeeOtherCustomer"/>
+        <!-- Rows, not ".data-grid": the first one on the page is the hidden copy of the header. -->
+        <waitForElementVisible selector="//tr[contains(@class, 'data-row')][contains(., '$createCustomer1.email$')]" stepKey="seeSegmentCustomer"/>
+        <dontSeeElement selector="//tr[contains(@class, 'data-row')][contains(., '$createCustomer2.email$')]" stepKey="dontSeeOtherCustomer"/>
         <click selector=".admin__data-grid-header [data-action='grid-filter-reset']" stepKey="clearCustomerGridFilter"/>
         <waitForPageLoad stepKey="waitForClearedCustomerGrid"/>
 
