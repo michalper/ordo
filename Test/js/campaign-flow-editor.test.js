@@ -417,8 +417,8 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor inline test-send', functio
         const initCampaignFlowEditor = loadModule(MODULE_PATH);
 
         assert.deepEqual(
-            initCampaignFlowEditor.buildTestSendPayload('email', 'jan@example.com', { message: 'Hello' }),
-            { channel: 'email', to: 'jan@example.com', message: 'Hello' }
+            initCampaignFlowEditor.buildTestSendPayload('email', 'jan@example.com', { message: 'Hello', template: '12' }),
+            { channel: 'email', to: 'jan@example.com', message: 'Hello', template: '12' }
         );
         assert.deepEqual(
             initCampaignFlowEditor.buildTestSendPayload('sms', '+15551234567', { message: 'Hi' }),
@@ -444,7 +444,7 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor inline test-send', functio
 
         assert.deepEqual(
             initCampaignFlowEditor.buildTestSendPayload('email', 'jan@example.com', {}),
-            { channel: 'email', to: 'jan@example.com', message: '' }
+            { channel: 'email', to: 'jan@example.com', message: '', template: '' }
         );
         assert.deepEqual(
             initCampaignFlowEditor.buildTestSendPayload('whatsapp', '+15551234567', {}),
