@@ -92,7 +92,7 @@ QUnit.module('Ordo_Automation/js/segment-group-modal', function () {
 
         assert.strictEqual($wrap.find('label').text(), 'Minimum score');
         assert.strictEqual($wrap.find('input').val(), '999');
-        assert.strictEqual($wrap.data('valueKey'), 'threshold');
+        assert.strictEqual($wrap.children('input, select').data('valueKey'), 'threshold');
     });
 
     QUnit.test('renderValueField() falls back to a JSON textarea for a type with no dedicated field', function (assert) {
@@ -106,7 +106,7 @@ QUnit.module('Ordo_Automation/js/segment-group-modal', function () {
 
         assert.strictEqual($wrap.find('label').text(), 'Advanced (JSON)');
         assert.strictEqual($wrap.find('textarea').val(), '{"anything":3}');
-        assert.strictEqual($wrap.data('valueKey'), null);
+        assert.strictEqual($wrap.children('input, select').length, 0);
     });
 
     QUnit.test('renderValueField() leaves the JSON textarea blank for an empty params object', function (assert) {
@@ -144,7 +144,7 @@ QUnit.module('Ordo_Automation/js/segment-group-modal', function () {
             api.renderValueField($wrap, type, { amount: '50' });
 
             assert.strictEqual($wrap.find('input').val(), '50');
-            assert.strictEqual($wrap.data('valueKey'), 'amount');
+            assert.strictEqual($wrap.children('input, select').data('valueKey'), 'amount');
             assert.strictEqual($wrap.find('.ordo-group-event-only-warning').length, 1);
         });
     });
@@ -156,7 +156,7 @@ QUnit.module('Ordo_Automation/js/segment-group-modal', function () {
         api.renderValueField($wrap, 'clv_at_least', { amount: '2000' });
 
         assert.strictEqual($wrap.find('input').val(), '2000');
-        assert.strictEqual($wrap.data('valueKey'), 'amount');
+        assert.strictEqual($wrap.children('input, select').data('valueKey'), 'amount');
         assert.strictEqual($wrap.find('.ordo-group-event-only-warning').length, 0);
     });
 
@@ -184,7 +184,7 @@ QUnit.module('Ordo_Automation/js/segment-group-modal', function () {
         assert.strictEqual($wrap.find('label').text(), 'Segment');
         assert.strictEqual($wrap.find('select option').length, 2);
         assert.strictEqual($wrap.find('select').val(), '2');
-        assert.strictEqual($wrap.data('valueKey'), 'segment_id');
+        assert.strictEqual($wrap.children('input, select').data('valueKey'), 'segment_id');
     });
 
     QUnit.test('renderValueField() leaves a select at its default option when no value is saved yet', function (assert) {
@@ -232,6 +232,50 @@ QUnit.module('Ordo_Automation/js/segment-group-modal', function () {
         );
 
         assert.deepEqual(api.readRows($rows), [{ type: 'in_segment', params: { segment_id: '7' } }]);
+    });
+
+    const OUTER_SELECTS = '<div data-index="event_type"><select>'
+        + '<option value="cart_add">Added to Cart</option><option value="wishlist_add">Added to Wishlist</option></select></div>'
+        + '<div data-index="campaign_id"><select>'
+        + '<option value="">-- Please Select --</option><option value="7">Welcome</option></select></div>'
+        + '<div data-index="engagement_type"><select>'
+        + '<option value="opened">Opened</option><option value="clicked">Clicked</option></select></div>';
+
+    [
+        ['nps_score_at_most', { threshold: '6' }, ['Maximum score (0-10)']],
+        ['survey_response_equals', { question: 'Size?', response_text: 'M' }, ['Question', 'Expected answer']],
+        [
+            'event_occurred',
+            { event_type: 'wishlist_add', event_key: 'MUG', within_days: '14' },
+            ['Event', 'SKU (optional)', 'Within days']
+        ],
+        [
+            'message_engaged',
+            { campaign_id: '7', engagement_type: 'clicked', engagement_within_days: '30' },
+            ['Campaign', 'Opened or clicked', 'Within days']
+        ]
+    ].forEach(function ([type, params, labels]) {
+        QUnit.test('a saved ' + type + ' condition has its own fields and is read back unchanged', function (assert) {
+            const api = loadModule(MODULE_PATH, OUTER_SELECTS);
+            const $rows = global.$('<div></div>');
+
+            api.appendInlineRow($rows, [{ value: type, label: type }], { type: type, params: params }, function () {});
+
+            assert.strictEqual($rows.find('textarea').length, 0);
+            assert.deepEqual($rows.find('label').map(function () { return this.textContent; }).get(), labels);
+            assert.deepEqual(api.readRows($rows), [{ type: type, params: params }]);
+        });
+    });
+
+    QUnit.test('fields left blank are not saved', function (assert) {
+        const api = loadModule(MODULE_PATH, OUTER_SELECTS);
+        const $rows = global.$('<div></div>');
+
+        api.appendInlineRow($rows, [{ value: 'event_occurred', label: 'Event' }], { type: 'event_occurred' }, function () {});
+        assert.deepEqual(api.readRows($rows), [{ type: 'event_occurred', params: {} }]);
+
+        $rows.find('select.ordo-group-value-select').val('wishlist_add');
+        assert.deepEqual(api.readRows($rows), [{ type: 'event_occurred', params: { event_type: 'wishlist_add' } }]);
     });
 
     QUnit.test('readRows() splits a comma-separated "tag" value into a tags array', function (assert) {
