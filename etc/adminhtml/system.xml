@@ -772,7 +772,7 @@
                 <field id="inbound_secret" translate="label comment" type="obscure" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Inbound Signing Secret</label>
                     <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
-                    <comment>Verifies the "X-Ordo-Signature" header (HMAC-SHA256 over the raw body, same scheme as the outbound signing above) on every call to "/ordo/webhook/receive" before it is trusted to dispatch the "webhook_received" campaign trigger.</comment>
+                    <comment>Verifies the "X-Ordo-Signature" header (HMAC-SHA256 over the raw body, same scheme as the outbound signing above) on every call to "/ordo/webhook/receive" before it is trusted to dispatch the "webhook_received" campaign trigger. To reach a customer, the JSON payload needs a top-level "customer_id", "customer_email" or "email" of a registered customer.</comment>
                     <depends><field id="enabled">1</field></depends>
                 </field>
                 <field id="max_requests_per_second" translate="label comment" type="text" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1">

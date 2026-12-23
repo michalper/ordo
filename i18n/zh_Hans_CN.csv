@@ -1347,7 +1347,7 @@
 "Variant","变体"
 "Variant key, e.g. a","变体键，例如 a"
 "Variants","变体"
-"Verifies the ""X-Ordo-Signature"" header (HMAC-SHA256 over the raw body, same scheme as the outbound signing above) on every call to ""/ordo/webhook/receive"" before it is trusted to dispatch the ""webhook_received"" campaign trigger.","在信任并派发“webhook_received”活动触发器之前，对每次调用“/ordo/webhook/receive”时的“X-Ordo-Signature”请求头（对原始正文进行 HMAC-SHA256，方案与上方的出站签名相同）进行验证。"
+"Verifies the ""X-Ordo-Signature"" header (HMAC-SHA256 over the raw body, same scheme as the outbound signing above) on every call to ""/ordo/webhook/receive"" before it is trusted to dispatch the ""webhook_received"" campaign trigger. To reach a customer, the JSON payload needs a top-level ""customer_id"", ""customer_email"" or ""email"" of a registered customer.","在信任并派发“webhook_received”活动触发器之前，对每次调用“/ordo/webhook/receive”时的“X-Ordo-Signature”请求头（对原始正文进行 HMAC-SHA256，方案与上方的出站签名相同）进行验证。要触达客户，JSON 顶层需要包含已注册客户的""customer_id"", ""customer_email""或""email""。"
 "View Scheduled Campaign Calendar →","查看计划活动日历 →"
 "Viewed a Product","已浏览商品"
 "Views","浏览量"

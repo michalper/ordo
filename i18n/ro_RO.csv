@@ -1347,7 +1347,7 @@
 "Variant","Varianta"
 "Variant key, e.g. a","Cheie de variantă, de ex. a"
 "Variants","Variante"
-"Verifies the ""X-Ordo-Signature"" header (HMAC-SHA256 over the raw body, same scheme as the outbound signing above) on every call to ""/ordo/webhook/receive"" before it is trusted to dispatch the ""webhook_received"" campaign trigger.","Verifică antetul „X-Ordo-Signature” (HMAC-SHA256 peste corpul brut, aceeași schemă ca și semnarea de ieșire de mai sus) la fiecare apel către „/ordo/webhook/receive” înainte de a fi de încredere să trimită declanșatorul campaniei „webhook_received”."
+"Verifies the ""X-Ordo-Signature"" header (HMAC-SHA256 over the raw body, same scheme as the outbound signing above) on every call to ""/ordo/webhook/receive"" before it is trusted to dispatch the ""webhook_received"" campaign trigger. To reach a customer, the JSON payload needs a top-level ""customer_id"", ""customer_email"" or ""email"" of a registered customer.","Verifică antetul „X-Ordo-Signature” (HMAC-SHA256 peste corpul brut, aceeași schemă ca și semnarea de ieșire de mai sus) la fiecare apel către „/ordo/webhook/receive” înainte de a fi de încredere să trimită declanșatorul campaniei „webhook_received”. Pentru a ajunge la un client, JSON-ul trebuie să conțină la nivelul superior ""customer_id"", ""customer_email"" sau ""email"" al unui client înregistrat."
 "View Scheduled Campaign Calendar →","Vizualizați calendarul campaniei programate →"
 "Viewed a Product","A văzut un produs"
 "Views","Vizualizări"

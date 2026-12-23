@@ -1347,7 +1347,7 @@
 "Variant","Variant"
 "Variant key, e.g. a","Variantnyckel, t.ex. a"
 "Variants","Varianter"
-"Verifies the ""X-Ordo-Signature"" header (HMAC-SHA256 over the raw body, same scheme as the outbound signing above) on every call to ""/ordo/webhook/receive"" before it is trusted to dispatch the ""webhook_received"" campaign trigger.","Verifierar ""X-Ordo-Signature""-huvudet (HMAC-SHA256 över råtexten, samma schema som den utgående signeringen ovan) vid varje anrop till ""/ordo/webhook/receive"" innan den är betrodd att skicka utlösaren ""webhook_received""."
+"Verifies the ""X-Ordo-Signature"" header (HMAC-SHA256 over the raw body, same scheme as the outbound signing above) on every call to ""/ordo/webhook/receive"" before it is trusted to dispatch the ""webhook_received"" campaign trigger. To reach a customer, the JSON payload needs a top-level ""customer_id"", ""customer_email"" or ""email"" of a registered customer.","Verifierar ""X-Ordo-Signature""-huvudet (HMAC-SHA256 över råtexten, samma schema som den utgående signeringen ovan) vid varje anrop till ""/ordo/webhook/receive"" innan den är betrodd att skicka utlösaren ""webhook_received"". För att nå en kund måste JSON på översta nivån innehålla ""customer_id"", ""customer_email"" eller ""email"" för en registrerad kund."
 "View Scheduled Campaign Calendar →","Visa schemalagd kampanjkalender →"
 "Viewed a Product","Har sett en produkt"
 "Views","Visningar"

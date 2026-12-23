@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Controller\Webhook;
 
+use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Framework\App\Action\Action;
 use Magento\Framework\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
@@ -11,6 +12,7 @@ use Magento\Framework\App\Request\InvalidRequestException;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\Result\JsonFactory;
 use Magento\Framework\Controller\ResultInterface;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
@@ -31,6 +33,10 @@ use Throwable;
  * observer-fed trigger uses (ADR 0001) — the HTTP response to the calling ERP/CRM/PIM never
  * waits on condition/action evaluation. The "ok" response means "accepted and queued," not
  * "campaigns ran" — same contract the other webhook controllers in this module already have.
+ *
+ * A payload can name the customer the campaign is for: a top-level "customer_id", or otherwise
+ * "customer_email" or "email". If that customer exists, the campaign's actions reach them like
+ * with any other customer trigger; if not, the campaign runs without a customer.
  */
 class Receive extends Action implements HttpPostActionInterface, CsrfAwareActionInterface
 {
@@ -40,6 +46,7 @@ class Receive extends Action implements HttpPostActionInterface, CsrfAwareAction
         private readonly Config $config,
         private readonly WebhookSignatureValidator $signatureValidator,
         private readonly CampaignDispatchPublisher $campaignDispatchPublisher,
+        private readonly CustomerRepositoryInterface $customerRepository,
         private readonly LoggerInterface $logger
     ) {
         parent::__construct($context);
@@ -70,7 +77,7 @@ class Receive extends Action implements HttpPostActionInterface, CsrfAwareAction
         try {
             $this->campaignDispatchPublisher->publish(
                 CampaignTriggerInterface::TRIGGER_WEBHOOK_RECEIVED,
-                ['webhook_payload' => $payload]
+                ['webhook_payload' => $payload] + $this->customerContext($payload)
             );
         } catch (Throwable $e) {
             $this->logger->error(sprintf(
@@ -81,6 +88,37 @@ class Receive extends Action implements HttpPostActionInterface, CsrfAwareAction
         }
 
         return $result->setData(['ok' => true]);
+    }
+
+    /**
+     * @param array<mixed> $payload
+     * @return array{customer_id?: int}
+     */
+    private function customerContext(array $payload): array
+    {
+        $customerId = $payload['customer_id'] ?? null;
+        if (is_numeric($customerId)) {
+            try {
+                return ['customer_id' => (int) $this->customerRepository->getById((int) $customerId)->getId()];
+            } catch (NoSuchEntityException) {
+                // Not a customer of this store - the payload may still have a known email.
+            }
+        }
+
+        foreach (['customer_email', 'email'] as $key) {
+            $email = $payload[$key] ?? null;
+            if (!is_string($email) || $email === '') {
+                continue;
+            }
+
+            try {
+                return ['customer_id' => (int) $this->customerRepository->get($email)->getId()];
+            } catch (NoSuchEntityException) {
+                continue;
+            }
+        }
+
+        return [];
     }
 
     public function createCsrfValidationException(RequestInterface $request): ?InvalidRequestException

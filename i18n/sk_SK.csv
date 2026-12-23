@@ -1347,7 +1347,7 @@
 "Variant","Variant"
 "Variant key, e.g. a","Variantový kľúč, napr. a"
 "Variants","Varianty"
-"Verifies the ""X-Ordo-Signature"" header (HMAC-SHA256 over the raw body, same scheme as the outbound signing above) on every call to ""/ordo/webhook/receive"" before it is trusted to dispatch the ""webhook_received"" campaign trigger.","Overí hlavičku „X-Ordo-Signature“ (HMAC-SHA256 nad nespracovaným telom, rovnaká schéma ako pri odchádzajúce podpisovanie vyššie) pri každom volaní „/ordo/webhook/receive“ predtým, ako je dôveryhodné, že odošle spúšťač kampane „webhook_received“."
+"Verifies the ""X-Ordo-Signature"" header (HMAC-SHA256 over the raw body, same scheme as the outbound signing above) on every call to ""/ordo/webhook/receive"" before it is trusted to dispatch the ""webhook_received"" campaign trigger. To reach a customer, the JSON payload needs a top-level ""customer_id"", ""customer_email"" or ""email"" of a registered customer.","Overí hlavičku „X-Ordo-Signature“ (HMAC-SHA256 nad nespracovaným telom, rovnaká schéma ako pri odchádzajúce podpisovanie vyššie) pri každom volaní „/ordo/webhook/receive“ predtým, ako je dôveryhodné, že odošle spúšťač kampane „webhook_received“. Aby kampaň oslovila zákazníka, musí JSON na najvyššej úrovni obsahovať ""customer_id"", ""customer_email"" alebo ""email"" registrovaného zákazníka."
 "View Scheduled Campaign Calendar →","Zobraziť kalendár naplánovaných kampaní →"
 "Viewed a Product","Zobrazil produkt"
 "Views","Zobrazenia"
