@@ -11,6 +11,7 @@ use Magento\Framework\App\Config\Storage\WriterInterface as ConfigWriter;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Quote\Api\CartManagementInterface;
 use Magento\Quote\Api\CartRepositoryInterface;
+use Magento\Quote\Model\QuoteFactory;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Api\Data\FreeGiftOfferInterfaceFactory;
@@ -227,6 +228,47 @@ class FreeGiftManagementScenarioTest extends TestCase
             self::$objectManager->get(ReinitableConfigInterface::class)->reinit();
             $storeManager->reinitStores();
         }
+    }
+
+    public function testAGiftIsItsOwnLineOfOneUnitAndPaidUnitsStayPaid(): void
+    {
+        $this->paidSku = 'ordo-freegift-paid-' . uniqid('', true);
+        $product = $this->createSimpleProduct($this->paidSku, 60.00);
+        $this->offerId = $this->createOffer('Integration Test Own Line Offer', 50.00, 1, [$this->paidSku]);
+        $this->cartId = $this->createGuestCartWithProduct($product);
+
+        $selection = self::$objectManager->get(FreeGiftSelectionInterfaceFactory::class)->create();
+        $selection->setSkus([$this->paidSku]);
+        self::$objectManager->get(FreeGiftManagementInterface::class)->selectGifts($this->cartId, $selection);
+        self::assertSame([[1.0, 0.0], [1.0, 60.0]], $this->cartLines());
+
+        // What the cart page's "Update" button does, then the same product is added as a paid one.
+        $cartRepository = self::$objectManager->create(CartRepositoryInterface::class);
+        $quote = $cartRepository->get($this->cartId);
+        foreach ($quote->getAllVisibleItems() as $item) {
+            $item->setQty(5);
+        }
+        $quote->addProduct(self::$objectManager->create(ProductRepositoryInterface::class)->get($this->paidSku), 2);
+        $quote->setTotalsCollectedFlag(false);
+        $quote->collectTotals();
+        $cartRepository->save($quote);
+
+        self::assertSame([[1.0, 0.0], [7.0, 420.0]], $this->cartLines());
+    }
+
+    /**
+     * @return list<array{float, float}> quantity and row total of every line, cheapest first
+     */
+    private function cartLines(): array
+    {
+        $quote = self::$objectManager->create(QuoteFactory::class)->create()->load($this->cartId);
+        $lines = array_map(
+            static fn ($item): array => [(float) $item->getQty(), (float) $item->getRowTotal()],
+            array_values($quote->getAllVisibleItems())
+        );
+        usort($lines, static fn (array $a, array $b): int => $a[1] <=> $b[1]);
+
+        return $lines;
     }
 
     private function createSimpleProduct(string $sku, float $price): \Magento\Catalog\Api\Data\ProductInterface

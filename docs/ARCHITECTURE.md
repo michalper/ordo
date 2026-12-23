@@ -47,6 +47,7 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
 - `DispatchScoreThresholdCampaigns.php` — lead-score threshold crossing
 - `EvaluateCustomerScoreRules.php` — recomputes `ScoreRule` matches on relevant customer events
 - `RecordTriggerOutcome.php` — logs campaign dispatch outcomes for diagnostics
+- `KeepFreeGiftQuantity.php` — keeps a free gift's cart line at one unit
 - `TrimExcessFreeGifts.php` — drops gifts that no longer qualify when subtotal falls
 - `StitchVisitorIdentity.php` — attributes pre-login visitor events to the customer on login
 

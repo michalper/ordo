@@ -22,6 +22,12 @@ use Ordo\Automation\Model\ResourceModel\QuoteGiftItem\CollectionFactory as Quote
 
 class FreeGiftManagement implements FreeGiftManagementInterface
 {
+    /**
+     * Quote item option that makes a gift its own cart line: Magento joins a product with an
+     * existing line only when their options are equal.
+     */
+    public const string GIFT_LINE_OPTION = 'ordo_free_gift';
+
     public function __construct(
         private readonly CartRepositoryInterface $cartRepository,
         private readonly FreeGiftOfferCollectionFactory $offerCollectionFactory,
@@ -120,7 +126,11 @@ class FreeGiftManagement implements FreeGiftManagementInterface
 
     private function addGiftItem(Quote $quote, string $sku): \Magento\Quote\Model\Quote\Item
     {
-        $product = $this->productRepository->get($sku);
+        // A clone, because the repository hands the same object to anyone else adding this product
+        // as a paid one in this request.
+        /** @var \Magento\Catalog\Model\Product $product */
+        $product = clone $this->productRepository->get($sku);
+        $product->addCustomOption(self::GIFT_LINE_OPTION, '1');
         $result = $quote->addProduct($product, 1);
 
         if (is_string($result)) {
