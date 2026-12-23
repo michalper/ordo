@@ -22,7 +22,7 @@ class TrackedLinkBuilderTest extends TestCase
         $storeManager = $this->createStub(StoreManagerInterface::class);
         $storeManager->method('getStore')->willReturnMap([[3, $store]]);
         $encryptor = $this->createStub(EncryptorInterface::class);
-        $encryptor->method('hash')->willReturnCallback(static fn (string $data): string => md5($data));
+        $encryptor->method('hash')->willReturnCallback(static fn (string $data): string => hash('sha256', $data));
 
         return new TrackedLinkBuilder($encryptor, $storeManager);
     }
@@ -30,7 +30,7 @@ class TrackedLinkBuilderTest extends TestCase
     private function click(string $url): string
     {
         return 'https://shop.example/pl/ordo/email/click?m=id%40shop.example&amp;u=' . urlencode($url)
-            . '&amp;s=' . md5('email-click|id@shop.example|' . $url);
+            . '&amp;s=' . hash('sha256', 'email-click|id@shop.example|' . $url);
     }
 
     public function testSendsEveryLinkThroughTheStoreAndAddsTheImageBeforeTheEndOfTheBody(): void
@@ -98,7 +98,7 @@ class TrackedLinkBuilderTest extends TestCase
     public function testASignatureFitsOneMessageAndOneAddressOnly(): void
     {
         $builder = $this->builder();
-        $signature = md5('email-click|id@shop.example|https://shop.example/');
+        $signature = hash('sha256', 'email-click|id@shop.example|https://shop.example/');
 
         self::assertTrue($builder->isValid('id@shop.example', 'https://shop.example/', $signature));
         self::assertFalse($builder->isValid('id@shop.example', 'https://evil.example/', $signature));
