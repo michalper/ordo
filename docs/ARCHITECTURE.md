@@ -219,6 +219,12 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
   notified directly via `Model/PriceWatch/GuestPriceWatchNotifier`; a guest with no email on file
   just has its snapshot refreshed, same as before this existed
 
+## Sender health
+
+- `Model/SenderHealth/` — SPF/DMARC of the sender domains and the share of returned emails, built by
+  `Model/BackgroundJob/SenderHealthJob.php`, kept in the `flag` table, shown by
+  `Controller/Adminhtml/SenderHealth/`
+
 ## GDPR
 
 - `Model/Gdpr/CustomerDataExporter.php`, `Model/Gdpr/CustomerDataEraser.php` — per-customer data

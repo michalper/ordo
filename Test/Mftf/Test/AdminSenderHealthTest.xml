@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tests xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="urn:magento:mftf:Test/etc/testSchema.xsd">
+    <test name="AdminSenderHealthTest">
+        <annotations>
+            <features value="Ordo Automation"/>
+            <stories value="Sender health"/>
+            <title value="The Sender Health page checks the sender's domain in the background"/>
+            <description value="Check Now queues the job, the consumer runs it and the page then shows the domain of the store's sender address. The results themselves depend on public name servers, so only their presence is checked here."/>
+            <severity value="MAJOR"/>
+            <group value="ordo_automation"/>
+            <group value="dashboard"/>
+        </annotations>
+        <before>
+            <helper class="\Ordo\Automation\Test\Mftf\Helper\BackgroundJobTestHelper" method="resetJob" stepKey="resetJob">
+                <argument name="jobCode">sender_health</argument>
+            </helper>
+            <actionGroup ref="AdminLoginActionGroup" stepKey="loginAsAdmin"/>
+        </before>
+        <after>
+            <actionGroup ref="AdminLogoutActionGroup" stepKey="logoutAsAdmin"/>
+        </after>
+
+        <amOnPage url="admin/ordo/dashboard/index" stepKey="openDashboard"/>
+        <waitForPageLoad stepKey="waitForDashboard"/>
+        <click selector="//a[contains(@href, 'ordo/senderhealth/index')]" stepKey="openSenderHealth"/>
+        <waitForPageLoad stepKey="waitForSenderHealth"/>
+        <waitForText selector=".ordo-background-job-status" userInput="Not run from this page yet." time="30" stepKey="waitForNotRun"/>
+        <click selector="[data-background-job-run]" stepKey="clickCheckNow"/>
+        <waitForElementVisible selector=".message-success" stepKey="waitForStarted"/>
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\QueueConsumerHelper" method="drainQueueWithRetry" stepKey="runBackgroundJobConsumer">
+            <argument name="topic">ordo.automation.background_job</argument>
+        </helper>
+        <amOnPage url="admin/ordo/senderhealth/index" stepKey="reloadSenderHealth"/>
+        <waitForPageLoad stepKey="waitForResult"/>
+        <waitForText selector=".ordo-background-job-status" userInput="Checked 1 sender domain(s)." time="30" stepKey="seeJobResult"/>
+        <see selector=".ordo-gdpr-card h2" userInput="example.com" stepKey="seeSenderDomain"/>
+        <see selector=".ordo-gdpr-consent-label" userInput="SPF" stepKey="seeSpf"/>
+        <see userInput="Returned emails, last 30 days" stepKey="seeReturnedEmails"/>
+    </test>
+</tests>
