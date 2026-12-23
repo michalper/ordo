@@ -146,4 +146,55 @@ class FreeGiftApiTest extends AbstractApiTestCase
             $this->asAdmin('DELETE', "/rest/V1/ordo/free-gift-offers/{$offerId}");
         }
     }
+
+    public function testAGuestPicksAGiftWithTheMaskedCartId(): void
+    {
+        $sku = $this->testSku();
+        [$status, $offer] = $this->asAdmin('POST', '/rest/V1/ordo/free-gift-offers', [
+            'offer' => ['name' => 'API Test Guest Offer', 'enabled' => true],
+        ]);
+        self::assertSame(200, $status, json_encode($offer));
+        $offerId = $offer['entity_id'];
+
+        try {
+            $this->asAdmin('POST', '/rest/V1/ordo/free-gift-offer-tiers', [
+                'tier' => ['offer_id' => $offerId, 'min_subtotal' => 1, 'gift_slots' => 1],
+            ]);
+            $this->asAdmin('POST', '/rest/V1/ordo/free-gift-offer-products', [
+                'product' => ['offer_id' => $offerId, 'sku' => $sku],
+            ]);
+
+            [$status, $cartId] = $this->anonymous('POST', '/rest/V1/guest-carts');
+            self::assertSame(200, $status, json_encode($cartId));
+            [$status, $item] = $this->anonymous('POST', "/rest/V1/guest-carts/{$cartId}/items", [
+                'cartItem' => ['sku' => $sku, 'qty' => 1, 'quote_id' => $cartId],
+            ]);
+            self::assertSame(200, $status, json_encode($item));
+
+            [$status, $before] = $this->anonymous('GET', "/rest/V1/ordo/guest-carts/{$cartId}/free-gift-eligibility");
+            self::assertSame(200, $status, json_encode($before));
+            self::assertGreaterThanOrEqual(1, $before['remaining_slots']);
+            self::assertContains($sku, $before['eligible_skus']);
+
+            [$status, $after] = $this->anonymous('PUT', "/rest/V1/ordo/guest-carts/{$cartId}/free-gifts", [
+                'selection' => ['skus' => [$sku]],
+            ]);
+            self::assertSame(200, $status, json_encode($after));
+            self::assertSame(1, $after['used_slots']);
+
+            // The gift is its own line and the guest pays only for the other one.
+            [, $totals] = $this->anonymous('GET', "/rest/V1/guest-carts/{$cartId}/totals");
+            self::assertCount(2, $totals['items']);
+            self::assertContainsEquals(0, array_column($totals['items'], 'row_total'));
+            self::assertEquals($totals['items'][0]['price'], $totals['subtotal']);
+
+            // Guessing must not work: neither an unknown id nor the plain number of a cart.
+            foreach (['unknown', '1'] as $guess) {
+                [$status] = $this->anonymous('GET', "/rest/V1/ordo/guest-carts/{$guess}/free-gift-eligibility");
+                self::assertSame(404, $status);
+            }
+        } finally {
+            $this->asAdmin('DELETE', "/rest/V1/ordo/free-gift-offers/{$offerId}");
+        }
+    }
 }

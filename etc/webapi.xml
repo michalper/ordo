@@ -407,9 +407,8 @@
     <!-- Customer-facing — any authenticated customer may call these for any numeric cart id;
          FreeGiftManagement::assertOwnership() rejects a cart that belongs to a different
          customer with the same "not found" message OfferManagement::selfExtend() uses, so the
-         API never confirms "cart #X exists, you just don't own it". Guest carts are reachable
-         too (ownership check is skipped when there's no logged-in customer), so this also works
-         for headless guest checkout flows. -->
+         API never confirms "cart #X exists, you just don't own it". A guest has no token, so
+         the guest-carts routes below take the masked cart id, like Magento's own ones. -->
     <route url="/V1/ordo/carts/:cartId/free-gift-eligibility" method="GET">
         <service class="Ordo\Automation\Api\FreeGiftManagementInterface" method="getEligibility"/>
         <resources>
@@ -420,6 +419,18 @@
         <service class="Ordo\Automation\Api\FreeGiftManagementInterface" method="selectGifts"/>
         <resources>
             <resource ref="self"/>
+        </resources>
+    </route>
+    <route url="/V1/ordo/guest-carts/:cartId/free-gift-eligibility" method="GET">
+        <service class="Ordo\Automation\Api\GuestFreeGiftManagementInterface" method="getEligibility"/>
+        <resources>
+            <resource ref="anonymous"/>
+        </resources>
+    </route>
+    <route url="/V1/ordo/guest-carts/:cartId/free-gifts" method="PUT">
+        <service class="Ordo\Automation\Api\GuestFreeGiftManagementInterface" method="selectGifts"/>
+        <resources>
+            <resource ref="anonymous"/>
         </resources>
     </route>
 

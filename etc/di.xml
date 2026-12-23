@@ -30,6 +30,7 @@
     <preference for="Ordo\Automation\Api\Data\FreeGiftEligibilityInterface" type="Ordo\Automation\Model\FreeGiftEligibility"/>
     <preference for="Ordo\Automation\Api\Data\FreeGiftSelectionInterface" type="Ordo\Automation\Model\FreeGiftSelection"/>
     <preference for="Ordo\Automation\Api\FreeGiftManagementInterface" type="Ordo\Automation\Model\FreeGiftManagement"/>
+    <preference for="Ordo\Automation\Api\GuestFreeGiftManagementInterface" type="Ordo\Automation\Model\GuestFreeGiftManagement"/>
     <preference for="Ordo\Automation\Api\Data\CreditLimitStatusInterface" type="Ordo\Automation\Model\CreditLimitStatus"/>
     <preference for="Ordo\Automation\Api\CreditLimitManagementInterface" type="Ordo\Automation\Model\CreditLimitManagement"/>
     <preference for="Ordo\Automation\Api\LoyaltyPointsManagementInterface" type="Ordo\Automation\Model\LoyaltyPointsManagement"/>

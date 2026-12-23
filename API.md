@@ -320,17 +320,20 @@ already been decided — the token is only ever minted once, by `Observer\HoldOr
 Cascading cart-subtotal tiers per offer: every tier whose `min_subtotal` the cart has reached
 ADDS `gift_slots` to the customer's earned total — cumulative across tiers, and across every
 active offer, not a single flat threshold. Admin manages offers/tiers/gift-pool SKUs (`Ordo_Automation::free_gifts`);
-any authenticated customer (or guest, by cart id) reads
-eligibility and picks gifts for their own cart.
+any authenticated customer reads
+eligibility and picks gifts for their own cart, and a guest does the same with the masked cart id
+(the one `POST /V1/guest-carts` returns), without a token.
 
-| Method              | Path                                            | Service method                                | Auth           |
-|---------------------|-------------------------------------------------|-----------------------------------------------|----------------|
-| GET                 | `/V1/ordo/free-gift-offers?searchCriteria[...]` | `FreeGiftOfferRepositoryInterface::getList`   | admin          |
-| GET/POST/PUT/DELETE | `/V1/ordo/free-gift-offers[/:entityId]`         | `FreeGiftOfferRepositoryInterface::*`         | admin          |
-| GET/POST/PUT/DELETE | `/V1/ordo/free-gift-offer-tiers[/:entityId]`    | `FreeGiftOfferTierRepositoryInterface::*`     | admin          |
-| GET/POST/PUT/DELETE | `/V1/ordo/free-gift-offer-products[/:entityId]` | `FreeGiftOfferProductRepositoryInterface::*`  | admin          |
-| GET                 | `/V1/ordo/carts/:cartId/free-gift-eligibility`  | `FreeGiftManagementInterface::getEligibility` | customer/guest |
-| PUT                 | `/V1/ordo/carts/:cartId/free-gifts`             | `FreeGiftManagementInterface::selectGifts`    | customer/guest |
+| Method              | Path                                                 | Service method                                     | Auth     |
+|---------------------|------------------------------------------------------|----------------------------------------------------|----------|
+| GET                 | `/V1/ordo/free-gift-offers?searchCriteria[...]`      | `FreeGiftOfferRepositoryInterface::getList`        | admin    |
+| GET/POST/PUT/DELETE | `/V1/ordo/free-gift-offers[/:entityId]`              | `FreeGiftOfferRepositoryInterface::*`              | admin    |
+| GET/POST/PUT/DELETE | `/V1/ordo/free-gift-offer-tiers[/:entityId]`         | `FreeGiftOfferTierRepositoryInterface::*`          | admin    |
+| GET/POST/PUT/DELETE | `/V1/ordo/free-gift-offer-products[/:entityId]`      | `FreeGiftOfferProductRepositoryInterface::*`       | admin    |
+| GET                 | `/V1/ordo/carts/:cartId/free-gift-eligibility`       | `FreeGiftManagementInterface::getEligibility`      | customer |
+| PUT                 | `/V1/ordo/carts/:cartId/free-gifts`                  | `FreeGiftManagementInterface::selectGifts`         | customer |
+| GET                 | `/V1/ordo/guest-carts/:cartId/free-gift-eligibility` | `GuestFreeGiftManagementInterface::getEligibility` | guest    |
+| PUT                 | `/V1/ordo/guest-carts/:cartId/free-gifts`            | `GuestFreeGiftManagementInterface::selectGifts`    | guest    |
 
 Tiers and gift-pool SKUs are flat resources filterable by `offer_id` via `searchCriteria`, same
 pattern as campaign conditions/actions — not nested under `/free-gift-offers/:id/...`.
