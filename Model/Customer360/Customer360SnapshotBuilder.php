@@ -112,7 +112,7 @@ class Customer360SnapshotBuilder
         $select = $connection->select()
             ->from(
                 $orderTable,
-                ['order_count' => 'COUNT(*)', 'order_total' => 'COALESCE(SUM(base_grand_total), 0)']
+                ['order_count' => 'COUNT(*)', 'order_total' => RfmCalculator::SPEND_SQL]
             )
             ->where('customer_id = ?', $customerId)
             ->where('state IS NULL OR state != ?', 'canceled');

@@ -32,6 +32,12 @@ class RfmCalculator
 
     private ?int $percentileRanksCachedAt = null;
 
+    /**
+     * What a customer spent: order totals less the refunded part, in the base currency
+     * (docs/adr/0157). base_total_refunded is NULL on an order that was never refunded.
+     */
+    public const string SPEND_SQL = 'SUM(base_grand_total - COALESCE(base_total_refunded, 0))';
+
     private const int PERCENTILE_CACHE_TTL_SECONDS = 60;
 
     /**
@@ -129,7 +135,7 @@ class RfmCalculator
     }
 
     /**
-     * Sum of base_grand_total across the customer's non-canceled orders — base currency, not
+     * Sum of the customer's non-canceled orders less refunds — base currency, not
      * order currency, same reasoning as CreditLimitCalculator's own base_total_due choice: a
      * customer with orders placed under more than one currency (multi-store/website-currency
      * install) would otherwise have unrelated currencies summed into one meaningless number.
@@ -141,7 +147,7 @@ class RfmCalculator
 
         $total = $connection->fetchOne(
             $connection->select()
-                ->from($orderTable, 'SUM(base_grand_total)')
+                ->from($orderTable, self::SPEND_SQL)
                 ->where('customer_id = ?', $customerId)
                 ->where('state != ?', 'canceled')
         );
@@ -176,7 +182,7 @@ class RfmCalculator
                     ->from($orderTable, [
                         'customer_id' => 'customer_id',
                         'frequency' => 'COUNT(*)',
-                        'monetary' => 'SUM(base_grand_total)',
+                        'monetary' => self::SPEND_SQL,
                         'last_order_at' => 'MAX(created_at)',
                     ])
                     ->where('state != ?', 'canceled')

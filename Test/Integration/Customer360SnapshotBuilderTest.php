@@ -16,7 +16,9 @@ use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Api\CustomerTagManagementInterface;
 use Ordo\Automation\Model\Campaign;
 use Ordo\Automation\Model\CampaignFactory;
+use Ordo\Automation\Model\Clv\ClvCalculator;
 use Ordo\Automation\Model\Customer360\Customer360SnapshotBuilder;
+use Ordo\Automation\Model\Rfm\RfmCalculator;
 use Ordo\Automation\Model\CustomerScoreManager;
 use Ordo\Automation\Model\ResourceModel\Campaign as CampaignResource;
 use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
@@ -343,6 +345,37 @@ class Customer360SnapshotBuilderTest extends TestCase
     }
 
     // --- tests -------------------------------------------------------------------------------
+
+    /**
+     * The customer view, RFM and projected value must agree: a refund lowers the spend, and the
+     * order itself still counts as an order.
+     */
+    public function testRefundedMoneyIsNotSpend(): void
+    {
+        $customerId = $this->createCustomer();
+        $this->createOrderDaysAgo($customerId, daysAgo: 20, grandTotal: 100.0);
+        $refundedId = $this->createOrderDaysAgo($customerId, daysAgo: 10, grandTotal: 50.0);
+        $customer = self::$objectManager->get(CustomerRepositoryInterface::class)->getById($customerId);
+        $builder = self::$objectManager->get(Customer360SnapshotBuilder::class);
+        $clvBefore = self::$objectManager->get(ClvCalculator::class)->getProjectedClv($customerId);
+
+        $resource = self::$objectManager->get(ResourceConnection::class);
+        $resource->getConnection()->update(
+            $resource->getTableName('sales_order'),
+            ['base_total_refunded' => 30.0],
+            ['entity_id = ?' => $refundedId]
+        );
+        $snapshot = $builder->build($customer);
+
+        self::assertSame(2, $snapshot->orderCount);
+        self::assertSame(120.0, $snapshot->orderTotal);
+        self::assertSame(120.0, self::$objectManager->get(RfmCalculator::class)->getMonetaryTotal($customerId));
+        self::assertEqualsWithDelta(
+            $clvBefore * 120 / 150,
+            self::$objectManager->get(ClvCalculator::class)->getProjectedClv($customerId),
+            0.02
+        );
+    }
 
     public function testBuildAggregatesRealOrderStatsTagsScoreAndMatchingSegmentsForTheSameCustomer(): void
     {

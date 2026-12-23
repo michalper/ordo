@@ -6,6 +6,7 @@ namespace Ordo\Automation\Model\Clv;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Stdlib\DateTime\DateTime;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Rfm\RfmCalculator;
 
 /**
  * Customer Lifetime Value — the forward-looking counterpart to RfmCalculator: RFM ranks
@@ -87,7 +88,7 @@ class ClvCalculator
             $connection->select()
                 ->from($orderTable, [
                     'frequency' => 'COUNT(*)',
-                    'monetary' => 'SUM(base_grand_total)',
+                    'monetary' => RfmCalculator::SPEND_SQL,
                     'first_order_at' => 'MIN(created_at)',
                 ])
                 ->where('customer_id = ?', $customerId)
@@ -136,7 +137,7 @@ class ClvCalculator
                 ->from($orderTable, [
                     'customer_id' => 'customer_id',
                     'frequency' => 'COUNT(*)',
-                    'monetary' => 'SUM(base_grand_total)',
+                    'monetary' => RfmCalculator::SPEND_SQL,
                     'first_order_at' => 'MIN(created_at)',
                 ])
                 ->where('state != ?', 'canceled')

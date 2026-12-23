@@ -219,7 +219,7 @@ class RfmGridCollectionTest extends TestCase
             ->from($resource->getTableName('sales_order'), [
                 'customer_id',
                 'frequency' => 'COUNT(*)',
-                'monetary' => 'SUM(base_grand_total)',
+                'monetary' => 'SUM(base_grand_total - COALESCE(base_total_refunded, 0))',
                 'last_order_at' => 'MAX(created_at)',
             ])
             ->where('state != ?', 'canceled')
