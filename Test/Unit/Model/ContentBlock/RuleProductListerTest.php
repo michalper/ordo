@@ -13,6 +13,7 @@ use Magento\SalesRule\Model\Rule\Condition\Combine;
 use Magento\SalesRule\Model\RuleFactory;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
+use Ordo\Automation\Model\ContentBlock\RuleCandidateFilter;
 use Ordo\Automation\Model\ContentBlock\RuleProductLister;
 use PHPUnit\Framework\TestCase;
 
@@ -43,7 +44,8 @@ class RuleProductListerTest extends TestCase
             $this->productCollectionFactory,
             $this->cache,
             new Json(),
-            $storeManager
+            $storeManager,
+            $this->createStub(RuleCandidateFilter::class)
         );
     }
 
