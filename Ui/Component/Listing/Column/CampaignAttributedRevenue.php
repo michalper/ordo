@@ -3,9 +3,9 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Ui\Component\Listing\Column;
 
+use Magento\Framework\Pricing\Helper\Data as PricingHelper;
 use Magento\Framework\View\Element\UiComponent\ContextInterface;
 use Magento\Framework\View\Element\UiComponentFactory;
-use Magento\Ui\Component\Listing\Columns\Column;
 use Ordo\Automation\Model\Campaign\AttributionCalculator;
 
 /**
@@ -17,16 +17,17 @@ use Ordo\Automation\Model\Campaign\AttributionCalculator;
  * this column's revenue is the equal-weight multi-touch share across every campaign that
  * touched the customer, so the two numbers are expected to disagree and neither is "wrong."
  */
-class CampaignAttributedRevenue extends Column
+class CampaignAttributedRevenue extends BaseCurrencyAmount
 {
     public function __construct(
         ContextInterface $context,
         UiComponentFactory $uiComponentFactory,
+        PricingHelper $pricingHelper,
         private readonly AttributionCalculator $attributionCalculator,
         array $components = [],
         array $data = []
     ) {
-        parent::__construct($context, $uiComponentFactory, $components, $data);
+        parent::__construct($context, $uiComponentFactory, $pricingHelper, $components, $data);
     }
 
     public function prepareDataSource(array $dataSource): array
@@ -43,10 +44,10 @@ class CampaignAttributedRevenue extends Column
         $fieldName = (string) $this->getData('name');
 
         foreach ($dataSource['data']['items'] as &$item) {
-            $revenue = $totals[(int) $item['entity_id']]['revenue'] ?? 0.0;
-            $item[$fieldName] = number_format($revenue, 2);
+            $item[$fieldName] = $totals[(int) $item['entity_id']]['revenue'] ?? 0.0;
         }
+        unset($item);
 
-        return $dataSource;
+        return parent::prepareDataSource($dataSource);
     }
 }

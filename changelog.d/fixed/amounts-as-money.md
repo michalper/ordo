@@ -1,0 +1,1 @@
+- Campaign comparison, revenue analytics, the RFM report, the campaign list and the campaign funnel show amounts as money, for example $1,234.50. Some showed the raw value (1234.5000) and none showed the currency.

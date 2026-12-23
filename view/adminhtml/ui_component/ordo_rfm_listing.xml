@@ -102,7 +102,7 @@
                 <label translate="true">Orders</label>
             </settings>
         </column>
-        <column name="monetary">
+        <column name="monetary" class="Ordo\Automation\Ui\Component\Listing\Column\BaseCurrencyAmount">
             <settings>
                 <sorting>desc</sorting>
                 <label translate="true">Total Spend</label>

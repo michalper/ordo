@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Ui\Component\Listing\Column;
 
+use Magento\Framework\Pricing\Helper\Data as PricingHelper;
 use Magento\Framework\View\Element\UiComponent\ContextInterface;
 use Magento\Framework\View\Element\UiComponent\Processor;
 use Magento\Framework\View\Element\UiComponentFactory;
@@ -43,8 +44,8 @@ class CampaignAttributedRevenueTest extends TestCase
 
         $result = $column->prepareDataSource($dataSource);
 
-        self::assertSame('149.90', $result['data']['items'][0]['attributed_revenue']);
-        self::assertSame('0.00', $result['data']['items'][1]['attributed_revenue']);
+        self::assertSame('$149.90', $result['data']['items'][0]['attributed_revenue']);
+        self::assertSame('$0.00', $result['data']['items'][1]['attributed_revenue']);
     }
 
     private function makeColumn(AttributionCalculator $attributionCalculator): CampaignAttributedRevenue
@@ -52,9 +53,15 @@ class CampaignAttributedRevenueTest extends TestCase
         $context = $this->createStub(ContextInterface::class);
         $context->method('getProcessor')->willReturn($this->createStub(Processor::class));
 
+        $pricingHelper = $this->createStub(PricingHelper::class);
+        $pricingHelper->method('currency')->willReturnCallback(
+            static fn (float $amount): string => '$' . number_format($amount, 2)
+        );
+
         return new CampaignAttributedRevenue(
             $context,
             $this->createStub(UiComponentFactory::class),
+            $pricingHelper,
             $attributionCalculator
         );
     }

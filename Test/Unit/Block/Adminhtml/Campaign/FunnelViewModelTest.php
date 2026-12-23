@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Block\Adminhtml\Campaign;
 
+use Magento\Framework\Pricing\Helper\Data as PricingHelper;
 use Magento\Framework\Registry;
 use Ordo\Automation\Block\Adminhtml\Campaign\FunnelViewModel;
 use Ordo\Automation\Model\Campaign;
@@ -23,7 +24,10 @@ class FunnelViewModelTest extends TestCase
 
     private function makeViewModel(): FunnelViewModel
     {
-        return new FunnelViewModel($this->registry, $this->campaignFunnelStats);
+        $pricingHelper = $this->createStub(PricingHelper::class);
+        $pricingHelper->method('currency')->willReturnMap([[149.99, true, false, '$149.99']]);
+
+        return new FunnelViewModel($this->registry, $this->campaignFunnelStats, $pricingHelper);
     }
 
     #[AllowMockObjectsWithoutExpectations]
@@ -126,9 +130,8 @@ class FunnelViewModelTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testFormatCurrencyFormatsToTwoDecimals(): void
+    public function testFormatCurrencyShowsTheAmountAsMoney(): void
     {
-        self::assertSame('149.99', $this->makeViewModel()->formatCurrency(149.99));
-        self::assertSame('0.00', $this->makeViewModel()->formatCurrency(0.0));
+        self::assertSame('$149.99', $this->makeViewModel()->formatCurrency(149.99));
     }
 }
