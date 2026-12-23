@@ -1347,7 +1347,7 @@
 "Variant","변형"
 "Variant key, e.g. a","변형 키(예: 에"
 "Variants","변형"
-"Verifies the ""X-Ordo-Signature"" header (HMAC-SHA256 over the raw body, same scheme as the outbound signing above) on every call to ""/ordo/webhook/receive"" before it is trusted to dispatch the ""webhook_received"" campaign trigger.","""webhook_received"" 캠페인 트리거를 전달하기 위해 신뢰되기 전에 ""/ordo/webhook/receive""에 대한 모든 호출에서 ""X-Ordo-Signature"" 헤더(원시 본문에 대한 HMAC-SHA256, 위의 아웃바운드 서명과 동일한 체계)를 확인합니다."
+"Verifies the ""X-Ordo-Signature"" header (HMAC-SHA256 over the raw body, same scheme as the outbound signing above) on every call to ""/ordo/webhook/receive"" before it is trusted to dispatch the ""webhook_received"" campaign trigger. To reach a customer, the JSON payload needs a top-level ""customer_id"", ""customer_email"" or ""email"" of a registered customer.","""webhook_received"" 캠페인 트리거를 전달하기 위해 신뢰되기 전에 ""/ordo/webhook/receive""에 대한 모든 호출에서 ""X-Ordo-Signature"" 헤더(원시 본문에 대한 HMAC-SHA256, 위의 아웃바운드 서명과 동일한 체계)를 확인합니다. 고객에게 전달하려면 JSON 최상위에 등록된 고객의 ""customer_id"", ""customer_email"" 또는 ""email""이 있어야 합니다."
 "View Scheduled Campaign Calendar →","예정된 캠페인 달력 보기 →"
 "Viewed a Product","제품을 조회함"
 "Views","조회수"

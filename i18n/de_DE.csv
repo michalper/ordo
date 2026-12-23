@@ -1347,7 +1347,7 @@
 "Variant","Variante"
 "Variant key, e.g. a","Variantenschlüssel, z. B. a"
 "Variants","Varianten"
-"Verifies the ""X-Ordo-Signature"" header (HMAC-SHA256 over the raw body, same scheme as the outbound signing above) on every call to ""/ordo/webhook/receive"" before it is trusted to dispatch the ""webhook_received"" campaign trigger.","Verifiziert den Header „X-Ordo-Signature“ (HMAC-SHA256 über den Rohtext, gleiches Schema wie bei der oben beschriebenen ausgehenden Signatur) bei jedem Aufruf von „/ordo/webhook/receive“, bevor dieser als vertrauenswürdig gilt, um den Kampagnenauslöser „webhook_received“ auszulösen."
+"Verifies the ""X-Ordo-Signature"" header (HMAC-SHA256 over the raw body, same scheme as the outbound signing above) on every call to ""/ordo/webhook/receive"" before it is trusted to dispatch the ""webhook_received"" campaign trigger. To reach a customer, the JSON payload needs a top-level ""customer_id"", ""customer_email"" or ""email"" of a registered customer.","Verifiziert den Header „X-Ordo-Signature“ (HMAC-SHA256 über den Rohtext, gleiches Schema wie bei der oben beschriebenen ausgehenden Signatur) bei jedem Aufruf von „/ordo/webhook/receive“, bevor dieser als vertrauenswürdig gilt, um den Kampagnenauslöser „webhook_received“ auszulösen. Um einen Kunden zu erreichen, muss das JSON auf oberster Ebene ""customer_id"", ""customer_email"" oder ""email"" eines registrierten Kunden enthalten."
 "View Scheduled Campaign Calendar →","Kalender für geplante Kampagnen anzeigen →"
 "Viewed a Product","Produkt angesehen"
 "Views","Ansichten"

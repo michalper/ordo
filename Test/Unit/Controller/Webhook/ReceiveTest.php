@@ -3,8 +3,11 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Controller\Webhook;
 
+use Magento\Customer\Api\CustomerRepositoryInterface;
+use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Framework\Controller\Result\Json;
 use Magento\Framework\Controller\Result\JsonFactory;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Controller\Webhook\Receive;
 use Ordo\Automation\Helper\Config;
@@ -12,6 +15,7 @@ use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 use Ordo\Automation\Model\Webhook\WebhookSignatureValidator;
 use Ordo\Automation\Test\Unit\Controller\AbstractFrontendActionTestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
@@ -27,6 +31,7 @@ class ReceiveTest extends AbstractFrontendActionTestCase
     private JsonFactory $resultJsonFactory;
     private Config $config;
     private CampaignDispatchPublisher&\PHPUnit\Framework\MockObject\MockObject $campaignDispatchPublisher;
+    private CustomerRepositoryInterface $customerRepository;
     private LoggerInterface $logger;
     private Json $jsonResult;
 
@@ -37,6 +42,15 @@ class ReceiveTest extends AbstractFrontendActionTestCase
         $this->config->method('isWebhookEnabled')->willReturn(true);
         $this->config->method('getWebhookInboundSecret')->willReturn(self::SECRET);
         $this->campaignDispatchPublisher = $this->createMock(CampaignDispatchPublisher::class);
+        $this->customerRepository = $this->createStub(CustomerRepositoryInterface::class);
+        $this->customerRepository->method('getById')->willReturnCallback(
+            fn (int $id): CustomerInterface => $id === 7 ? $this->customer(7) : throw new NoSuchEntityException()
+        );
+        $this->customerRepository->method('get')->willReturnCallback(
+            fn (string $email): CustomerInterface => $email === 'known@example.com'
+                ? $this->customer(8)
+                : throw new NoSuchEntityException()
+        );
         $this->logger = $this->createMock(LoggerInterface::class);
 
         $this->jsonResult = $this->createMock(Json::class);
@@ -53,6 +67,7 @@ class ReceiveTest extends AbstractFrontendActionTestCase
             $this->config,
             new WebhookSignatureValidator(),
             $this->campaignDispatchPublisher,
+            $this->customerRepository,
             $this->logger
         );
     }
@@ -80,6 +95,63 @@ class ReceiveTest extends AbstractFrontendActionTestCase
         $this->jsonResult->expects(self::once())->method('setData')->with(['ok' => true])->willReturnSelf();
 
         $controller->execute();
+    }
+
+    private function customer(int $id): CustomerInterface
+    {
+        $customer = $this->createStub(CustomerInterface::class);
+        $customer->method('getId')->willReturn($id);
+
+        return $customer;
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @param array<string, int> $customerContext
+     */
+    #[DataProvider('customerPayloads')]
+    #[AllowMockObjectsWithoutExpectations]
+    public function testACustomerNamedInThePayloadIsPutInTheContext(array $payload, array $customerContext): void
+    {
+        $controller = $this->makeController();
+        $rawBody = (string) json_encode($payload);
+        $this->request->method('getHeader')->willReturn($this->signatureFor($rawBody));
+        $this->request->method('getContent')->willReturn($rawBody);
+
+        $this->campaignDispatchPublisher->expects(self::once())
+            ->method('publish')
+            ->with(
+                CampaignTriggerInterface::TRIGGER_WEBHOOK_RECEIVED,
+                ['webhook_payload' => $payload] + $customerContext
+            );
+
+        $controller->execute();
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, array<string, int>}>
+     */
+    public static function customerPayloads(): array
+    {
+        return [
+            'id' => [['customer_id' => 7], ['customer_id' => 7]],
+            'id as text' => [['customer_id' => '7'], ['customer_id' => 7]],
+            'id wins over email' => [['customer_id' => 7, 'email' => 'known@example.com'], ['customer_id' => 7]],
+            'unknown id, known email' => [
+                ['customer_id' => 99, 'customer_email' => 'known@example.com'],
+                ['customer_id' => 8],
+            ],
+            'email' => [['email' => 'known@example.com'], ['customer_id' => 8]],
+            'unknown customer_email, known email' => [
+                ['customer_email' => 'x@example.com', 'email' => 'known@example.com'],
+                ['customer_id' => 8],
+            ],
+            'unknown customer' => [['customer_id' => 99, 'email' => 'x@example.com'], []],
+            'unusable values' => [
+                ['customer_id' => 'ERP-7', 'customer_email' => ['known@example.com'], 'email' => ''],
+                [],
+            ],
+        ];
     }
 
     #[AllowMockObjectsWithoutExpectations]
