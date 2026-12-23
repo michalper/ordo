@@ -3,11 +3,13 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Model\Campaign;
 
+use Magento\Framework\App\CacheInterface;
 use Ordo\Automation\Api\Campaign\ActionInterface;
 use Ordo\Automation\Api\Campaign\ConditionInterface;
 use Ordo\Automation\Model\Campaign;
 use Ordo\Automation\Model\CampaignActionFactory;
 use Ordo\Automation\Model\CampaignConditionFactory;
+use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\CampaignFactory;
 use Ordo\Automation\Model\CampaignTriggerFactory;
 use Ordo\Automation\Model\Config\Source\TriggerEvent;
@@ -44,7 +46,8 @@ class CampaignImporter
         private readonly CampaignActionResource $campaignActionResource,
         private readonly ConditionPool $conditionPool,
         private readonly ActionPool $actionPool,
-        private readonly TriggerEvent $triggerEvent
+        private readonly TriggerEvent $triggerEvent,
+        private readonly CacheInterface $cache
     ) {
     }
 
@@ -92,6 +95,10 @@ class CampaignImporter
         $this->saveTriggers($campaignId, is_array($triggers) ? $triggers : []);
         $this->saveConditions($campaignId, is_array($conditions) ? $conditions : []);
         $this->saveActions($campaignId, is_array($actions) ? $actions : []);
+
+        // Same as CampaignSaveProcessor: the rows above don't go through the repositories, and the
+        // cached lists of campaigns per trigger don't know the new one yet.
+        $this->cache->clean([CampaignDispatcher::CACHE_TAG]);
 
         return $campaign;
     }
