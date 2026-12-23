@@ -123,7 +123,8 @@ class OwnEmailTrackingTest extends TestCase
             ->getMessage();
         self::assertInstanceOf(EmailMessage::class, $message);
 
-        return quoted_printable_decode($message->getBodyText());
+        // Not getBodyText(): on Magento 2.4.8 it calls a method that does not exist.
+        return quoted_printable_decode((string) $message->getSymfonyMessage()->getBody()?->bodyToString());
     }
 
     private function setTracking(?string $value): void
