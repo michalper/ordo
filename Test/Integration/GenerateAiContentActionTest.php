@@ -4,9 +4,12 @@ declare(strict_types=1);
 namespace Ordo\Automation\Test\Integration;
 
 use Magento\Framework\App\Bootstrap;
+use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\App\MutableScopeConfig;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Store\Model\ScopeInterface;
+use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Ai\OllamaClient;
 use Ordo\Automation\Model\Campaign\Action\GenerateAiContent;
 use PHPUnit\Framework\TestCase;
 
@@ -90,5 +93,40 @@ class GenerateAiContentActionTest extends TestCase
         // OllamaClient::generate() must have caught the real connection failure and returned
         // null - the action then falls back, exactly as a live-but-down Ollama instance would.
         self::assertSame('Welcome back!', $context['ai_content_html']);
+    }
+
+    /**
+     * Rolled back; the call to Ollama is a stub.
+     */
+    public function testThePromptGetsTheFirstNameOfARealCustomer(): void
+    {
+        $resource = self::$objectManager->get(ResourceConnection::class);
+        $connection = $resource->getConnection();
+        $connection->beginTransaction();
+        try {
+            $connection->insert($resource->getTableName('customer_entity'), [
+                'website_id' => 1,
+                'store_id' => 1,
+                'group_id' => 1,
+                'email' => uniqid('ordo-ai-prompt-', true) . '@example.test',
+                'firstname' => 'Zuzanna',
+                'lastname' => 'Test',
+            ]);
+            $context = ['customer_id' => (int) $connection->lastInsertId()];
+
+            $config = $this->createStub(Config::class);
+            $config->method('isAiContentEnabled')->willReturn(true);
+            $ollamaClient = $this->createMock(OllamaClient::class);
+            $ollamaClient->expects(self::once())->method('generate')->with('Greet Zuzanna')->willReturn('Hi!');
+
+            self::$objectManager->create(GenerateAiContent::class, [
+                'config' => $config,
+                'ollamaClient' => $ollamaClient,
+            ])->execute($context, ['prompt' => 'Greet {{customer_first_name}}']);
+
+            self::assertSame('Hi!', $context['ai_content_html']);
+        } finally {
+            $connection->rollBack();
+        }
     }
 }

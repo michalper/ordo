@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Model\Campaign\Action;
 
+use Magento\Customer\Api\CustomerRepositoryInterface;
+use Magento\Framework\Exception\LocalizedException;
 use Ordo\Automation\Api\Campaign\ActionInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Ai\OllamaClient;
@@ -27,11 +29,13 @@ use Ordo\Automation\Model\Ai\OllamaClient;
 class GenerateAiContent implements ActionInterface
 {
     private const string DEFAULT_OUTPUT_KEY = 'ai_content_html';
+    private const string FIRST_NAME_KEY = 'customer_first_name';
     private const string PLACEHOLDER_PATTERN = '/\{\{([a-zA-Z0-9_]+)\}\}/';
 
     public function __construct(
         private readonly OllamaClient $ollamaClient,
-        private readonly Config $config
+        private readonly Config $config,
+        private readonly CustomerRepositoryInterface $customerRepository
     ) {
     }
 
@@ -46,7 +50,10 @@ class GenerateAiContent implements ActionInterface
             return;
         }
 
-        $prompt = $this->fillPlaceholders($promptTemplate, $context);
+        $prompt = $this->fillPlaceholders(
+            $promptTemplate,
+            $context + $this->customerFirstName($promptTemplate, $context)
+        );
         $generated = $this->ollamaClient->generate($prompt);
 
         $context[$outputKey] = $generated ?? $fallback;
@@ -71,6 +78,29 @@ class GenerateAiContent implements ActionInterface
             },
             $template
         );
+    }
+
+    /**
+     * No trigger puts the customer's name in the context, so it is loaded here, the way SendEmail
+     * does for its own templates - only for a prompt that uses it.
+     *
+     * @param array<string, mixed> $context
+     * @return array<string, string>
+     */
+    private function customerFirstName(string $template, array $context): array
+    {
+        $customerId = $context['customer_id'] ?? null;
+        if (!is_numeric($customerId) || !str_contains($template, '{{' . self::FIRST_NAME_KEY . '}}')) {
+            return [];
+        }
+
+        try {
+            $customer = $this->customerRepository->getById((int) $customerId);
+        } catch (LocalizedException) {
+            return [];
+        }
+
+        return [self::FIRST_NAME_KEY => (string) $customer->getFirstname()];
     }
 
     public function getParamFields(): array
