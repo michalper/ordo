@@ -11,8 +11,8 @@ use Ordo\Automation\Model\ResourceModel\Segment\Condition\CollectionFactory as S
 use Ordo\Automation\Model\ResourceModel\Segment\Website\CollectionFactory as SegmentWebsiteCollectionFactory;
 
 /**
- * Feeds the segment edit form, including its one dynamicRows section (conditions) — same
- * approach as Model\Campaign\DataProvider.
+ * Feeds the segment edit form, including its condition editor
+ * (view/adminhtml/web/js/segment-condition-field.js).
  */
 class DataProvider extends AbstractDataProvider
 {
@@ -53,12 +53,8 @@ class DataProvider extends AbstractDataProvider
             $segmentData = $segment->getData();
             $segmentId = (int) $segment->getEntityId();
 
-            // The conditions dynamicRows component's own name AND its own <dataScope> are both
-            // "conditions" (see ordo_segment_form.xml) — Magento_Ui/js/dynamic-rows/dynamic-rows.js
-            // reads/writes each row at `${dataScope}.${index}.${rowIndex}...`, so the loaded data
-            // needs that same double nesting, not a flat array, or the component's own elems
-            // stay empty on an existing segment's edit reload (confirmed via a real CI run: the
-            // dynamicRows component itself reported visible=true, elems.length=0).
+            // Nested twice because the form posts it that way: conditions[conditions][...], see
+            // segment-condition-field.js and SegmentSaveProcessor.
             $segmentData['conditions'] = ['conditions' => $this->loadConditionRows($segmentId)];
             $segmentData['website_ids'] = $this->loadWebsiteIds($segmentId);
 
@@ -149,11 +145,8 @@ class DataProvider extends AbstractDataProvider
     /**
      * SegmentSaveProcessor::JSON_DEDICATED_PARAM_FIELDS's own list, array-valued dedicated
      * fields - the spread above (`$rowData += $decoded`) puts a real PHP array under 'tags' for
-     * the tag/visitor_tag condition types, but the dynamicRows field it feeds
-     * (ordo_segment_form.xml's own "tags" field, a plain text-valued Knockout observable, and the
-     * JS that hides/enhances it into a chip editor) needs a JSON-encoded string, the same shape
-     * the client posts back - without this, re-opening a saved tag condition silently shows no
-     * tags at all, confirmed directly against a real saved segment.
+     * the tag/visitor_tag condition types, while a form row carries them as a JSON-encoded string,
+     * the same shape SegmentSaveProcessor accepts.
      *
      * @param array<string, mixed> $rowData
      * @return array<string, mixed>

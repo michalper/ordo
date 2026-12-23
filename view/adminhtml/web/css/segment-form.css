@@ -1,14 +1,6 @@
 /*
- * Segment condition builder.
- *
- * Redesign pass: earlier iterations of this file accumulated three separate accent colors on one
- * screen (violet for the header strip/Add button, blue for the group box/Manage button, grey for
- * the JSON fallback) plus inconsistent radii/shadows between the pieces - the form worked but read
- * as visually disjointed, "przypadkowo posklejane". This pass keeps every functional selector
- * (the documented :has()/attribute-based workarounds below exist because of real Magento
- * specificity/DOM bugs, see each comment) and rewrites only the visual language: one accent color,
- * one spacing scale, one radius, used consistently across the header strip, condition rows, the
- * nested group box, both action buttons and the bulk-actions panel.
+ * Shared pieces of the segment pages: the audience size line, the bulk actions panel, the product
+ * suggestions and the overlap page. The condition editor has its own segment-condition-builder.css.
  */
 
 :root {
@@ -22,646 +14,6 @@
     --ordo-danger: #dc2626;
     --ordo-radius: 8px;
     --ordo-gap: 16px;
-}
-
-/* "Segment matches" ALL/ANY toggle plus the conditions list below it are two separate sibling
-   elements in the DOM (Magento_Ui doesn't nest a dynamicRows field inside another field's markup),
-   so there's no single wrapping element to put one card border on - this fakes it with matching
-   full-width edges and zero-gap adjoining borders/radii instead: condition_logic becomes the flush
-   TOP strip and the conditions dynamicRows becomes the flush BODY below it, both sharing the same
-   border color/width so the eye reads them as one continuous card. */
-.admin__fieldset > [data-index="condition_logic"] {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 4px 12px;
-    width: 100%;
-    max-width: none;
-    margin: 0;
-    padding: 14px var(--ordo-gap);
-    background: var(--ordo-accent-tint);
-    border: 1px solid var(--ordo-accent-border);
-    border-bottom: none;
-    border-radius: var(--ordo-radius) var(--ordo-radius) 0 0;
-    box-sizing: border-box;
-}
-
-/* Magento's own `.admin__fieldset > .admin__field > .admin__field-label` rule (3 classes, child
-   combinators) is more specific than a plain `[data-index=...] .admin__field-label` (an attribute
-   selector only counts as one class-equivalent) and silently wins the cascade - matching Magento's
-   own selector structure, just scoped by the attribute instead of the bare class, reliably beats
-   it instead of reaching for !important. */
-.admin__fieldset > [data-index="condition_logic"] > .admin__field-label {
-    display: block;
-    float: none;
-    width: auto;
-    text-align: left;
-    margin: 0;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--ordo-accent-dark);
-}
-
-.admin__fieldset > [data-index="condition_logic"] > .admin__field-control {
-    display: block;
-    float: none;
-    width: auto;
-    order: 2;
-}
-
-.admin__fieldset > [data-index="condition_logic"] > .admin__field-control ~ * {
-    order: 3;
-}
-
-[data-index="condition_logic"] select {
-    font-weight: 600;
-    border-color: var(--ordo-accent);
-}
-
-[data-index="condition_logic"] .admin__field-note {
-    flex-basis: 100%;
-    order: 4;
-    margin: 0;
-    color: var(--ordo-muted);
-}
-
-/* The conditions list itself: the flush BODY of the merged card above - white background, matching
-   side/bottom border, square top corners so it sits directly under condition_logic's strip with no
-   visible seam. */
-/* dynamicRows puts data-index on its OWN inner .admin__field-control/<table>, not the outer
-   .admin__field wrapper - :has() reaches the outer field from its data-indexed descendant instead
-   of guessing where the attribute lives (confirmed via the actual DOM). The header strip above
-   already names this list, so the redundant second "Conditions" label is hidden rather than
-   relabeled. */
-/* Magento's default two-column layout gives .admin__field a -30px margin-left and its
-   .admin__field-control a compensating +30px margin-left, so a floated label column and the
-   control sitting beside it land in the right place. With the label hidden above, that pairing
-   still fires: the .admin__field wrapper starts 30px to the LEFT of the fieldset's own edge, the
-   control's own +30px margin then only brings it back to the fieldset's left edge, but its
-   width:100% is sized against the wrapper's (already 30px-too-wide) content box - so the control's
-   right edge overflowed 30px past the header strip above it (measured directly: strip right edge
-   at 1440px, card right edge at 1470px, a visible gap where the user asked "where does this box
-   end"). Zeroing both margins removes the now-pointless offset entirely instead of trying to
-   re-balance it. */
-/* Same wrapper also carries Magento's default 15px margin-top between stacked fields - with the
-   header strip above having no bottom border BY DESIGN (so the two pieces read as one seamless
-   card, see the block above), that 15px opened a visible gap between them instead: the purple
-   strip's rounded top corners had nothing directly below to visually "close" into, so it read as
-   an open-ended box rather than the top of a card (reported directly, twice, at two different
-   zoom levels: "to nie ma zamkniecia"). Zeroed for the same reason as the left/right margins -
-   there's no second column of fields for this vertical gap to separate anymore either. */
-.admin__fieldset > .admin__field:has(> [data-index="conditions"].admin__field-control) {
-    margin-left: 0;
-    margin-top: 0;
-}
-
-.admin__fieldset > .admin__field:has(> [data-index="conditions"].admin__field-control) > .admin__field-label {
-    display: none;
-}
-
-.admin__fieldset > .admin__field:has(> [data-index="conditions"].admin__field-control) > .admin__field-control {
-    display: block;
-    float: none;
-    width: 100%;
-    margin-left: 0;
-}
-
-[data-index="conditions"].admin__dynamic-rows {
-    display: block;
-    background: #fff;
-    border: 1px solid var(--ordo-accent-border);
-    border-radius: 0 0 var(--ordo-radius) var(--ordo-radius);
-    padding: 4px var(--ordo-gap);
-}
-
-[data-index="conditions"].admin__dynamic-rows thead { display: none; }
-
-[data-index="conditions"].admin__dynamic-rows tbody {
-    display: flex;
-    flex-direction: column;
-}
-
-/* align-items: flex-start, not center - a 'group' row's own td stretches to the full height of
-   everything the nested group panel renders inside it (see segment-group-modal.js), and
-   flex-wrap groups every item that fits on the same horizontal line into one shared cross-axis
-   for align-items purposes regardless of each item's OWN height. With center, that meant every
-   shorter item on the line (the drag handle, the Type select) was centered against that huge
-   shared height instead of sitting at the top next to the text it belongs with - reported
-   directly against a real screenshot as the drag handle "floating" disconnected from its row.
-   flex-start makes every item start at the row's own top edge instead, which also reads more
-   like a conventional top-aligned form row for the flat (non-group) rows this same rule covers.
-   40px left padding (was 4px) makes room for the drag handle, now taken out of flow entirely -
-   see td.col-draggable below for why. */
-[data-index="conditions"].admin__dynamic-rows tr.data-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 12px var(--ordo-gap);
-    padding: var(--ordo-gap) 44px var(--ordo-gap) 40px;
-    position: relative;
-    max-width: 100%;
-    box-sizing: border-box;
-    border-bottom: 1px solid var(--ordo-border);
-}
-
-[data-index="conditions"].admin__dynamic-rows tr.data-row:last-of-type {
-    border-bottom: none;
-}
-
-[data-index="conditions"].admin__dynamic-rows tr.data-row td {
-    display: block;
-    padding: 0;
-    border: none;
-    background: none;
-}
-
-[data-index="conditions"].admin__dynamic-rows .admin__field-control {
-    background: none;
-}
-
-/* position: absolute, taken out of the row's own flex flow entirely, rather than sized via
-   flex-basis like every other column here. On a 'group' row specifically, this td's flex-basis
-   (0 0 20px, flex-shrink: 0 - should be unshrinkable by spec) was still computing down to a
-   corrupted ~12.6px actual width and dropping onto a separate flex-wrap line from the Type
-   select next to it - a genuine, reproducible flexbox layout bug (confirmed via direct
-   getBoundingClientRect() measurement, not a guess), only on rows whose OTHER visible field
-   (group_logic here) itself renders as a wide flex container. Rather than keep chasing exactly
-   which combination of flex-basis/flex-wrap/content-width interaction causes that, taking the
-   drag handle out of flex layout entirely sidesteps it: it can no longer be pushed onto its own
-   line or resized by anything else on the row, regardless of what that row's own visible field
-   turns out to be. top/left are fixed to match the row's own padding (var(--ordo-gap) is 16px). */
-[data-index="conditions"].admin__dynamic-rows tr.data-row td.col-draggable {
-    position: absolute;
-    top: calc(var(--ordo-gap) + 8px);
-    left: 4px;
-    width: 20px;
-}
-
-/* One clean row per condition: Type, then whichever single dedicated field the switcherConfig left
-   visible (tag/amount/threshold/days/count/percentile/sku/category_id), then the delete button.
-   min-width: 0 since a flex item's default min-width is its content's own intrinsic width, not 0 -
-   without this a wide native <select> refuses to shrink and overflows on a narrower viewport. */
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="type"]) {
-    flex: 1 1 240px;
-    min-width: 0;
-}
-
-/* sku/category_id (added later, for the "Purchased Product"/"Purchased From Category" condition
-   types) were missing from this list entirely - with no flex-basis of their own, that td fell
-   back to flex's default (0 1 auto, sized to its own tiny intrinsic content width) while the Type
-   select next to it (flex-grow: 1, nothing else competing for the line's space) grew to fill
-   nearly the entire row, leaving the actual SKU/category input squeezed into a disconnected
-   sliver at the far right - reported directly against a real screenshot. */
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="amount"]),
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="threshold"]),
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="days"]),
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="count"]),
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="percentile"]),
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="sku"]),
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="category_id"]),
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="match_mode"]) {
-    flex: 1 1 160px;
-    min-width: 0;
-}
-
-/* tags (the Has Tag/Visitor Has Tag/add_tag chip editor - see tag-chip-editor.js) needs
-   meaningfully more room than a plain short text input: a flex-wrap chip list plus its own
-   add-a-tag input, not a single short value. Same squeeze bug as sku/category_id above would
-   otherwise reproduce here too - reported directly against a real screenshot. */
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="tags"]) {
-    flex: 2 1 260px;
-    min-width: 0;
-}
-
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="type"]) select,
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="amount"]) input,
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="threshold"]) input,
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="days"]) input,
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="count"]) input,
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="percentile"]) input,
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="sku"]) input,
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="category_id"]) select,
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="match_mode"]) select,
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="tags"]) .ordo-tag-chip-editor-mount {
-    width: 100%;
-    box-sizing: border-box;
-}
-
-/* Raw JSON fallback field - only ever rendered for the 3 types with no dedicated field
-   (in_segment, loyalty_tier_at_least, nps_score_at_least), where it's the sole way to configure
-   the condition. Kept visually quiet (small, monospace, muted) rather than hidden, since hiding it
-   would make those 3 types unconfigurable. */
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="params_json"]) {
-    flex: 1 1 200px;
-    min-width: 0;
-}
-
-/* Magento_Ui/js/dynamic-rows/dynamic-rows.js's own initHeader() unconditionally sets every
-   field's labelVisible to false the moment a dynamicRows list initializes its header labels
-   (Magento_Ui/view/base/web/js/dynamic-rows/dynamic-rows.js's initHeader(), regardless of the
-   columnsHeader setting) - normal table-mode dynamicRows expects the <thead> column headers
-   (hidden above, `thead { display: none }`, for this card's one-condition-per-row layout) to
-   label each column instead. With no header row, every dedicated value field here (Tag, Minimum
-   order total, SKU, ...) rendered with NO label at all - reported directly against a real
-   screenshot, an empty box with no indication of what it holds. Knockout's own `visible:
-   labelVisible` binding sets an inline `style="display: none"` on the label element, which beats
-   any plain CSS rule (this file's own previous params_json-only version of this rule proved that
-   the hard way - it styled a label that was still invisible), so `!important` is required here,
-   not optional. Matches the always-visible label pattern segment-group-modal.js's own inline
-   nested-group rows already use (real, hand-built <label> elements, not subject to this Magento
-   dynamicRows behavior at all since that panel isn't a real dynamicRows instance). */
-/* Not the Type field (matches the nested-group inline panel's own layout, which shows no label
-   above its type dropdown either - the selected option text already says what it is) and not
-   group_logic (its own dedicated, more specific rule below already gives it a distinct inline
-   purple/bold treatment next to the select, not this stacked grey-uppercase one - this broader
-   rule would otherwise win on specificity and flatten that back to the generic look). */
-[data-index="conditions"].admin__dynamic-rows tr.data-row
-    .admin__field:not([data-index="type"]):not([data-index="group_logic"]) .admin__field-label {
-    display: block !important;
-    font-size: 10px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: .03em;
-    color: var(--ordo-muted);
-    margin-bottom: 2px;
-}
-
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="params_json"]) textarea {
-    width: 100%;
-    box-sizing: border-box;
-    background: #fafafc;
-    border-color: var(--ordo-border);
-    color: var(--ordo-muted);
-    font-family: monospace;
-    font-size: 11px;
-    min-height: 32px;
-}
-
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="params_json"]) .admin__field-note {
-    font-size: 10px;
-}
-
-/* Delete button: pinned to the row's right edge instead of the full-row-width grey bar it renders
-   as by default in the original table layout.
-   td:has(.action-delete), not td:last-child: this row has ~24 dedicated fields (one <td> each,
-   almost all collapsed to 0x0 by switcherConfig except whichever one the selected condition type
-   needs), and confirmed live - dumping every td's own data-index in DOM order - that DOM child
-   order here is NOT the fields' declaration order in ordo_segment_form.xml, and not a sort by
-   their own sortOrder either; visual position is driven entirely by a separate `order` CSS value
-   Magento_Ui sets per field, left totally free to initialize its backing component in whatever
-   order finishes first. :last-child matching a live example (match_mode, sortOrder 16, nowhere
-   near actually last) instead of the real actionDelete <td> (sortOrder 30) meant the delete button
-   rendered in the right place (via that `order` value) but a DIFFERENT field's own td - absolutely
-   positioned on top of it by this same rule - silently ate every real click there: confirmed with
-   elementFromPoint() at the button's own center resolving to that other field's wrapper, not the
-   button. The free-gift-offer form's Tiers/Products lists (2-3 fields, no switcherConfig) never
-   hit this because there's no field-count/async-init race for :last-child to get wrong. */
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has(.action-delete) {
-    flex: 0 0 auto;
-    position: absolute;
-    top: 50%;
-    right: 0;
-    transform: translateY(-50%);
-}
-
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has(.action-delete) .action-delete {
-    background: none;
-    border: none;
-    color: var(--ordo-muted);
-    cursor: pointer;
-    padding: 4px;
-}
-
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has(.action-delete) .action-delete:hover {
-    color: var(--ordo-danger);
-}
-
-[data-index="conditions"].admin__dynamic-rows tr.data-row td:has(.action-delete) .action-delete span {
-    display: none;
-}
-
-/* A 'group' row's own nested group_logic + group_conditions - same accent as the rest of the page
-   (tint background + left border) so a group reads as "a sub-container of rules" nested inside the
-   outer AND/OR list, without introducing a second color. dynamicRows renders EVERY declared
-   field's <td> in EVERY row regardless of type (just hidden via a knockout `visible` binding's
-   inline style), so :has([data-index="group_conditions"]) alone would match by DOM presence, not
-   visibility, and hit every row including plain conditions - checking the Type select's own
-   selected option instead targets only rows actually set to 'group'. */
-/* padding-left: 40px, matching the flat (non-group) rows' own reserved space for the drag handle
-   (td.col-draggable, position: absolute at left: 4px relative to this same tr) - this rule used to
-   set padding-left: 18px, a completely different value from the flat rows' 40px. The handle's own
-   absolute position never changed between the two cases, but a 'group' row's shallower padding
-   meant its content (the "Group (nested AND/OR)" dropdown) started 22px closer to the row's own
-   edge than a flat row's content does, so the SAME handle position read as "sitting in the middle
-   of the purple box's own padding" on a group row vs "flush against the content's left edge" on a
-   flat row - reported directly as the icon looking disconnected on the purple background
-   specifically. Matching the padding is what actually fixes it, not moving the handle again. */
-[data-index="conditions"].admin__dynamic-rows tr.data-row:has([data-index="type"] select option[value="group"]:checked) {
-    display: block;
-    background: var(--ordo-accent-tint);
-    border: 1px solid var(--ordo-accent-border);
-    border-left: 3px solid var(--ordo-accent);
-    border-radius: 6px;
-    padding: var(--ordo-gap) 48px var(--ordo-gap) 40px;
-    margin: 6px 0;
-}
-
-/* Type + "Group matches" toggle + manage button + preview all read as one header line instead of
-   stacked rows. group_logic's own <td> is the one that stays visible for a 'group' row (see
-   segment-group-modal.js for why the manage button/preview are injected here too) - the <td> needs
-   to be the flex container itself for everything after group_logic's own select to share one line,
-   wrapping only if the viewport is too narrow. */
-/* flex: 1 1 100%; min-width: 0 - this td has no explicit basis, so its default (0 1 auto) sizes
-   it to its own CONTENT's full intrinsic width, which includes the entire nested group panel
-   (segment-group-modal.js's whole inline card, easily 1000+px of "preferred" width from its own
-   width:100% chains). A flex item's auto-basis intrinsic width is computed independently of the
-   parent row's actual available width, so that oversized preferred width was corrupting the
-   ROW's own flex-wrap math for every other sibling on the same line too - found via direct
-   getBoundingClientRect() measurement showing the Type column reporting a ~3000px width on a
-   'group' row (should be ~240px), which is what actually caused the drag handle/Type dropdown
-   misalignment reported against several screenshots, not a simple vertical-alignment nudge.
-   min-width: 0 is the standard fix for a flex item whose intrinsic content width shouldn't
-   constrain its own final size; flex: 1 1 100% makes the intent explicit (full row width, own
-   line) instead of leaving it to accidental auto-sizing. */
-td:has(> [data-index="group_logic"]) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px 14px;
-    margin-top: 10px;
-    min-width: 0;
-}
-
-[data-index="group_logic"] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px 14px;
-}
-
-[data-index="group_logic"] .admin__field-label {
-    /* !important: same Knockout-sets-an-inline-style reason documented above this whole block's
-       sibling rule (dynamic-rows' own initHeader() always sets labelVisible false) - without it
-       this label was invisible too, same bug, just not yet reported for this specific field. */
-    display: block !important;
-    float: none;
-    width: auto;
-    margin: 0;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--ordo-accent-dark);
-}
-
-[data-index="group_logic"] .admin__field-control {
-    display: block;
-    float: none;
-    width: auto;
-}
-
-[data-index="group_logic"] select {
-    font-weight: 600;
-}
-
-[data-index="group_logic"] .admin__field-note {
-    flex-basis: 100%;
-    order: 5;
-    margin: 4px 0 0;
-    font-size: 11px;
-    color: var(--ordo-muted);
-}
-
-/* group_conditions_json is the raw JSON blob a 'group' row's conditions are stored in - managed
-   entirely through segment-group-modal.js's modal, never shown to the admin directly. Scoped to
-   the field's own [data-index] wrapper specifically, NOT a :has() ancestor search - every row
-   (group or not) renders this field's markup somewhere in its DOM (just hidden via Magento's own
-   visible binding), so a broad :has() rule would match the dynamicRows' OWN outer .admin__field
-   too and hide the whole conditions list, not just this one field. This is a belt-and-suspenders
-   hard hide on top of the form's own switcherConfig (which never sets it visible=true). */
-[data-index="group_conditions_json"] {
-    display: none !important;
-}
-
-/* Solid, clearly-clickable buttons throughout - one accent color shared by "Add Condition" and
-   the inline group panel's own "+ Add Condition", instead of a second blue button style living
-   only on the group box. */
-[data-index="conditions"] button[data-action="add_new_row"],
-.ordo-group-inline-add {
-    background: var(--ordo-accent);
-    border: 1px solid var(--ordo-accent-dark);
-    color: #fff;
-    border-radius: 4px;
-    padding: 8px 16px;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-[data-index="conditions"] button[data-action="add_new_row"]:hover,
-.ordo-group-inline-add:hover {
-    background: var(--ordo-accent-dark);
-}
-
-/* Magento's own admin theme has a plain `button:focus` rule (grey background, no color/border
-   change) that outranks the two rules above the instant either button is clicked - confirmed
-   directly (computed background dropped to rgb(219, 219, 219) on focus) - so a purple button
-   visibly turned grey and stayed grey after every single click, reported directly. !important is
-   the pragmatic fix rather than chasing that rule's exact selector to out-specify it - this pair
-   of buttons should never look grey/disabled, focused or not. */
-[data-index="conditions"] button[data-action="add_new_row"]:focus,
-[data-index="conditions"] button[data-action="add_new_row"]:active,
-.ordo-group-inline-add:focus,
-.ordo-group-inline-add:active {
-    background: var(--ordo-accent-dark) !important;
-}
-
-/* The <td> this button renders into keeps Magento's own default table-cell background (a flat
-   grey, #efefef) and padding - with the row's own white card background now surrounding it, that
-   default cell styling read as a separate grey box sitting behind the button rather than the
-   button just living on the card, reported directly ("add condition tez nie pasuje"). Both are
-   reset to nothing here so only the purple button itself remains visible. */
-[data-index="conditions"] tfoot td {
-    background: none;
-    padding: 0;
-}
-
-[data-index="conditions"] button[data-action="add_new_row"] {
-    margin: 10px 0 4px;
-}
-
-/* A group's own conditions, rendered INLINE by segment-group-modal.js directly under its "Group
-   matches" selector - no modal, no "Manage group conditions" button to click through, so the
-   whole rule tree (e.g. "Tag AND (Score OR Big Spender)") reads at a glance on one screen.
-   Reported directly against the earlier modal version: hiding a group's own conditions behind a
-   popup means the admin can't see what a segment actually matches without clicking into a
-   separate window per group. */
-.ordo-group-inline {
-    /* group_logic's own <td> is a flex container (see td:has(> [data-index="group_logic"])
-       above) so its label+select+notice can share one header line - the inline panel is appended
-       into that same <td> after all of Magento's own children, but needs to render below them
-       regardless of DOM position, not wherever a default order:0 flex item would land relative to
-       the notice's own order:5. */
-    order: 6;
-    width: 100%;
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px dashed var(--ordo-accent-border);
-}
-
-.ordo-group-row {
-    display: flex;
-    align-items: flex-end;
-    gap: 10px;
-    padding: 6px 0;
-}
-
-.ordo-group-row select {
-    flex: 1 1 220px;
-    min-width: 0;
-}
-
-.ordo-group-value {
-    flex: 1 1 200px;
-    min-width: 0;
-}
-
-.ordo-group-value label {
-    display: block;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--ordo-muted);
-    margin-bottom: 4px;
-}
-
-.ordo-group-value input,
-.ordo-group-value textarea {
-    width: 100%;
-    box-sizing: border-box;
-}
-
-.ordo-group-json {
-    font-family: monospace;
-    font-size: 11px;
-    min-height: 32px;
-}
-
-.ordo-group-json-invalid {
-    border-color: #e02b27;
-    background: #fdf0ef;
-}
-
-.ordo-group-json-error-message {
-    color: #e02b27;
-    font-size: 11px;
-    margin-top: 2px;
-}
-
-/*
- * order_total_gte/visitor_tag inside a nested "group" row - same fail-closed gap
- * ordo_segment_form.xml's own switcherConfig-driven "event_only_warning" field surfaces for a
- * top-level row (see that field's own comment), just rendered by JS here since nested group
- * rows aren't backed by ui-component fields at all.
- */
-/*
- * event_only_warning (ordo_segment_form.xml) now surfaces via a <tooltip> (a small (i) icon,
- * hover/click for the full text) instead of a permanently-visible text block - reported
- * directly against a real screenshot that the always-shown block was too much real estate for
- * what's genuinely just a caveat. The field still needs *some* underlying form control (every
- * registered field does), which this hides; the tooltip icon itself lives in a sibling element
- * the Magento_Ui field.html template renders regardless, so it's unaffected.
- */
-input[name$="[event_only_warning]"] {
-    display: none;
-}
-
-/*
- * The event_only_warning tooltip's own popup was rendering partly behind the "Segment matches"
- * strip above it - reported directly against two real screenshots, the second confirming a
- * z-index bump alone (first attempt) didn't fix it: live elementFromPoint() testing at the
- * overlap pixel kept resolving to the strip's own .admin__field ancestor even after the tooltip
- * had a higher computed z-index than Magento's own default (1), meaning something in this
- * particular dynamicRows nesting puts the two in stacking contexts a simple z-index bump doesn't
- * reliably settle - not worth more time proving exactly which ancestor does it. Sidesteps the
- * question entirely instead: Magento's own default (`bottom: 3.8rem`) opens the popup UPWARD,
- * toward the strip above the row. Opening it DOWNWARD instead (there's open space below this
- * row, before "Add Condition") means it can never overlap that strip regardless of stacking
- * order. Keeps the z-index bump too, as a harmless second line of defense. Scoped to this one
- * field's own tooltip via data-index (the field.html template's own `attr: {'data-index':
- * index}` on the wrapping .admin__field) - the Websites field's own tooltip above has no such
- * overlap problem and should keep Magento's default upward placement.
- */
-[data-index="event_only_warning"] .admin__field-tooltip-content {
-    z-index: 100;
-    top: 3.8rem;
-    bottom: auto;
-}
-
-.ordo-group-event-only-warning {
-    color: var(--ordo-muted);
-    font-size: 11px;
-    font-style: italic;
-    margin-top: 4px;
-}
-
-.ordo-group-row-delete {
-    background: none;
-    border: 1px solid var(--ordo-border);
-    border-radius: 4px;
-    color: var(--ordo-muted);
-    cursor: pointer;
-    padding: 6px 10px;
-    flex: 0 0 auto;
-}
-
-.ordo-group-row-delete:hover {
-    border-color: var(--ordo-danger);
-    color: var(--ordo-danger);
-}
-
-.ordo-group-inline-add {
-    margin-top: 4px;
-}
-
-/* A nested "group" row's own panel (segment-group-modal.js's buildGroupPanel()) - nesting is now
-   arbitrarily deep, so this is written to look the same at every depth rather than assuming a
-   fixed one level: each level indents a bit further right and gets its own left accent border,
-   reading as "a sub-container of rules inside a sub-container of rules" (e.g. "Tag AND (Score OR
-   (Big Spender AND VIP))") the same way the top-level group row already does against the flat
-   list (see tr.data-row:has(select option[value="group"]:checked) above). min-width: 0 for the
-   same flex-shrink reason as .ordo-group-value above - this panel lives INSIDE one. */
-.ordo-group-nested-panel {
-    width: 100%;
-    min-width: 0;
-    margin-top: 8px;
-    padding: 10px 12px 10px 16px;
-    background: #fff;
-    border: 1px solid var(--ordo-accent-border);
-    border-left: 3px solid var(--ordo-accent);
-    border-radius: 6px;
-}
-
-.ordo-group-nested-logic-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 6px;
-}
-
-.ordo-group-nested-logic-row label {
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--ordo-accent-dark);
-}
-
-.ordo-group-nested-logic {
-    font-weight: 600;
-}
-
-/* A 'group' row nested inside another group's panel - same left-accent treatment as the top-level
-   group row (tint background), so it stands out from its plain sibling rows at the same depth. */
-.ordo-group-row:has(> .ordo-group-value > .ordo-group-nested-panel) {
-    background: var(--ordo-accent-tint);
-    border-radius: 4px;
-    padding: 6px 8px;
 }
 
 /* "Bulk actions on current members" (bulkactions.phtml) - same card treatment (radius, border,
@@ -679,28 +31,25 @@ input[name$="[event_only_warning]"] {
 }
 
 /* .ordo-bulk-actions-panel is a <details> now (collapsed by default - see bulkactions.phtml's own
-   comment): a visibly distinct top border plus extra margin separates it from the conditions
+   comment): a card of its own plus extra margin separates it from the conditions
    fieldset immediately above, so it doesn't read as one continuous form/step. */
 .ordo-bulk-actions-panel {
     max-width: 560px;
     margin-top: 32px;
     background: #fff;
     border: 1px solid var(--ordo-border);
-    border-top: 3px solid var(--ordo-danger);
     border-radius: var(--ordo-radius);
     padding: 18px 20px;
 }
 
-.ordo-audience-size-panel + .ordo-bulk-actions-panel {
-    margin-top: 20px;
-}
-
 .ordo-bulk-actions-panel .admin__fieldset-wrapper-title {
-    display: block;
+    display: flex;
+    gap: 6px;
+    padding: 0;
+    border: 0;
     font-size: 14px;
     font-weight: 700;
     color: var(--ordo-ink);
-    margin-bottom: 4px;
     cursor: pointer;
 }
 
@@ -712,17 +61,18 @@ input[name$="[event_only_warning]"] {
 }
 
 .ordo-bulk-actions-panel .admin__fieldset-wrapper-title::before {
-    content: '+ ';
-    color: var(--ordo-danger);
+    content: '+';
+    color: var(--ordo-accent);
     font-weight: 700;
 }
 
+
 .ordo-bulk-actions-panel[open] .admin__fieldset-wrapper-title::before {
-    content: '- ';
+    content: '-';
 }
 
 .ordo-bulk-actions-panel .admin__fieldset-wrapper-content > p {
-    margin: 0 0 16px;
+    margin: 12px 0 16px;
     color: var(--ordo-muted);
     font-size: 12px;
 }
@@ -770,33 +120,31 @@ input[name$="[event_only_warning]"] {
     background: var(--ordo-accent-dark);
 }
 
-.ordo-audience-size-panel {
-    max-width: 560px;
-    margin-top: 24px;
-    background: var(--ordo-accent-tint);
-    border: 1px solid var(--ordo-accent-border);
-    border-radius: var(--ordo-radius);
-    padding: 18px 20px;
+.ordo-audience-size-panel .admin__fieldset-wrapper-title {
+    display: none;
 }
 
-.ordo-audience-size-panel .admin__fieldset-wrapper-title {
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--ordo-ink);
-    margin-bottom: 4px;
+/* One line above the form: the count is the first thing to see, not a card far below it. */
+.ordo-audience-size-panel .admin__fieldset-wrapper-content {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    align-items: center;
+    margin-bottom: 20px;
 }
 
 .ordo-audience-size-panel .admin__fieldset-wrapper-content > p {
-    margin: 0 0 12px;
+    order: 1;
+    flex-basis: 100%;
+    margin: 0;
     color: var(--ordo-muted);
-    font-size: 12px;
+    font-size: var(--ordo-font-sm);
 }
 
 .ordo-audience-size-value {
-    font-size: 20px;
+    font-size: var(--ordo-font-xl);
     font-weight: 700;
     color: var(--ordo-ink);
-    margin-bottom: 12px;
 }
 
 /* Matches (rather than !important-ing over) the muted ".admin__fieldset-wrapper-content > p"
@@ -860,41 +208,6 @@ input[name$="[event_only_warning]"] {
     background: #fdf0ef;
     border: 1px solid #e6a19c;
     color: var(--ordo-danger);
-}
-
-/* Tablet-width pass (ROADMAP.md "Admin UX"). Checked at a real 950px browser window: the
-   conditions row itself stays within the page's own content column with no horizontal overflow
-   (confirmed via getBoundingClientRect(), not just eyeballing a screenshot), both before and
-   after this block - the condition rows above already lean on flex-wrap + min-width: 0 to shrink/
-   wrap gracefully at any width. This block only trims the per-column flex-basis values down
-   proportionally on top of that, so more columns still fit on one line before wrapping (every
-   basis here was already a shrinkable flex-grow target, not a hard minimum, so this can only
-   reduce wrapping, not introduce new overflow). Unrelated, pre-existing finding from the same
-   check: every row in this dynamicRows list is missing its own delete button entirely (not a
-   styling issue - the element isn't in the DOM at all, at any width) - see ROADMAP.md. */
-@media (max-width: 1024px) {
-    [data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="type"]) {
-        flex-basis: 180px;
-    }
-
-    [data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="amount"]),
-    [data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="threshold"]),
-    [data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="days"]),
-    [data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="count"]),
-    [data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="percentile"]),
-    [data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="sku"]),
-    [data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="category_id"]),
-    [data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="match_mode"]) {
-        flex-basis: 130px;
-    }
-
-    [data-index="conditions"].admin__dynamic-rows tr.data-row td:has([data-index="tags"]) {
-        flex-basis: 200px;
-    }
-
-    [data-index="conditions"].admin__dynamic-rows {
-        --ordo-gap: 12px;
-    }
 }
 
 /* Segment Overlap page (segment/overlap.phtml): the page title already names the page, so no inner

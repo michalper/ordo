@@ -41,6 +41,7 @@ QUnit.module('Ordo_Automation/js/segment-sku-autocomplete', function () {
         assert.true(api.isSkuField(global.$('<input name="conditions[conditions][2][sku]">')));
         assert.true(api.isSkuField(global.$('<input name="conditions[conditions][0][sku]">')));
         assert.true(api.isSkuField(global.$('<input name="conditions[conditions][3][event_key]">')));
+        assert.true(api.isSkuField(global.$('<input name="conditions[conditions][1][items][0][items][2][sku]">')));
         assert.false(api.isSkuField(global.$('<input name="conditions[conditions][2][tag]">')));
         assert.false(api.isSkuField(global.$('<input name="conditions[conditions][2][category_id]">')));
         assert.false(api.isSkuField(global.$('<input name="conditions[conditions][2][event_type]">')));

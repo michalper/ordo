@@ -91,7 +91,7 @@ define([
         syncVisibleFields($(this));
     });
 
-    // Exposed for Test/js/template-test-send.test.js - see segment-group-modal.js's own return
+    // Exposed for Test/js/template-test-send.test.js - see segment-sku-autocomplete.js's own return
     // statement for why this is safe (side-effect-only module, nothing else requires() its return
     // value).
     return {

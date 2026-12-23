@@ -87,7 +87,7 @@ define([
         update($('.ordo-whatsapp-body-preview'), $(this).val());
     });
 
-    // Exposed for Test/js/whatsapp-template-body-preview.test.js - see segment-group-modal.js's
+    // Exposed for Test/js/whatsapp-template-body-preview.test.js - see segment-sku-autocomplete.js's
     // own return statement for why this is safe (side-effect-only module, nothing else requires()
     // its return value).
     return {

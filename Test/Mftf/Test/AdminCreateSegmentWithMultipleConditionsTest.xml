@@ -31,45 +31,24 @@
              instead of the input itself. -->
         <executeJS function="document.evaluate(&quot;//input[@name='enabled']/following-sibling::label&quot;, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue.click();" stepKey="enableSegment"/>
 
-        <!-- dynamicRows posts fields double-nested under the section's own name
-             (conditions[conditions][0][...]), same shape as the campaign form's conditions
-             section — see Controller/Adminhtml/Segment/Save.php. First condition row, index 0. -->
-        <click selector="//*[contains(text(), 'Add Condition')]" stepKey="addConditionRowOne"/>
-        <waitForElementVisible selector="[name='conditions[conditions][0][type]']" stepKey="waitForConditionRowOne"/>
-        <selectOption selector="[name='conditions[conditions][0][type]']" userInput="order_total_gte" stepKey="selectConditionTypeOne"/>
+        <actionGroup ref="AdminAddSegmentConditionActionGroup" stepKey="addConditionRowOne">
+            <argument name="type" value="monetary_total_at_least"/>
+        </actionGroup>
         <fillField selector="[name='conditions[conditions][0][amount]']" userInput="500" stepKey="fillConditionParamsOne"/>
 
-        <!-- Second condition row, index 1 — dynamicRows adds a new incrementing index per row,
-             AND'd together with the first by SegmentMatcher. Different condition type from the
-             first (tag vs order_total_gte) so this genuinely proves two distinct rows persist,
-             not just the same one twice. -->
-        <click selector="//*[contains(text(), 'Add Condition')]" stepKey="addConditionRowTwo"/>
-        <waitForElementVisible selector="[name='conditions[conditions][1][type]']" stepKey="waitForConditionRowTwo"/>
-        <selectOption selector="[name='conditions[conditions][1][type]']" userInput="tag" stepKey="selectConditionTypeTwo"/>
-        <!-- See AdminCampaignNotInSegmentConditionTest.xml's identical comment on this same wait. -->
-        <!-- segment-tag-multiselect.js hides this raw input the moment its chip
-             editor mounts (view/adminhtml/web/js/segment-tag-multiselect.js's own
-             enhance(): "$input.hide().after($editor)") - it is never visible long
-             enough for waitForElementVisible/fillField to reliably hit it. Setting the
-             value directly via JS and dispatching 'change' is immune to that, same
-             reasoning campaign-flow-editor.js's own buildChain() test hook already
-             documents for the identical hidden-input shape on the Flow canvas. -->
-        <executeJS function="var el = document.querySelector(&quot;[name='conditions[conditions][1][tags]']&quot;); el.value = JSON.stringify(['vip']); el.dispatchEvent(new Event('change'));" stepKey="fillConditionParamsTwo"/>
+        <!-- A second condition of another type, joined with the first by "and". -->
+        <actionGroup ref="AdminAddSegmentConditionActionGroup" stepKey="addConditionRowTwo">
+            <argument name="type" value="tag"/>
+        </actionGroup>
+        <fillField selector="[name='conditions[conditions][1][tags]']" userInput="vip" stepKey="fillConditionParamsTwo"/>
+        <pressKey selector="[name='conditions[conditions][1][tags]']" parameterArray="[\Facebook\WebDriver\WebDriverKeys::ENTER]" stepKey="fillConditionParamsTwoEnter"/>
 
         <waitForElementClickable selector="#save" stepKey="waitForClickSaveClickable"/>
         <click selector="#save" stepKey="clickSave"/>
         <waitForPageLoad stepKey="waitForSave"/>
         <see selector=".message-success" userInput="The segment has been saved." stepKey="seeSuccessMessage"/>
 
-        <!-- No reload-and-verify step here, unlike the campaign form's equivalent tests: the
-             segment form's conditions fieldset uses the "templates/form/collapsible" template
-             (see ordo_segment_form.xml) and, confirmed via two consecutive real CI runs, isn't
-             expanded/interactable by the raw [name='conditions[conditions][...]'] selectors on
-             a fresh page load the way it is on the just-submitted, still-expanded form — there's
-             no existing reload pattern for this form to follow (AdminCreateSegmentTest itself
-             never reloads either). The grid check below is the same proof-of-persistence
-             AdminCreateSegmentTest already relies on: the row only appears if the save actually
-             wrote to the database, not just held in-memory form state. -->
+        <!-- The row only appears if the save wrote to the database. -->
         <amOnPage url="admin/ordo/segment/index" stepKey="goToSegmentGrid"/>
         <waitForPageLoad stepKey="waitForGrid"/>
         <see selector="table.data-grid" userInput="Test High Value Tagged Customers" stepKey="seeSegmentInGrid"/>

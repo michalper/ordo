@@ -5,8 +5,8 @@
         <annotations>
             <features value="Ordo Automation"/>
             <stories value="Saved segments"/>
-            <title value="Segment form: country_in and customer_group_is have dedicated fields that save and reload"/>
-            <description value="country_in and customer_group_is used to need a hand-typed Params (JSON) value in the segment form. Each now has its own field (a text input for the country list, a select of the store's customer groups), shown only for its own condition type. This saves a segment with one row of each, reopens it, and checks both values came back in their dedicated fields, with the Params (JSON) fallback hidden."/>
+            <title value="Segment form: countries and customer group are picked from lists, save and reload"/>
+            <description value="Countries and customer groups are picked from lists by name. This saves a segment with one condition of each, reopens it and checks that both values came back."/>
             <severity value="MAJOR"/>
             <group value="ordo_automation"/>
             <group value="segment"/>
@@ -23,20 +23,18 @@
         <waitForElementVisible selector="[name='name']" stepKey="waitForSegmentNameField"/>
         <fillField selector="[name='name']" userInput="Wholesale buyers in PL or DE" stepKey="fillSegmentName"/>
 
-        <click selector="//*[contains(text(), 'Add Condition')]" stepKey="addFirstConditionRow"/>
-        <waitForElementVisible selector="[name='conditions[conditions][0][type]']" stepKey="waitForFirstConditionRow"/>
-        <selectOption selector="[name='conditions[conditions][0][type]']" userInput="customer_group_is" stepKey="selectCustomerGroupType"/>
+        <actionGroup ref="AdminAddSegmentConditionActionGroup" stepKey="addFirstConditionRow">
+            <argument name="type" value="customer_group_is"/>
+        </actionGroup>
         <waitForElementVisible selector="[name='conditions[conditions][0][group_id]']" stepKey="waitForGroupField"/>
         <!-- group 2 = "Wholesale" on a default Magento install -->
         <selectOption selector="[name='conditions[conditions][0][group_id]']" userInput="2" stepKey="selectWholesaleGroup"/>
-        <dontSeeElement selector="[name='conditions[conditions][0][params_json]']" stepKey="dontSeeParamsJsonForGroup"/>
 
-        <click selector="//*[contains(text(), 'Add Condition')]" stepKey="addSecondConditionRow"/>
-        <waitForElementVisible selector="[name='conditions[conditions][1][type]']" stepKey="waitForSecondConditionRow"/>
-        <selectOption selector="[name='conditions[conditions][1][type]']" userInput="country_in" stepKey="selectCountryType"/>
-        <waitForElementVisible selector="[name='conditions[conditions][1][countries]']" stepKey="waitForCountriesField"/>
-        <fillField selector="[name='conditions[conditions][1][countries]']" userInput="PL,DE" stepKey="fillCountries"/>
-        <dontSeeElement selector="[name='conditions[conditions][1][group_id]']" stepKey="dontSeeGroupFieldForCountry"/>
+        <actionGroup ref="AdminAddSegmentConditionActionGroup" stepKey="addSecondConditionRow">
+            <argument name="type" value="country_in"/>
+        </actionGroup>
+        <selectOption selector="[name='conditions[conditions][1][countries]']" userInput="Poland" stepKey="addPoland"/>
+        <selectOption selector="[name='conditions[conditions][1][countries]']" userInput="Germany" stepKey="addGermany"/>
 
         <click selector="//button[contains(., 'Save &amp; Continue Edit')]" stepKey="clickSaveAndContinueSegment"/>
         <waitForPageLoad stepKey="waitForSegmentSave"/>
@@ -48,7 +46,8 @@
         <waitForPageLoad stepKey="waitForReopenedSegment"/>
         <waitForElementVisible selector="[name='conditions[conditions][0][group_id]']" stepKey="waitForReloadedGroupField"/>
         <seeOptionIsSelected selector="[name='conditions[conditions][0][group_id]']" userInput="Wholesale" stepKey="seeWholesaleStillSelected"/>
-        <seeInField selector="[name='conditions[conditions][1][countries]']" userInput="PL,DE" stepKey="seeCountriesStillFilled"/>
+        <seeElement selector="[data-ordo-value='PL']" stepKey="seePoland"/>
+        <seeElement selector="[data-ordo-value='DE']" stepKey="seeGermany"/>
 
         <actionGroup ref="AdminDeleteOrdoEntityByFormPostActionGroup" stepKey="deleteSegment">
             <argument name="url" value="admin/ordo/segment/delete/entity_id/{$grabSegmentId}"/>

@@ -17,7 +17,7 @@ $stored = $block->getStoredAudienceSize();
         <strong><?= $escaper->escapeHtml(__('Estimated Audience Size')) ?></strong>
     </div>
     <div class="admin__fieldset-wrapper-content">
-        <p>
+        <p data-audience-size-hint="1">
             <?= $escaper->escapeHtml(
                 __('Customers currently matching this segment\'s saved conditions.')
             ) ?>

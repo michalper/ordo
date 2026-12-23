@@ -31,11 +31,9 @@ use Ordo\Automation\Model\Shared\WebsiteScopeSaver;
 class SegmentSaveProcessor
 {
     /**
-     * Applies to both the top-level conditions list and a single group's own nested list - the
-     * admin UI has no client-side equivalent cap (Magento_Ui's dynamic-rows.js in this version
-     * has no built-in "max records" option to hook into), so this is the actual enforcement
-     * point: extra rows beyond the 10th are silently dropped rather than saved, matching
-     * ordo_segment_form.xml's own "up to 10" notice text.
+     * Applies to both the top-level conditions list and a single group's own nested list. The
+     * form's editor stops at the same number; for anything else that saves a segment this is the
+     * enforcement point: rows beyond the 10th are dropped.
      */
     private const int MAX_CONDITIONS_PER_LIST = GroupRowNormalizer::MAX_CONDITIONS_PER_LIST;
 

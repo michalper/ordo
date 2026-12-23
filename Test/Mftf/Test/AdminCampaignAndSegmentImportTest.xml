@@ -6,7 +6,7 @@
             <features value="Ordo Automation"/>
             <stories value="Campaign engine"/>
             <title value="A real exported campaign's JSON, re-uploaded via the admin Import form, creates a genuinely new campaign with the same trigger/action graph - and likewise for a segment's condition graph"/>
-            <description value="Closes SCENARIOS.md #26's two round-trip rows. Reuses AdminCampaignAndSegmentExportTest's own real campaign/segment (order_placed trigger + add_tag action; order_total_gte condition) and its own real Export download, then re-uploads that EXACT downloaded body to Controller\Adminhtml\{Campaign,Segment}\Import - a genuine round trip, not a hand-authored fixture that only approximates the real export shape. AdminImportUploadTestHelper drives this as a raw authenticated multipart POST (reusing the same admin-cookie technique AdminExportDownloadTestHelper already established for the read side) rather than through Selenium's own &lt;attachFile&gt;, since that action requires the uploaded file to already exist under dev/tests/acceptance/tests/_data/ - a path this module, a separate Composer package rather than part of core Magento's own monorepo, has no way to ship a fixture into; a JS-built hidden form (this suite's usual POST-without-a-real-form technique) can't populate a real file input element's FileList either. The proof that the graph round-tripped for real: re-exporting the NEWLY imported entity and asserting its own JSON contains the same trigger_event/type/params values the original did (CampaignImporter/SegmentImporter never carry entity ids in the payload, so the two export bodies are expected to match on content, not be byte-identical)."/>
+            <description value="Closes SCENARIOS.md #26's two round-trip rows. Reuses AdminCampaignAndSegmentExportTest's own real campaign/segment (order_placed trigger + add_tag action; monetary_total_at_least condition) and its own real Export download, then re-uploads that EXACT downloaded body to Controller\Adminhtml\{Campaign,Segment}\Import - a genuine round trip, not a hand-authored fixture that only approximates the real export shape. AdminImportUploadTestHelper drives this as a raw authenticated multipart POST (reusing the same admin-cookie technique AdminExportDownloadTestHelper already established for the read side) rather than through Selenium's own &lt;attachFile&gt;, since that action requires the uploaded file to already exist under dev/tests/acceptance/tests/_data/ - a path this module, a separate Composer package rather than part of core Magento's own monorepo, has no way to ship a fixture into; a JS-built hidden form (this suite's usual POST-without-a-real-form technique) can't populate a real file input element's FileList either. The proof that the graph round-tripped for real: re-exporting the NEWLY imported entity and asserting its own JSON contains the same trigger_event/type/params values the original did (CampaignImporter/SegmentImporter never carry entity ids in the payload, so the two export bodies are expected to match on content, not be byte-identical)."/>
             <severity value="MAJOR"/>
             <group value="ordo_automation"/>
             <group value="campaign2"/>
@@ -98,15 +98,17 @@
             <argument name="successMessage" value="The campaign has been deleted."/>
         </actionGroup>
 
-        <!-- Step 4: same round trip for a segment - order_total_gte condition. -->
+        <!-- Step 4: same round trip for a segment - monetary_total_at_least condition. -->
         <amOnPage url="admin/ordo/segment/new" stepKey="goToNewSegmentPage"/>
         <waitForPageLoad stepKey="waitForNewSegmentPage"/>
         <waitForElementVisible selector="[name='name']" stepKey="waitForSegmentNameField"/>
         <fillField selector="[name='name']" userInput="Import Source Segment" stepKey="fillSegmentName"/>
+        <click selector="[data-index='scope_fieldset'] .fieldset-wrapper-title" stepKey="openWebsitesSection"/>
+        <waitForElementVisible selector="[name='website_ids']" stepKey="waitForWebsitesField"/>
         <selectOption selector="[name='website_ids']" userInput="Main Website" stepKey="limitSegmentToWebsite"/>
-        <click selector="//*[contains(text(), 'Add Condition')]" stepKey="addConditionRow"/>
-        <waitForElementVisible selector="[name='conditions[conditions][0][type]']" stepKey="waitForConditionRow"/>
-        <selectOption selector="[name='conditions[conditions][0][type]']" userInput="order_total_gte" stepKey="selectConditionType"/>
+        <actionGroup ref="AdminAddSegmentConditionActionGroup" stepKey="addConditionRow">
+            <argument name="type" value="monetary_total_at_least"/>
+        </actionGroup>
         <fillField selector="[name='conditions[conditions][0][amount]']" userInput="888" stepKey="fillConditionParams"/>
         <waitForElementClickable selector="#save" stepKey="waitForSegmentSaveClickable"/>
         <click selector="#save" stepKey="clickSegmentSave"/>
@@ -152,7 +154,7 @@
             <actualResult type="variable">fetchImportedSegmentExportBody</actualResult>
         </assertRegExp>
         <assertStringContainsString stepKey="assertImportedSegmentHasConditionType">
-            <expectedResult type="string">"type": "order_total_gte"</expectedResult>
+            <expectedResult type="string">"type": "monetary_total_at_least"</expectedResult>
             <actualResult type="variable">fetchImportedSegmentExportBody</actualResult>
         </assertStringContainsString>
         <assertStringContainsString stepKey="assertImportedSegmentHasConditionParams">

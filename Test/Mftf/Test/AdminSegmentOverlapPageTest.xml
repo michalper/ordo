@@ -92,18 +92,11 @@
         <waitForElementVisible selector="[name='name']" stepKey="waitForSegmentANameField"/>
         <fillField selector="[name='name']" userInput="Overlap Segment A" stepKey="fillSegmentAName"/>
         <executeJS function="document.evaluate(&quot;//input[@name='enabled']/following-sibling::label&quot;, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue.click();" stepKey="enableSegmentA"/>
-        <click selector="//*[contains(text(), 'Add Condition')]" stepKey="addSegmentAConditionRow"/>
-        <waitForElementVisible selector="[name='conditions[conditions][0][type]']" stepKey="waitForSegmentAConditionRow"/>
-        <selectOption selector="[name='conditions[conditions][0][type]']" userInput="tag" stepKey="selectSegmentAConditionType"/>
-        <!-- See AdminCampaignNotInSegmentConditionTest.xml's identical comment on this same wait. -->
-        <!-- segment-tag-multiselect.js hides this raw input the moment its chip
-             editor mounts (view/adminhtml/web/js/segment-tag-multiselect.js's own
-             enhance(): "$input.hide().after($editor)") - it is never visible long
-             enough for waitForElementVisible/fillField to reliably hit it. Setting the
-             value directly via JS and dispatching 'change' is immune to that, same
-             reasoning campaign-flow-editor.js's own buildChain() test hook already
-             documents for the identical hidden-input shape on the Flow canvas. -->
-        <executeJS function="var el = document.querySelector(&quot;[name='conditions[conditions][0][tags]']&quot;); el.value = JSON.stringify(['overlap_shared']); el.dispatchEvent(new Event('change'));" stepKey="fillSegmentATag"/>
+        <actionGroup ref="AdminAddSegmentConditionActionGroup" stepKey="addSegmentAConditionRow">
+            <argument name="type" value="tag"/>
+        </actionGroup>
+        <fillField selector="[name='conditions[conditions][0][tags]']" userInput="overlap_shared" stepKey="fillSegmentATag"/>
+        <pressKey selector="[name='conditions[conditions][0][tags]']" parameterArray="[\Facebook\WebDriver\WebDriverKeys::ENTER]" stepKey="fillSegmentATagEnter"/>
         <waitForElementClickable selector="#save" stepKey="waitForSegmentASaveClickable"/>
         <click selector="#save" stepKey="clickSaveSegmentA"/>
         <waitForPageLoad stepKey="waitForSegmentASave"/>
@@ -114,18 +107,11 @@
         <waitForElementVisible selector="[name='name']" stepKey="waitForSegmentBNameField"/>
         <fillField selector="[name='name']" userInput="Overlap Segment B" stepKey="fillSegmentBName"/>
         <executeJS function="document.evaluate(&quot;//input[@name='enabled']/following-sibling::label&quot;, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue.click();" stepKey="enableSegmentB"/>
-        <click selector="//*[contains(text(), 'Add Condition')]" stepKey="addSegmentBConditionRow"/>
-        <waitForElementVisible selector="[name='conditions[conditions][0][type]']" stepKey="waitForSegmentBConditionRow"/>
-        <selectOption selector="[name='conditions[conditions][0][type]']" userInput="tag" stepKey="selectSegmentBConditionType"/>
-        <!-- See AdminCampaignNotInSegmentConditionTest.xml's identical comment on this same wait. -->
-        <!-- segment-tag-multiselect.js hides this raw input the moment its chip
-             editor mounts (view/adminhtml/web/js/segment-tag-multiselect.js's own
-             enhance(): "$input.hide().after($editor)") - it is never visible long
-             enough for waitForElementVisible/fillField to reliably hit it. Setting the
-             value directly via JS and dispatching 'change' is immune to that, same
-             reasoning campaign-flow-editor.js's own buildChain() test hook already
-             documents for the identical hidden-input shape on the Flow canvas. -->
-        <executeJS function="var el = document.querySelector(&quot;[name='conditions[conditions][0][tags]']&quot;); el.value = JSON.stringify(['overlap_b']); el.dispatchEvent(new Event('change'));" stepKey="fillSegmentBTag"/>
+        <actionGroup ref="AdminAddSegmentConditionActionGroup" stepKey="addSegmentBConditionRow">
+            <argument name="type" value="tag"/>
+        </actionGroup>
+        <fillField selector="[name='conditions[conditions][0][tags]']" userInput="overlap_b" stepKey="fillSegmentBTag"/>
+        <pressKey selector="[name='conditions[conditions][0][tags]']" parameterArray="[\Facebook\WebDriver\WebDriverKeys::ENTER]" stepKey="fillSegmentBTagEnter"/>
         <waitForElementClickable selector="#save" stepKey="waitForSegmentBSaveClickable"/>
         <click selector="#save" stepKey="clickSaveSegmentB"/>
         <waitForPageLoad stepKey="waitForSegmentBSave"/>

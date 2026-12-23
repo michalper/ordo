@@ -26,7 +26,7 @@
 function isSkuField($el) {
     var name = $el.attr('name') || '';
 
-    return /^conditions\[conditions]\[\d+]\[(sku|event_key)]$/.test(name);
+    return /^conditions\[conditions]\[\d+](\[items]\[\d+])*\[(sku|event_key)]$/.test(name);
 }
 
 define([
@@ -110,9 +110,9 @@ define([
         setTimeout(closeDropdown, 150);
     });
 
-    // Exposed for Test/js/segment-sku-autocomplete.test.js - see segment-group-modal.js's own
-    // return statement for why this is safe (side-effect-only module, nothing else requires() its
-    // return value).
+    // Exposed for Test/js/segment-sku-autocomplete.test.js only. This module runs for its side
+    // effects; nothing else reads its return value, so returning these changes nothing in the
+    // browser.
     return {
         searchProducts: searchProducts,
         closeDropdown: closeDropdown,

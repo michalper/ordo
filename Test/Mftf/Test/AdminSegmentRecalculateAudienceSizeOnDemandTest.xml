@@ -34,11 +34,11 @@
         <waitForPageLoad stepKey="waitForNewSegmentPage"/>
         <waitForElementVisible selector="[name='name']" stepKey="waitForSegmentNameField"/>
         <fillField selector="[name='name']" userInput="Recalculate Audience Test Segment" stepKey="fillSegmentName"/>
-        <click selector="//*[contains(text(), 'Add Condition')]" stepKey="addSegmentConditionRow"/>
-        <waitForElementVisible selector="[name='conditions[conditions][0][type]']" stepKey="waitForSegmentConditionRow"/>
-        <selectOption selector="[name='conditions[conditions][0][type]']" userInput="tag" stepKey="selectSegmentConditionType"/>
-        <!-- See AdminSegmentAudienceSizeReflectsRealDataTest.xml for why the hidden tag input is set via JS. -->
-        <executeJS function="var el = document.querySelector(&quot;[name='conditions[conditions][0][tags]']&quot;); el.value = JSON.stringify(['recalc_audience_test']); el.dispatchEvent(new Event('change'));" stepKey="fillSegmentConditionParams"/>
+        <actionGroup ref="AdminAddSegmentConditionActionGroup" stepKey="addSegmentConditionRow">
+            <argument name="type" value="tag"/>
+        </actionGroup>
+        <fillField selector="[name='conditions[conditions][0][tags]']" userInput="recalc_audience_test" stepKey="fillSegmentConditionParams"/>
+        <pressKey selector="[name='conditions[conditions][0][tags]']" parameterArray="[\Facebook\WebDriver\WebDriverKeys::ENTER]" stepKey="fillSegmentConditionParamsEnter"/>
         <click selector="//button[contains(., 'Save &amp; Continue Edit')]" stepKey="clickSaveAndContinueSegment"/>
         <waitForPageLoad stepKey="waitForSegmentSave"/>
         <see selector=".message-success" userInput="The segment has been saved." stepKey="seeSegmentSuccessMessage"/>
@@ -80,10 +80,11 @@
         <waitForPageLoad stepKey="waitForNewSegmentPageB"/>
         <waitForElementVisible selector="[name='name']" stepKey="waitForSegmentNameFieldB"/>
         <fillField selector="[name='name']" userInput="Recalculate Audience Second Segment" stepKey="fillSegmentNameB"/>
-        <click selector="//*[contains(text(), 'Add Condition')]" stepKey="addSegmentConditionRowB"/>
-        <waitForElementVisible selector="[name='conditions[conditions][0][type]']" stepKey="waitForSegmentConditionRowB"/>
-        <selectOption selector="[name='conditions[conditions][0][type]']" userInput="tag" stepKey="selectSegmentConditionTypeB"/>
-        <executeJS function="var el = document.querySelector(&quot;[name='conditions[conditions][0][tags]']&quot;); el.value = JSON.stringify(['recalc_audience_test_b']); el.dispatchEvent(new Event('change'));" stepKey="fillSegmentConditionParamsB"/>
+        <actionGroup ref="AdminAddSegmentConditionActionGroup" stepKey="addSegmentConditionRowB">
+            <argument name="type" value="tag"/>
+        </actionGroup>
+        <fillField selector="[name='conditions[conditions][0][tags]']" userInput="recalc_audience_test_b" stepKey="fillSegmentConditionParamsB"/>
+        <pressKey selector="[name='conditions[conditions][0][tags]']" parameterArray="[\Facebook\WebDriver\WebDriverKeys::ENTER]" stepKey="fillSegmentConditionParamsBEnter"/>
         <click selector="//button[contains(., 'Save &amp; Continue Edit')]" stepKey="clickSaveAndContinueSegmentB"/>
         <waitForPageLoad stepKey="waitForSegmentSaveB"/>
         <see selector=".message-success" userInput="The segment has been saved." stepKey="seeSegmentSuccessMessageB"/>

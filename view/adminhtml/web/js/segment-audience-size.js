@@ -222,6 +222,8 @@ define([
         }
 
         isDirty = true;
+        // One line replaces the other, so the form below doesn't move under the cursor.
+        $panel.find('[data-audience-size-hint]').hide();
         $panel.find('[data-audience-size-unsaved-warning]').show();
     }
 
@@ -271,9 +273,8 @@ define([
 
     void init($('.ordo-audience-size-panel'));
 
-    // Exposed for Test/js/segment-audience-size.test.js - see segment-group-modal.js's own return
-    // statement for why this is safe (side-effect-only module, nothing else requires() its return
-    // value).
+    // Exposed for Test/js/segment-audience-size.test.js - segment-condition-field.js also
+    // calls markDirty().
     return {
         refresh: refresh,
         markDirty: markDirty,

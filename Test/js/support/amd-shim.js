@@ -165,6 +165,14 @@ function loadAmdModule(loadModule) {
                     }
                 };
             }
+            if (dep === 'uiElement') {
+                // extend() hands back the component's own config, so a test can call its methods.
+                return {
+                    extend: function (config) {
+                        return config;
+                    }
+                };
+            }
             if (dep === 'ko') {
                 // computed(fn, context) returns fn re-bound to context, called fresh every time -
                 // not memoized/reactive like the real thing, but since nothing here mutates an

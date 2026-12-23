@@ -2507,7 +2507,7 @@ define([
         }());
     };
 
-    // Exposed for Test/js/campaign-flow-editor.test.js - see segment-group-modal.js's own return
+    // Exposed for Test/js/campaign-flow-editor.test.js - see segment-sku-autocomplete.js's own return
     // statement for why this is safe (attaching to the exported function, not changing its own
     // call signature/behavior at all - real callers that only ever do
     // `initCampaignFlowEditor(container, ...)` are unaffected).
