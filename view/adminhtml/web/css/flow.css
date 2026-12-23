@@ -684,8 +684,7 @@
 }
 
 .ordo-flow-variant-key,
-.ordo-flow-variant-weight,
-.ordo-flow-variant-action-params {
+.ordo-flow-variant-weight {
     display: block;
     width: 100%;
     box-sizing: border-box;
@@ -696,4 +695,13 @@
     border-radius: 6px;
     color: var(--ordo-color-ink);
     font-size: var(--ordo-font-xs);
+}
+
+.ordo-flow-canvas .drawflow-node.ordo-flow-action:has(.ordo-flow-variant-editor) {
+    width: 300px;
+}
+
+.ordo-flow-variant-action-row {
+    padding: 8px 0 2px;
+    border-top: 1px solid var(--ordo-color-border);
 }

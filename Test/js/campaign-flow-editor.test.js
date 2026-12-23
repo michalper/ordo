@@ -192,7 +192,7 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor', function () {
             assert.strictEqual($blocks.eq(0).find('.ordo-flow-variant-weight').val(), '50');
             assert.strictEqual($blocks.eq(0).find('.ordo-flow-variant-action-row').length, 1);
             assert.strictEqual($blocks.eq(0).find('.ordo-flow-variant-action-type').val(), 'add_tag');
-            assert.strictEqual($blocks.eq(0).find('.ordo-flow-variant-action-params').val(), '{"tag":"vip"}');
+            assert.strictEqual($blocks.eq(0).find('.ordo-flow-group-params').val(), '{"tag":"vip"}');
             assert.strictEqual($blocks.eq(1).find('.ordo-flow-variant-action-row').length, 0);
         });
 
@@ -265,13 +265,37 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor', function () {
             );
         });
 
+        QUnit.test('an action has its own fields; another type starts with empty ones', function (assert) {
+            const initCampaignFlowEditor = loadModule(MODULE_PATH);
+            const $container = global.$('<div></div>');
+            const config = Object.assign({ fields: { action: {
+                send_email: [{ name: 'template', label: 'Template' }],
+                add_tag: [{ name: 'note', label: 'Note' }]
+            } } }, TYPES_CONFIG);
+            const saved = () => JSON.parse($container.find('input[data-field="variants"]').val())[0].actions[0];
+
+            initCampaignFlowEditor.renderVariantEditor($container, 'variants', [
+                { key: 'a', weight: 100, actions: [{ type: 'send_email', params: { template: 'one', extra: 'kept' } }] }
+            ], config);
+
+            assert.strictEqual($container.find('textarea').length, 0);
+            assert.strictEqual($container.find('[data-group-field="template"]').val(), 'one');
+            $container.find('[data-group-field="template"]').val('two').trigger('input');
+            assert.deepEqual(saved(), { type: 'send_email', params: { template: 'two', extra: 'kept' } });
+
+            $container.find('.ordo-flow-variant-action-type').val('add_tag').trigger('change');
+            assert.deepEqual(saved(), { type: 'add_tag', params: {} });
+            assert.strictEqual($container.find('[data-group-field]').length, 1);
+            assert.strictEqual($container.find('[data-group-field="note"]').val(), '');
+        });
+
         QUnit.test('editing an action\'s params textarea with valid JSON updates the hidden input', function (assert) {
             const initCampaignFlowEditor = loadModule(MODULE_PATH);
             const $container = global.$('<div></div>');
             const initial = [{ key: 'a', weight: 100, actions: [{ type: 'add_tag', params: {} }] }];
 
             initCampaignFlowEditor.renderVariantEditor($container, 'variants', initial, TYPES_CONFIG);
-            $container.find('.ordo-flow-variant-action-params').val('{"tag":"vip"}').trigger('input');
+            $container.find('.ordo-flow-group-params').val('{"tag":"vip"}').trigger('input');
 
             assert.deepEqual(
                 JSON.parse($container.find('input[data-field="variants"]').val())[0].actions[0].params,
@@ -285,7 +309,7 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor', function () {
             const initial = [{ key: 'a', weight: 100, actions: [{ type: 'add_tag', params: { tag: 'vip' } }] }];
 
             initCampaignFlowEditor.renderVariantEditor($container, 'variants', initial, TYPES_CONFIG);
-            $container.find('.ordo-flow-variant-action-params').val('{not valid json').trigger('input');
+            $container.find('.ordo-flow-group-params').val('{not valid json').trigger('input');
 
             assert.deepEqual(
                 JSON.parse($container.find('input[data-field="variants"]').val())[0].actions[0].params,
@@ -330,7 +354,7 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor', function () {
             const initial = [{ key: 'a', weight: 100, actions: [{ type: 'add_tag', params: { tag: 'vip' } }] }];
 
             initCampaignFlowEditor.renderVariantEditor($container, 'variants', initial, TYPES_CONFIG);
-            $container.find('.ordo-flow-variant-action-params').val('').trigger('input');
+            $container.find('.ordo-flow-group-params').val('').trigger('input');
 
             assert.deepEqual(
                 JSON.parse($container.find('input[data-field="variants"]').val())[0].actions[0].params,
