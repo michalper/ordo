@@ -8,7 +8,45 @@ define(['Ordo_Automation/js/ordo-dom'], function (dom) {
 
     // Up to this many choices are found faster by looking than by typing.
     var MAX_WITHOUT_SEARCH = 8,
+        // One icon for a condition, action or trigger wherever it is shown.
+        ICON_BY_TYPE = {
+            tag: 'tag', visitor_tag: 'tag', event_occurred: 'cursor', country_in: 'pin',
+            customer_group_is: 'users', in_segment: 'users', not_in_segment: 'users',
+            order_total_gte: 'coin', cart_subtotal_gte: 'coin', refund_total_gte: 'coin',
+            monetary_total_at_least: 'coin', monetary_percentile_at_least: 'coin', clv_at_least: 'coin',
+            order_frequency_at_least: 'bag', order_frequency_percentile_at_least: 'bag', purchased_sku: 'bag',
+            recency_days_at_most: 'clock', recency_percentile_at_least: 'clock',
+            reorder_cycle_at_risk: 'clock', churn_risk_at_least: 'clock', purchased_category: 'grid',
+            score_at_least: 'star', loyalty_tier_at_least: 'medal', message_engaged: 'mail',
+            nps_score_at_least: 'chat', nps_score_at_most: 'chat', survey_response_equals: 'chat',
+            group: 'grid',
+
+            add_tag: 'tag', remove_tag: 'tag', add_points: 'star', add_loyalty_points: 'medal',
+            assign_lead_routing_rule: 'users', send_email: 'mail', send_sms: 'chat', send_rcs: 'chat',
+            send_whatsapp: 'chat', send_push: 'chat', popup: 'cursor', notify: 'cursor', nps_survey: 'chat',
+            generic_survey: 'chat',
+            generate_coupon: 'coin', add_product_recommendations: 'bag', add_dynamic_content: 'grid',
+            split: 'users', send_webhook: 'pin', send_ga4_event: 'pin', send_meta_conversion_event: 'pin',
+
+            order_placed: 'bag', order_shipped: 'bag', order_canceled: 'bag', order_refunded: 'coin',
+            review_request_due: 'chat', cart_abandoned: 'bag', checkout_abandoned: 'bag',
+            browse_abandoned: 'cursor', wishlist_abandoned: 'star', customer_registered: 'users',
+            customer_anniversary: 'medal', customer_inactive: 'clock', tag_added: 'tag',
+            score_threshold_crossed: 'star', referral_signed_up: 'users', referral_converted: 'users',
+            price_drop: 'coin', back_in_stock: 'grid', search_no_results: 'cursor',
+            loyalty_points_expiring: 'medal', coupon_expiring: 'clock', scheduled_at: 'clock',
+            recurring_schedule: 'clock', segment_blast: 'users', visitor_tag_added: 'tag',
+            exit_intent: 'cursor', webhook_received: 'pin'
+        },
         el = dom.el;
+
+    /**
+     * @param {String} type
+     * @return {SVGElement} a star for a type of another module
+     */
+    function icon(type) {
+        return dom.icon(ICON_BY_TYPE[type] || 'star');
+    }
 
     /**
      * @param {HTMLElement} parent the menu is added here, so that the page's own styles apply
@@ -17,7 +55,7 @@ define(['Ordo_Automation/js/ordo-dom'], function (dom) {
      * @param {String} options.search
      * @param {String} options.close
      * @param {String} options.nothingFound
-     * @param {Array<{label: String, items: Array<{value: String, label: String, icon: ?String,
+     * @param {Array<{label: String, items: Array<{value: String, label: String,
      *     keywords: ?String}>}>} options.groups `keywords`: other words a choice is found by
      * @param {Function} options.onChoose gets the chosen value
      */
@@ -68,7 +106,7 @@ define(['Ordo_Automation/js/ordo-dom'], function (dom) {
                     close();
                     options.onChoose(item.value);
                 }
-            }, [dom.icon(item.icon || 'star'), el('span', {text: item.label})]);
+            }, [icon(item.value), el('span', {text: item.label})]);
         }
 
         function show() {
@@ -99,6 +137,7 @@ define(['Ordo_Automation/js/ordo-dom'], function (dom) {
     }
 
     return {
+        icon: icon,
         open: open
     };
 });

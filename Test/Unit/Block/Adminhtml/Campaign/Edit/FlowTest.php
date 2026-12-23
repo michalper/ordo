@@ -13,7 +13,9 @@ use Ordo\Automation\Block\Adminhtml\Campaign\Edit\Flow;
 use Ordo\Automation\Model\Campaign;
 use Ordo\Automation\Model\Campaign\ActionPool;
 use Ordo\Automation\Model\Campaign\ConditionPool;
+use Ordo\Automation\Model\Campaign\MenuGroups;
 use Ordo\Automation\Model\Campaign\TypeLabels;
+use Ordo\Automation\Model\Campaign\TypeMenu;
 use Ordo\Automation\Model\CampaignAction;
 use Ordo\Automation\Model\CampaignCondition;
 use Ordo\Automation\Model\CampaignTrigger;
@@ -25,6 +27,7 @@ use Ordo\Automation\Model\ResourceModel\Campaign\Condition\Collection as Conditi
 use Ordo\Automation\Model\ResourceModel\Campaign\Condition\CollectionFactory as ConditionCollectionFactory;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\Collection as TriggerCollection;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as TriggerCollectionFactory;
+use Ordo\Automation\Model\Segment\ConditionMenu;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 
@@ -88,10 +91,16 @@ class FlowTest extends TestCase
             $this->triggerCollectionFactory,
             $this->conditionCollectionFactory,
             $this->actionCollectionFactory,
-            $this->triggerEventSource,
             $this->conditionPool,
             $this->actionPool,
-            $typeLabels ?? new TypeLabels(),
+            new TypeMenu(
+                $this->triggerEventSource,
+                $this->conditionPool,
+                $this->actionPool,
+                $typeLabels ?? new TypeLabels(),
+                new ConditionMenu($typeLabels ?? new TypeLabels(), new MenuGroups()),
+                new MenuGroups()
+            ),
             $this->segmentOptions,
             [],
             $this->createStub(JsonHelper::class),
@@ -189,7 +198,7 @@ class FlowTest extends TestCase
     public function testGetConditionTypeLabelsMapsTypeToLabel(): void
     {
         self::assertSame(
-            ['order_total_gte' => 'Order Total ≥', 'tag' => 'Has Tag', 'group' => 'Group (nested AND/OR)'],
+            ['order_total_gte' => 'Order value', 'tag' => 'Tag', 'group' => 'Group of conditions'],
             $this->makeBlock()->getConditionTypeLabels()
         );
     }
@@ -198,7 +207,7 @@ class FlowTest extends TestCase
     public function testGetActionTypeLabelsMapsTypeToLabel(): void
     {
         self::assertSame(
-            ['add_tag' => 'Add Tag', 'send_email' => 'Send Email', 'split' => 'A/B Split Test'],
+            ['send_email' => 'Send Email', 'add_tag' => 'Add a tag', 'split' => 'A/B Split Test'],
             $this->makeBlock()->getActionTypeLabels()
         );
     }
@@ -212,7 +221,7 @@ class FlowTest extends TestCase
     #[AllowMockObjectsWithoutExpectations]
     public function testGetActionTypesAppendsTheReservedSplitPseudoType(): void
     {
-        self::assertSame(['add_tag', 'send_email', 'split'], $this->makeBlock()->getActionTypes());
+        self::assertSame(['send_email', 'add_tag', 'split'], $this->makeBlock()->getActionTypes());
     }
 
     #[AllowMockObjectsWithoutExpectations]
@@ -387,8 +396,7 @@ class FlowTest extends TestCase
      * getFlowDataJson()'s own loop, each rebuilding its whole type=>label map (one
      * conditionLabel()/actionLabel() call per pool type) from scratch every time. With 2
      * condition rows and 2 action rows but a 2-type condition pool and a 2-type action pool
-     * (getActionTypes() always appends its own 'split' pseudo-type too, so 3 action types
-     * total), each TypeLabels method must now be called exactly once per type total (one
+     * (and the 'group' and 'split' pseudo-types, so 3 of each), each TypeLabels method must now be called exactly once per type total (one
      * hoisted map build) - not once per type per row.
      */
     #[AllowMockObjectsWithoutExpectations]
@@ -430,7 +438,7 @@ class FlowTest extends TestCase
         $this->actionCollectionFactory->method('create')->willReturn($actionCollection);
 
         $typeLabels = $this->createMock(TypeLabels::class);
-        $typeLabels->expects(self::exactly(2))->method('conditionLabel')->willReturn('Condition Label');
+        $typeLabels->expects(self::exactly(3))->method('conditionLabel')->willReturn('Condition Label');
         $typeLabels->expects(self::exactly(3))->method('actionLabel')->willReturn('Action Label');
 
         $this->makeBlock($typeLabels)->getFlowDataJson();

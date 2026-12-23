@@ -4,17 +4,11 @@
  */
 define([
     'jquery',
-    'Ordo_Automation/js/ordo-dom',
     'Ordo_Automation/js/choice-menu',
     'Magento_Ui/js/modal/confirm',
     'domReady!'
-], function ($, dom, choiceMenu, confirm) {
+], function ($, choiceMenu, confirm) {
     'use strict';
-
-    var ICON_BY_ACTION = {
-        add_tag: 'tag', remove_tag: 'tag', add_points: 'star', add_loyalty_points: 'medal',
-        assign_lead_routing_rule: 'users'
-    };
 
     /**
      * @param {jQuery} $panel
@@ -27,14 +21,13 @@ define([
 
         config.menu.forEach(function (group) {
             group.items.forEach(function (item) {
-                item.icon = ICON_BY_ACTION[item.value];
                 labels[item.value] = item.label;
             });
         });
 
         function choose(action) {
             form.elements.action_type.value = action;
-            $name.prop('hidden', false).empty().append(dom.icon(ICON_BY_ACTION[action]), labels[action]);
+            $name.prop('hidden', false).empty().append(choiceMenu.icon(action), labels[action]);
             $panel.find('[data-bulk-action-field]').each(function () {
                 var isUsed = $(this).data('bulkActionField').split(' ').includes(action);
 

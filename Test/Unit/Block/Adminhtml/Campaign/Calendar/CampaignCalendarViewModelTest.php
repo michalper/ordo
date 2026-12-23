@@ -161,7 +161,7 @@ class CampaignCalendarViewModelTest extends TestCase
 
         self::assertSame(
             [
-                ['type' => 'add_tag', 'label' => 'Add Tag', 'delay_minutes' => 0, 'offset_minutes' => 0],
+                ['type' => 'add_tag', 'label' => 'Add a tag', 'delay_minutes' => 0, 'offset_minutes' => 0],
                 ['type' => 'send_email', 'label' => 'Send Email', 'delay_minutes' => 60, 'offset_minutes' => 60],
                 [
                     'type' => 'generate_coupon',

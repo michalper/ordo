@@ -15,18 +15,7 @@ define([
 
     var el = dom.el,
         icon = dom.icon,
-        HISTORY_LIMIT = 50,
-        ICON_BY_TYPE = {
-            tag: 'tag', visitor_tag: 'tag', event_occurred: 'cursor', country_in: 'pin',
-            customer_group_is: 'users', in_segment: 'users', not_in_segment: 'users',
-            order_total_gte: 'coin', cart_subtotal_gte: 'coin', refund_total_gte: 'coin',
-            monetary_total_at_least: 'coin', monetary_percentile_at_least: 'coin', clv_at_least: 'coin',
-            order_frequency_at_least: 'bag', order_frequency_percentile_at_least: 'bag', purchased_sku: 'bag',
-            recency_days_at_most: 'clock', recency_percentile_at_least: 'clock',
-            reorder_cycle_at_risk: 'clock', churn_risk_at_least: 'clock', purchased_category: 'grid',
-            score_at_least: 'star', loyalty_tier_at_least: 'medal', message_engaged: 'mail',
-            nps_score_at_least: 'chat', nps_score_at_most: 'chat', survey_response_equals: 'chat'
-        };
+        HISTORY_LIMIT = 50;
 
     /**
      * @param {*} value JSON text or an already decoded value
@@ -534,7 +523,7 @@ define([
                 row = el('div', {class: 'ordo-cb-row' + (node === added ? ' is-new' : ''), 'data-ordo-condition': node.type}),
                 sentence = el('div', {class: 'ordo-cb-sentence'});
 
-            row.append(icon(ICON_BY_TYPE[node.type] || 'star'), sentence, removeButton(texts.removeCondition, remove));
+            row.append(choiceMenu.icon(node.type), sentence, removeButton(texts.removeCondition, remove));
             // A type whose extension was switched off: show its name, keep its data.
             sentence.append.apply(sentence, type
                 ? drawSentence(row, node, type, name, remove)
@@ -655,10 +644,9 @@ define([
                         label: group.label,
                         items: group.items.map(function (item) {
                             return {
-                                value: item.type,
+                                value: item.value,
                                 label: item.label,
-                                icon: ICON_BY_TYPE[item.type],
-                                keywords: typesByKey[item.type].label + ' ' + typesByKey[item.type].sentence
+                                keywords: typesByKey[item.value].label + ' ' + typesByKey[item.value].sentence
                             };
                         })
                     };

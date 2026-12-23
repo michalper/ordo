@@ -160,6 +160,7 @@ require(['Ordo_Automation/js/campaign-flow-editor'], function (initCampaignFlowE
                 condition: <?= /* @noEscape */ json_encode($block->getConditionTypeLabels()) ?>,
                 action: <?= /* @noEscape */ json_encode($block->getActionTypeLabels()) ?>
             },
+            menus: <?= /* @noEscape */ json_encode($block->getMenus()) ?>,
             fields: <?= /* @noEscape */ $block->getFieldsConfigJson() ?>
         };
 

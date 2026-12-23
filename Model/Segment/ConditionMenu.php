@@ -3,11 +3,12 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Model\Segment;
 
+use Ordo\Automation\Model\Campaign\MenuGroups;
 use Ordo\Automation\Model\Campaign\TypeLabels;
 
 /**
  * The list "Add Condition" opens on the segment form: conditions grouped by what a merchant wants to
- * know about a customer, under short names. The campaign Flow editor has its own names (TypeLabels).
+ * know about a customer, under short names. The campaign Flow editor offers them the same way.
  */
 class ConditionMenu
 {
@@ -20,7 +21,8 @@ class ConditionMenu
     ];
 
     public function __construct(
-        private readonly TypeLabels $typeLabels
+        private readonly TypeLabels $typeLabels,
+        private readonly MenuGroups $menuGroups
     ) {
     }
 
@@ -30,44 +32,49 @@ class ConditionMenu
     }
 
     /**
-     * @param string[] $types the registered condition types; one not listed below, e.g. from another
-     *   module, comes last under its own label
-     * @return array<int, array{label: string, items: array<int, array{type: string, label: string}>}>
+     * @param string[] $types the registered condition types
+     * @return array<int, array{label: string, items: array<int, array{value: string, label: string}>}>
      */
     public function getGroups(array $types): array
     {
-        $left = array_fill_keys(array_filter(
+        return $this->menuGroups->arrange($this->groups(), $this->labels(array_filter(
             $types,
             fn (string $type): bool => !$this->isCampaignOnly($type)
-        ), true);
-        $groups = [];
-
-        foreach ($this->groups() as $label => $names) {
-            $names = array_intersect_key($names, $left);
-            $left = array_diff_key($left, $names);
-            $groups[] = ['label' => $label, 'items' => $this->items($names)];
-        }
-
-        $other = [];
-        foreach (array_keys($left) as $type) {
-            $other[$type] = $this->typeLabels->conditionLabel($type);
-        }
-        $groups[] = ['label' => (string) __('Other'), 'items' => $this->items($other)];
-
-        return array_values(array_filter($groups, static fn (array $group): bool => $group['items'] !== []));
+        )));
     }
 
     /**
-     * @param array<string, string> $names
-     * @return array<int, array{type: string, label: string}>
+     * The same list for a campaign, with what only a campaign can check.
+     *
+     * @param string[] $types
+     * @return array<int, array{label: string, items: array<int, array{value: string, label: string}>}>
      */
-    private function items(array $names): array
+    public function getCampaignGroups(array $types): array
     {
-        return array_map(
-            static fn (string $type, string $label): array => ['type' => $type, 'label' => $label],
-            array_keys($names),
-            array_values($names)
-        );
+        return $this->menuGroups->arrange([
+            (string) __('What started the campaign') => [
+                'order_total_gte' => (string) __('Order value'),
+                'cart_subtotal_gte' => (string) __('Cart value'),
+                'refund_total_gte' => (string) __('Refund value'),
+                'visitor_tag' => (string) __('Tag of a visitor without an account'),
+            ],
+            ...$this->groups(),
+            (string) __('Several conditions') => ['group' => (string) __('Group of conditions')],
+        ], $this->labels($types));
+    }
+
+    /**
+     * @param string[] $types
+     * @return array<string, string>
+     */
+    private function labels(array $types): array
+    {
+        $labels = [];
+        foreach ($types as $type) {
+            $labels[$type] = $this->typeLabels->conditionLabel($type);
+        }
+
+        return $labels;
     }
 
     /**

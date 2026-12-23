@@ -50,7 +50,7 @@ class TypeLabelsTest extends TestCase
 
     public function testActionLabelUsesAddPointsMapping(): void
     {
-        self::assertSame('Add Points', (new TypeLabels())->actionLabel('add_points'));
+        self::assertSame('Add score points', (new TypeLabels())->actionLabel('add_points'));
     }
 
     public function testConditionLabelUsesInSegmentMapping(): void

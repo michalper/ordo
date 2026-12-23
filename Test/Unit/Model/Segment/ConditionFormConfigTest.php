@@ -6,6 +6,7 @@ namespace Ordo\Automation\Test\Unit\Model\Segment;
 use Magento\Directory\Model\Config\Source\Country;
 use Ordo\Automation\Api\Campaign\ConditionInterface;
 use Ordo\Automation\Model\Campaign\ConditionPool;
+use Ordo\Automation\Model\Campaign\MenuGroups;
 use Ordo\Automation\Model\Campaign\TypeLabels;
 use Ordo\Automation\Model\Config\Source\Category;
 use Ordo\Automation\Model\Segment\ConditionFormConfig;
@@ -45,7 +46,7 @@ class ConditionFormConfigTest extends TestCase
             new ConditionPool($conditions),
             new TypeLabels(),
             new ConditionSentences(),
-            new ConditionMenu(new TypeLabels()),
+            new ConditionMenu(new TypeLabels(), new MenuGroups()),
             $countries,
             $categories
         );
@@ -92,8 +93,8 @@ class ConditionFormConfigTest extends TestCase
             ],
         ], $config['types']);
         self::assertSame([
-            ['label' => 'Activity', 'items' => [['type' => 'event_occurred', 'label' => 'Activity in the shop']]],
-            ['label' => 'Other', 'items' => [['type' => 'my_own_type', 'label' => 'My Own Type']]],
+            ['label' => 'Activity', 'items' => [['value' => 'event_occurred', 'label' => 'Activity in the shop']]],
+            ['label' => 'Other', 'items' => [['value' => 'my_own_type', 'label' => 'My Own Type']]],
         ], $config['menu']);
         self::assertSame(10, $config['maxConditions']);
     }

@@ -104,3 +104,46 @@
     margin: 12px 8px;
     color: var(--ordo-color-muted);
 }
+
+/* The button of choice-select.js, in place of a <select>. The page's `display` would win over [hidden]. */
+select[hidden] {
+    display: none;
+}
+
+.ordo-choice-button {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    padding: 6px 8px;
+    background: #fff;
+    border: 0;
+    border-radius: 6px;
+    color: var(--ordo-color-ink);
+    font-size: var(--ordo-font-xs);
+    font-weight: var(--ordo-weight-medium);
+    line-height: 1.3;
+    text-align: left;
+}
+
+.ordo-choice-button::after {
+    content: "▾";
+    margin-left: auto;
+    color: var(--ordo-color-muted);
+}
+
+.ordo-choice-button:hover {
+    background: var(--ordo-color-accent-tint);
+}
+
+.ordo-choice-button svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: var(--ordo-color-accent);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}

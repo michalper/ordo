@@ -13,8 +13,8 @@ const TEXTS = [
 const CONFIG = {
     maxConditions: 4,
     menu: [
-        { label: 'Profile', items: [{ type: 'tag', label: 'Tag' }, { type: 'country_in', label: 'Country' }] },
-        { label: 'Orders', items: [{ type: 'spent', label: 'Total' }, { type: 'event', label: 'Activity' }] }
+        { label: 'Profile', items: [{ value: 'tag', label: 'Tag' }, { value: 'country_in', label: 'Country' }] },
+        { label: 'Orders', items: [{ value: 'spent', label: 'Total' }, { value: 'event', label: 'Activity' }] }
     ],
     texts: TEXTS,
     types: [
