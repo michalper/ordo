@@ -61,7 +61,7 @@ access to that data.
 - Low-stock and social-proof PDP widgets, and a newsletter signup popup for anonymous visitors (with double opt-in
   through Magento's own "Need to Confirm" newsletter option).
 - Stalled payment recovery — reminds a registered customer once about an order stuck in `pending_payment` past a
-  configurable lead time.
+  configurable lead time (4 hours by default, before Magento cancels the order on its own).
 - Churn-risk detection — a self-relative "drifting from their own order cadence" signal (median order interval,
   not a fixed inactivity threshold), usable as a segment/campaign condition and surfaced in the sales-rep digest.
 - Birthday / signup-anniversary campaign trigger, firing once per calendar year — date of birth,

@@ -57,7 +57,8 @@ strukturalnie nie widzą.
 - Widgety "mało sztuk w magazynie" i "social proof" na stronie produktu, oraz popup zapisu do newslettera dla
   anonimowych odwiedzających (z podwójnym potwierdzeniem przez opcję Magento "Need to Confirm").
 - Odzyskiwanie zawieszonych płatności — jedno przypomnienie dla zarejestrowanego klienta o zamówieniu zablokowanym
-  w statusie `pending_payment` dłużej niż konfigurowalny czas.
+  w statusie `pending_payment` dłużej niż konfigurowalny czas (domyślnie 4 godziny, zanim Magento samo anuluje
+  zamówienie).
 - Wykrywanie ryzyka odejścia (churn) — sygnał własnego rytmu zamówień klienta (mediana interwału, nie sztywny próg
   nieaktywności), dostępny jako warunek segmentu/kampanii i uwzględniony w cotygodniowym digeście dla opiekuna.
 - Trigger kampanii na urodziny / rocznicę rejestracji, odpalający się raz w roku kalendarzowym — data urodzenia,

@@ -284,11 +284,11 @@
                 <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Reminds a registered customer about an order still sitting in Magento's own "pending payment" state - a customer who abandoned an online gateway mid-redirect, for example - once it has been there longer than the lead time below. Not sent for guest checkouts, which have no reliable identity to target.</comment>
+                    <comment>Reminds a registered customer about an order still sitting in Magento's own "pending payment" state - a customer who abandoned an online gateway mid-redirect, for example - once it has been there longer than the lead time below. Not sent for guest checkouts, which have no reliable identity to target, nor for bank transfer and other offline payment methods, whose orders Magento does not put in this state.</comment>
                 </field>
                 <field id="lead_hours" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Remind after this many hours in pending payment</label>
-                    <comment>Default 24. Sent once per order, never repeated.</comment>
+                    <comment>Default 4. Sent once per order, never repeated. Magento cancels unpaid orders on its own after "Pending Payment Order Lifetime" (Sales > Sales > Orders Cron Settings, 480 minutes = 8 hours by default), and a canceled order gets no reminder. Keep this value below that limit.</comment>
                     <validate>validate-digits validate-greater-than-zero</validate>
                     <depends><field id="enabled">1</field></depends>
                 </field>

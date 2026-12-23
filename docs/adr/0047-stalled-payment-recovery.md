@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted.
+Accepted. Corrected on 2026-12-23, see "Corrections" at the end.
 
 ## Context
 
@@ -65,3 +65,16 @@ uses (`CLAUDE.md`'s own architecture note).
 - No campaign-engine integration (no new trigger type) — a store wanting to build a richer,
   multi-step recovery flow around this signal would need that as a follow-up, not this ADR's
   scope.
+
+## Corrections
+
+Two statements above were wrong:
+
+- **Bank transfer orders are not covered.** Magento puts orders paid by bank transfer, check, cash on
+  delivery or purchase order in the `new` state, not in `pending_payment`, so this reminder never
+  sees them. Only online payment methods use `pending_payment`. The email keeps its "if you've
+  already paid" sentence, because a gateway can confirm a payment late.
+- **The default lead time of 24 hours could not work.** Magento's own `sales_clean_orders` cron
+  cancels `pending_payment` orders after "Pending Payment Order Lifetime", 480 minutes by default,
+  so on a default store no order lived long enough to be reminded. The default is now 4 hours. A
+  value the shop has saved is kept, and the setting's description names the limit.
