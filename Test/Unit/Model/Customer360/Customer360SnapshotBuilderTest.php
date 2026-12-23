@@ -30,10 +30,18 @@ class Customer360SnapshotBuilderTest extends TestCase
 {
     use MakesRealCollectionTrait;
 
-    private function makeResourceConnection(int $orderCount, float $orderTotal): ResourceConnection
+    private function makeResourceConnection(int $orderCount, ?float $orderTotal): ResourceConnection
     {
         $select = $this->createStub(Select::class);
-        $select->method('from')->willReturnSelf();
+        $select->method('from')->willReturnCallback(function (string $table, array $columns) use ($select): Select {
+            self::assertSame('sales_order', $table);
+            self::assertSame([
+                'order_count' => 'COUNT(*)',
+                'order_total' => 'SUM(base_grand_total - COALESCE(base_total_refunded, 0))',
+            ], $columns);
+
+            return $select;
+        });
         $select->method('where')->willReturnSelf();
 
         $connection = $this->createStub(AdapterInterface::class);
@@ -220,7 +228,7 @@ class Customer360SnapshotBuilderTest extends TestCase
             $surveyPromptCollectionFactory,
             $segmentCollectionFactory,
             $segmentMatcher,
-            $this->makeResourceConnection(0, 0.0),
+            $this->makeResourceConnection(0, null),
             $clvCalculator,
             $churnRiskCalculator,
             $customerTouchpointReader

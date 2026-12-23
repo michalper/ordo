@@ -76,6 +76,22 @@ class ClvCalculatorTest extends TestCase
         self::assertEqualsWithDelta(1200.0, $calculator->getProjectedClv(42), 1.0);
     }
 
+    public function testGetProjectedClvReadsSpendLessRefunds(): void
+    {
+        $select = $this->createMock(Select::class);
+        $select->expects(self::once())->method('from')->with('sales_order', [
+            'frequency' => 'COUNT(*)',
+            'monetary' => 'SUM(base_grand_total - COALESCE(base_total_refunded, 0))',
+            'first_order_at' => 'MIN(created_at)',
+        ])->willReturnSelf();
+        $select->method('where')->willReturnSelf();
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchRow')->willReturn(false);
+
+        self::assertSame(0.0, $this->makeCalculator($connection)->getProjectedClv(42));
+    }
+
     public function testGetProjectedClvReturnsZeroWithNoOrders(): void
     {
         $connection = $this->createStub(AdapterInterface::class);
