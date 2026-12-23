@@ -39,7 +39,8 @@ abstract class AbstractProductFeedGenerator implements FeedGeneratorInterface
 
     public function __construct(
         protected readonly CatalogFeedProductFetcher $productFetcher,
-        private readonly StoreManagerInterface $storeManager
+        private readonly StoreManagerInterface $storeManager,
+        private readonly StorefrontTax $storefrontTax
     ) {
     }
 
@@ -148,7 +149,10 @@ abstract class AbstractProductFeedGenerator implements FeedGeneratorInterface
             'description' => (string) $product->getData('description'),
             'inStock' => (bool) $product->getData('is_in_stock'),
             'imageUrl' => $imageUrl,
-            'price' => (float) $this->baseCurrency->convert($price, $this->currencyCode),
+            'price' => (float) $this->baseCurrency->convert(
+                $this->storefrontTax->apply($product, $price, $this->store),
+                $this->currencyCode
+            ),
         ];
     }
 

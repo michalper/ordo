@@ -12,6 +12,7 @@ use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\ProductFeed\CatalogFeedProductFetcher;
 use Ordo\Automation\Model\ProductFeed\GoogleMerchantFeedGenerator;
+use Ordo\Automation\Model\ProductFeed\StorefrontTax;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -50,6 +51,7 @@ class GoogleMerchantFeedGeneratorTest extends TestCase
         $this->generator = new GoogleMerchantFeedGenerator(
             new CatalogFeedProductFetcher($this->productCollectionFactory, $this->catalogImageHelper),
             $this->storeManager,
+            $this->storefrontTax(),
             $this->config
         );
     }
@@ -74,6 +76,7 @@ class GoogleMerchantFeedGeneratorTest extends TestCase
         $this->generator = new GoogleMerchantFeedGenerator(
             new CatalogFeedProductFetcher($this->productCollectionFactory, $this->catalogImageHelper),
             $this->storeManager,
+            $this->storefrontTax(),
             $this->config
         );
 
@@ -187,6 +190,7 @@ class GoogleMerchantFeedGeneratorTest extends TestCase
         $this->generator = new GoogleMerchantFeedGenerator(
             new CatalogFeedProductFetcher($this->productCollectionFactory, $this->catalogImageHelper),
             $this->storeManager,
+            $this->storefrontTax(),
             $this->config
         );
 
@@ -208,6 +212,7 @@ class GoogleMerchantFeedGeneratorTest extends TestCase
         $this->generator = new GoogleMerchantFeedGenerator(
             new CatalogFeedProductFetcher($this->productCollectionFactory, $this->catalogImageHelper),
             $this->storeManager,
+            $this->storefrontTax(),
             $this->config
         );
 
@@ -245,5 +250,15 @@ class GoogleMerchantFeedGeneratorTest extends TestCase
 
         self::assertSame(0, $result['productCount']);
         self::assertStringContainsString('<channel>', $result['content']);
+    }
+
+    private function storefrontTax(float $factor = 1.0): StorefrontTax
+    {
+        $tax = $this->createStub(StorefrontTax::class);
+        $tax->method('apply')->willReturnCallback(
+            static fn (Product $product, float $price): float => round($price * $factor, 2)
+        );
+
+        return $tax;
     }
 }

@@ -26,9 +26,10 @@ class AiAgentFeedGenerator extends AbstractProductFeedGenerator
     public function __construct(
         CatalogFeedProductFetcher $productFetcher,
         StoreManagerInterface $storeManager,
+        StorefrontTax $storefrontTax,
         private readonly Config $config
     ) {
-        parent::__construct($productFetcher, $storeManager);
+        parent::__construct($productFetcher, $storeManager, $storefrontTax);
     }
 
     public function getFeedCode(): string
