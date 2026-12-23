@@ -20,7 +20,7 @@ type Query {
 
 type Mutation {
     trackOrdoEvent(
-        eventType: String! @doc(description: "One of: page_view, product_view, category_view, element_clicked, checkout_start.")
+        eventType: String! @doc(description: "One of: page_view, product_view, category_view, element_clicked, checkout_start, exit_intent, search_no_results, utm_source, utm_campaign.")
         eventKey: String @doc(description: "Free-form context for the event type (e.g. a SKU for product_view) — truncated to 255 characters.")
         visitorId: String!
     ): OrdoTrackEventOutput @resolver(class: "Ordo\\Automation\\Model\\GraphQl\\Resolver\\TrackEvent") @doc(description: "Logs a real on-site behavior event, same as tracker.js's own window.ordoTrack() POST to Controller\\Track\\Event.")

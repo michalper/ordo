@@ -10,6 +10,7 @@ use Magento\Framework\Event\ManagerInterface as EventManagerInterface;
 use Magento\Framework\Stdlib\CookieManagerInterface;
 use Ordo\Automation\Controller\Track\Event;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Track\VisitorEventRecorder;
 use Ordo\Automation\Model\Track\VisitorIdentityResolver;
 use Ordo\Automation\Model\VisitorEventLogger;
 use Ordo\Automation\Test\Unit\Controller\AbstractFrontendActionTestCase;
@@ -44,10 +45,9 @@ class EventTest extends AbstractFrontendActionTestCase
         return new Event(
             $this->makeContext(),
             $this->resultJsonFactory,
-            $this->visitorEventLogger,
+            new VisitorEventRecorder($this->visitorEventLogger, $this->eventManager),
             new VisitorIdentityResolver($this->customerSession, $this->cookieManager),
-            $this->config,
-            $this->eventManager
+            $this->config
         );
     }
 
