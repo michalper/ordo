@@ -3,72 +3,121 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Plugin\Customer;
 
+use Magento\Authorization\Model\UserContextInterface;
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\CustomerInterface;
-use Magento\Framework\Api\AttributeValue;
+use Magento\Framework\Api\AttributeInterface;
 use Ordo\Automation\Plugin\Customer\ProtectAdminOnlyCustomerAttributesPlugin;
-use Ordo\Automation\Test\Unit\Model\AdminActionLog\BackendAuthSessionTestDouble;
-use Ordo\Automation\Test\Unit\Model\AdminActionLog\UserTestDouble;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 class ProtectAdminOnlyCustomerAttributesPluginTest extends TestCase
 {
-    private function makeAttribute(string $code, mixed $value): AttributeValue
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    private function customer(?int $id, array $attributes): CustomerInterface&MockObject
     {
-        $attribute = $this->createStub(AttributeValue::class);
-        $attribute->method('getAttributeCode')->willReturn($code);
-        $attribute->method('getValue')->willReturn($value);
+        $customer = $this->createMock(CustomerInterface::class);
+        $customer->method('getId')->willReturn($id);
+        $customer->method('getCustomAttribute')->willReturnCallback(
+            function (string $code) use ($attributes): ?AttributeInterface {
+                if (!array_key_exists($code, $attributes)) {
+                    return null;
+                }
+                $attribute = $this->createStub(AttributeInterface::class);
+                $attribute->method('getValue')->willReturn($attributes[$code]);
 
-        return $attribute;
+                return $attribute;
+            }
+        );
+
+        return $customer;
+    }
+
+    private function plugin(?int $userType): ProtectAdminOnlyCustomerAttributesPlugin
+    {
+        $userContext = $this->createStub(UserContextInterface::class);
+        $userContext->method('getUserType')->willReturn($userType);
+
+        return new ProtectAdminOnlyCustomerAttributesPlugin($userContext);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testACustomerKeepsTheStoredValues(): void
+    {
+        $posted = $this->customer(7, [
+            'ordo_credit_limit' => '987654',
+            'ordo_order_spend_limit' => '0',
+            'ordo_approval_admin_email' => 'me@example.com',
+            'some_other_attribute' => 'kept',
+        ]);
+        $set = [];
+        $posted->expects(self::exactly(3))->method('setCustomAttribute')->willReturnCallback(
+            static function (string $code, mixed $value) use (&$set, $posted): CustomerInterface {
+                $set[$code] = $value;
+
+                return $posted;
+            }
+        );
+        $repository = $this->createMock(CustomerRepositoryInterface::class);
+        $repository->expects(self::once())->method('getById')->with(7)->willReturn(
+            $this->customer(7, ['ordo_credit_limit' => '100', 'ordo_order_spend_limit' => '50'])
+        );
+
+        $result = $this->plugin(UserContextInterface::USER_TYPE_CUSTOMER)->beforeSave($repository, $posted, 'hash');
+
+        self::assertSame([$posted, 'hash'], $result);
+        self::assertSame([
+            'ordo_credit_limit' => '100',
+            'ordo_order_spend_limit' => '50',
+            'ordo_approval_admin_email' => null,
+        ], $set);
+    }
+
+    public function testAGuestCannotRegisterWithALimit(): void
+    {
+        $posted = $this->customer(null, ['ordo_credit_limit' => '987654']);
+        $posted->expects(self::once())->method('setCustomAttribute')->with('ordo_credit_limit', null);
+        $repository = $this->createMock(CustomerRepositoryInterface::class);
+        $repository->expects(self::never())->method('getById');
+
+        $this->plugin(UserContextInterface::USER_TYPE_GUEST)->beforeSave($repository, $posted);
+    }
+
+    public function testACustomerSaveWithoutTheseAttributesIsLeftAlone(): void
+    {
+        $posted = $this->customer(7, ['some_other_attribute' => 'kept']);
+        $posted->expects(self::never())->method('setCustomAttribute');
+        $repository = $this->createMock(CustomerRepositoryInterface::class);
+        $repository->expects(self::never())->method('getById');
+
+        self::assertSame(
+            [$posted, null],
+            $this->plugin(UserContextInterface::USER_TYPE_CUSTOMER)->beforeSave($repository, $posted)
+        );
     }
 
     /**
-     * Customer A, with no admin session at all (the real exploit path: Magento core's own
-     * PUT /V1/customers/me), can't zero out their own credit/spend limit to defeat
-     * Plugin\Quote\BlockOverLimitCheckout/Observer\HoldOrderForApproval.
+     * @return array<string, array{int|null}>
      */
-    #[AllowMockObjectsWithoutExpectations]
-    public function testBeforeSaveStripsTheProtectedAttributesWhenNoAdminIsLoggedIn(): void
+    public static function trustedCallers(): array
     {
-        $authSession = new BackendAuthSessionTestDouble();
-
-        $customer = $this->createMock(CustomerInterface::class);
-        $customer->method('getCustomAttributes')->willReturn([
-            $this->makeAttribute('ordo_credit_limit', '0'),
-            $this->makeAttribute('ordo_order_spend_limit', '0'),
-            $this->makeAttribute('ordo_approval_admin_email', ''),
-            $this->makeAttribute('some_other_attribute', 'kept'),
-        ]);
-        $customer->expects(self::once())->method('setCustomAttributes')->with(
-            self::callback(static function (array $attributes): bool {
-                self::assertCount(1, $attributes);
-                return $attributes[0]->getAttributeCode() === 'some_other_attribute';
-            })
-        );
-
-        $plugin = new ProtectAdminOnlyCustomerAttributesPlugin($authSession);
-
-        self::assertSame(
-            [$customer, 'irrelevant'],
-            $plugin->beforeSave($this->createStub(CustomerRepositoryInterface::class), $customer, 'irrelevant')
-        );
+        return [
+            'admin' => [UserContextInterface::USER_TYPE_ADMIN],
+            'integration' => [UserContextInterface::USER_TYPE_INTEGRATION],
+            'cron or command line' => [null],
+        ];
     }
 
-    #[AllowMockObjectsWithoutExpectations]
-    public function testBeforeSaveLeavesTheCustomerUntouchedWhenAnAdminIsLoggedIn(): void
+    #[DataProvider('trustedCallers')]
+    public function testEveryoneElseMayChangeThem(?int $userType): void
     {
-        $authSession = (new BackendAuthSessionTestDouble())->setTestUser(new UserTestDouble());
+        $posted = $this->customer(7, ['ordo_credit_limit' => '500']);
+        $posted->expects(self::never())->method('setCustomAttribute');
 
-        $customer = $this->createMock(CustomerInterface::class);
-        $customer->expects(self::never())->method('getCustomAttributes');
-        $customer->expects(self::never())->method('setCustomAttributes');
-
-        $plugin = new ProtectAdminOnlyCustomerAttributesPlugin($authSession);
-
-        self::assertSame(
-            [$customer, null],
-            $plugin->beforeSave($this->createStub(CustomerRepositoryInterface::class), $customer)
-        );
+        $this->plugin($userType)->beforeSave($this->createStub(CustomerRepositoryInterface::class), $posted);
     }
 }
