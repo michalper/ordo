@@ -207,6 +207,12 @@ class SendWishlistAbandonmentRemindersTest extends TestCase
         $this->makeCron($config, $this->makeResourceConnection($this->makeConnection([], select: $select)))->execute();
         $after = time();
 
+        self::assertArrayHasKey(
+            'NOT EXISTS (SELECT 1 FROM `sales_order` AS o INNER JOIN `sales_order_item` AS oi ON oi.order_id = o.entity_id'
+            . " WHERE o.customer_id = w.customer_id AND o.state != 'canceled'"
+            . ' AND (oi.product_id = wi.product_id OR oi.sku = cpe.sku) AND o.created_at > wi.added_at)',
+            $conditions
+        );
         $oldest = (string) $conditions['wi.added_at >= ?'];
         if ($expectedOffset === null) {
             self::assertSame('1970-01-01 00:00:00', $oldest);

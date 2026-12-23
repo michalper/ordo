@@ -112,10 +112,12 @@ class SendWishlistAbandonmentReminders extends AbstractCappedTriggerDispatchCron
         // 'canceled' is a fixed, trusted literal (Magento's own Order::STATE_CANCELED value), not
         // user-controlled input - embedded directly rather than through quote()/quoteInto(),
         // which exist to escape untrusted values, not to type-juggle a literal already known safe.
-        $notExistsOrderSinceForSku = sprintf(
+        // A configurable product's order line has the product's own id but the chosen variant's SKU.
+        // The SKU still counts for orders imported without product ids.
+        $notExistsOrderSince = sprintf(
             'NOT EXISTS (SELECT 1 FROM %s AS o INNER JOIN %s AS oi ON oi.order_id = o.entity_id'
-                . " WHERE o.customer_id = w.customer_id AND o.state != 'canceled' AND oi.sku = cpe.sku"
-                . ' AND o.created_at > wi.added_at)',
+                . " WHERE o.customer_id = w.customer_id AND o.state != 'canceled'"
+                . ' AND (oi.product_id = wi.product_id OR oi.sku = cpe.sku) AND o.created_at > wi.added_at)',
             $connection->quoteIdentifier($orderTable),
             $connection->quoteIdentifier($orderItemTable)
         );
@@ -131,7 +133,7 @@ class SendWishlistAbandonmentReminders extends AbstractCappedTriggerDispatchCron
             )
             ->where('wi.added_at <= ?', $cutoff)
             ->where('wi.added_at >= ?', $oldest)
-            ->where($notExistsOrderSinceForSku)
+            ->where($notExistsOrderSince)
             ->group(['w.customer_id', 'cpe.sku'])
             ->having('reminders_sent < ?', $maxReminders)
             // A follow-up reminder waits the same delay after the previous one - the cutoff above
