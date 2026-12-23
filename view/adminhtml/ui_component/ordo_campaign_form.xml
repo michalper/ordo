@@ -3349,6 +3349,14 @@
                         </select>
                     </formElements>
                 </field>
+                <!-- Which saved action this row is, so a save updates it in place (see
+                     CampaignSaveProcessor::saveActions()). -->
+                <field name="action_id" formElement="input" sortOrder="11">
+                    <settings>
+                        <dataType>text</dataType>
+                        <visible>false</visible>
+                    </settings>
+                </field>
                 <!-- Not part of switcherConfig above — unlike tag/rule_id/prefix/etc., this
                      applies to every action type, not just some. See CampaignActionInterface::
                      DELAY_MINUTES and CampaignDispatcher for what it actually does at

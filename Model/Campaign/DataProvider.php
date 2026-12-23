@@ -129,8 +129,8 @@ class DataProvider extends AbstractDataProvider
 
     /**
      * Same shape as loadChildRows(), plus delay_minutes — the one field CampaignActionInterface
-     * has that CampaignConditionInterface doesn't, so this can't just be a third loadChildRows()
-     * caller.
+     * has that CampaignConditionInterface doesn't — and action_id, which tells
+     * CampaignSaveProcessor::saveActions() which saved action the row is.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -146,6 +146,7 @@ class DataProvider extends AbstractDataProvider
 
             /** @var array<string, mixed> $rowData */
             $rowData = [
+                'action_id' => $row->getEntityId(),
                 'type' => $row->getType(),
                 'params_json' => $paramsJson,
                 'delay_minutes' => $row->getDelayMinutes(),

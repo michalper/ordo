@@ -444,6 +444,91 @@ class CampaignSaveProcessorTest extends TestCase
         $processor->process(['entity_id' => 7, 'name' => 'Welcome']);
     }
 
+    /**
+     * Customers waiting for a delayed action point at its row (ON DELETE CASCADE), so an action
+     * the form still contains must be updated, never deleted and re-inserted.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testProcessUpdatesPostedActionsInPlaceAndDeletesOnlyTheRemovedOnes(): void
+    {
+        $processor = $this->makeProcessor();
+
+        $campaign = $this->createMock(Campaign::class);
+        $campaign->method('getEntityId')->willReturn(7);
+        $this->campaignFactory->method('create')->willReturn($campaign);
+        $this->triggerCollectionFactory->method('create')->willReturn($this->emptyTriggerCollection());
+        $this->conditionCollectionFactory->method('create')->willReturn($this->emptyConditionCollection());
+
+        $names = [];
+        $written = [];
+        $makeAction = function (string $name, int $id) use (&$names, &$written): CampaignAction {
+            $action = $this->createStub(CampaignAction::class);
+            $action->method('getEntityId')->willReturn($id);
+            $action->method('setData')->willReturnCallback(
+                function (array $data) use ($action, $name, &$written): CampaignAction {
+                    $written[$name] = $data;
+
+                    return $action;
+                }
+            );
+            $names[spl_object_id($action)] = $name;
+
+            return $action;
+        };
+        $collection = $this->createStub(ActionCollection::class);
+        $collection->method('getIterator')->willReturn(new \ArrayIterator([
+            $makeAction('first', 11),
+            $makeAction('removed', 1),
+            $makeAction('last', 13),
+        ]));
+        $this->actionCollectionFactory->method('create')->willReturn($collection);
+        $this->campaignActionFactory->method('create')
+            ->willReturnOnConsecutiveCalls($makeAction('new', 0), $makeAction('copy', 0), $makeAction('added', 0));
+
+        $calls = [];
+        $record = static function (string $verb) use (&$calls, &$names): \Closure {
+            return static function (CampaignAction $action) use ($verb, &$calls, &$names): void {
+                $calls[] = $verb . ' ' . $names[spl_object_id($action)];
+            };
+        };
+        $this->campaignActionResource->method('save')->willReturnCallback(
+            function (CampaignAction $action) use ($record): CampaignActionResource {
+                $record('save')($action);
+
+                return $this->campaignActionResource;
+            }
+        );
+        $this->campaignActionResource->method('delete')->willReturnCallback(
+            function (CampaignAction $action) use ($record): CampaignActionResource {
+                $record('delete')($action);
+
+                return $this->campaignActionResource;
+            }
+        );
+
+        $processor->process(['entity_id' => 7, 'actions' => ['actions' => [
+            ['type' => 'unmapped', 'action_id' => '13', 'delay_minutes' => '60'],
+            ['type' => 'unmapped', 'action_id' => '99'],
+            ['type' => 'unmapped', 'action_id' => '11'],
+            ['type' => 'unmapped', 'action_id' => '11'],
+            ['type' => 'unmapped'],
+        ]]]);
+
+        self::assertSame(['save last', 'save new', 'save first', 'save copy', 'save added', 'delete removed'], $calls);
+        self::assertSame([
+            'campaign_id' => 7,
+            'type' => 'unmapped',
+            'params' => '{}',
+            'sort_order' => 0,
+            'delay_minutes' => 60,
+            'entity_id' => 13,
+        ], $written['last']);
+        self::assertSame(11, $written['first']['entity_id']);
+        self::assertSame([1, 2, 3], array_column([$written['new'], $written['first'], $written['copy']], 'sort_order'));
+        self::assertArrayNotHasKey('entity_id', $written['new']);
+        self::assertArrayNotHasKey('entity_id', $written['copy']);
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testProcessFallsBackToJsonTextareaWhenNoDedicatedFields(): void
     {

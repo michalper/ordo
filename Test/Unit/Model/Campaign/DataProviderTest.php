@@ -99,6 +99,7 @@ class DataProviderTest extends TestCase
         $actionRow->method('getType')->willReturn('tag_customer');
         $actionRow->method('getParamsJson')->willReturn(json_encode(['tag' => 'reordered']));
         $actionRow->method('getDelayMinutes')->willReturn(60);
+        $actionRow->method('getEntityId')->willReturn(31);
         $actionCollection = $this->createStub(ActionCollection::class);
         $actionCollection->method('addCampaignFilter');
         $actionCollection->method('getIterator')->willReturn(new \ArrayIterator([$actionRow]));
@@ -116,6 +117,7 @@ class DataProviderTest extends TestCase
         self::assertSame('vip', $data[1]['conditions']['conditions'][0]['tag']);
         self::assertSame('reordered', $data[1]['actions']['actions'][0]['tag']);
         self::assertSame(60, $data[1]['actions']['actions'][0]['delay_minutes']);
+        self::assertSame(31, $data[1]['actions']['actions'][0]['action_id']);
 
         // Second call must hit the cached $loadedData branch, not reload from the collection.
         self::assertSame($data, $provider->getData());
