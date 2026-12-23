@@ -36,8 +36,11 @@ class Offer extends AbstractDb
         $affectedRows = $connection->update(
             $this->getMainTable(),
             ['expires_at' => $newExpiresAt, 'extension_count' => $newExtensionCount],
-            $connection->quoteInto('entity_id = ?', (int) $model->getEntityId())
-            . ' AND extension_count = ' . $connection->quoteInto('?', $expectedExtensionCount)
+            [
+                'entity_id = ?' => (int) $model->getEntityId(),
+                'extension_count = ?' => $expectedExtensionCount,
+                'status = ?' => OfferInterface::STATUS_SENT,
+            ]
         );
 
         if ($affectedRows > 0) {

@@ -1284,6 +1284,7 @@
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","Toto schéma obsahuje více než jeden řetězec spouštěčů, které se nikdy vzájemně nepropojí (zvýrazněno). Všechny spouštěče kampaně musí vést do stejné sdílené sekvence podmínek/akcí — propojte je dohromady, nebo vytvořte druhý jako samostatnou kampaň."
 "This free gift offer no longer exists.","Tato nabídka dárku zdarma již neexistuje."
 "This lead routing rule no longer exists.","Toto pravidlo směrování leadů již neexistuje."
+"This offer can no longer be extended.","Tuto nabídku již nelze prodloužit."
 "This offer could not be found.","Tuto nabídku se nepodařilo najít."
 "This offer has already been extended the maximum of %1 time(s).","Tato nabídka již byla prodloužena maximální počet %1krát."
 "This offer was extended by another request just now. Please try again.","Tato nabídka byla právě prodloužena jiným požadavkem. Zkuste to znovu."

@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Model\ResourceModel;
 
-use Magento\Framework\DB\Adapter\AdapterInterface;
 use Ordo\Automation\Api\Data\OfferInterface;
 use Magento\Framework\DB\Select;
 use Ordo\Automation\Model\ResourceModel\Offer;
@@ -18,26 +17,14 @@ class OfferTest extends AbstractDbTestCase
         self::assertSame('entity_id', $resource->getIdFieldName());
     }
 
-    /**
-     * Real quoteInto() behavior, close enough for asserting the exact WHERE clause
-     * claimSelfExtension() builds - a plain sprintf-style '?' substitution.
-     */
-    private function stubQuoteInto(AdapterInterface&\PHPUnit\Framework\MockObject\MockObject $connection): void
-    {
-        $connection->method('quoteInto')->willReturnCallback(
-            static fn (string $text, mixed $value): string => str_replace('?', (string) $value, $text)
-        );
-    }
-
     public function testClaimSelfExtensionUpdatesModelWhenItsUpdateMatchesTheExpectedRow(): void
     {
         [$context, $connection] = $this->makeDbContextWithConnection();
-        $this->stubQuoteInto($connection);
         $connection->expects(self::once())->method('update')
             ->with(
                 'ordo_offer',
                 ['expires_at' => '2026-12-01 00:00:00', 'extension_count' => 2],
-                'entity_id = 7 AND extension_count = 1'
+                ['entity_id = ?' => 7, 'extension_count = ?' => 1, 'status = ?' => 'sent']
             )
             ->willReturn(1);
 
@@ -60,7 +47,6 @@ class OfferTest extends AbstractDbTestCase
     public function testClaimSelfExtensionLeavesModelUntouchedWhenNoRowMatchesTheExpectedCount(): void
     {
         [$context, $connection] = $this->makeDbContextWithConnection();
-        $this->stubQuoteInto($connection);
         $connection->expects(self::once())->method('update')->willReturn(0);
 
         $model = $this->createMock(OfferInterface::class);

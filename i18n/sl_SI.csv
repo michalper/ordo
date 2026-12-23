@@ -1284,6 +1284,7 @@
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","Ta tok ima več kot eno verigo sprožilcev, ki se med seboj nikoli ne povežejo (poudarjeno). Vsi sprožilci oglaševalske akcije morajo voditi v isto skupno zaporedje pogojev/dejanj – povežite jih skupaj ali zgradite drugega kot ločeno oglaševalsko akcijo."
 "This free gift offer no longer exists.","Ta brezplačna ponudba daril ne obstaja več."
 "This lead routing rule no longer exists.","To pravilo usmerjanja potencialnih strank ne obstaja več."
+"This offer can no longer be extended.","Te ponudbe ni več mogoče podaljšati."
 "This offer could not be found.","Te ponudbe ni bilo mogoče najti."
 "This offer has already been extended the maximum of %1 time(s).","Ta ponudba je bila že podaljšana največ %1-krat."
 "This offer was extended by another request just now. Please try again.","Ta ponudba je bila pravkar razširjena z drugo zahtevo. prosim poskusite znova"

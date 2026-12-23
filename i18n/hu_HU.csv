@@ -1284,6 +1284,7 @@
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","Ennek a folyamatnak egynél több triggerlánca van, amelyek soha nem kapcsolódnak egymáshoz (kiemelve). A kampány triggereinek ugyanabba a megosztott feltétel-/műveletsorozatba kell vezetniük – kapcsolja össze őket, vagy építse fel a másikat külön kampányként."
 "This free gift offer no longer exists.","Ez az ingyenes ajándékajánlat már nem létezik."
 "This lead routing rule no longer exists.","Ez a lead-útválasztási szabály már nem létezik."
+"This offer can no longer be extended.","Ez az ajánlat már nem hosszabbítható meg."
 "This offer could not be found.","Ez az ajánlat nem található."
 "This offer has already been extended the maximum of %1 time(s).","Ezt az ajánlatot már meghosszabbították legfeljebb %1 alkalommal."
 "This offer was extended by another request just now. Please try again.","Ez az ajánlat most újabb kéréssel bővült. Kérjük, próbálja újra."

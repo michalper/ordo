@@ -1284,6 +1284,7 @@
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","このフローには互いに接続されていないトリガーの連鎖が複数あります（ハイライト表示）。キャンペーンのすべてのトリガーは同じ共有の条件/アクションのシーケンスにつながる必要があります。それらを接続するか、もう一方を別のキャンペーンとして作成してください。"
 "This free gift offer no longer exists.","このノベルティオファーはすでに存在しません。"
 "This lead routing rule no longer exists.","このリードルーティングルールはすでに存在しません。"
+"This offer can no longer be extended.","このオファーはもう延長できません。"
 "This offer could not be found.","このオファーが見つかりませんでした。"
 "This offer has already been extended the maximum of %1 time(s).","このオファーはすでに最大回数（%1回）延長済みです。"
 "This offer was extended by another request just now. Please try again.","このオファーは今、別のリクエストによって延長されました。もう一度お試しください。"

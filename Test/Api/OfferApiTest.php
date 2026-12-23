@@ -66,6 +66,24 @@ class OfferApiTest extends AbstractApiTestCase
         self::assertSame(1, $extended['extension_count']);
         self::assertNotSame('2027-06-01 00:00:00', $extended['expires_at']);
 
+        // The customer turned it down: its date must stay as it is.
+        [$status] = $this->asAdmin('PUT', "/rest/V1/ordo/offers/{$entityId}", [
+            'offer' => [
+                'entity_id' => $entityId,
+                'customer_id' => 1,
+                'reference' => 'API-SELF-EXTEND',
+                'status' => 'rejected',
+                'total' => 100,
+                'currency_code' => 'PLN',
+                'expires_at' => '2027-06-01 00:00:00',
+                'extension_count' => 0,
+            ],
+        ]);
+        self::assertSame(200, $status);
+        [$status, $refused] = $this->asCustomer('POST', "/rest/V1/ordo/offers/{$entityId}/self-extend");
+        self::assertSame(400, $status, json_encode($refused));
+        self::assertSame('This offer can no longer be extended.', $refused['message']);
+
         // A nonexistent (or not-owned) offer must not leak which case it is.
         [$status, $notFound] = $this->asCustomer('POST', '/rest/V1/ordo/offers/999999/self-extend');
         self::assertSame(404, $status);
