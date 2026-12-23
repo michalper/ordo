@@ -44,7 +44,7 @@ class OfferManagement implements OfferManagementInterface
         $this->assertExtendable($offer);
 
         $extensionDays = $this->config->getOfferSelfExtensionDays();
-        $newExpiry = date('Y-m-d H:i:s', strtotime($offer->getExpiresAt() . " + {$extensionDays} days"));
+        $newExpiry = date('Y-m-d', strtotime("{$offer->getExpiresAt()} + {$extensionDays} days"));
 
         if (!$this->offerResource->claimSelfExtension($offer, $newExpiry, $offer->getExtensionCount())) {
             // Lost a race against another self-extend request for this same offer between the

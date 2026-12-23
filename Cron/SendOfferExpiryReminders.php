@@ -194,7 +194,7 @@ class SendOfferExpiryReminders extends AbstractBatchClaimedReminderCron
         return array_merge([
             'customer_name' => $customer->getFirstname(),
             'offer_reference' => $row->getReference(),
-            'offer_total' => $row->getTotal(),
+            'offer_total' => number_format($row->getTotal(), 2),
             'offer_currency' => $row->getCurrencyCode(),
             'offer_expires_at' => $row->getExpiresAt(),
             'can_self_extend' => $row->canSelfExtend(
