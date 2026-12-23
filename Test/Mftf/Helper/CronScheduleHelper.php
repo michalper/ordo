@@ -27,6 +27,11 @@ class CronScheduleHelper extends Helper
 {
     use DbConnectionTrait;
 
+    /**
+     * Never exactly on a full minute: when cron:run plans the coming jobs, it deletes a pending one
+     * whose scheduled_at is a full minute that the job's own cron expression doesn't match. The job
+     * then never ran and the test failed about once in 60 times, far from the cause.
+     */
     public function scheduleJobNow(
         string $jobCode
     ): void {
@@ -34,7 +39,8 @@ class CronScheduleHelper extends Helper
 
         $statement = $pdo->prepare(
             'INSERT INTO cron_schedule (job_code, status, created_at, scheduled_at) '
-            . "VALUES (:job_code, 'pending', UTC_TIMESTAMP(), UTC_TIMESTAMP())"
+            . "VALUES (:job_code, 'pending', UTC_TIMESTAMP(), "
+            . 'DATE_SUB(UTC_TIMESTAMP(), INTERVAL IF(SECOND(UTC_TIMESTAMP()) = 0, 1, 0) SECOND))'
         );
         $statement->execute(['job_code' => $jobCode]);
     }
