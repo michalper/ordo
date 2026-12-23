@@ -148,4 +148,29 @@ class CustomerDataTableProviderTest extends TestCase
         self::assertNotEmpty($tablesWithCustomerId, 'Parsed zero customer_id-bearing tables - check the XPath above against the real db_schema.xml shape.');
         self::assertEqualsCanonicalizing($tablesWithCustomerId, $this->provider->getTables());
     }
+
+    /**
+     * The test above only knows a column called exactly customer_id, which is how ordo_referral was
+     * missed.
+     */
+    public function testEveryOtherCustomerColumnBelongsToTheReferrals(): void
+    {
+        $schema = simplexml_load_file(__DIR__ . '/../../../../etc/db_schema.xml');
+        self::assertNotFalse($schema, 'Could not parse etc/db_schema.xml');
+
+        $columns = [];
+        foreach ($schema->table as $table) {
+            foreach ($table->column as $column) {
+                if (str_ends_with((string) $column['name'], '_customer_id')) {
+                    $columns[(string) $table['name']][] = (string) $column['name'];
+                }
+            }
+        }
+
+        self::assertSame([CustomerDataTableProvider::REFERRAL_TABLE], array_keys($columns));
+        self::assertEqualsCanonicalizing(
+            $columns[CustomerDataTableProvider::REFERRAL_TABLE],
+            array_keys(CustomerDataTableProvider::REFERRAL_EXPORT_COLUMNS)
+        );
+    }
 }

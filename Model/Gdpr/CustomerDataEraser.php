@@ -43,6 +43,13 @@ class CustomerDataEraser
                     ['customer_id = ?' => $customerId]
                 );
             }
+            foreach (array_keys(CustomerDataTableProvider::REFERRAL_EXPORT_COLUMNS) as $column) {
+                $deleted[CustomerDataTableProvider::REFERRAL_TABLE] =
+                    ($deleted[CustomerDataTableProvider::REFERRAL_TABLE] ?? 0) + $connection->delete(
+                        $this->resourceConnection->getTableName(CustomerDataTableProvider::REFERRAL_TABLE),
+                        [$column . ' = ?' => $customerId]
+                    );
+            }
             $connection->commit();
         } catch (\Throwable $e) {
             $connection->rollBack();

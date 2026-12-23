@@ -40,6 +40,18 @@ class CustomerDataExporter
             $payload[$exportKey] = $fetch($table);
         }
 
+        $payload['referrals'] = [];
+        foreach (CustomerDataTableProvider::REFERRAL_EXPORT_COLUMNS as $column => $exported) {
+            $select = $connection->select()
+                ->from($this->resourceConnection->getTableName(CustomerDataTableProvider::REFERRAL_TABLE), $exported)
+                ->where($column . ' = ?', $customerId);
+            $role = $column === 'referred_customer_id' ? 'signed_up_with_a_code' : 'shared_the_code';
+            /** @var array<string, string|null> $row */
+            foreach ($connection->fetchAll($select) as $row) {
+                $payload['referrals'][] = ['role' => $role] + $row;
+            }
+        }
+
         return $payload;
     }
 }

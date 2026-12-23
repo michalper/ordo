@@ -91,6 +91,23 @@ class CustomerDataTableProvider
     ];
 
     /**
+     * Referrals join two customers, so they have no customer_id column of their own: who shared the
+     * code and who signed up with it. A row is erased when either of them is.
+     */
+    public const string REFERRAL_TABLE = 'ordo_referral';
+
+    /**
+     * What each side gets in an export. The one who shared the code doesn't get the IP address (or
+     * the id) of the person who used it.
+     *
+     * @var array<string, list<string>> customer column => exported columns
+     */
+    public const array REFERRAL_EXPORT_COLUMNS = [
+        'referred_customer_id' => ['status', 'signup_ip', 'created_at', 'converted_at'],
+        'referrer_customer_id' => ['status', 'created_at', 'converted_at'],
+    ];
+
+    /**
      * @return string[]
      */
     public function getTables(): array

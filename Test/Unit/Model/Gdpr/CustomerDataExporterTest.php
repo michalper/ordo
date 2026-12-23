@@ -22,7 +22,7 @@ class CustomerDataExporterTest extends TestCase
 
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($select);
-        $connection->expects(self::exactly(37))->method('fetchAll')->with($select)->willReturn([['row' => 1]]);
+        $connection->expects(self::exactly(39))->method('fetchAll')->with($select)->willReturn([['row' => 1]]);
 
         $resourceConnection = $this->createStub(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
@@ -55,5 +55,9 @@ class CustomerDataExporterTest extends TestCase
         self::assertArrayHasKey('loyalty_points_ledger', $result);
         self::assertArrayHasKey('loyalty_points_expiring_reminder_log', $result);
         self::assertSame([['row' => 1]], $result['tags']);
+        self::assertSame(
+            [['role' => 'signed_up_with_a_code', 'row' => 1], ['role' => 'shared_the_code', 'row' => 1]],
+            $result['referrals']
+        );
     }
 }
