@@ -6,6 +6,7 @@ namespace Ordo\Automation\Test\Integration;
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\CustomerInterfaceFactory;
 use Magento\Framework\App\Bootstrap;
+use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Model\LeadRouting\LeadAssigner;
@@ -137,6 +138,36 @@ class LeadRoutingRuleAssignmentTest extends TestCase
         // The real proof the state table persisted and wrapped around, not just alternated
         // in-memory within a single process call.
         self::assertSame('rep-a@example.test', $thirdEmail);
+    }
+
+    /**
+     * Built-in fields are not custom attributes, so a mocked customer can't prove they are read.
+     */
+    public function testARuleOnTheVatNumberIsMatched(): void
+    {
+        $customer = self::$objectManager->get(CustomerInterfaceFactory::class)->create()->setTaxvat('PL123');
+        $evaluator = self::$objectManager->get(LeadRoutingRuleEvaluator::class);
+        $resource = self::$objectManager->get(ResourceConnection::class);
+        $connection = $resource->getConnection();
+        $table = $resource->getTableName('ordo_lead_routing_rule');
+
+        $connection->beginTransaction();
+        try {
+            $connection->delete($table);
+            foreach (['not_equals' => 0, 'equals' => 1] as $operator => $sortOrder) {
+                $connection->insert($table, [
+                    'name' => $operator,
+                    'attribute_code' => 'taxvat',
+                    'operator' => $operator,
+                    'value' => 'PL123',
+                    'enabled' => 1,
+                    'sort_order' => $sortOrder,
+                ]);
+            }
+            self::assertSame('equals', $evaluator->getMatchingRule($customer)?->getOperator());
+        } finally {
+            $connection->rollBack();
+        }
     }
 
     public function testAssignSkipsACustomerWhoAlreadyHasARep(): void

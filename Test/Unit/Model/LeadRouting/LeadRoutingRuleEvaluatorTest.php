@@ -9,6 +9,7 @@ use Ordo\Automation\Model\LeadRouting\LeadRoutingRuleEvaluator;
 use Ordo\Automation\Model\LeadRoutingRule;
 use Ordo\Automation\Model\ResourceModel\LeadRoutingRule\Collection as LeadRoutingRuleCollection;
 use Ordo\Automation\Model\ResourceModel\LeadRoutingRule\CollectionFactory as LeadRoutingRuleCollectionFactory;
+use Ordo\Automation\Model\ScoreRule\CustomerFieldReader;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 
@@ -44,7 +45,7 @@ class LeadRoutingRuleEvaluatorTest extends TestCase
 
         $this->collectionFactory->method('create')->willReturn($collection);
 
-        return new LeadRoutingRuleEvaluator($this->collectionFactory);
+        return new LeadRoutingRuleEvaluator($this->collectionFactory, new CustomerFieldReader());
     }
 
     #[AllowMockObjectsWithoutExpectations]
@@ -174,6 +175,18 @@ class LeadRoutingRuleEvaluatorTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testABuiltInFieldIsComparedWithTheCustomersValue(): void
+    {
+        $customer = $this->createStub(CustomerInterface::class);
+        $customer->method('getTaxvat')->willReturn('PL123');
+
+        $notEquals = $this->makeRule(1, 'taxvat', 'not_equals', 'PL123');
+        $equals = $this->makeRule(2, 'taxvat', 'equals', 'PL123');
+
+        self::assertSame($equals, $this->makeEvaluator([$notEquals, $equals])->getMatchingRule($customer));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testNoMatchReturnsNull(): void
     {
         $customer = $this->createStub(CustomerInterface::class);
@@ -199,7 +212,7 @@ class LeadRoutingRuleEvaluatorTest extends TestCase
 
         $this->collectionFactory->method('create')->willReturn($collection);
 
-        $evaluator = new LeadRoutingRuleEvaluator($this->collectionFactory);
+        $evaluator = new LeadRoutingRuleEvaluator($this->collectionFactory, new CustomerFieldReader());
 
         self::assertNotNull($evaluator->getMatchingRule($customer));
     }

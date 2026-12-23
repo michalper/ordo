@@ -2800,12 +2800,6 @@ parameters:
 			path: Model/LeadRouting/LeadAssigner.php
 
 		-
-			message: '#^Cannot cast mixed to string\.$#'
-			identifier: cast.string
-			count: 1
-			path: Model/LeadRouting/LeadRoutingRuleEvaluator.php
-
-		-
 			message: '#^Parameter \#2 \$condition of method Magento\\Framework\\Data\\Collection\\AbstractDb\:\:addFieldToFilter\(\) expects array\|string\|null, int given\.$#'
 			identifier: argument.type
 			count: 1
