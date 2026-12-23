@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Block\Adminhtml\Campaign;
 
+use Magento\Framework\Pricing\Helper\Data as PricingHelper;
 use Magento\Framework\Registry;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Ordo\Automation\Model\Campaign;
@@ -24,7 +25,8 @@ class FunnelViewModel implements ArgumentInterface
 
     public function __construct(
         private readonly Registry $registry,
-        private readonly CampaignFunnelStats $campaignFunnelStats
+        private readonly CampaignFunnelStats $campaignFunnelStats,
+        private readonly PricingHelper $pricingHelper
     ) {
     }
 
@@ -88,6 +90,6 @@ class FunnelViewModel implements ArgumentInterface
 
     public function formatCurrency(float $amount): string
     {
-        return number_format($amount, 2);
+        return (string) $this->pricingHelper->currency($amount, true, false);
     }
 }

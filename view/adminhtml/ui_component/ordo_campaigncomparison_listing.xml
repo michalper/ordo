@@ -92,7 +92,7 @@
                 <label translate="true">Conversion Rate (%)</label>
             </settings>
         </column>
-        <column name="revenue">
+        <column name="revenue" class="Ordo\Automation\Ui\Component\Listing\Column\BaseCurrencyAmount">
             <settings>
                 <filter>textRange</filter>
                 <dataType>text</dataType>
@@ -100,7 +100,7 @@
                 <label translate="true">Attributed Revenue</label>
             </settings>
         </column>
-        <column name="avg_converted_clv">
+        <column name="avg_converted_clv" class="Ordo\Automation\Ui\Component\Listing\Column\BaseCurrencyAmount">
             <settings>
                 <filter>textRange</filter>
                 <dataType>text</dataType>
