@@ -1639,6 +1639,34 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor initCampaignFlowEditor()',
         }
     });
 
+    QUnit.test('a saved campaign opens with no block over the one below it', function (assert) {
+        const flowData = existingConditionFlowData({});
+        const nodes = flowData.drawflow.Home.data;
+        const add = (id, x, y) => {
+            nodes[id] = Object.assign({}, nodes[1], { id: id, pos_x: x, pos_y: y });
+        };
+
+        add(2, 60, 300);
+        add(3, 60, 700);
+        add(4, 320, 300);
+
+        const initCampaignFlowEditor = loadModule(MODULE_PATH, wrapperHtml());
+
+        // jsdom has no layout, so every element is 0 pixels high.
+        Object.defineProperty(global.window.HTMLElement.prototype, 'offsetHeight', { configurable: true, value: 200 });
+        initCampaignFlowEditor(
+            document.getElementById('canvas'),
+            flowData,
+            'ordo_campaign_form.campaign_form_data_source',
+            TYPES_CONFIG
+        );
+
+        assert.deepEqual(
+            [1, 2, 3, 4].map((id) => document.getElementById('node-' + id).style.top),
+            ['260px', '490px', '720px', '300px']
+        );
+    });
+
     QUnit.test('Apply blocks a campaign whose condition group is empty and highlights that node', function (assert) {
         initEditor(Object.assign({}, TYPES_CONFIG, { conditions: ['tag', 'order_total_gte', 'group'] }));
         const nodeIds = global.window.ordoFlowTestHook.buildChain([

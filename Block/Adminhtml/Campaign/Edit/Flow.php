@@ -459,6 +459,7 @@ class Flow extends Template
         $conditions = $this->conditionCollectionFactory->create();
         $conditions->addCampaignFilter($campaignId);
         $lastConditionIds = [];
+        $conditionWidth = 0;
         foreach ($conditions as $condition) {
             /** @var CampaignCondition $condition */
             $id = $nextId++;
@@ -473,16 +474,17 @@ class Flow extends Template
                     $this->typeOptionsHtml($this->getConditionTypes(), $type, $conditionTypeLabels)
                 ),
                 $x,
-                150
+                150 + count($lastConditionIds) * 160
             );
             foreach ($triggerIds as $triggerId) {
                 $this->connect($nodes, $triggerId, $id);
             }
             $lastConditionIds[] = $id;
             // A condition group node is drawn wider than the standard 210px node (flow.css), so
-            // the next node starts further right instead of overlapping it.
-            $x += $type === 'group' ? 340 : 260;
+            // the actions start further right instead of overlapping it.
+            $conditionWidth = max($conditionWidth, $type === 'group' ? 340 : 260);
         }
+        $x += $conditionWidth;
 
         $upstreamIds = $lastConditionIds ?: $triggerIds;
 
