@@ -1321,7 +1321,7 @@
 "This ad audience no longer exists.","이 광고 잠재고객은 더 이상 존재하지 않습니다."
 "This campaign no longer exists.","이 캠페인은 더 이상 존재하지 않습니다."
 "This cart link has expired or the cart is no longer available.","이 장바구니 링크가 만료되었거나 장바구니를 더 이상 사용할 수 없습니다."
-"This condition only works in a campaign. In a segment it matches nobody.","이 조건은 캠페인에서만 작동합니다. 세그먼트에서는 아무도 일치하지 않습니다."
+"This checks the order, cart or visitor that started a campaign. A segment has none of these, so nobody ever matches. Remove it and pick another condition.","이 조건은 캠페인을 시작한 주문, 장바구니 또는 방문자를 확인합니다. 세그먼트에는 이런 정보가 없어 아무도 일치하지 않습니다. 삭제하고 다른 조건을 선택하세요."
 "This content block is not an RSS feed.","이 콘텐츠 블록은 RSS 피드가 아닙니다."
 "This content block no longer exists.","이 콘텐츠 블록은 더 이상 존재하지 않습니다."
 "This customer has opted out of email - reminder not sent.","이 고객은 이메일 수신을 거부했습니다. 알림이 전송되지 않았습니다."

@@ -1321,7 +1321,7 @@
 "This ad audience no longer exists.","Ez a hirdetésközönség már nem létezik."
 "This campaign no longer exists.","Ez a kampány már nem létezik."
 "This cart link has expired or the cart is no longer available.","Ez a kosárlink lejárt, vagy a kosár már nem érhető el."
-"This condition only works in a campaign. In a segment it matches nobody.","Ez a feltétel csak kampányban működik. Szegmensben senki sem felel meg neki."
+"This checks the order, cart or visitor that started a campaign. A segment has none of these, so nobody ever matches. Remove it and pick another condition.","Ez a feltétel a kampányt elindító rendelést, kosarat vagy látogatót vizsgálja. Szegmensben ilyen nincs, ezért senki sem felel meg neki. Távolítsa el, és válasszon másikat."
 "This content block is not an RSS feed.","Ez a tartalomblokk nem RSS-hírcsatorna."
 "This content block no longer exists.","Ez a tartalomblokk már nem létezik."
 "This customer has opted out of email - reminder not sent.","Ez az ügyfél leiratkozott az e-mailekről – az emlékeztetőt nem küldték el."

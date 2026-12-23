@@ -1321,7 +1321,7 @@
 "This ad audience no longer exists.","Acest public publicitar nu mai există."
 "This campaign no longer exists.","Această campanie nu mai există."
 "This cart link has expired or the cart is no longer available.","Acest link către coș a expirat sau coșul nu mai este disponibil."
-"This condition only works in a campaign. In a segment it matches nobody.","Această condiție funcționează doar într-o campanie. Într-un segment nu se potrivește nimănui."
+"This checks the order, cart or visitor that started a campaign. A segment has none of these, so nobody ever matches. Remove it and pick another condition.","Această condiție verifică comanda, coșul sau vizitatorul care a pornit o campanie. Într-un segment acestea nu există, deci nimeni nu o îndeplinește. Eliminați-o și alegeți alta."
 "This content block is not an RSS feed.","Acest bloc de conținut nu este un flux RSS."
 "This content block no longer exists.","Acest bloc de conținut nu mai există."
 "This customer has opted out of email - reminder not sent.","Acest client a renunțat la e-mail - memento nu a fost trimis."

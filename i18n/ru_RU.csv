@@ -1321,7 +1321,7 @@
 "This ad audience no longer exists.","Эта рекламная аудитория больше не существует."
 "This campaign no longer exists.","Эта кампания больше не существует."
 "This cart link has expired or the cart is no longer available.","Срок действия этой ссылки на корзину истёк или корзина больше недоступна."
-"This condition only works in a campaign. In a segment it matches nobody.","Это условие работает только в кампании. В сегменте ему никто не соответствует."
+"This checks the order, cart or visitor that started a campaign. A segment has none of these, so nobody ever matches. Remove it and pick another condition.","Это условие проверяет заказ, корзину или посетителя, с которых началась кампания. В сегменте их нет, поэтому ему никто не соответствует. Удалите его и выберите другое."
 "This content block is not an RSS feed.","Этот блок контента не является RSS-лентой."
 "This content block no longer exists.","Этот блок контента больше не существует."
 "This customer has opted out of email - reminder not sent.","Этот клиент отказался от email-рассылок - напоминание не отправлено."

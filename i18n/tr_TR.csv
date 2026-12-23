@@ -1321,7 +1321,7 @@
 "This ad audience no longer exists.","Bu reklam kitlesi artık mevcut değil."
 "This campaign no longer exists.","Bu kampanya artık mevcut değil."
 "This cart link has expired or the cart is no longer available.","Bu sepet bağlantısının süresi doldu veya sepet artık mevcut değil."
-"This condition only works in a campaign. In a segment it matches nobody.","Bu koşul yalnızca kampanyada çalışır. Segmentte kimseyle eşleşmez."
+"This checks the order, cart or visitor that started a campaign. A segment has none of these, so nobody ever matches. Remove it and pick another condition.","Bu koşul, kampanyayı başlatan siparişi, sepeti veya ziyaretçiyi kontrol eder. Segmentte bunlar olmadığından kimse eşleşmez. Kaldırıp başka bir koşul seçin."
 "This content block is not an RSS feed.","Bu içerik bloğu bir RSS beslemesi değildir."
 "This content block no longer exists.","Bu içerik bloğu artık mevcut değil."
 "This customer has opted out of email - reminder not sent.","Bu müşteri e-postayı devre dışı bıraktı; hatırlatma gönderilmedi."

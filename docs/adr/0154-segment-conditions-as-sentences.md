@@ -38,5 +38,5 @@ Rejected:
 
 - The campaign form keeps its own editors.
 - A new built-in condition type needs a sentence; a unit test fails without one.
-- Conditions that only work in a campaign can still be picked, with a note that they match nobody in a
-  segment, because saved segments may contain them.
+- Conditions about the order, cart or visitor that started a campaign are not offered, because a segment
+  has none of these. A saved segment that has one still shows it, with a note to remove it.

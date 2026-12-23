@@ -1321,7 +1321,7 @@
 "This ad audience no longer exists.","Deze advertentiedoelgroep bestaat niet meer."
 "This campaign no longer exists.","Deze campagne bestaat niet meer."
 "This cart link has expired or the cart is no longer available.","Deze winkelwagenlink is verlopen of de winkelwagen is niet meer beschikbaar."
-"This condition only works in a campaign. In a segment it matches nobody.","Deze voorwaarde werkt alleen in een campagne. In een segment voldoet niemand eraan."
+"This checks the order, cart or visitor that started a campaign. A segment has none of these, so nobody ever matches. Remove it and pick another condition.","Deze voorwaarde controleert de bestelling, winkelwagen of bezoeker waarmee een campagne begon. Een segment heeft die niet, dus niemand voldoet eraan. Verwijder deze en kies een andere."
 "This content block is not an RSS feed.","Dit contentblok is geen RSS-feed."
 "This content block no longer exists.","Dit contentblok bestaat niet meer."
 "This customer has opted out of email - reminder not sent.","Deze klant heeft zich afgemeld voor e-mail - herinnering niet verzonden."

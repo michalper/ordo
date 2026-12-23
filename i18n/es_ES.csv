@@ -1321,7 +1321,7 @@
 "This ad audience no longer exists.","Esta audiencia publicitaria ya no existe."
 "This campaign no longer exists.","Esta campaña ya no existe."
 "This cart link has expired or the cart is no longer available.","Este enlace al carrito ha caducado o el carrito ya no está disponible."
-"This condition only works in a campaign. In a segment it matches nobody.","Esta condición solo funciona en una campaña. En un segmento no coincide con nadie."
+"This checks the order, cart or visitor that started a campaign. A segment has none of these, so nobody ever matches. Remove it and pick another condition.","Esta condición comprueba el pedido, el carrito o el visitante que inició una campaña. En un segmento no existen, así que nadie la cumple. Elimínela y elija otra."
 "This content block is not an RSS feed.","Este bloque de contenido no es un feed RSS."
 "This content block no longer exists.","Este bloque de contenido ya no existe."
 "This customer has opted out of email - reminder not sent.","Este cliente se ha excluido del email - recordatorio no enviado."

@@ -1321,7 +1321,7 @@
 "This ad audience no longer exists.","Цієї рекламної аудиторії більше не існує."
 "This campaign no longer exists.","Ця кампанія більше не існує."
 "This cart link has expired or the cart is no longer available.","Термін дії цього посилання на кошик минув або кошик більше недоступний."
-"This condition only works in a campaign. In a segment it matches nobody.","Ця умова працює лише в кампанії. У сегменті їй ніхто не відповідає."
+"This checks the order, cart or visitor that started a campaign. A segment has none of these, so nobody ever matches. Remove it and pick another condition.","Ця умова перевіряє замовлення, кошик або відвідувача, з яких почалася кампанія. У сегменті їх немає, тому їй ніхто не відповідає. Видаліть її та виберіть іншу."
 "This content block is not an RSS feed.","Цей блок контенту не є RSS-стрічкою."
 "This content block no longer exists.","Цей блок контенту більше не існує."
 "This customer has opted out of email - reminder not sent.","Цей клієнт відмовився від email-розсилки - нагадування не надіслано."

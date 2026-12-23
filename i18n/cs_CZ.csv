@@ -1321,7 +1321,7 @@
 "This ad audience no longer exists.","Toto reklamní publikum již neexistuje."
 "This campaign no longer exists.","Tato kampaň již neexistuje."
 "This cart link has expired or the cart is no longer available.","Platnost tohoto odkazu na košík vypršela nebo košík již není k dispozici."
-"This condition only works in a campaign. In a segment it matches nobody.","Tato podmínka funguje jen v kampani. V segmentu ji nikdo nesplňuje."
+"This checks the order, cart or visitor that started a campaign. A segment has none of these, so nobody ever matches. Remove it and pick another condition.","Tato podmínka kontroluje objednávku, košík nebo návštěvníka, kterým kampaň začala. V segmentu nic takového není, takže ji nikdo nesplní. Odeberte ji a vyberte jinou."
 "This content block is not an RSS feed.","Tento blok obsahu není kanál RSS."
 "This content block no longer exists.","Tento blok obsahu již neexistuje."
 "This customer has opted out of email - reminder not sent.","Tento zákazník se odhlásil z e-mailů - připomenutí nebylo odesláno."

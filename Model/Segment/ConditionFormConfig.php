@@ -176,7 +176,8 @@ class ConditionFormConfig
             'emptyGroup' => (string) __('This group is empty, so it matches nobody.'),
             'limit' => (string) __('One list can hold up to 10 conditions.'),
             'campaignOnly' => (string) __(
-                'This condition only works in a campaign. In a segment it matches nobody.'
+                'This checks the order, cart or visitor that started a campaign. A segment has none of these,'
+                . ' so nobody ever matches. Remove it and pick another condition.'
             ),
             'search' => (string) __('Search conditions'),
             'nothingFound' => (string) __('No condition matches this search.'),

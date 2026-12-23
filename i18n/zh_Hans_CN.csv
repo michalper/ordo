@@ -1321,7 +1321,7 @@
 "This ad audience no longer exists.","此广告受众已不存在。"
 "This campaign no longer exists.","此活动已不存在。"
 "This cart link has expired or the cart is no longer available.","此购物车链接已过期，或购物车已不可用。"
-"This condition only works in a campaign. In a segment it matches nobody.","此条件仅在活动中有效。在细分中不会匹配任何人。"
+"This checks the order, cart or visitor that started a campaign. A segment has none of these, so nobody ever matches. Remove it and pick another condition.","此条件检查触发活动的订单、购物车或访客。细分中没有这些信息，因此不会匹配任何人。请移除它并选择其他条件。"
 "This content block is not an RSS feed.","此内容块不是 RSS 订阅源。"
 "This content block no longer exists.","此内容块已不存在。"
 "This customer has opted out of email - reminder not sent.","此客户已选择退出邮件 —— 提醒未发送。"

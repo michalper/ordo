@@ -32,7 +32,7 @@
         <executeJS function="document.evaluate(&quot;//input[@name='enabled']/following-sibling::label&quot;, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue.click();" stepKey="enableSegment"/>
 
         <actionGroup ref="AdminAddSegmentConditionActionGroup" stepKey="addConditionRowOne">
-            <argument name="type" value="order_total_gte"/>
+            <argument name="type" value="monetary_total_at_least"/>
         </actionGroup>
         <fillField selector="[name='conditions[conditions][0][amount]']" userInput="500" stepKey="fillConditionParamsOne"/>
 

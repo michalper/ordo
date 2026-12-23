@@ -6,7 +6,7 @@
             <features value="Ordo Automation"/>
             <stories value="Campaign engine"/>
             <title value="A real campaign's and a real segment's own 'Export' download each produce a real JSON graph of their triggers/conditions/actions"/>
-            <description value="Closes SCENARIOS.md's Campaign export row (§1d) and Segment export row (§2). Controller\Adminhtml\Campaign\Export / Controller\Adminhtml\Segment\Export both set 'Content-Disposition: attachment', which Selenium hands off to the OS/browser's own download handling rather than rendering in the DOM - AdminExportDownloadTestHelper fetches the exact same URL directly via an authenticated HTTP GET, reusing the real admin session cookie MFTF's own browser already holds (grabCookie), so this is the real controller's real response body, not a re-implementation. A real campaign (order_placed trigger, add_tag action with a distinctive tag) and a real segment (order_total_gte condition with a distinctive amount) are each built via the admin UI first, then exported and confirmed to contain their own real trigger_event/type/params values in the downloaded JSON."/>
+            <description value="Closes SCENARIOS.md's Campaign export row (§1d) and Segment export row (§2). Controller\Adminhtml\Campaign\Export / Controller\Adminhtml\Segment\Export both set 'Content-Disposition: attachment', which Selenium hands off to the OS/browser's own download handling rather than rendering in the DOM - AdminExportDownloadTestHelper fetches the exact same URL directly via an authenticated HTTP GET, reusing the real admin session cookie MFTF's own browser already holds (grabCookie), so this is the real controller's real response body, not a re-implementation. A real campaign (order_placed trigger, add_tag action with a distinctive tag) and a real segment (monetary_total_at_least condition with a distinctive amount) are each built via the admin UI first, then exported and confirmed to contain their own real trigger_event/type/params values in the downloaded JSON."/>
             <severity value="MINOR"/>
             <group value="ordo_automation"/>
             <group value="campaign2"/>
@@ -66,14 +66,14 @@
             <argument name="successMessage" value="The campaign has been deleted."/>
         </actionGroup>
 
-        <!-- Step 2: a real segment - order_total_gte condition with a distinctive amount - then
+        <!-- Step 2: a real segment - monetary_total_at_least condition with a distinctive amount - then
              its own real Export download. -->
         <amOnPage url="admin/ordo/segment/new" stepKey="goToNewSegmentPage"/>
         <waitForPageLoad stepKey="waitForNewSegmentPage"/>
         <waitForElementVisible selector="[name='name']" stepKey="waitForSegmentNameField"/>
         <fillField selector="[name='name']" userInput="Export Test Segment" stepKey="fillSegmentName"/>
         <actionGroup ref="AdminAddSegmentConditionActionGroup" stepKey="addConditionRow">
-            <argument name="type" value="order_total_gte"/>
+            <argument name="type" value="monetary_total_at_least"/>
         </actionGroup>
         <fillField selector="[name='conditions[conditions][0][amount]']" userInput="777" stepKey="fillConditionParams"/>
         <waitForElementClickable selector="#save" stepKey="waitForSegmentSaveClickable"/>
@@ -102,7 +102,7 @@
             <actualResult type="variable">fetchSegmentExportBody</actualResult>
         </assertStringContainsString>
         <assertStringContainsString stepKey="assertSegmentExportHasConditionType">
-            <expectedResult type="string">"type": "order_total_gte"</expectedResult>
+            <expectedResult type="string">"type": "monetary_total_at_least"</expectedResult>
             <actualResult type="variable">fetchSegmentExportBody</actualResult>
         </assertStringContainsString>
         <assertStringContainsString stepKey="assertSegmentExportHasConditionParams">

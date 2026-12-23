@@ -739,7 +739,7 @@ define(['jquery'], function ($) {
                         return {
                             category: category,
                             types: config.types.filter(function (type) {
-                                return type.category === category
+                                return type.category === category && !type.campaignOnly
                                     && (type.label + ' ' + type.sentence + ' ' + category).toLowerCase().includes(term);
                             })
                         };

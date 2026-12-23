@@ -1321,7 +1321,7 @@
 "This ad audience no longer exists.","Den här annonsmålgruppen finns inte längre."
 "This campaign no longer exists.","Den här kampanjen finns inte längre."
 "This cart link has expired or the cart is no longer available.","Den här varukorgslänken har gått ut eller så är varukorgen inte längre tillgänglig."
-"This condition only works in a campaign. In a segment it matches nobody.","Det här villkoret fungerar bara i en kampanj. I ett segment matchar det ingen."
+"This checks the order, cart or visitor that started a campaign. A segment has none of these, so nobody ever matches. Remove it and pick another condition.","Villkoret kontrollerar beställningen, varukorgen eller besökaren som startade en kampanj. Det finns inte i ett segment, så ingen matchar. Ta bort det och välj ett annat."
 "This content block is not an RSS feed.","Detta innehållsblock är inte ett RSS-flöde."
 "This content block no longer exists.","Detta innehållsblock finns inte längre."
 "This customer has opted out of email - reminder not sent.","Den här kunden har valt bort e-post – påminnelse har inte skickats."

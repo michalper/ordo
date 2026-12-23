@@ -1321,7 +1321,7 @@
 "This ad audience no longer exists.","Ta oglasna ciljna skupina ne obstaja več."
 "This campaign no longer exists.","Ta akcija ne obstaja več."
 "This cart link has expired or the cart is no longer available.","Ta povezava do košarice je potekla ali košarica ni več na voljo."
-"This condition only works in a campaign. In a segment it matches nobody.","Ta pogoj deluje samo v kampanji. V segmentu mu ne ustreza nihče."
+"This checks the order, cart or visitor that started a campaign. A segment has none of these, so nobody ever matches. Remove it and pick another condition.","Ta pogoj preveri naročilo, košarico ali obiskovalca, s katerim se je kampanja začela. V segmentu tega ni, zato mu nihče ne ustreza. Odstranite ga in izberite drugega."
 "This content block is not an RSS feed.","Ta blok vsebine ni vir RSS."
 "This content block no longer exists.","Ta vsebinski blok ne obstaja več."
 "This customer has opted out of email - reminder not sent.","Ta stranka se je odpovedala e-pošti – opomnik ni bil poslan."

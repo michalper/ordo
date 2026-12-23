@@ -1321,7 +1321,7 @@
 "This ad audience no longer exists.","この広告オーディエンスはすでに存在しません。"
 "This campaign no longer exists.","このキャンペーンはすでに存在しません。"
 "This cart link has expired or the cart is no longer available.","このカートのリンクは有効期限が切れているか、カートが利用できなくなっています。"
-"This condition only works in a campaign. In a segment it matches nobody.","この条件はキャンペーンでのみ機能します。セグメントでは誰にも一致しません。"
+"This checks the order, cart or visitor that started a campaign. A segment has none of these, so nobody ever matches. Remove it and pick another condition.","この条件は、キャンペーンを開始した注文、カート、または訪問者を確認します。セグメントにはそれらがないため、誰にも一致しません。削除して別の条件を選択してください。"
 "This content block is not an RSS feed.","このコンテンツブロックはRSSフィードではありません。"
 "This content block no longer exists.","このコンテンツブロックはすでに存在しません。"
 "This customer has opted out of email - reminder not sent.","この顧客はメールをオプトアウトしています - リマインダーは送信されませんでした。"

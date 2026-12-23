@@ -518,7 +518,7 @@
 "There are no conditions yet. A segment without conditions matches nobody.","There are no conditions yet. A segment without conditions matches nobody."
 "This campaign no longer exists.","This campaign no longer exists."
 "This cart link has expired or the cart is no longer available.","This cart link has expired or the cart is no longer available."
-"This condition only works in a campaign. In a segment it matches nobody.","This condition only works in a campaign. In a segment it matches nobody."
+"This checks the order, cart or visitor that started a campaign. A segment has none of these, so nobody ever matches. Remove it and pick another condition.","This checks the order, cart or visitor that started a campaign. A segment has none of these, so nobody ever matches. Remove it and pick another condition."
 "This content block is not an RSS feed.","This content block is not an RSS feed."
 "This content block no longer exists.","This content block no longer exists."
 "This free gift offer no longer exists.","This free gift offer no longer exists."

@@ -55,7 +55,7 @@
         <waitForElementVisible selector="[name='name']" stepKey="waitForSegmentNameField"/>
         <fillField selector="[name='name']" userInput="Setup Guide Test Segment" stepKey="fillSegmentName"/>
         <actionGroup ref="AdminAddSegmentConditionActionGroup" stepKey="addConditionRow">
-            <argument name="type" value="order_total_gte"/>
+            <argument name="type" value="monetary_total_at_least"/>
         </actionGroup>
         <fillField selector="[name='conditions[conditions][0][amount]']" userInput="500" stepKey="fillConditionParams"/>
         <waitForElementClickable selector="#save" stepKey="waitForSegmentSaveClickable"/>

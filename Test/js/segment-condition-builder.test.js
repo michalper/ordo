@@ -358,7 +358,7 @@ QUnit.test('the picker searches, adds the chosen type and moves the cursor to it
 
     assert.equal(page.find('p').textContent, 'empty');
     page.find('[data-ordo-add-condition="top"]').click();
-    assert.equal(page.all('[data-ordo-condition-type]').length, 5);
+    assert.equal(page.all('[data-ordo-condition-type]').length, 4, 'the campaign-only type is not offered');
     assert.deepEqual(page.all('.ordo-cb-picker h3').map((node) => node.textContent), ['Profile', 'Orders']);
 
     page.type(page.find('.ordo-cb-picker input'), 'SPEN', 'input');
