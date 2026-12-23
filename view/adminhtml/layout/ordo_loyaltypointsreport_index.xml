@@ -9,7 +9,7 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_loyaltypointsreport_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_loyaltypointsreport_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">One row per calendar month: points earned, redeemed and expired (ordo_loyalty_points_ledger, see docs/adr/0044), the net change, and a running "Outstanding Liability" total - the latest month's value is the real, current, store-wide unredeemed/unexpired point balance across every customer right now. Redemption Rate is redeemed ÷ earned for that month only, blank when nothing was earned that month at all.</argument>
+                    <argument name="intro_text" xsi:type="string">Points earned, used and expired in each month. The balance in the latest month is what all customers can still use today.</argument>
                 </arguments>
             </block>
             <uiComponent name="ordo_loyaltypointsreport_listing"/>

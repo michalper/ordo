@@ -5,7 +5,7 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_adminactionlog_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_adminactionlog_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">Every admin save of a Campaign or Segment - who, when, create or update, and which top-level fields changed. Other admin-managed entities are not yet audited.</argument>
+                    <argument name="intro_text" xsi:type="string">Who created or changed a campaign or a segment, when, and which fields. Changes to other things are not recorded.</argument>
                 </arguments>
             </block>
             <uiComponent name="ordo_adminactionlog_listing"/>

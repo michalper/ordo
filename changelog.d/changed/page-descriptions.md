@@ -1,0 +1,1 @@
+- The descriptions above the lists in the admin are short, written in plain words and translated into all 19 languages. They were in English only, and some named internal parts of the code.

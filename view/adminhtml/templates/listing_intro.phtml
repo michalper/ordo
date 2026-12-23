@@ -5,6 +5,8 @@
  * text (unlike form fields, which support <description>) — this is a small standalone
  * Template block instead, with the text itself passed in as a layout XML argument per screen
  * (ROADMAP.md "Admin UX" Phase 3: every screen needs an in-context explanation of its purpose).
+ * Translated here, not with translate="true" in the layout: Magento caches the layout for all
+ * languages together, so everybody would get the language of whoever opened the page first.
  *
  * @var \Magento\Framework\View\Element\Template $block
  * @var \Magento\Framework\Escaper $escaper
@@ -14,4 +16,4 @@ if ($introText === '') {
     return;
 }
 ?>
-<p class="ordo-listing-intro"><?= $escaper->escapeHtml($introText) ?></p>
+<p class="ordo-listing-intro"><?= $escaper->escapeHtml(__($introText)) ?></p>

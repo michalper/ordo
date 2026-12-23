@@ -30,20 +30,29 @@ abstract class AbstractEmptyStateHint extends Template
 
     public function getHintText(): string
     {
-        $value = $this->getData('hint_text');
-        return is_string($value) ? $value : '';
+        return $this->translated('hint_text');
     }
 
     public function getCtaLabel(): string
     {
-        $value = $this->getData('cta_label');
-        return is_string($value) ? $value : '';
+        return $this->translated('cta_label');
     }
 
     public function getCtaUrl(): string
     {
         $path = $this->getData('cta_path');
         return $this->getUrl(is_string($path) ? $path : '');
+    }
+
+    /**
+     * Not translate="true" in the layout: Magento caches the layout for all languages together,
+     * so everybody would get the language of whoever opened the page first.
+     */
+    private function translated(string $argument): string
+    {
+        $value = $this->getData($argument);
+
+        return is_string($value) && $value !== '' ? (string) __($value) : '';
     }
 
     abstract protected function getCollectionSize(): int;

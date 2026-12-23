@@ -9,7 +9,7 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_whatsapptemplate_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_whatsapptemplate_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">WhatsApp requires every outbound message template to be pre-approved by Meta before it can be sent. Create a template, submit it for review, and reference it from a Send WhatsApp campaign action once it's approved.</argument>
+                    <argument name="intro_text" xsi:type="string">Meta has to approve a WhatsApp message before you can send it. Create a template, submit it, and use it in campaigns once it is approved.</argument>
                 </arguments>
             </block>
             <block class="Ordo\Automation\Block\Adminhtml\Listing\WhatsAppTemplateEmptyStateHint"
@@ -17,8 +17,8 @@
                    template="Ordo_Automation::listing_empty_state.phtml"
                    after="ordo_whatsapptemplate_listing_intro" before="ordo_whatsapptemplate_listing">
                 <arguments>
-                    <argument name="hint_text" xsi:type="string">No templates yet — WhatsApp requires an approved template before a Send WhatsApp campaign action can send anything.</argument>
-                    <argument name="cta_label" xsi:type="string">Create your first template</argument>
+                    <argument name="hint_text" xsi:type="string">No templates yet. You need an approved template to send WhatsApp messages from campaigns.</argument>
+                    <argument name="cta_label" xsi:type="string">Create</argument>
                     <argument name="cta_path" xsi:type="string">ordo/whatsapptemplate/new</argument>
                 </arguments>
             </block>

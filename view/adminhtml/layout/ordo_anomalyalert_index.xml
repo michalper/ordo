@@ -5,7 +5,7 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_anomalyalert_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_anomalyalert_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">Notable deviations Cron\DetectAnomalies has flagged - a campaign's revenue dropping vs. its own trailing baseline, or a campaign's conversion rate deviating from its peers' average. Configure thresholds under Stores → Configuration → Ordo Automation → Engagement &amp; Retention → Anomaly / Insight Alerts.</argument>
+                    <argument name="intro_text" xsi:type="string">Campaigns that suddenly earn less than usual, or convert much better or worse than the others. You set the limits in Stores → Configuration → Ordo Automation → Engagement &amp; Retention → Anomaly / Insight Alerts.</argument>
                 </arguments>
             </block>
             <uiComponent name="ordo_anomalyalert_listing"/>

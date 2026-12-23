@@ -9,7 +9,7 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_free_gift_offer_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_free_gift_offer_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">Cascading-tier gift rules — e.g. spend $50 and get gift A, spend $100 and get gift A and B — applied automatically at checkout once a customer's cart total crosses a tier threshold.</argument>
+                    <argument name="intro_text" xsi:type="string">Gifts for bigger carts, for example one gift from $50 and two from $100. The customer gets them when the cart reaches the amount.</argument>
                 </arguments>
             </block>
             <block class="Ordo\Automation\Block\Adminhtml\Listing\FreeGiftOfferEmptyStateHint"
@@ -17,8 +17,8 @@
                    template="Ordo_Automation::listing_empty_state.phtml"
                    after="ordo_free_gift_offer_listing_intro" before="ordo_free_gift_offer_listing">
                 <arguments>
-                    <argument name="hint_text" xsi:type="string">No gift offer rules yet — a rule applies a gift automatically once a customer's cart crosses a spend threshold.</argument>
-                    <argument name="cta_label" xsi:type="string">Create your first gift offer</argument>
+                    <argument name="hint_text" xsi:type="string">No gift offers yet. An offer adds a gift when the cart reaches the amount you set.</argument>
+                    <argument name="cta_label" xsi:type="string">Create</argument>
                     <argument name="cta_path" xsi:type="string">ordo/freegiftoffer/new</argument>
                 </arguments>
             </block>

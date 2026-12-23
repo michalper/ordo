@@ -9,7 +9,7 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_pushsubscription_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_pushsubscription_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">Read-only: every browser/device Web Push subscription currently registered, one row per endpoint. Delete a row to force that device to re-subscribe.</argument>
+                    <argument name="intro_text" xsi:type="string">Browsers and devices that agreed to push notifications. Delete a row and the device has to agree again.</argument>
                 </arguments>
             </block>
             <uiComponent name="ordo_pushsubscription_listing"/>
