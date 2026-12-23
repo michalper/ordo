@@ -925,6 +925,17 @@ class ConfigTest extends TestCase
         self::assertSame(AbTestDecisionMetric::REVENUE, $this->config->getAbTestDecisionMetric());
     }
 
+    public function testNewsletterConsentIsReadForTheSubscribersStore(): void
+    {
+        $this->scopeConfig->method('isSetFlag')->willReturnMap([
+            ['ordo_channels/email/newsletter_consent', 'store', 3, true],
+            ['ordo_channels/email/newsletter_consent', 'store', null, false],
+        ]);
+
+        self::assertTrue($this->config->isNewsletterConsentEnabled(3));
+        self::assertFalse($this->config->isNewsletterConsentEnabled());
+    }
+
     public function testObscureFieldGettersDecryptTheirConfiguredValue(): void
     {
         $this->scopeConfig->method('getValue')->willReturnMap([
