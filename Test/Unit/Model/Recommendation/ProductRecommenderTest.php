@@ -8,6 +8,7 @@ use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
 use Ordo\Automation\Model\Recommendation\BestSellerRanking;
 use Ordo\Automation\Model\Recommendation\CoPurchaseIndex;
+use Ordo\Automation\Model\Recommendation\ProductPageResolver;
 use Ordo\Automation\Model\Recommendation\ProductRecommender;
 use Ordo\Automation\Model\Recommendation\SellableProductFilter;
 use PHPUnit\Framework\TestCase;
@@ -70,11 +71,17 @@ class ProductRecommenderTest extends TestCase
             static fn (array $skus): array => array_values(array_diff($skus, $unsellable))
         );
 
+        $productPageResolver = $this->createStub(ProductPageResolver::class);
+        $productPageResolver->method('resolve')->willReturnCallback(
+            static fn (array $skus): array => $skus === ['SHIRT-RED'] ? ['shirt-red' => ['SHIRT', 'OUTFIT']] : []
+        );
+
         return new ProductRecommender(
             $resourceConnection,
             $bestSellerRanking,
             $coPurchaseIndex,
-            $sellableProductFilter
+            $sellableProductFilter,
+            $productPageResolver
         );
     }
 
@@ -167,5 +174,17 @@ class ProductRecommenderTest extends TestCase
             ['SKU-OFF', 'SKU-SOLD-OUT']
         );
         self::assertSame(['SKU-B', 'SKU-X', 'SKU-Y'], $recommender->getRecommendedSkus(42, 3));
+    }
+
+    public function testTheProductOfAVariantTheCustomerBoughtIsNotRecommended(): void
+    {
+        $recommender = $this->makeRecommender(
+            $this->makeConnection(['SHIRT-RED']),
+            ['SHIRT', 'SKU-B'],
+            ['OUTFIT', 'SHIRT-RED', 'SKU-X']
+        );
+
+        self::assertSame(['SKU-B', 'SKU-X'], $recommender->getRecommendedSkus(42, 4));
+        self::assertSame(['SKU-B'], $recommender->getRecommendedSkus(42, 1));
     }
 }

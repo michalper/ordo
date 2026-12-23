@@ -9,6 +9,7 @@ use Magento\Catalog\Api\Data\CategoryInterfaceFactory;
 use Magento\Catalog\Api\Data\ProductInterfaceFactory;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product\Attribute\Source\Status;
+use Magento\Catalog\Model\Product\Visibility;
 use Magento\CatalogInventory\Model\Indexer\Stock\Processor;
 use Magento\Framework\App\Bootstrap;
 use Magento\Framework\App\ResourceConnection;
@@ -75,6 +76,32 @@ class RecommendOnlySellableProductsTest extends TestCase
         );
     }
 
+    public function testABoughtVariantIsRecommendedAsTheProductItBelongsTo(): void
+    {
+        $repository = self::$objectManager->get(ProductRepositoryInterface::class);
+        $variants = [];
+        foreach (['red', 'blue', 'orphan'] as $name) {
+            $variants[$name] = $this->createProduct(visibility: Visibility::VISIBILITY_NOT_VISIBLE);
+        }
+        $resource = self::$objectManager->get(ResourceConnection::class);
+        foreach (['disabled', 'first'] as $parent) {
+            foreach (['red', 'blue'] as $variant) {
+                $resource->getConnection()->insert($resource->getTableName('catalog_product_relation'), [
+                    'parent_id' => $repository->get($this->skus[$parent])->getId(),
+                    'child_id' => $repository->get($variants[$variant])->getId(),
+                ]);
+            }
+        }
+        $ranking = $this->createStub(BestSellerRanking::class);
+        $ranking->method('getRankedSkus')->willReturn([...array_values($variants), $this->skus['second']]);
+
+        self::assertSame(
+            [$this->skus['first'], $this->skus['second']],
+            self::$objectManager->create(ProductRecommender::class, ['bestSellerRanking' => $ranking])
+                ->getRecommendedSkus(0, 4)
+        );
+    }
+
     public function testACategoryBlockListsTheNewestProductsThatCanBeBought(): void
     {
         $category = self::$objectManager->get(CategoryInterfaceFactory::class)->create();
@@ -90,13 +117,18 @@ class RecommendOnlySellableProductsTest extends TestCase
         self::assertSame([$this->skus['second']], $lister->getSkus($categoryId, 1));
     }
 
-    private function createProduct(int $status = Status::STATUS_ENABLED, int $qty = 5, bool $inWebsite = true): string
-    {
+    private function createProduct(
+        int $status = Status::STATUS_ENABLED,
+        int $qty = 5,
+        bool $inWebsite = true,
+        int $visibility = Visibility::VISIBILITY_BOTH
+    ): string {
         $storeManager = self::$objectManager->get(StoreManagerInterface::class);
         $storeManager->setCurrentStore('default');
         $sku = uniqid('ordo-sell-');
         $product = self::$objectManager->get(ProductInterfaceFactory::class)->create();
         $product->setSku($sku)->setName($sku)->setTypeId('simple')->setAttributeSetId(4)->setPrice(10)->setStatus($status);
+        $product->setVisibility($visibility);
         $product->setWebsiteIds($inWebsite ? [$storeManager->getWebsite()->getId()] : []);
         $product->setStockData(['use_config_manage_stock' => 1, 'qty' => $qty, 'is_in_stock' => $qty > 0 ? 1 : 0]);
         $productId = (int) self::$objectManager->get(ProductRepositoryInterface::class)->save($product)->getId();
