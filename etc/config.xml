@@ -28,6 +28,7 @@
                     starts out paused.
                 -->
                 <enabled>1</enabled>
+                <newsletter_consent>1</newsletter_consent>
             </email>
         </ordo_channels>
         <ordo_automation>

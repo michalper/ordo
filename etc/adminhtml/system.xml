@@ -598,6 +598,11 @@
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>Turn off to stop only the emails sent by campaigns. Other campaign actions and other emails keep working.</comment>
                 </field>
+                <field id="newsletter_consent" translate="label comment" type="select" sortOrder="7" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Newsletter Sign-up Allows Promotional Emails</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>A customer who joins the newsletter agrees to promotional emails from Ordo. When they leave the newsletter, these emails stop. For customers who joined earlier, use the button on the GDPR / Consent page.</comment>
+                </field>
                 <field id="sendgrid_webhook_verification_key" translate="label comment" type="obscure" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>SendGrid Event Webhook Verification Key</label>
                     <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>

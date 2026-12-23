@@ -7,15 +7,28 @@
  * @var \Magento\Framework\Escaper $escaper
  */
 $jobStatus = $block->getJobStatus();
+$confirmText = $block->getConfirmText();
 ?>
 <div class="ordo-background-job"
      data-background-job-status-url="<?= $escaper->escapeUrl($block->getStatusUrl()) ?>"
      data-background-job-status="<?= $escaper->escapeHtmlAttr($jobStatus['status']) ?>"
      data-background-job-finished-at="<?= $escaper->escapeHtmlAttr((string) $jobStatus['finished_at']) ?>"
      data-background-job-result="<?= $escaper->escapeHtmlAttr((string) $jobStatus['result']) ?>">
-    <a class="ordo-btn" data-background-job-run="1" href="<?= $escaper->escapeUrl($block->getRunUrl()) ?>">
-        <?= $escaper->escapeHtml($block->getButtonLabel()) ?>
-    </a>
+    <?php if ($confirmText === ''): ?>
+        <a class="ordo-btn" data-background-job-run="1" href="<?= $escaper->escapeUrl($block->getRunUrl()) ?>">
+            <?= $escaper->escapeHtml($block->getButtonLabel()) ?>
+        </a>
+    <?php else: ?>
+        <form action="<?= $escaper->escapeUrl($block->getRunUrl()) ?>" method="post"
+              data-mage-init="<?= $escaper->escapeHtmlAttr((string) json_encode([
+                  'Ordo_Automation/js/confirm-submit' => ['content' => $escaper->escapeHtml($confirmText)],
+              ])) ?>">
+            <?= $block->getBlockHtml('formkey') ?>
+            <button type="submit" class="ordo-btn ordo-btn-secondary" data-background-job-run="1">
+                <?= $escaper->escapeHtml($block->getButtonLabel()) ?>
+            </button>
+        </form>
+    <?php endif; ?>
     <span class="ordo-background-job-status" data-background-job-text="1"></span>
 </div>
 <script>

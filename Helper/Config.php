@@ -241,6 +241,7 @@ class Config
         = 'ordo_integrations/ai_agent/estimated_delivery_days';
 
     private const string XML_PATH_EMAIL_ENABLED = 'ordo_channels/email/enabled';
+    private const string XML_PATH_NEWSLETTER_CONSENT = 'ordo_channels/email/newsletter_consent';
     private const string XML_PATH_SEND_TEST_MODE_ENABLED = 'ordo_channels/test_mode/enabled';
     private const string XML_PATH_SEND_TEST_MODE_EMAIL_RECIPIENT = 'ordo_channels/test_mode/email_recipient';
 
@@ -1628,6 +1629,15 @@ class Config
         $value = $this->scopeConfig->getValue(self::XML_PATH_SEND_TEST_MODE_EMAIL_RECIPIENT);
 
         return is_string($value) ? trim($value) : '';
+    }
+
+    public function isNewsletterConsentEnabled(?int $storeId = null): bool
+    {
+        return $this->scopeConfig->isSetFlag(
+            self::XML_PATH_NEWSLETTER_CONSENT,
+            ScopeInterface::SCOPE_STORE,
+            $storeId
+        );
     }
 
     public function isEmailEnabled(?int $storeId = null): bool
