@@ -12,6 +12,7 @@ use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\ProductFeed\CatalogFeedProductFetcher;
 use Ordo\Automation\Model\ProductFeed\MetaCatalogFeedGenerator;
+use Ordo\Automation\Model\ProductFeed\StorefrontTax;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 
@@ -46,6 +47,7 @@ class MetaCatalogFeedGeneratorTest extends TestCase
         $this->generator = new MetaCatalogFeedGenerator(
             new CatalogFeedProductFetcher($this->productCollectionFactory, $this->catalogImageHelper),
             $this->storeManager,
+            $this->storefrontTax(),
             $this->config
         );
     }
@@ -88,6 +90,7 @@ class MetaCatalogFeedGeneratorTest extends TestCase
         $generator = new MetaCatalogFeedGenerator(
             new CatalogFeedProductFetcher($this->productCollectionFactory, $this->catalogImageHelper),
             $this->storeManager,
+            $this->storefrontTax(),
             $config
         );
 
@@ -127,6 +130,7 @@ class MetaCatalogFeedGeneratorTest extends TestCase
         $this->generator = new MetaCatalogFeedGenerator(
             new CatalogFeedProductFetcher($this->productCollectionFactory, $this->catalogImageHelper),
             $this->storeManager,
+            $this->storefrontTax(),
             $this->config
         );
 
@@ -146,6 +150,7 @@ class MetaCatalogFeedGeneratorTest extends TestCase
         $this->generator = new MetaCatalogFeedGenerator(
             new CatalogFeedProductFetcher($this->productCollectionFactory, $this->catalogImageHelper),
             $this->storeManager,
+            $this->storefrontTax(),
             $this->config
         );
 
@@ -184,6 +189,7 @@ class MetaCatalogFeedGeneratorTest extends TestCase
         $generator = new MetaCatalogFeedGenerator(
             new CatalogFeedProductFetcher($this->productCollectionFactory, $this->catalogImageHelper),
             $this->storeManager,
+            $this->storefrontTax(),
             $config
         );
 
@@ -222,5 +228,15 @@ class MetaCatalogFeedGeneratorTest extends TestCase
         $result = $this->generator->finishFeed();
 
         self::assertStringContainsString('"Product, ""One"""', $result['content']);
+    }
+
+    private function storefrontTax(float $factor = 1.0): StorefrontTax
+    {
+        $tax = $this->createStub(StorefrontTax::class);
+        $tax->method('apply')->willReturnCallback(
+            static fn (Product $product, float $price): float => round($price * $factor, 2)
+        );
+
+        return $tax;
     }
 }

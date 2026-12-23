@@ -12,6 +12,7 @@ use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\ProductFeed\AiAgentFeedGenerator;
 use Ordo\Automation\Model\ProductFeed\CatalogFeedProductFetcher;
+use Ordo\Automation\Model\ProductFeed\StorefrontTax;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 
@@ -44,6 +45,7 @@ class AiAgentFeedGeneratorTest extends TestCase
         $this->generator = new AiAgentFeedGenerator(
             new CatalogFeedProductFetcher($this->productCollectionFactory, $this->catalogImageHelper),
             $this->storeManager,
+            $this->storefrontTax(),
             $this->config
         );
     }
@@ -68,6 +70,7 @@ class AiAgentFeedGeneratorTest extends TestCase
         $this->generator = new AiAgentFeedGenerator(
             new CatalogFeedProductFetcher($this->productCollectionFactory, $this->catalogImageHelper),
             $this->storeManager,
+            $this->storefrontTax(),
             $this->config
         );
 
@@ -126,6 +129,7 @@ class AiAgentFeedGeneratorTest extends TestCase
         $this->generator = new AiAgentFeedGenerator(
             new CatalogFeedProductFetcher($this->productCollectionFactory, $this->catalogImageHelper),
             $this->storeManager,
+            $this->storefrontTax(),
             $this->config
         );
 
@@ -276,6 +280,7 @@ class AiAgentFeedGeneratorTest extends TestCase
         $this->generator = new AiAgentFeedGenerator(
             new CatalogFeedProductFetcher($this->productCollectionFactory, $this->catalogImageHelper),
             $this->storeManager,
+            $this->storefrontTax(),
             $this->config
         );
 
@@ -288,5 +293,32 @@ class AiAgentFeedGeneratorTest extends TestCase
 
         self::assertSame(90.0, (float) $decoded['products'][0]['price']);
         self::assertSame('EUR', $decoded['products'][0]['currency']);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testThePriceIsTheOneTheStorefrontShows(): void
+    {
+        $this->generator = new AiAgentFeedGenerator(
+            new CatalogFeedProductFetcher($this->productCollectionFactory, $this->catalogImageHelper),
+            $this->storeManager,
+            $this->storefrontTax(1.23),
+            $this->config
+        );
+        $product = $this->makeProduct('SKU1', 'Product One', 'https://example.test/one.html', 100.0, true);
+
+        $this->generator->startFeed(1);
+        $this->generator->addProduct($product);
+
+        self::assertStringContainsString('"price":123', $this->generator->finishFeed()['content']);
+    }
+
+    private function storefrontTax(float $factor = 1.0): StorefrontTax
+    {
+        $tax = $this->createStub(StorefrontTax::class);
+        $tax->method('apply')->willReturnCallback(
+            static fn (Product $product, float $price): float => round($price * $factor, 2)
+        );
+
+        return $tax;
     }
 }
