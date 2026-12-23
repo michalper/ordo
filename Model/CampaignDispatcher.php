@@ -140,6 +140,9 @@ class CampaignDispatcher
 
         $campaignIds = array_keys($campaignMetaById);
 
+        // Same key the scheduled triggers' crons already pass - SendWebhook's default event name.
+        $context['trigger_event'] = $triggerEvent;
+
         // Loaded once for every matched campaign, not per-campaign (that's the N+1 this batching
         // avoids) — which also means a failure here can't be isolated to one campaign the way
         // the per-campaign try/catch below isolates a condition/action failure. That's an
