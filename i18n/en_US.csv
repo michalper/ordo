@@ -818,6 +818,7 @@
 "What each {{1}}, {{2}}, ... above actually means for this template, e.g. ""{{1}} = first name, {{2}} = order number"" - shown next to this template everywhere a campaign's ""Send WhatsApp"" action picks it, so configuring the action does not depend on remembering what you meant here.","What each {{1}}, {{2}}, ... above actually means for this template, e.g. ""{{1}} = first name, {{2}} = order number"" - shown next to this template everywhere a campaign's ""Send WhatsApp"" action picks it, so configuring the action does not depend on remembering what you meant here."
 "What started the campaign","What started the campaign"
 "What the background jobs of Ordo Automation did and which of them failed.","What the background jobs of Ordo Automation did and which of them failed."
+"What the customer opted out of is kept, so they stay unsubscribed.","What the customer opted out of is kept, so they stay unsubscribed."
 "WhatsApp template","WhatsApp template"
 "Where new templates are registered.","Where new templates are registered."
 "Whether your (hashed) email may be shared with ad platforms for audience targeting - this never affects which messages we send you.","Whether your (hashed) email may be shared with ad platforms for audience targeting - this never affects which messages we send you."

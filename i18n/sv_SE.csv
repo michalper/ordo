@@ -1677,6 +1677,7 @@
 "What each {{1}}, {{2}}, ... above actually means for this template, e.g. ""{{1}} = first name, {{2}} = order number"" - shown next to this template everywhere a campaign's ""Send WhatsApp"" action picks it, so configuring the action does not depend on remembering what you meant here.","Vad varje {{1}}, {{2}}, ... ovan faktiskt betyder för den här mallen, t.ex. ""{{1}} = förnamn, {{2}} = ordernummer"" - visas bredvid den här mallen överallt där en kampanjs ""Skicka WhatsApp""-åtgärd väljer den, så att konfigurera åtgärden beror inte på att du kommer ihåg vad du menade här."
 "What started the campaign","Vad som startade kampanjen"
 "What the background jobs of Ordo Automation did and which of them failed.","Vad Ordo Automations bakgrundsjobb har gjort och vilka som misslyckades."
+"What the customer opted out of is kept, so they stay unsubscribed.","Kundens avregistreringar sparas, så kunden förblir avregistrerad."
 "WhatsApp","WhatsApp"
 "WhatsApp (Meta Cloud API)","WhatsApp (Meta Cloud API)"
 "WhatsApp Business Account (WABA) ID","ID för WhatsApp Business Account (WABA)."

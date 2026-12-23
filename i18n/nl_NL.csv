@@ -1677,6 +1677,7 @@
 "What each {{1}}, {{2}}, ... above actually means for this template, e.g. ""{{1}} = first name, {{2}} = order number"" - shown next to this template everywhere a campaign's ""Send WhatsApp"" action picks it, so configuring the action does not depend on remembering what you meant here.","Wat elke bovenstaande plaatshouder {{1}}, {{2}}, ... voor deze sjabloon betekent, bijv. ""{{1}} = voornaam, {{2}} = bestelnummer"" - wordt getoond naast deze sjabloon overal waar de campagneactie ""WhatsApp verzenden"" deze kiest, zodat het configureren van de actie niet afhangt van het onthouden van wat u hier bedoelde."
 "What started the campaign","Wat de campagne startte"
 "What the background jobs of Ordo Automation did and which of them failed.","Wat de achtergrondtaken van Ordo Automation hebben gedaan en welke zijn mislukt."
+"What the customer opted out of is kept, so they stay unsubscribed.","Afmeldingen van de klant blijven bewaard, zodat de klant afgemeld blijft."
 "WhatsApp","WhatsApp"
 "WhatsApp (Meta Cloud API)","WhatsApp (Meta Cloud API)"
 "WhatsApp Business Account (WABA) ID","WhatsApp Business Account (WABA)-ID"

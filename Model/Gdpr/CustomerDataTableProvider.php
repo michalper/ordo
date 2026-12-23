@@ -45,6 +45,12 @@ namespace Ordo\Automation\Model\Gdpr;
 class CustomerDataTableProvider
 {
     /**
+     * Where a customer's refusals are stored. No row means "may be messaged", so erasing one would
+     * sign the customer up again: Model\Gdpr\CustomerDataEraser leaves the refusals (docs/adr/0158).
+     */
+    public const array OPT_OUT_TABLES = ['ordo_customer_consent', 'ordo_customer_consent_topic'];
+
+    /**
      * Table name => export payload key. Order is preserved in both the eraser's per-table result
      * map and the exporter's payload, matching what each already produced before this extraction.
      *

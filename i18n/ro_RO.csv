@@ -1677,6 +1677,7 @@
 "What each {{1}}, {{2}}, ... above actually means for this template, e.g. ""{{1}} = first name, {{2}} = order number"" - shown next to this template everywhere a campaign's ""Send WhatsApp"" action picks it, so configuring the action does not depend on remembering what you meant here.","Ce înseamnă de fapt fiecare {{1}}, {{2}}, ... de mai sus pentru acest șablon, de ex. „{{1}} = prenume, {{2}} = număr de comandă” - afișat lângă acest șablon oriunde o alege acțiunea „Trimite WhatsApp” a unei campanii, așa că configurarea acțiunii nu depinde de amintirea la ce ați vrut să spuneți aici."
 "What started the campaign","Ce a pornit campania"
 "What the background jobs of Ordo Automation did and which of them failed.","Ce au făcut sarcinile din fundal ale Ordo Automation și care dintre ele au eșuat."
+"What the customer opted out of is kept, so they stay unsubscribed.","Dezabonările clientului se păstrează, deci acesta rămâne dezabonat."
 "WhatsApp","WhatsApp"
 "WhatsApp (Meta Cloud API)","WhatsApp (Meta Cloud API)"
 "WhatsApp Business Account (WABA) ID","ID-ul contului de afaceri WhatsApp (WABA)."

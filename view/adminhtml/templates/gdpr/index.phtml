@@ -143,18 +143,15 @@
                 </a>
                 <?php $eraseConfirm = __(
                     'Permanently erase all Ordo Automation data for this customer? This cannot be undone.'
-                ); ?>
+                ) . ' ' . __('What the customer opted out of is kept, so they stay unsubscribed.'); ?>
                 <form action="<?= $escaper->escapeUrl($block->getEraseFormAction()) ?>" method="post"
-                      id="ordo-gdpr-erase-form">
+                      id="ordo-gdpr-erase-form"
+                      data-mage-init="<?= $escaper->escapeHtmlAttr((string) json_encode([
+                          'Ordo_Automation/js/confirm-submit' => ['content' => $escaper->escapeHtml($eraseConfirm)],
+                      ])) ?>">
                     <?= $block->getBlockHtml('formkey') ?>
                     <input type="hidden" name="customer_id" value="<?= (int) $block->getCustomerId() ?>"/>
-                    <button type="submit" class="ordo-btn ordo-btn-danger"
-                            data-mage-init='<?= /* @noEscape */ json_encode([
-                                'confirm' => [
-                                    'message' => (string) $eraseConfirm,
-                                    'actions' => ['confirm' => ['formId' => 'ordo-gdpr-erase-form']],
-                                ],
-                            ]) ?>'>
+                    <button type="submit" class="ordo-btn ordo-btn-danger">
                         <?= $escaper->escapeHtml(__('Erase all data')) ?>
                     </button>
                 </form>

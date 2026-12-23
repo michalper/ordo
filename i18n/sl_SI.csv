@@ -1677,6 +1677,7 @@
 "What each {{1}}, {{2}}, ... above actually means for this template, e.g. ""{{1}} = first name, {{2}} = order number"" - shown next to this template everywhere a campaign's ""Send WhatsApp"" action picks it, so configuring the action does not depend on remembering what you meant here.","Kaj vsak {{1}}, {{2}}, ... dejansko pomeni za to predlogo, npr. »{{1}} = ime, {{2}} = številka naročila« – prikazano zraven te predloge povsod, kjer jo izbere dejanje akcije »Pošlji WhatsApp«, tako da konfiguracija dejanja ni odvisna od tega, da si zapomnite, kaj ste tukaj mislili."
 "What started the campaign","Kaj je sprožilo kampanjo"
 "What the background jobs of Ordo Automation did and which of them failed.","Kaj so naredila opravila Ordo Automation v ozadju in katera niso uspela."
+"What the customer opted out of is kept, so they stay unsubscribed.","Odjave stranke se ohranijo, zato ostane odjavljena."
 "WhatsApp","WhatsApp"
 "WhatsApp (Meta Cloud API)","WhatsApp (Meta Cloud API)"
 "WhatsApp Business Account (WABA) ID","ID poslovnega računa WhatsApp (WABA)."

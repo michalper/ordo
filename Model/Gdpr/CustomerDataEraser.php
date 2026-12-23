@@ -12,7 +12,7 @@ use Magento\Framework\App\ResourceConnection;
  * customer). Deliberately a hard delete, not an anonymize-in-place: every one of these tables is
  * either a short-lived queue/log (notifications, survey prompts, message log) or a derived total
  * (score/tags) that is meaningless without the customer it belongs to, so there is nothing worth
- * keeping in anonymized form.
+ * keeping in anonymized form. The one exception is what the customer refused (docs/adr/0158).
  *
  * Runs inside a single DB transaction across all tables - a crash or DB error partway through
  * the per-table delete loop used to leave erasure partially applied (some tables scrubbed, others
@@ -38,10 +38,12 @@ class CustomerDataEraser
         $connection->beginTransaction();
         try {
             foreach ($this->tableProvider->getTables() as $table) {
-                $deleted[$table] = $connection->delete(
-                    $this->resourceConnection->getTableName($table),
-                    ['customer_id = ?' => $customerId]
-                );
+                $where = ['customer_id = ?' => $customerId];
+                if (in_array($table, CustomerDataTableProvider::OPT_OUT_TABLES, true)) {
+                    $where['consented = ?'] = 1;
+                }
+
+                $deleted[$table] = $connection->delete($this->resourceConnection->getTableName($table), $where);
             }
             foreach (array_keys(CustomerDataTableProvider::REFERRAL_EXPORT_COLUMNS) as $column) {
                 $deleted[CustomerDataTableProvider::REFERRAL_TABLE] =
