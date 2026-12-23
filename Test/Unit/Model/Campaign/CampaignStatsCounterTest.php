@@ -41,10 +41,10 @@ class CampaignStatsCounterTest extends TestCase
 
     public function testRecountStoresTheCampaignsTotalsFromQueriesBoundToThatCampaign(): void
     {
-        $this->connection->expects(self::once())->method('fetchRow')
-            ->willReturn(['sent' => '12', 'converted' => '5']);
-        $this->connection->expects(self::exactly(3))->method('fetchOne')
-            ->willReturnOnConsecutiveCalls('3', '250.5000', '80.25');
+        $this->connection->expects(self::once())->method('fetchAll')
+            ->willReturn([['orders' => '5', 'revenue' => '900']]);
+        $this->connection->expects(self::exactly(4))->method('fetchOne')
+            ->willReturnOnConsecutiveCalls('12', '3', '250.5000', '80.25');
         $this->connection->expects(self::once())->method('insertOnDuplicate')->with(
             'ordo_campaign_stats',
             [
@@ -61,15 +61,22 @@ class CampaignStatsCounterTest extends TestCase
 
         $this->counter()->recount(7);
 
-        [$outcome, $pruned, $revenue, $converted, $clv] = $this->calls;
+        [$outcome, $creditedRows, $creditedOrders, $pruned, $revenue, $converted, $clv] = $this->calls;
         self::assertSame('ordo_campaign_outcome_log', $outcome[0][1][0]);
-        self::assertSame('COUNT(*)', (string) $outcome[0][1][1]['sent']);
-        self::assertSame('COALESCE(SUM(acted_at IS NOT NULL), 0)', (string) $outcome[0][1][1]['converted']);
+        self::assertSame('COUNT(*)', (string) $outcome[0][1][1][0]);
         self::assertSame(['where', ['campaign_id = ?', 7]], $outcome[1]);
+        self::assertSame(['where', ['is_holdout = ?', 0]], $outcome[2]);
+
+        // Distinct orders of the campaign's real sends, canceled ones left out.
+        self::assertSame(['from', ['ordo_campaign_outcome_log', ['order_id']]], $creditedRows[1]);
+        self::assertContains(['where', ['campaign_id = ?', 7]], $creditedRows);
+        self::assertContains(['where', ['is_holdout = ?', 0]], $creditedRows);
+        self::assertContains(['where', ['so.state IS NULL OR so.state != ?', 'canceled']], $creditedOrders);
 
         self::assertSame('ordo_campaign_outcome_rollup', $pruned[0][1][0]);
         self::assertSame('COALESCE(SUM(sent), 0)', (string) $pruned[0][1][1][0]);
         self::assertSame(['where', ['campaign_id = ?', 7]], $pruned[1]);
+        self::assertSame(['where', ['is_holdout = ?', 0]], $pruned[2]);
 
         self::assertSame('ordo_campaign_attribution', $revenue[0][1][0]);
         self::assertSame('COALESCE(SUM(attributed_revenue), 0)', (string) $revenue[0][1][1][0]);
@@ -78,11 +85,13 @@ class CampaignStatsCounterTest extends TestCase
         // Distinct customers of this campaign who converted - each counts once toward the average.
         self::assertSame([
             ['distinct', [true]],
-            ['from', ['ordo_campaign_outcome_log', ['customer_id']]],
-            ['where', ['campaign_id = ?', 7]],
-            ['where', ['acted_at IS NOT NULL']],
+            ['from', [['o' => 'ordo_campaign_outcome_log'], ['customer_id']]],
+            ['joinInner', [['so' => 'sales_order'], 'so.entity_id = o.order_id', []]],
+            ['where', ['o.campaign_id = ?', 7]],
+            ['where', ['o.is_holdout = ?', 0]],
+            ['where', ['so.state IS NULL OR so.state != ?', 'canceled']],
         ], $converted);
-        self::assertSame(['from', [['cc' => $this->selects[3]], []]], $clv[0]);
+        self::assertSame(['from', [['cc' => $this->selects[5]], []]], $clv[0]);
         self::assertSame('joinInner', $clv[1][0]);
         self::assertSame(['clv' => 'ordo_customer_clv_score'], $clv[1][1][0]);
         self::assertSame('clv.customer_id = cc.customer_id', $clv[1][1][1]);
@@ -91,8 +100,8 @@ class CampaignStatsCounterTest extends TestCase
 
     public function testACampaignWithNothingLoggedStoresZerosAndANullAverage(): void
     {
-        $this->connection->method('fetchRow')->willReturn(['sent' => '0', 'converted' => null]);
-        $this->connection->method('fetchOne')->willReturnOnConsecutiveCalls('0', '0.0000', null);
+        $this->connection->method('fetchAll')->willReturn([]);
+        $this->connection->method('fetchOne')->willReturnOnConsecutiveCalls('0', '0', '0.0000', null);
         $this->connection->expects(self::once())->method('insertOnDuplicate')->with(
             'ordo_campaign_stats',
             self::callback(static fn (array $row): bool => $row['sent'] === 0
@@ -107,7 +116,7 @@ class CampaignStatsCounterTest extends TestCase
 
     public function testUnreadableResultsFallBackToZero(): void
     {
-        $this->connection->method('fetchRow')->willReturn(false);
+        $this->connection->method('fetchAll')->willReturn([]);
         $this->connection->method('fetchOne')->willReturn(false);
         $this->connection->expects(self::once())->method('insertOnDuplicate')->with(
             'ordo_campaign_stats',

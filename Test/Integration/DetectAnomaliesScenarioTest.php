@@ -160,8 +160,8 @@ class DetectAnomaliesScenarioTest extends TestCase
         // other converts none (0%) - peer average sits at 50%, so both deviate by a real 100%,
         // well above the 50% threshold, in opposite directions.
         for ($i = 0; $i < self::MIN_SAMPLE_SIZE; $i++) {
-            $this->insertOutcomeRow($outperformingId, daysAgo: 2, converted: true);
-            $this->insertOutcomeRow($underperformingId, daysAgo: 2, converted: false);
+            $this->insertOutcomeRow($outperformingId, daysAgo: 2, orderId: $this->createOrder(100.0));
+            $this->insertOutcomeRow($underperformingId, daysAgo: 2);
         }
 
         self::$objectManager->create(DetectAnomalies::class)->execute();
@@ -272,8 +272,7 @@ class DetectAnomaliesScenarioTest extends TestCase
     private function insertOutcomeRow(
         int $campaignId,
         int $daysAgo,
-        ?int $orderId = null,
-        bool $converted = false
+        ?int $orderId = null
     ): void {
         $resourceConnection = self::$objectManager->get(ResourceConnection::class);
         $connection = $resourceConnection->getConnection();
@@ -286,7 +285,7 @@ class DetectAnomaliesScenarioTest extends TestCase
             'variant' => null,
             'customer_id' => random_int(1_000_000, 1_999_999),
             'sent_at' => $sentAt,
-            'acted_at' => $converted || $orderId !== null ? $sentAt : null,
+            'acted_at' => $orderId !== null ? $sentAt : null,
             'order_id' => $orderId,
             'trigger_order_id' => null,
             'is_holdout' => 0,

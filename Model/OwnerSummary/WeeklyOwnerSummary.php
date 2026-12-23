@@ -47,17 +47,16 @@ class WeeklyOwnerSummary
         $stats = $this->campaignOutcomeLogger->getStatsForWindow($from, $to);
 
         $sent = 0;
-        $converted = 0;
-        $revenue = 0.0;
         $best = null;
         foreach ($stats as $row) {
             $sent += $row['sent'];
-            $converted += $row['converted'];
-            $revenue += $row['revenue'];
             if ($row['revenue'] > 0 && ($best === null || $row['revenue'] > $best['revenue'])) {
                 $best = $row;
             }
         }
+
+        // Each order once, even when more than one campaign reached the customer before it.
+        $totals = $this->campaignOutcomeLogger->getOrderTotalsForWindow($from, $to);
 
         $weakest = null;
         $qualifying = array_filter($stats, static fn (array $row): bool => $row['sent'] >= self::MIN_SENT_FOR_WEAKEST);
@@ -76,9 +75,9 @@ class WeeklyOwnerSummary
 
         return [
             'sent' => $sent,
-            'converted' => $converted,
-            'conversion_rate' => $sent > 0 ? round($converted / $sent * 100, 1) : 0.0,
-            'revenue' => $revenue,
+            'converted' => $totals['orders'],
+            'conversion_rate' => $sent > 0 ? round($totals['orders'] / $sent * 100, 1) : 0.0,
+            'revenue' => $totals['revenue'],
             'best' => $best === null ? null : [
                 'name' => $names[$best['campaign_id']] ?? sprintf('#%d', $best['campaign_id']),
                 'sent' => $best['sent'],

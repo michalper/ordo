@@ -17,6 +17,8 @@ class CampaignOutcomeLoggerTest extends TestCase
         $select = $this->createStub(Select::class);
         $select->method('from')->willReturnSelf();
         $select->method('joinLeft')->willReturnSelf();
+        $select->method('distinct')->willReturnSelf();
+        $select->method('joinInner')->willReturnSelf();
         $select->method('group')->willReturnSelf();
         $select->method('where')->willReturnSelf();
         $select->method('order')->willReturnSelf();
@@ -84,8 +86,8 @@ class CampaignOutcomeLoggerTest extends TestCase
         $select->method('order')->willReturnSelf();
         $select->method('limit')->willReturnSelf();
         $seenWhereConditions = [];
-        $select->expects(self::exactly(3))->method('where')->willReturnCallback(
-            function (string $condition, mixed $value) use ($select, &$seenWhereConditions) {
+        $select->method('where')->willReturnCallback(
+            function (string $condition, mixed $value = null) use ($select, &$seenWhereConditions) {
                 $seenWhereConditions[$condition] = $value;
                 return $select;
             }
@@ -143,7 +145,7 @@ class CampaignOutcomeLoggerTest extends TestCase
         $select->method('limit')->willReturnSelf();
         $seenWhereConditions = [];
         $select->expects(self::exactly(2))->method('where')->willReturnCallback(
-            function (string $condition, mixed $value) use ($select, &$seenWhereConditions) {
+            function (string $condition, mixed $value = null) use ($select, &$seenWhereConditions) {
                 $seenWhereConditions[$condition] = $value;
                 return $select;
             }
@@ -229,17 +231,13 @@ class CampaignOutcomeLoggerTest extends TestCase
                 'campaign_id' => '5',
                 'variant' => 'a',
                 'sent' => '4',
-                'converted' => '1',
-                'revenue' => '149.990000',
             ],
             [
                 'campaign_id' => '5',
                 'variant' => 'b',
                 'sent' => '0',
-                'converted' => '0',
-                'revenue' => null,
             ],
-        ], []);
+        ], [['campaign_id' => '5', 'variant' => 'a', 'orders' => '1', 'revenue' => '149.990000']], []);
 
         $resourceConnection = $this->createStub(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
@@ -290,9 +288,15 @@ class CampaignOutcomeLoggerTest extends TestCase
         );
 
         $connection = $this->createStub(AdapterInterface::class);
-        $connection->method('select')->willReturnOnConsecutiveCalls($this->makeSelect(), $rollupSelect);
+        $connection->method('select')->willReturnOnConsecutiveCalls(
+            $this->makeSelect(),
+            $this->makeSelect(),
+            $this->makeSelect(),
+            $rollupSelect
+        );
         $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
-            [['campaign_id' => '5', 'variant' => 'a', 'sent' => '4', 'converted' => '1', 'revenue' => '100']],
+            [['campaign_id' => '5', 'variant' => 'a', 'sent' => '4']],
+            [['campaign_id' => '5', 'variant' => 'a', 'orders' => '1', 'revenue' => '100']],
             [
                 ['campaign_id' => '5', 'variant' => 'a', 'sent' => '6'],
                 ['campaign_id' => '9', 'variant' => '', 'sent' => '3'],
@@ -349,12 +353,19 @@ class CampaignOutcomeLoggerTest extends TestCase
         $select = $this->createStub(Select::class);
         $select->method('from')->willReturnSelf();
         $select->method('group')->willReturnSelf();
+        $select->method('distinct')->willReturnSelf();
         $select->method('where')->willReturnSelf();
 
         $connection = $this->createStub(AdapterInterface::class);
-        $connection->method('select')->willReturnOnConsecutiveCalls($select, $rollupSelect);
+        $connection->method('select')->willReturnOnConsecutiveCalls(
+            $select,
+            $this->makeSelect(),
+            $this->makeSelect(),
+            $rollupSelect
+        );
         $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
-            [['campaign_id' => '5', 'holdout_count' => '20', 'holdout_converted' => '2']],
+            [['campaign_id' => '5', 'holdout_count' => '20']],
+            [['campaign_id' => '5', 'orders' => '2', 'revenue' => '50']],
             [
                 ['campaign_id' => '5', 'variant' => '', 'sent' => '20'],
                 ['campaign_id' => '8', 'variant' => '', 'sent' => '4'],
@@ -392,10 +403,12 @@ class CampaignOutcomeLoggerTest extends TestCase
         $select = $this->createMock(Select::class);
         $select->method('from')->willReturnSelf();
         $select->method('joinLeft')->willReturnSelf();
+        $select->method('distinct')->willReturnSelf();
+        $select->method('joinInner')->willReturnSelf();
         $select->method('group')->willReturnSelf();
         $seenWhereConditions = [];
         $select->method('where')->willReturnCallback(
-            function (string $condition, mixed $value) use ($select, &$seenWhereConditions) {
+            function (string $condition, mixed $value = null) use ($select, &$seenWhereConditions) {
                 $seenWhereConditions[$condition] = $value;
                 return $select;
             }
@@ -428,10 +441,12 @@ class CampaignOutcomeLoggerTest extends TestCase
         $select = $this->createMock(Select::class);
         $select->method('from')->willReturnSelf();
         $select->method('joinLeft')->willReturnSelf();
+        $select->method('distinct')->willReturnSelf();
+        $select->method('joinInner')->willReturnSelf();
         $select->method('group')->willReturnSelf();
         $seenWhereConditions = [];
         $select->method('where')->willReturnCallback(
-            function (string $condition, mixed $value) use ($select, &$seenWhereConditions) {
+            function (string $condition, mixed $value = null) use ($select, &$seenWhereConditions) {
                 $seenWhereConditions[$condition] = $value;
                 return $select;
             }
@@ -456,20 +471,10 @@ class CampaignOutcomeLoggerTest extends TestCase
     {
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
-        $connection->method('fetchAll')->willReturn([
-            [
-                'campaign_id' => '5',
-                'sent' => '20',
-                'converted' => '4',
-                'revenue' => '199.990000',
-            ],
-            [
-                'campaign_id' => '7',
-                'sent' => '0',
-                'converted' => '0',
-                'revenue' => null,
-            ],
-        ]);
+        $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [['campaign_id' => '5', 'sent' => '20'], ['campaign_id' => '7', 'sent' => '0']],
+            [['campaign_id' => '5', 'orders' => '4', 'revenue' => '199.990000']]
+        );
 
         $resourceConnection = $this->createStub(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
@@ -506,10 +511,12 @@ class CampaignOutcomeLoggerTest extends TestCase
         $select = $this->createMock(Select::class);
         $select->method('from')->willReturnSelf();
         $select->method('joinLeft')->willReturnSelf();
+        $select->method('distinct')->willReturnSelf();
+        $select->method('joinInner')->willReturnSelf();
         $select->method('group')->willReturnSelf();
         $seenWhereConditions = [];
-        $select->expects(self::exactly(3))->method('where')->willReturnCallback(
-            function (string $condition, mixed $value) use ($select, &$seenWhereConditions) {
+        $select->method('where')->willReturnCallback(
+            function (string $condition, mixed $value = null) use ($select, &$seenWhereConditions) {
                 $seenWhereConditions[$condition] = $value;
                 return $select;
             }
@@ -526,6 +533,10 @@ class CampaignOutcomeLoggerTest extends TestCase
         $logger = new CampaignOutcomeLogger($resourceConnection);
         $logger->getStatsForWindow(new \DateTimeImmutable('2026-01-01 00:00:00'), new \DateTimeImmutable('2026-01-08 00:00:00'));
 
+        // The orders are counted for the same sends.
+        self::assertSame('2026-01-01 00:00:00', $seenWhereConditions['sent_at >= ?'] ?? null);
+        self::assertSame('2026-01-08 00:00:00', $seenWhereConditions['sent_at < ?'] ?? null);
+        self::assertSame(0, $seenWhereConditions['is_holdout = ?'] ?? null);
         self::assertSame('2026-01-01 00:00:00', $seenWhereConditions['o.sent_at >= ?'] ?? null);
         self::assertSame('2026-01-08 00:00:00', $seenWhereConditions['o.sent_at < ?'] ?? null);
         self::assertSame(0, $seenWhereConditions['o.is_holdout = ?'] ?? null);
@@ -613,14 +624,17 @@ class CampaignOutcomeLoggerTest extends TestCase
         $select = $this->createMock(Select::class);
         $select->method('from')->willReturnSelf();
         $select->method('group')->willReturnSelf();
+        $select->method('distinct')->willReturnSelf();
+        $select->method('joinInner')->willReturnSelf();
         $select->method('where')->willReturnSelf();
 
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($select);
-        $connection->method('fetchAll')->willReturnOnConsecutiveCalls([
-            ['campaign_id' => '5', 'holdout_count' => '20', 'holdout_converted' => '2'],
-            ['campaign_id' => '7', 'holdout_count' => '0', 'holdout_converted' => '0'],
-        ], []);
+        $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [['campaign_id' => '5', 'holdout_count' => '20'], ['campaign_id' => '7', 'holdout_count' => '0']],
+            [['campaign_id' => '5', 'orders' => '2', 'revenue' => '50']],
+            []
+        );
 
         $resourceConnection = $this->createStub(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
@@ -655,9 +669,11 @@ class CampaignOutcomeLoggerTest extends TestCase
         $select = $this->createMock(Select::class);
         $select->method('from')->willReturnSelf();
         $select->method('group')->willReturnSelf();
+        $select->method('distinct')->willReturnSelf();
+        $select->method('joinInner')->willReturnSelf();
         $seenWhereConditions = [];
         $select->method('where')->willReturnCallback(
-            function (string $condition, mixed $value) use ($select, &$seenWhereConditions) {
+            function (string $condition, mixed $value = null) use ($select, &$seenWhereConditions) {
                 $seenWhereConditions[$condition] = $value;
                 return $select;
             }
@@ -676,5 +692,29 @@ class CampaignOutcomeLoggerTest extends TestCase
 
         self::assertSame(1, $seenWhereConditions['o.is_holdout = ?'] ?? null);
         self::assertSame(5, $seenWhereConditions['o.campaign_id = ?'] ?? null);
+    }
+
+    public function testOrderTotalsAreReadOnceForAllCampaigns(): void
+    {
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
+        $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [['orders' => '3', 'revenue' => '250.5']],
+            [],
+            [['orders' => '1', 'revenue' => '100']],
+            []
+        );
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnArgument(0);
+
+        $logger = new CampaignOutcomeLogger($resourceConnection);
+        $from = new \DateTimeImmutable('2026-01-01');
+        $to = new \DateTimeImmutable('2026-01-08');
+
+        self::assertSame(['orders' => 3, 'revenue' => 250.5], $logger->getOrderTotals());
+        self::assertSame(['orders' => 0, 'revenue' => 0.0], $logger->getOrderTotals());
+        self::assertSame(['orders' => 1, 'revenue' => 100.0], $logger->getOrderTotalsForWindow($from, $to));
+        self::assertSame(['orders' => 0, 'revenue' => 0.0], $logger->getOrderTotalsForWindow($from, $to));
     }
 }

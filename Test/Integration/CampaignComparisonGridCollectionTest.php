@@ -118,17 +118,23 @@ class CampaignComparisonGridCollectionTest extends TestCase
         return $campaignId;
     }
 
-    private function logOutcome(int $campaignId, int $customerId, bool $converted): void
+    private function logOutcome(int $campaignId, int $customerId, bool $converted, bool $holdout = false): void
     {
         $resourceConnection = self::$objectManager->get(ResourceConnection::class);
         $connection = $resourceConnection->getConnection();
 
+        $orderId = null;
+        if ($converted) {
+            $connection->insert($resourceConnection->getTableName('sales_order'), ['state' => 'complete']);
+            $orderId = (int) $connection->lastInsertId();
+        }
         $connection->insert($resourceConnection->getTableName('ordo_campaign_outcome_log'), [
             'campaign_id' => $campaignId,
             'customer_id' => $customerId,
             'sent_at' => date('Y-m-d H:i:s'),
             'acted_at' => $converted ? date('Y-m-d H:i:s') : null,
-            'order_id' => $converted ? 999000 + $customerId : null,
+            'order_id' => $orderId,
+            'is_holdout' => $holdout,
         ]);
     }
 
@@ -204,6 +210,8 @@ class CampaignComparisonGridCollectionTest extends TestCase
         $this->logOutcome($campaignId, 555001, converted: true);
         $this->logOutcome($campaignId, 555002, converted: false);
         $this->logOutcome($campaignId, 555003, converted: false);
+        // The holdout group got no message, so it is neither sent nor converted.
+        $this->logOutcome($campaignId, 555009, converted: true, holdout: true);
 
         /** @var Collection $collection */
         $collection = self::$objectManager->create(Collection::class);

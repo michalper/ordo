@@ -5,13 +5,16 @@ namespace Ordo\Automation\Model\Campaign;
 
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Stdlib\DateTime\DateTime;
+use Ordo\Automation\Model\CountsCreditedOrdersTrait;
 
 /**
  * Recounts one campaign's row of ordo_campaign_stats, the totals the campaign comparison report
- * shows (docs/adr/0130). Same definitions the report used to compute live:
- *  - sent / converted: ordo_campaign_outcome_log rows of the campaign, all variants and holdouts,
- *    plus the sends pruned into ordo_campaign_outcome_rollup (docs/adr/0137), and those with
- *    acted_at set;
+ * shows (docs/adr/0130):
+ *  - sent: ordo_campaign_outcome_log rows of the campaign, all variants, plus the sends pruned into
+ *    ordo_campaign_outcome_rollup (docs/adr/0137); without the holdout group, which got no message
+ *    (docs/adr/0057);
+ *  - converted: the distinct, not canceled orders those sends are credited with, the same as
+ *    CampaignOutcomeLogger::getStats();
  *  - revenue: ordo_campaign_attribution.attributed_revenue (deduplicated per order and campaign,
  *    unlike outcome_log.order_id);
  *  - avg_converted_clv: average CLV score of the distinct customers the campaign converted.
@@ -19,6 +22,8 @@ use Magento\Framework\Stdlib\DateTime\DateTime;
  */
 class CampaignStatsCounter
 {
+    use CountsCreditedOrdersTrait;
+
     public function __construct(
         private readonly ResourceConnection $resourceConnection,
         private readonly DateTime $dateTime
@@ -57,13 +62,16 @@ class CampaignStatsCounter
         $connection = $this->resourceConnection->getConnection();
         $outcomeTable = $this->resourceConnection->getTableName('ordo_campaign_outcome_log');
 
-        $outcome = $connection->fetchRow(
+        $sent = (int) $connection->fetchOne(
             $connection->select()
-                ->from($outcomeTable, [
-                    'sent' => new \Zend_Db_Expr('COUNT(*)'),
-                    'converted' => new \Zend_Db_Expr('COALESCE(SUM(acted_at IS NOT NULL), 0)'),
-                ])
+                ->from($outcomeTable, [new \Zend_Db_Expr('COUNT(*)')])
                 ->where('campaign_id = ?', $campaignId)
+                ->where('is_holdout = ?', 0)
+        );
+        $credited = $this->creditedOrders(
+            'ordo_campaign_outcome_log',
+            [],
+            ['campaign_id = ?' => $campaignId, 'is_holdout = ?' => 0]
         );
         // Sends pruned from the log (docs/adr/0137) still count; none of them converted.
         $prunedSent = (int) $connection->fetchOne(
@@ -73,6 +81,7 @@ class CampaignStatsCounter
                     [new \Zend_Db_Expr('COALESCE(SUM(sent), 0)')]
                 )
                 ->where('campaign_id = ?', $campaignId)
+                ->where('is_holdout = ?', 0)
         );
         $revenue = $connection->fetchOne(
             $connection->select()
@@ -85,9 +94,15 @@ class CampaignStatsCounter
         // Distinct customers first, so one converted more than once counts once.
         $convertedCustomers = $connection->select()
             ->distinct(true)
-            ->from($outcomeTable, ['customer_id'])
-            ->where('campaign_id = ?', $campaignId)
-            ->where('acted_at IS NOT NULL');
+            ->from(['o' => $outcomeTable], ['customer_id'])
+            ->joinInner(
+                ['so' => $this->resourceConnection->getTableName('sales_order')],
+                'so.entity_id = o.order_id',
+                []
+            )
+            ->where('o.campaign_id = ?', $campaignId)
+            ->where('o.is_holdout = ?', 0)
+            ->where('so.state IS NULL OR so.state != ?', 'canceled');
         $avgClv = $connection->fetchOne(
             $connection->select()
                 ->from(['cc' => $convertedCustomers], [])
@@ -102,11 +117,8 @@ class CampaignStatsCounter
             $this->resourceConnection->getTableName('ordo_campaign_stats'),
             [
                 'campaign_id' => $campaignId,
-                'sent' => $prunedSent
-                    + (is_array($outcome) && is_numeric($outcome['sent'] ?? null) ? (int) $outcome['sent'] : 0),
-                'converted' => is_array($outcome) && is_numeric($outcome['converted'] ?? null)
-                    ? (int) $outcome['converted']
-                    : 0,
+                'sent' => $prunedSent + $sent,
+                'converted' => $credited['']['orders'] ?? 0,
                 'revenue' => is_numeric($revenue) ? (float) $revenue : 0.0,
                 'avg_converted_clv' => is_numeric($avgClv) ? (float) $avgClv : null,
                 'refreshed_at' => $this->dateTime->gmtDate(),
