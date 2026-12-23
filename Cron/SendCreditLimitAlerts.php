@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Cron;
 
 use Magento\Customer\Api\Data\CustomerInterface;
+use Magento\Store\Model\Store;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\ConsentChannel;
 use Ordo\Automation\Model\ConsentManager;
@@ -190,19 +191,23 @@ class SendCreditLimitAlerts
         float $used,
         int $band
     ): void {
+        // Limits and used credit are kept in the base currency.
+        /** @var Store $store StoreManager always returns the concrete model */
+        $store = $this->emailSender->getStore($this->customerStoreResolver->resolveStoreId($customer));
+        $currency = $store->getBaseCurrency();
         $this->emailSender->send(
             self::XML_PATH_EMAIL_TEMPLATE,
             array_merge([
                 'customer_name' => $customer->getFirstname(),
                 'utilization_percent' => $utilization,
-                'credit_limit' => $limit,
-                'used_credit' => $used,
+                'credit_limit' => $currency->formatTxt($limit),
+                'used_credit' => $currency->formatTxt($used),
                 'is_over_limit' => $band >= self::OVER_LIMIT_BAND,
                 'is_within_limit' => $band < self::OVER_LIMIT_BAND,
             ], $this->salesRepEmailContext->getForLoadedCustomer($customer)),
             $customer->getEmail(),
             $customer->getFirstname(),
-            $this->emailSender->getStore($this->customerStoreResolver->resolveStoreId($customer))
+            $store
         );
     }
 

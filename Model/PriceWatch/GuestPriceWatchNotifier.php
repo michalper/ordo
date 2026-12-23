@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\PriceWatch;
 
 use Magento\Catalog\Model\Product;
+use Magento\Store\Model\Store;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
 
 /**
@@ -56,7 +57,10 @@ class GuestPriceWatchNotifier
         }
 
         $newPrice = $payload['new_price'] ?? null;
-        $newPriceText = is_scalar($newPrice) ? (string) $newPrice : '';
+        // The watched price is in the base currency.
+        /** @var Store $store StoreManager always returns the concrete model */
+        $store = $this->reminderEmailSender->getStore();
+        $newPriceText = is_numeric($newPrice) ? $store->getBaseCurrency()->formatTxt((float) $newPrice) : '';
 
         return (string) __('Good news — the price dropped to %1.', $newPriceText);
     }

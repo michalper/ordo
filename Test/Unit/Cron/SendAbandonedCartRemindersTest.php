@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Cron;
 
+use Magento\Directory\Model\Currency;
+use Magento\Directory\Model\CurrencyFactory;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
@@ -229,7 +231,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             new ReminderLogStore($resourceConnection),
             $storeManager,
             $this->makeCartRestoreToken(),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeCurrencyFactory()
         ))->execute();
 
         self::assertContains(['q.store_id = ?', 2], $whereCalls);
@@ -255,6 +258,7 @@ class SendAbandonedCartRemindersTest extends TestCase
                     'customer_email' => 'jan@example.com',
                     'customer_firstname' => 'Jan',
                     'subtotal' => 150.0,
+                    'quote_currency_code' => 'PLN',
                     'store_id' => 1,
                 ],
             ],
@@ -303,6 +307,7 @@ class SendAbandonedCartRemindersTest extends TestCase
                     'customer_email' => 'jan@example.com',
                     'customer_firstname' => 'Jan',
                     'subtotal' => 150.0,
+                    'quote_currency_code' => 'PLN',
                     'store_id' => 1,
                 ],
             ],
@@ -331,6 +336,8 @@ class SendAbandonedCartRemindersTest extends TestCase
                 );
                 // The button links back to this exact cart.
                 self::assertSame('restore-10', $vars['restore_url']);
+                self::assertSame('150.00 PLN', $vars['cart_subtotal']);
+                self::assertSame('Jan', $vars['customer_name']);
 
                 return true;
             }))
@@ -357,7 +364,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             new ReminderLogStore($resourceConnection),
             $this->makeStoreManagerStub(),
             $this->makeCartRestoreToken(),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeCurrencyFactory()
         ))->execute();
     }
 
@@ -387,6 +395,7 @@ class SendAbandonedCartRemindersTest extends TestCase
                     'customer_email' => 'jan@example.com',
                     'customer_firstname' => 'Jan',
                     'subtotal' => 150.0,
+                    'quote_currency_code' => 'PLN',
                     'store_id' => 1,
                 ],
             ],
@@ -435,7 +444,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             new ReminderLogStore($resourceConnection),
             $this->makeStoreManagerStub(),
             $this->makeCartRestoreToken(),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeCurrencyFactory()
         ))->execute();
     }
 
@@ -469,6 +479,7 @@ class SendAbandonedCartRemindersTest extends TestCase
                     'customer_email' => 'jan@example.com',
                     'customer_firstname' => 'Jan',
                     'subtotal' => 150.0,
+                    'quote_currency_code' => 'PLN',
                     'store_id' => 1,
                 ],
             ],
@@ -516,7 +527,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             new ReminderLogStore($resourceConnection),
             $this->makeStoreManagerStub(),
             $this->makeCartRestoreToken(),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeCurrencyFactory()
         ))->execute();
     }
 
@@ -539,6 +551,7 @@ class SendAbandonedCartRemindersTest extends TestCase
                     'customer_email' => 'guest@example.com',
                     'customer_firstname' => null,
                     'subtotal' => 60.0,
+                    'quote_currency_code' => 'PLN',
                     'store_id' => 1,
                 ],
             ],
@@ -581,6 +594,7 @@ class SendAbandonedCartRemindersTest extends TestCase
                     'customer_email' => 'jan@example.com',
                     'customer_firstname' => 'Jan',
                     'subtotal' => 150.0,
+                    'quote_currency_code' => 'PLN',
                     'store_id' => 1,
                 ],
             ],
@@ -623,7 +637,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             new ReminderLogStore($resourceConnection),
             $this->makeStoreManagerStub(),
             $this->makeCartRestoreToken(),
-            $this->createStub(RunTimeBudget::class)
+            $this->createStub(RunTimeBudget::class),
+            $this->makeCurrencyFactory()
         ))->execute();
     }
 
@@ -652,6 +667,7 @@ class SendAbandonedCartRemindersTest extends TestCase
                     'customer_email' => 'jan@example.com',
                     'customer_firstname' => 'Jan',
                     'subtotal' => 150.0,
+                    'quote_currency_code' => 'PLN',
                     'store_id' => 1,
                 ],
             ],
@@ -721,7 +737,8 @@ class SendAbandonedCartRemindersTest extends TestCase
             new ReminderLogStore($resourceConnection),
             $storeManager ?? $this->makeStoreManagerStub(),
             $this->makeCartRestoreToken(),
-            $runTimeBudget ?? $this->createStub(RunTimeBudget::class)
+            $runTimeBudget ?? $this->createStub(RunTimeBudget::class),
+            $this->makeCurrencyFactory()
         );
     }
 
@@ -753,6 +770,7 @@ class SendAbandonedCartRemindersTest extends TestCase
             'customer_email' => 'jan@example.com',
             'customer_firstname' => 'Jan',
             'subtotal' => 150.0,
+            'quote_currency_code' => 'PLN',
             'store_id' => 1,
         ];
         $connection = $this->createMock(AdapterInterface::class);
@@ -795,6 +813,7 @@ class SendAbandonedCartRemindersTest extends TestCase
             'customer_email' => 'jan@example.com',
             'customer_firstname' => 'Jan',
             'subtotal' => 150.0,
+            'quote_currency_code' => 'PLN',
             'store_id' => 1,
         ];
         $connection = $this->createMock(AdapterInterface::class);
@@ -838,5 +857,23 @@ class SendAbandonedCartRemindersTest extends TestCase
         $storeManager->method('getStores')->willReturn($stores);
 
         return $storeManager;
+    }
+
+    /**
+     * Stands in for the currency model: "123.45 CODE".
+     */
+    private function makeCurrencyFactory(): CurrencyFactory
+    {
+        $factory = $this->createStub(CurrencyFactory::class);
+        $factory->method('create')->willReturnCallback(function (array $arguments): Currency {
+            $currency = $this->createStub(Currency::class);
+            $currency->method('formatTxt')->willReturnCallback(
+                fn (float $amount): string => sprintf('%.2F %s', $amount, $arguments['data']['currency_code'])
+            );
+
+            return $currency;
+        });
+
+        return $factory;
     }
 }

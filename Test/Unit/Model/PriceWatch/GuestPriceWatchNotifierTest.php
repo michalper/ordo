@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Test\Unit\Model\PriceWatch;
 
 use Magento\Catalog\Model\Product;
+use Magento\Directory\Model\Currency;
 use Magento\Framework\Mail\Template\TransportBuilder;
 use Magento\Framework\Mail\TransportInterface;
 use Magento\Framework\Translate\Inline\StateInterface;
@@ -24,6 +25,9 @@ class GuestPriceWatchNotifierTest extends TestCase
     {
         $store = $this->createStub(Store::class);
         $store->method('getId')->willReturn(1);
+        $currency = $this->createStub(Currency::class);
+        $currency->method('formatTxt')->willReturnCallback(fn (float $amount) => sprintf('%.2F PLN', $amount));
+        $store->method('getBaseCurrency')->willReturn($currency);
         $storeManager = $this->createStub(StoreManagerInterface::class);
         $storeManager->method('getStore')->willReturn($store);
 
@@ -58,7 +62,7 @@ class GuestPriceWatchNotifierTest extends TestCase
             function (array $vars): bool {
                 self::assertSame('Widget', $vars['product_name']);
                 self::assertSame('https://shop.example.com/widget.html', $vars['product_url']);
-                self::assertStringContainsString('80', $vars['message']);
+                self::assertStringContainsString('80.00 PLN', $vars['message']);
                 return true;
             }
         ))->willReturnSelf();

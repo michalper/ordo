@@ -197,6 +197,7 @@ class EscalateStalePendingApprovalsTest extends TestCase
         $order->method('getEntityId')->willReturn(7);
         $order->method('getIncrementId')->willReturn('000000007');
         $order->method('getGrandTotal')->willReturn(150.0);
+        $order->method('formatPriceTxt')->willReturnCallback(fn (float $total) => sprintf('%.2F PLN', $total));
         $order->method('getCustomerId')->willReturn(null);
         $order->method('getStore')->willReturn($store);
 
@@ -503,6 +504,7 @@ class EscalateStalePendingApprovalsTest extends TestCase
         $order->method('getEntityId')->willReturn(7);
         $order->method('getIncrementId')->willReturn('000000007');
         $order->method('getGrandTotal')->willReturn(150.0);
+        $order->method('formatPriceTxt')->willReturnCallback(fn (float $total) => sprintf('%.2F PLN', $total));
         $order->method('getCustomerId')->willReturn(42);
         $order->method('getStore')->willReturn($store);
 
@@ -525,7 +527,7 @@ class EscalateStalePendingApprovalsTest extends TestCase
             'ordo_order_approval_escalation',
             [
                 'order_increment_id' => '000000007',
-                'order_total' => 150.0,
+                'order_total' => '150.00 PLN',
                 'approve_url' => 'https://example.com/ordo/approval/approve/token/tok',
                 'reject_url' => 'https://example.com/ordo/approval/reject/token/tok',
             ],

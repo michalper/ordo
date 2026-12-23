@@ -112,7 +112,7 @@ class HoldOrderForApprovalTest extends TestCase
                 // The order's own currency total (getGrandTotal()), not the base-currency one
                 // used to decide the hold - this email is read by a human looking at this one
                 // order, not a threshold comparison.
-                'order_total' => 777.0,
+                'order_total' => '777.00 PLN',
                 'customer_name' => 'Jan Kowalski',
                 'approve_url' => 'https://example.com/ordo/approval/approve/token/' . $token,
                 'reject_url' => 'https://example.com/ordo/approval/reject/token/' . $token,
@@ -196,6 +196,7 @@ class HoldOrderForApprovalTest extends TestCase
         // base-currency total while the approval email still shows the order's own currency.
         $order->method('getBaseGrandTotal')->willReturn(500.0);
         $order->method('getGrandTotal')->willReturn(777.0);
+        $order->method('formatPriceTxt')->willReturnCallback(fn (float $total) => sprintf('%.2F PLN', $total));
         $order->method('getEntityId')->willReturn(7);
         $order->method('getIncrementId')->willReturn('000000007');
         $order->method('getCustomerFirstname')->willReturn('Jan');
@@ -284,6 +285,7 @@ class HoldOrderForApprovalTest extends TestCase
         // base-currency total while the approval email still shows the order's own currency.
         $order->method('getBaseGrandTotal')->willReturn(500.0);
         $order->method('getGrandTotal')->willReturn(777.0);
+        $order->method('formatPriceTxt')->willReturnCallback(fn (float $total) => sprintf('%.2F PLN', $total));
         $order->method('getEntityId')->willReturn(7);
         $order->method('getIncrementId')->willReturn('000000007');
         $order->method('getCustomerFirstname')->willReturn('Jan');
