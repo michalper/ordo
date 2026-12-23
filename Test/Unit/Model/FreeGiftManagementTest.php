@@ -454,14 +454,29 @@ class FreeGiftManagementTest extends AbstractModelTestCase
 
         $staleRow = new QuoteGiftItem($this->makeModelContext(), $this->makeRegistry(), $this->makeModelResource());
         $staleRow->setQuoteItemId(999);
-        $this->stubGiftItems([$staleRow]);
+        $secondRow = new QuoteGiftItem($this->makeModelContext(), $this->makeRegistry(), $this->makeModelResource());
+        $secondRow->setQuoteItemId(998);
+        $this->stubGiftItems([$staleRow, $secondRow]);
 
         $quote = $this->quote(150.0);
         $this->cartRepository->method('get')->willReturn($quote);
-        $quote->method('removeItem')->willThrowException(new \Exception('item already gone'));
+        $removed = [];
+        $quote->method('removeItem')->willReturnCallback(
+            static function (int $itemId) use (&$removed): never {
+                $removed[] = $itemId;
+                throw new \Exception('item already gone');
+            }
+        );
 
-        // The stale marker row must still be deleted even though removeItem() failed.
-        $this->giftItemResource->expects(self::once())->method('delete')->with($staleRow);
+        // The stale marker rows must still be deleted even though removeItem() failed.
+        $deleted = [];
+        $this->giftItemResource->method('delete')->willReturnCallback(
+            function (QuoteGiftItem $row) use (&$deleted): QuoteGiftItemResource {
+                $deleted[] = $row->getQuoteItemId();
+
+                return $this->giftItemResource;
+            }
+        );
 
         $product = $this->createStub(Product::class);
         $this->productRepository->method('get')->willReturnMap([['SKU-A', $product]]);
@@ -479,5 +494,8 @@ class FreeGiftManagementTest extends AbstractModelTestCase
         $this->giftItemFactory->method('create')->willReturn($newGiftItem);
 
         $this->management->selectGifts(7, $this->selection(['SKU-A']));
+
+        self::assertSame([999, 998], $removed);
+        self::assertSame([999, 998], $deleted);
     }
 }
