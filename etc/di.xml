@@ -386,6 +386,7 @@
                 <item name="clv_at_least" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\ClvAtLeast</item>
                 <item name="in_segment" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\InSegment</item>
                 <item name="not_in_segment" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\NotInSegment</item>
+                <item name="on_segment_list" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\OnSegmentList</item>
                 <item name="loyalty_tier_at_least" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\LoyaltyTierAtLeast</item>
                 <item name="nps_score_at_least" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\NpsScoreAtLeast</item>
                 <item name="nps_score_at_most" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\NpsScoreAtMost</item>

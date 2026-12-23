@@ -213,4 +213,21 @@ class SegmentMemberStoreTest extends TestCase
 
         self::assertSame([], $this->makeStore()->fetchEnabledSegmentNamesByCustomer([]));
     }
+
+    public function testACustomerIsOnTheListOnlyOfASwitchedOnAndCountedSegment(): void
+    {
+        $this->connection->expects(self::exactly(2))->method('fetchOne')->willReturnOnConsecutiveCalls('7', false);
+        $store = $this->makeStore();
+
+        self::assertTrue($store->isOnList(7, 42));
+        self::assertFalse($store->isOnList(7, 43));
+        self::assertSame([
+            ['from', [['m' => 'pfx_ordo_segment_member'], ['segment_id']]],
+            ['join', [['s' => 'pfx_ordo_segment'], 's.entity_id = m.segment_id', []]],
+            ['where', ['m.segment_id = ?', 7]],
+            ['where', ['m.customer_id = ?', 42]],
+            ['where', ['s.enabled = ?', 1]],
+            ['where', ['s.members_computed_at IS NOT NULL']],
+        ], $this->selects[0]);
+    }
 }

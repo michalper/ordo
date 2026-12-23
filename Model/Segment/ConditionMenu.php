@@ -12,12 +12,13 @@ use Ordo\Automation\Model\Campaign\TypeLabels;
  */
 class ConditionMenu
 {
-    /** Never match in a segment: they look at the order, cart or visitor that started a campaign. */
+    /** Never match in a segment: they look at what started a campaign or at the stored list of a segment. */
     private const array CAMPAIGN_ONLY_TYPES = [
         'order_total_gte',
         'cart_subtotal_gte',
         'refund_total_gte',
         'visitor_tag',
+        'on_segment_list',
     ];
 
     public function __construct(
@@ -51,6 +52,9 @@ class ConditionMenu
      */
     public function getCampaignGroups(array $types): array
     {
+        $groups = $this->groups();
+        $groups[(string) __('About the customer')]['on_segment_list'] = (string) __('Is in a counted segment');
+
         return $this->menuGroups->arrange([
             (string) __('What started the campaign') => [
                 'order_total_gte' => (string) __('Order value'),
@@ -58,7 +62,7 @@ class ConditionMenu
                 'refund_total_gte' => (string) __('Refund value'),
                 'visitor_tag' => (string) __('Tag of a visitor without an account'),
             ],
-            ...$this->groups(),
+            ...$groups,
             (string) __('Several conditions') => ['group' => (string) __('Group of conditions')],
         ], $this->labels($types));
     }

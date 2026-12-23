@@ -12,6 +12,7 @@ define(['Ordo_Automation/js/ordo-dom'], function (dom) {
         ICON_BY_TYPE = {
             tag: 'tag', visitor_tag: 'tag', event_occurred: 'cursor', country_in: 'pin',
             customer_group_is: 'users', in_segment: 'users', not_in_segment: 'users',
+            on_segment_list: 'users',
             order_total_gte: 'coin', cart_subtotal_gte: 'coin', refund_total_gte: 'coin',
             monetary_total_at_least: 'coin', monetary_percentile_at_least: 'coin', clv_at_least: 'coin',
             order_frequency_at_least: 'bag', order_frequency_percentile_at_least: 'bag', purchased_sku: 'bag',

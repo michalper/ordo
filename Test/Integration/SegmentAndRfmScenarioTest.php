@@ -372,6 +372,33 @@ class SegmentAndRfmScenarioTest extends TestCase
         $this->deleteCustomer($customerId);
     }
 
+    /**
+     * on_segment_list reads the stored list and nothing else: it still names a customer who has stopped
+     * matching, until the next count, and no one once the segment is switched off.
+     */
+    public function testTheCountedListOfASegmentIsUsedUntilTheNextCount(): void
+    {
+        $customerId = $this->createCustomer();
+        $segmentId = $this->createSegment();
+        $condition = self::$objectManager->get(ConditionPool::class)->get('on_segment_list');
+        $isOnList = static fn (): bool => $condition->isSatisfied(
+            ['customer_id' => $customerId],
+            ['segment_id' => (string) $segmentId]
+        );
+        $store = self::$objectManager->get(\Ordo\Automation\Model\Segment\SegmentMemberStore::class);
+        $connection = self::$objectManager->get(\Magento\Framework\App\ResourceConnection::class)->getConnection();
+
+        self::assertFalse($isOnList(), 'never counted');
+        $store->replace($segmentId, [$customerId], '2026-12-23 10:00:00');
+        self::assertTrue($isOnList());
+        self::assertFalse($this->segmentMatcher->isCustomerInSegment($segmentId, $customerId));
+
+        $connection->update('ordo_segment', ['enabled' => 0], ['entity_id = ?' => $segmentId]);
+        self::assertFalse($isOnList(), 'switched off');
+
+        $this->deleteCustomer($customerId);
+    }
+
     public function testSegmentMatcherAndsRealRfmConditionsAgainstRealOrders(): void
     {
         $matchingCustomerId = $this->createCustomer();
