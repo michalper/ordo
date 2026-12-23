@@ -6,6 +6,7 @@ namespace Ordo\Automation\Test\Unit\Plugin\Email;
 use Magento\Framework\Mail\EmailMessage;
 use Magento\Framework\Mail\EmailMessageInterface;
 use Magento\Framework\Mail\EmailMessageInterfaceFactory;
+use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Email\PendingMessageIdHolder;
 use Ordo\Automation\Plugin\Email\EmailMessageMessageIdPlugin;
 use PHPUnit\Framework\TestCase;
@@ -20,7 +21,7 @@ class EmailMessageMessageIdPluginTest extends TestCase
         $result = $this->createMock(EmailMessage::class);
         $result->expects(self::never())->method('getSymfonyMessage');
 
-        $plugin = new EmailMessageMessageIdPlugin($holder);
+        $plugin = $this->makePlugin($holder);
         $returned = $plugin->afterCreate($this->createStub(EmailMessageInterfaceFactory::class), $result);
 
         self::assertSame($result, $returned);
@@ -32,7 +33,7 @@ class EmailMessageMessageIdPluginTest extends TestCase
         $holder->set('abc@example.com');
         $result = $this->createStub(EmailMessageInterface::class);
 
-        $plugin = new EmailMessageMessageIdPlugin($holder);
+        $plugin = $this->makePlugin($holder);
         $returned = $plugin->afterCreate($this->createStub(EmailMessageInterfaceFactory::class), $result);
 
         self::assertSame($result, $returned);
@@ -50,10 +51,39 @@ class EmailMessageMessageIdPluginTest extends TestCase
         $result = $this->createStub(EmailMessage::class);
         $result->method('getSymfonyMessage')->willReturn($symfonyMessage);
 
-        $plugin = new EmailMessageMessageIdPlugin($holder);
+        $plugin = $this->makePlugin($holder);
         $returned = $plugin->afterCreate($this->createStub(EmailMessageInterfaceFactory::class), $result);
 
         self::assertSame($result, $returned);
         self::assertSame('<abc@example.com>', $symfonyMessage->getHeaders()->get('Message-ID')?->getBodyAsString());
+        self::assertFalse($symfonyMessage->getHeaders()->has('X-SMTPAPI'), 'only a shop with SendGrid needs it');
+    }
+
+    public function testSendGridGetsTheIdToRepeatInItsEvents(): void
+    {
+        $holder = new PendingMessageIdHolder();
+        $holder->set('abc@example.com');
+        $symfonyMessage = new SymfonyMessage(new Headers());
+        $result = $this->createStub(EmailMessage::class);
+        $result->method('getSymfonyMessage')->willReturn($symfonyMessage);
+
+        $this->makePlugin($holder, 'key')->afterCreate(
+            $this->createStub(EmailMessageInterfaceFactory::class),
+            $result
+        );
+
+        self::assertSame('<abc@example.com>', $symfonyMessage->getHeaders()->get('Message-ID')?->getBodyAsString());
+        self::assertSame(
+            '{"unique_args":{"ordo_message_id":"<abc@example.com>"}}',
+            $symfonyMessage->getHeaders()->get('X-SMTPAPI')?->getBodyAsString()
+        );
+    }
+
+    private function makePlugin(PendingMessageIdHolder $holder, string $sendGridKey = ''): EmailMessageMessageIdPlugin
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('getSendGridWebhookVerificationKey')->willReturn($sendGridKey);
+
+        return new EmailMessageMessageIdPlugin($holder, $config);
     }
 }

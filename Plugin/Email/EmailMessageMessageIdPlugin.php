@@ -6,6 +6,7 @@ namespace Ordo\Automation\Plugin\Email;
 use Magento\Framework\Mail\EmailMessage;
 use Magento\Framework\Mail\EmailMessageInterface;
 use Magento\Framework\Mail\EmailMessageInterfaceFactory;
+use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Email\PendingMessageIdHolder;
 
 /**
@@ -19,11 +20,18 @@ use Ordo\Automation\Model\Email\PendingMessageIdHolder;
  * Sets nothing when PendingMessageIdHolder has no id queued (every campaign action other than
  * send_email, and any other TransportBuilder-based email in this Magento install, e.g. order
  * confirmation emails) — this plugin is a no-op for those.
+ *
+ * With SendGrid's webhook configured, the same id also travels as one of SendGrid's own "unique
+ * arguments": SendGrid repeats those in every event, while opens, clicks, unsubscribes and spam
+ * reports come without the Message-ID. SendGrid removes the header before delivery.
  */
 class EmailMessageMessageIdPlugin
 {
+    public const string SENDGRID_ARGUMENT = 'ordo_message_id';
+
     public function __construct(
-        private readonly PendingMessageIdHolder $pendingMessageIdHolder
+        private readonly PendingMessageIdHolder $pendingMessageIdHolder,
+        private readonly Config $config
     ) {
     }
 
@@ -36,7 +44,13 @@ class EmailMessageMessageIdPlugin
             return $result;
         }
 
-        $result->getSymfonyMessage()->getHeaders()->addIdHeader('Message-ID', $messageId);
+        $headers = $result->getSymfonyMessage()->getHeaders();
+        $headers->addIdHeader('Message-ID', $messageId);
+        if ($this->config->getSendGridWebhookVerificationKey() !== '') {
+            $headers->addTextHeader('X-SMTPAPI', (string) json_encode(
+                ['unique_args' => [self::SENDGRID_ARGUMENT => "<{$messageId}>"]]
+            ));
+        }
 
         return $result;
     }
