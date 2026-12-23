@@ -86,18 +86,18 @@
 .ordo-tier-sort-button {
     margin-left: 8px;
     background: #fff;
-    border: 1px solid var(--ordo-color-primary);
-    color: var(--ordo-color-primary);
-    border-radius: 4px;
+    border: 1px solid var(--ordo-color-accent);
+    color: var(--ordo-color-accent);
+    border-radius: 6px;
     padding: 7px 14px;
-    font-size: 12px;
+    font-size: var(--ordo-font-md);
     font-weight: 600;
     cursor: pointer;
 }
 
 .ordo-picker-bulk-button:hover,
 .ordo-tier-sort-button:hover {
-    background: #f5f1fe;
+    background: var(--ordo-color-accent-tint);
 }
 
 .ordo-tier-duplicate {

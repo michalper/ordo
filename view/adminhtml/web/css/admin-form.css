@@ -1,0 +1,132 @@
+/*
+ * The look of the segment form for the plain edit forms (score rule, sales rep rule, ad audience,
+ * free gift, content block, WhatsApp template, email draft): labels above the fields, one narrow column, buttons in Ordo's colour.
+ * Only loaded on those pages (see their layout files), so the selectors need no page class.
+ */
+.entry-edit.form-inline .fieldset-wrapper-title {
+    margin-top: 20px;
+    padding: 0 0 4px;
+    border: 0;
+}
+
+.entry-edit.form-inline .fieldset-wrapper-title .title {
+    color: var(--ordo-color-ink);
+    font-size: var(--ordo-font-xl);
+    font-weight: var(--ordo-weight-medium);
+}
+
+/* The page title already names the page, so the first section needs no heading. */
+.entry-edit.form-inline [data-index="general"] > .fieldset-wrapper-title {
+    display: none;
+}
+
+.entry-edit.form-inline .admin__fieldset {
+    max-width: 860px;
+    margin: 0;
+    padding: 8px 0 0;
+}
+
+/* Fields wrap like words: most take a whole line, the short ones below share one. */
+.entry-edit.form-inline [data-index="general"] > .admin__fieldset-wrapper-content > .admin__fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 16px;
+}
+
+.entry-edit.form-inline [data-index="general"] .admin__fieldset > .admin__field {
+    flex: 1 1 100%;
+    min-width: 0;
+}
+
+/* "Attribute, operator, value" is one sentence, so it stays on one line. */
+.entry-edit.form-inline [data-index="general"] .admin__fieldset > .admin__field[data-index="attribute_code"],
+.entry-edit.form-inline [data-index="general"] .admin__fieldset > .admin__field[data-index="value"] {
+    flex: 1 1 280px;
+}
+
+.entry-edit.form-inline [data-index="general"] .admin__fieldset > .admin__field[data-index="operator"] {
+    flex: 0 0 auto;
+}
+
+.entry-edit.form-inline .admin__field[data-index="points"] .admin__control-text,
+.entry-edit.form-inline .admin__field[data-index="sort_order"] .admin__control-text {
+    width: 140px;
+}
+
+.entry-edit.form-inline .admin__fieldset > .admin__field {
+    margin: 0 0 20px;
+}
+
+/* Magento puts the label in a left column of a grid; here it is a line above the field. */
+.entry-edit.form-inline .admin__fieldset > .admin__field > .admin__field-label,
+.entry-edit.form-inline .admin__fieldset > .admin__field > .admin__field-control {
+    float: none;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    text-align: left;
+}
+
+.entry-edit.form-inline .admin__fieldset > .admin__field > .admin__field-label {
+    margin-bottom: 6px;
+}
+
+.entry-edit.form-inline .admin__field-note {
+    color: var(--ordo-color-muted);
+    font-size: var(--ordo-font-sm);
+}
+
+.entry-edit.form-inline .admin__control-text:focus,
+.entry-edit.form-inline .admin__control-select:focus,
+.entry-edit.form-inline .admin__control-multiselect:focus,
+.entry-edit.form-inline .admin__control-textarea:focus {
+    border-color: var(--ordo-color-accent);
+}
+
+/* A list of websites is as tall as its content, not ten empty lines. */
+.entry-edit.form-inline .admin__control-multiselect {
+    min-width: 260px;
+    height: 90px;
+}
+
+/* Tables of rows (sales reps, gift products): white with a thin frame instead of grey blocks. */
+.entry-edit.form-inline .admin__dynamic-rows .admin__control-table,
+.entry-edit.form-inline .admin__dynamic-rows.admin__control-table {
+    border: 1px solid var(--ordo-color-border);
+}
+
+.entry-edit.form-inline .admin__dynamic-rows th,
+.entry-edit.form-inline .admin__dynamic-rows td,
+.entry-edit.form-inline .admin__dynamic-rows tfoot td,
+.entry-edit.form-inline .admin__control-table-action {
+    background: #fff;
+}
+
+.entry-edit.form-inline .admin__dynamic-rows th {
+    color: var(--ordo-color-muted);
+    font-size: var(--ordo-font-sm);
+    text-align: left;
+}
+
+.entry-edit.form-inline button[data-action='add_new_row'] {
+    padding: 7px 14px;
+    background: #fff;
+    border: 1px solid var(--ordo-color-accent);
+    border-radius: 6px;
+    color: var(--ordo-color-accent);
+    font-size: var(--ordo-font-md);
+    font-weight: var(--ordo-weight-medium);
+}
+
+.entry-edit.form-inline button[data-action='add_new_row']:hover {
+    background: var(--ordo-color-accent-tint);
+}
+
+/* The text itself is what these pages are for, so its field is more than two lines high. */
+.entry-edit.form-inline .admin__field[data-index="template_text"] .admin__control-textarea {
+    min-height: 320px;
+}
+
+.entry-edit.form-inline .admin__field[data-index="body_text"] .admin__control-textarea {
+    min-height: 120px;
+}
