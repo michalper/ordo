@@ -123,6 +123,7 @@ class AttributionCalculatorTest extends TestCase
         $select = $this->createStub(Select::class);
         $select->method('from')->willReturnSelf();
         $select->method('limit')->willReturnSelf();
+        $select->method('joinInner')->willReturnSelf();
 
         $joinLeftCalls = [];
         $select->method('joinLeft')->willReturnCallback(
@@ -153,11 +154,40 @@ class AttributionCalculatorTest extends TestCase
         $calculator = new AttributionCalculator($this->makeResourceConnection($connection), $this->makeConfig());
         $calculator->computeForRecentOrders();
 
+        self::assertContains('so.state IS NULL OR so.state != ?', $whereCalls);
         self::assertCount(1, $joinLeftCalls);
         self::assertSame(['ca' => 'ordo_campaign_attribution'], $joinLeftCalls[0][0]);
         self::assertSame('ca.order_id = so.entity_id', $joinLeftCalls[0][1]);
         self::assertContains('ca.order_id IS NULL', $whereCalls);
         self::assertSame(['so.entity_id DESC'], $orderCalls);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testOrdersCanceledSinceTheyWereAttributedLoseTheirRows(): void
+    {
+        $where = [];
+        $select = $this->createStub(Select::class);
+        foreach (['from', 'joinInner', 'joinLeft', 'order', 'limit'] as $method) {
+            $select->method($method)->willReturnSelf();
+        }
+        $select->method('where')->willReturnCallback(
+            function (string $condition, mixed $value = null) use (&$where, $select): Select {
+                $where[$condition] = $value;
+
+                return $select;
+            }
+        );
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchAll')->willReturn([]);
+        $connection->expects(self::once())->method('deleteFromSelect')->with($select, 'ca')->willReturn('DELETE ca');
+        $connection->expects(self::once())->method('query')->with('DELETE ca');
+
+        (new AttributionCalculator($this->makeResourceConnection($connection), $this->makeConfig()))
+            ->computeForRecentOrders();
+
+        self::assertSame('canceled', $where['so.state = ?'] ?? null);
+        self::assertArrayHasKey('so.updated_at >= ?', $where);
     }
 
     #[AllowMockObjectsWithoutExpectations]

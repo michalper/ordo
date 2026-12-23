@@ -68,9 +68,9 @@ class WeeklyOwnerSummaryTest extends TestCase
         $summary = $this->summary()->build(new \DateTimeImmutable('2026-12-07'), new \DateTimeImmutable('2026-12-14'));
 
         self::assertSame(75, $summary['sent']);
-        self::assertSame(5, $summary['converted']);
-        self::assertSame(6.7, $summary['conversion_rate']);
-        self::assertSame(420.5, $summary['revenue']);
+        self::assertSame(4, $summary['converted']);
+        self::assertSame(5.3, $summary['conversion_rate']);
+        self::assertSame(320.5, $summary['revenue']);
         self::assertSame(['name' => 'Win-back', 'sent' => 30, 'converted' => 3, 'revenue' => 300.0], $summary['best']);
         self::assertSame(['name' => 'Cart', 'sent' => 40, 'conversion_rate' => 5.0], $summary['weakest']);
         self::assertContains(['entity_id IN (?)', [1, 2]], $this->whereCalls);
@@ -162,6 +162,11 @@ class WeeklyOwnerSummaryTest extends TestCase
             $byId[$row['campaign_id']] = $row;
         }
         $this->outcomeLogger->method('getStatsForWindow')->willReturn($byId);
+        // One order less than the campaigns add up to: it counts for two of them.
+        $orders = array_sum(array_column($rows, 'converted'));
+        $this->outcomeLogger->method('getOrderTotalsForWindow')->willReturn(
+            $orders > 1 ? ['orders' => $orders - 1, 'revenue' => 320.5] : ['orders' => 0, 'revenue' => 0.0]
+        );
     }
 
     /**

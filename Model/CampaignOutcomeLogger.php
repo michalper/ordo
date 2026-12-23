@@ -19,6 +19,7 @@ use Magento\Framework\App\ResourceConnection;
  */
 class CampaignOutcomeLogger implements OutcomeLoggerInterface
 {
+    use CountsCreditedOrdersTrait;
     use CreditsSendsToOrderTrait;
 
     private const int DEFAULT_LOOKBACK_DAYS = 30;
@@ -171,17 +172,13 @@ class CampaignOutcomeLogger implements OutcomeLoggerInterface
     {
         $connection = $this->resourceConnection->getConnection();
         $outcomeTable = $this->resourceConnection->getTableName('ordo_campaign_outcome_log');
-        $orderTable = $this->resourceConnection->getTableName('sales_order');
 
         $select = $connection->select()
             ->from(['o' => $outcomeTable], [
                 'campaign_id',
                 'variant',
                 'sent' => 'COUNT(*)',
-                'converted' => 'SUM(CASE WHEN o.acted_at IS NOT NULL THEN 1 ELSE 0 END)',
-                'revenue' => 'SUM(so.base_grand_total)',
             ])
-            ->joinLeft(['so' => $orderTable], 'so.entity_id = o.order_id', [])
             ->where('o.is_holdout = ?', 0)
             ->group(['campaign_id', 'variant']);
 
@@ -193,12 +190,15 @@ class CampaignOutcomeLogger implements OutcomeLoggerInterface
          * @var array<int, array{
          *     campaign_id: string|int,
          *     variant: string|null,
-         *     sent: string|int,
-         *     converted: string|int,
-         *     revenue: string|null
+         *     sent: string|int
          * }> $rows
          */
         $rows = $connection->fetchAll($select);
+        $orders = $this->creditedOrders(
+            'ordo_campaign_outcome_log',
+            ['campaign_id', 'variant'],
+            ['is_holdout = ?' => 0] + ($campaignId !== null ? ['campaign_id = ?' => $campaignId] : [])
+        );
 
         // Pruned sends (Cron\PruneCampaignOutcomeLog, docs/adr/0137) never converted, so they add
         // to "sent" only - including campaigns/variants whose sends were all pruned.
@@ -213,23 +213,22 @@ class CampaignOutcomeLogger implements OutcomeLoggerInterface
                 'campaign_id' => $pruned['campaign_id'],
                 'variant' => $pruned['variant'],
                 'sent' => $pruned['sent'],
-                'converted' => 0,
-                'revenue' => null,
             ];
         }
 
         $stats = [];
         foreach ($rows as $row) {
             $sent = (int) $row['sent'];
-            $converted = (int) $row['converted'];
+            $credited = $orders[$row['campaign_id'] . '|' . ($row['variant'] ?? '')]
+                ?? ['orders' => 0, 'revenue' => 0.0];
 
             $stats[] = [
                 'campaign_id' => (int) $row['campaign_id'],
                 'variant' => $row['variant'],
                 'sent' => $sent,
-                'converted' => $converted,
-                'conversion_rate' => $sent > 0 ? round($converted / $sent * 100, 1) : 0.0,
-                'revenue' => $row['revenue'] !== null ? (float) $row['revenue'] : 0.0,
+                'converted' => $credited['orders'],
+                'conversion_rate' => $sent > 0 ? round($credited['orders'] / $sent * 100, 1) : 0.0,
+                'revenue' => $credited['revenue'],
             ];
         }
 
@@ -291,16 +290,12 @@ class CampaignOutcomeLogger implements OutcomeLoggerInterface
     {
         $connection = $this->resourceConnection->getConnection();
         $outcomeTable = $this->resourceConnection->getTableName('ordo_campaign_outcome_log');
-        $orderTable = $this->resourceConnection->getTableName('sales_order');
 
         $select = $connection->select()
             ->from(['o' => $outcomeTable], [
                 'campaign_id',
                 'sent' => 'COUNT(*)',
-                'converted' => 'SUM(CASE WHEN o.acted_at IS NOT NULL THEN 1 ELSE 0 END)',
-                'revenue' => 'SUM(so.base_grand_total)',
             ])
-            ->joinLeft(['so' => $orderTable], 'so.entity_id = o.order_id', [])
             ->where('o.is_holdout = ?', 0)
             ->where('o.sent_at >= ?', $from->format('Y-m-d H:i:s'))
             ->where('o.sent_at < ?', $to->format('Y-m-d H:i:s'))
@@ -309,28 +304,66 @@ class CampaignOutcomeLogger implements OutcomeLoggerInterface
         /**
          * @var array<int, array{
          *     campaign_id: string|int,
-         *     sent: string|int,
-         *     converted: string|int,
-         *     revenue: string|null
+         *     sent: string|int
          * }> $rows
          */
         $rows = $connection->fetchAll($select);
+        $orders = $this->creditedOrders(
+            'ordo_campaign_outcome_log',
+            ['campaign_id'],
+            $this->sentInWindow($from, $to)
+        );
 
         $stats = [];
         foreach ($rows as $row) {
             $sent = (int) $row['sent'];
-            $converted = (int) $row['converted'];
+            $credited = $orders[(string) $row['campaign_id']] ?? ['orders' => 0, 'revenue' => 0.0];
 
             $stats[(int) $row['campaign_id']] = [
                 'campaign_id' => (int) $row['campaign_id'],
                 'sent' => $sent,
-                'converted' => $converted,
-                'conversion_rate' => $sent > 0 ? round($converted / $sent * 100, 1) : 0.0,
-                'revenue' => $row['revenue'] !== null ? (float) $row['revenue'] : 0.0,
+                'converted' => $credited['orders'],
+                'conversion_rate' => $sent > 0 ? round($credited['orders'] / $sent * 100, 1) : 0.0,
+                'revenue' => $credited['revenue'],
             ];
         }
 
         return $stats;
+    }
+
+    /**
+     * Orders and revenue of all campaigns together, each order once. Not the sum of getStats(): an
+     * order placed after messages of two campaigns counts for both of them, but it is one order.
+     *
+     * @return array{orders: int, revenue: float}
+     */
+    public function getOrderTotals(): array
+    {
+        return $this->creditedOrders('ordo_campaign_outcome_log', [], ['is_holdout = ?' => 0])['']
+            ?? ['orders' => 0, 'revenue' => 0.0];
+    }
+
+    /**
+     * getOrderTotals() for the sends of a time window, the counterpart of getStatsForWindow().
+     *
+     * @return array{orders: int, revenue: float}
+     */
+    public function getOrderTotalsForWindow(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        return $this->creditedOrders('ordo_campaign_outcome_log', [], $this->sentInWindow($from, $to))['']
+            ?? ['orders' => 0, 'revenue' => 0.0];
+    }
+
+    /**
+     * @return array<string, int|string>
+     */
+    private function sentInWindow(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        return [
+            'is_holdout = ?' => 0,
+            'sent_at >= ?' => $from->format('Y-m-d H:i:s'),
+            'sent_at < ?' => $to->format('Y-m-d H:i:s'),
+        ];
     }
 
     /**
@@ -361,7 +394,6 @@ class CampaignOutcomeLogger implements OutcomeLoggerInterface
             ->from(['o' => $outcomeTable], [
                 'campaign_id',
                 'holdout_count' => 'COUNT(*)',
-                'holdout_converted' => 'SUM(CASE WHEN o.acted_at IS NOT NULL THEN 1 ELSE 0 END)',
             ])
             ->where('o.is_holdout = ?', 1)
             ->group('campaign_id');
@@ -373,11 +405,15 @@ class CampaignOutcomeLogger implements OutcomeLoggerInterface
         /**
          * @var array<int, array{
          *     campaign_id: string|int,
-         *     holdout_count: string|int,
-         *     holdout_converted: string|int
+         *     holdout_count: string|int
          * }> $rows
          */
         $rows = $connection->fetchAll($select);
+        $orders = $this->creditedOrders(
+            'ordo_campaign_outcome_log',
+            ['campaign_id'],
+            ['is_holdout = ?' => 1] + ($campaignId !== null ? ['campaign_id = ?' => $campaignId] : [])
+        );
 
         // Pruned holdout rows (docs/adr/0137) never converted: they add to the count only.
         $prunedByCampaign = [];
@@ -391,13 +427,13 @@ class CampaignOutcomeLogger implements OutcomeLoggerInterface
             unset($prunedByCampaign[$id]);
         }
         foreach ($prunedByCampaign as $id => $count) {
-            $rows[] = ['campaign_id' => $id, 'holdout_count' => $count, 'holdout_converted' => 0];
+            $rows[] = ['campaign_id' => $id, 'holdout_count' => $count];
         }
 
         $stats = [];
         foreach ($rows as $row) {
             $count = (int) $row['holdout_count'];
-            $converted = (int) $row['holdout_converted'];
+            $converted = $orders[(string) $row['campaign_id']]['orders'] ?? 0;
 
             $stats[(int) $row['campaign_id']] = [
                 'campaign_id' => (int) $row['campaign_id'],

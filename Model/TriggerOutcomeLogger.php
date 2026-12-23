@@ -18,6 +18,7 @@ use Magento\Framework\App\ResourceConnection;
  */
 class TriggerOutcomeLogger implements OutcomeLoggerInterface
 {
+    use CountsCreditedOrdersTrait;
     use CreditsSendsToOrderTrait;
 
     public const TRIGGER_REORDER_REMINDER = 'reorder_reminder';
@@ -86,14 +87,11 @@ class TriggerOutcomeLogger implements OutcomeLoggerInterface
     {
         $connection = $this->resourceConnection->getConnection();
         $outcomeTable = $this->resourceConnection->getTableName('ordo_trigger_outcome_log');
-        $orderTable = $this->resourceConnection->getTableName('sales_order');
 
         /**
          * @var array<int, array{
          *     trigger_type: string,
-         *     sent: string|int,
-         *     responded: string|int,
-         *     recovered_revenue: string|null
+         *     sent: string|int
          * }> $rows
          */
         $rows = $connection->fetchAll(
@@ -101,12 +99,11 @@ class TriggerOutcomeLogger implements OutcomeLoggerInterface
                 ->from(['o' => $outcomeTable], [
                     'trigger_type',
                     'sent' => 'COUNT(*)',
-                    'responded' => 'SUM(CASE WHEN o.acted_at IS NOT NULL THEN 1 ELSE 0 END)',
-                    'recovered_revenue' => 'SUM(so.base_grand_total)',
                 ])
-                ->joinLeft(['so' => $orderTable], 'so.entity_id = o.order_id', [])
                 ->group('trigger_type')
         );
+
+        $orders = $this->creditedOrders('ordo_trigger_outcome_log', ['trigger_type'], []);
 
         // Pruned sends (Cron\PruneTriggerOutcomeLog, docs/adr/0137) never led to an order, so they add
         // to "sent" only.
@@ -121,13 +118,13 @@ class TriggerOutcomeLogger implements OutcomeLoggerInterface
         $statsByTrigger = [];
         foreach ($rows as $row) {
             $sent = (int) $row['sent'] + (int) ($prunedSent[$row['trigger_type']] ?? 0);
-            $responded = (int) $row['responded'];
+            $credited = $orders[$row['trigger_type']] ?? ['orders' => 0, 'revenue' => 0.0];
 
             $statsByTrigger[$row['trigger_type']] = [
                 'sent' => $sent,
-                'responded' => $responded,
-                'response_rate' => $sent > 0 ? round($responded / $sent * 100, 1) : 0.0,
-                'recovered_revenue' => $row['recovered_revenue'] !== null ? (float) $row['recovered_revenue'] : 0.0,
+                'responded' => $credited['orders'],
+                'response_rate' => $sent > 0 ? round($credited['orders'] / $sent * 100, 1) : 0.0,
+                'recovered_revenue' => $credited['revenue'],
             ];
         }
 

@@ -439,8 +439,8 @@ class DashboardViewModel implements ArgumentInterface
     }
 
     /**
-     * Cross-campaign totals (sent/converted/conversion_rate/revenue, summed across every
-     * campaign and variant) for a single dashboard summary card — the per-campaign, per-variant
+     * Cross-campaign totals (sent, plus the orders and revenue they led to, each order
+     * once even when several campaigns reached the customer) for a single dashboard summary card — the per-campaign, per-variant
      * breakdown (plus opened/clicked, which this summary deliberately omits since they'd need a
      * broader scan across every campaign's ordo_message_log_event rows) lives on each campaign's
      * own edit page via Block\Adminhtml\Campaign\FunnelViewModel instead. Not a new menu item —
@@ -450,16 +450,11 @@ class DashboardViewModel implements ArgumentInterface
      */
     public function getCampaignFunnelSummary(): array
     {
-        $sent = 0;
-        $converted = 0;
-        $revenue = 0.0;
-
-        $stats = $this->cachedRows('campaign_outcome_stats', fn (): array => $this->campaignOutcomeLogger->getStats());
-        foreach ($stats as $row) {
-            $sent += $row['sent'];
-            $converted += $row['converted'];
-            $revenue += $row['revenue'];
-        }
+        ['sent' => $sent, 'orders' => $converted, 'revenue' => $revenue] = $this->cachedRows(
+            'campaign_outcome_totals',
+            fn (): array => ['sent' => array_sum(array_column($this->campaignOutcomeLogger->getStats(), 'sent'))]
+                + $this->campaignOutcomeLogger->getOrderTotals()
+        );
 
         return [
             'sent' => $sent,

@@ -35,6 +35,9 @@ use Ordo\Automation\Model\MessageLogEvent;
  * order whose window contained no click-throughs writes no rows and so stays a candidate — a click
  * event logged late for it is still picked up on a later pass while it's inside the window. See
  * ADR 0011 for the trade-off against the previous recompute-everything-every-run behavior.
+ *
+ * Canceled orders are not attributed. One canceled after it was attributed loses its rows on the
+ * next pass, so the reports can keep summing this table without reading the orders.
  */
 class AttributionCalculator
 {
@@ -58,6 +61,7 @@ class AttributionCalculator
         $connection = $this->resourceConnection->getConnection();
         $windowDays = $this->config->getAttributionWindowDays();
         $orderCutoff = date('Y-m-d H:i:s', (int) strtotime("-{$windowDays} days"));
+        $this->removeRecentlyCanceledOrders($orderCutoff);
 
         /**
          * @var array<int, array{
@@ -90,6 +94,7 @@ class AttributionCalculator
                 )
                 ->where('ca.order_id IS NULL')
                 ->where('so.customer_id IS NOT NULL')
+                ->where('so.state IS NULL OR so.state != ?', 'canceled')
                 ->where('so.created_at >= ?', $orderCutoff)
                 ->order('so.entity_id DESC')
                 ->limit(self::MAX_ORDERS_PER_RUN)
@@ -106,6 +111,24 @@ class AttributionCalculator
         }
 
         return count($orders);
+    }
+
+    /**
+     * Bounded by updated_at (indexed), so a pass reads only the orders that changed lately.
+     */
+    private function removeRecentlyCanceledOrders(string $since): void
+    {
+        $connection = $this->resourceConnection->getConnection();
+        $canceled = $connection->select()
+            ->from(['ca' => $this->resourceConnection->getTableName('ordo_campaign_attribution')], [])
+            ->joinInner(
+                ['so' => $this->resourceConnection->getTableName('sales_order')],
+                'so.entity_id = ca.order_id',
+                []
+            )
+            ->where('so.updated_at >= ?', $since)
+            ->where('so.state = ?', 'canceled');
+        $connection->query($connection->deleteFromSelect($canceled, 'ca'));
     }
 
     private function computeForOrder(

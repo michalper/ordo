@@ -399,18 +399,19 @@ class DashboardViewModelTest extends TestCase
         );
     }
 
-    public function testGetCampaignFunnelSummarySumsAcrossCampaignsAndVariants(): void
+    public function testGetCampaignFunnelSummarySumsSendsAndCountsEachOrderOnce(): void
     {
         $campaignOutcomeLogger = $this->createStub(CampaignOutcomeLogger::class);
         $campaignOutcomeLogger->method('getStats')->willReturn([
             ['campaign_id' => 5, 'variant' => 'a', 'sent' => 4, 'converted' => 1, 'conversion_rate' => 25.0, 'revenue' => 100.0],
             ['campaign_id' => 5, 'variant' => 'b', 'sent' => 6, 'converted' => 3, 'conversion_rate' => 50.0, 'revenue' => 200.0],
         ]);
+        $campaignOutcomeLogger->method('getOrderTotals')->willReturn(['orders' => 3, 'revenue' => 200.0]);
 
         $viewModel = $this->makeViewModel(null, null, null, null, null, $campaignOutcomeLogger);
 
         self::assertSame(
-            ['sent' => 10, 'converted' => 4, 'conversion_rate' => 40.0, 'revenue' => 300.0],
+            ['sent' => 10, 'converted' => 3, 'conversion_rate' => 30.0, 'revenue' => 200.0],
             $viewModel->getCampaignFunnelSummary()
         );
     }
@@ -419,6 +420,7 @@ class DashboardViewModelTest extends TestCase
     {
         $campaignOutcomeLogger = $this->createStub(CampaignOutcomeLogger::class);
         $campaignOutcomeLogger->method('getStats')->willReturn([]);
+        $campaignOutcomeLogger->method('getOrderTotals')->willReturn(['orders' => 0, 'revenue' => 0.0]);
 
         $viewModel = $this->makeViewModel(null, null, null, null, null, $campaignOutcomeLogger);
 
@@ -462,11 +464,12 @@ class DashboardViewModelTest extends TestCase
         ];
         $campaignOutcomeLogger = $this->createMock(CampaignOutcomeLogger::class);
         $campaignOutcomeLogger->expects(self::once())->method('getStats')->willReturn($stats);
+        $campaignOutcomeLogger->method('getOrderTotals')->willReturn(['orders' => 1, 'revenue' => 100.5]);
 
         $cache = $this->createMock(CacheInterface::class);
-        $cache->expects(self::once())->method('load')->with('ordo_dashboard_count_campaign_outcome_stats')->willReturn(false);
+        $cache->expects(self::once())->method('load')->with('ordo_dashboard_count_campaign_outcome_totals')->willReturn(false);
         $cache->expects(self::once())->method('save')
-            ->with((string) json_encode($stats, JSON_PRESERVE_ZERO_FRACTION), 'ordo_dashboard_count_campaign_outcome_stats', [], 60);
+            ->with((string) json_encode(['sent' => 4, 'orders' => 1, 'revenue' => 100.5]), 'ordo_dashboard_count_campaign_outcome_totals', [], 60);
 
         $viewModel = $this->makeViewModel(campaignOutcomeLogger: $campaignOutcomeLogger, cache: $cache);
 
@@ -482,10 +485,7 @@ class DashboardViewModelTest extends TestCase
         $campaignOutcomeLogger->expects(self::never())->method('getStats');
 
         $cache = $this->createMock(CacheInterface::class);
-        $cache->method('load')->willReturn((string) json_encode([
-            ['campaign_id' => 5, 'variant' => 'a', 'sent' => 4, 'converted' => 1, 'conversion_rate' => 25.0, 'revenue' => 100.0],
-            ['campaign_id' => 6, 'variant' => null, 'sent' => 6, 'converted' => 3, 'conversion_rate' => 50.0, 'revenue' => 200.25],
-        ]));
+        $cache->method('load')->willReturn((string) json_encode(['sent' => 10, 'orders' => 4, 'revenue' => 300.25]));
         $cache->expects(self::never())->method('save');
 
         $viewModel = $this->makeViewModel(campaignOutcomeLogger: $campaignOutcomeLogger, cache: $cache);
@@ -500,10 +500,11 @@ class DashboardViewModelTest extends TestCase
     {
         $campaignOutcomeLogger = $this->createMock(CampaignOutcomeLogger::class);
         $campaignOutcomeLogger->expects(self::once())->method('getStats')->willReturn([]);
+        $campaignOutcomeLogger->method('getOrderTotals')->willReturn(['orders' => 0, 'revenue' => 0.0]);
 
         $cache = $this->createMock(CacheInterface::class);
         $cache->method('load')->willReturn('not json');
-        $cache->expects(self::once())->method('save')->with('[]', 'ordo_dashboard_count_campaign_outcome_stats', [], 60);
+        $cache->expects(self::once())->method('save')->with('{"sent":0,"orders":0,"revenue":0.0}', 'ordo_dashboard_count_campaign_outcome_totals', [], 60);
 
         $viewModel = $this->makeViewModel(campaignOutcomeLogger: $campaignOutcomeLogger, cache: $cache);
 

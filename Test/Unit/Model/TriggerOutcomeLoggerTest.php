@@ -17,6 +17,9 @@ class TriggerOutcomeLoggerTest extends TestCase
         $select = $this->createStub(Select::class);
         $select->method('from')->willReturnSelf();
         $select->method('joinLeft')->willReturnSelf();
+        $select->method('joinInner')->willReturnSelf();
+        $select->method('distinct')->willReturnSelf();
+        $select->method('where')->willReturnSelf();
         $select->method('group')->willReturnSelf();
 
         return $select;
@@ -74,14 +77,10 @@ class TriggerOutcomeLoggerTest extends TestCase
     {
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
-        $connection->method('fetchAll')->willReturn([
-            [
-                'trigger_type' => TriggerOutcomeLogger::TRIGGER_WIN_BACK,
-                'sent' => '4',
-                'responded' => '1',
-                'recovered_revenue' => '149.990000',
-            ],
-        ]);
+        $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [['trigger_type' => TriggerOutcomeLogger::TRIGGER_WIN_BACK, 'sent' => '4']],
+            [['trigger_type' => TriggerOutcomeLogger::TRIGGER_WIN_BACK, 'orders' => '1', 'revenue' => '149.990000']]
+        );
 
         // Win-back has live and pruned sends, offer expiry only pruned ones.
         $connection->expects(self::once())->method('fetchPairs')->willReturn([
