@@ -83,4 +83,18 @@ class MonetaryTotalAtLeastTest extends TestCase
     {
         self::assertSame(['amount'], array_column($this->condition->getParamFields(), 'name'));
     }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAnAmountWithACommaAndSpacesIsRead(): void
+    {
+        $this->rfmCalculator->method('getMonetaryTotal')->willReturnMap([[1, 1500.5], [2, 1500.49]]);
+        $this->rfmCalculator->method('getAggregatesForAllCustomers')->willReturn([
+            1 => ['frequency' => 0, 'monetary' => 1500.5, 'recency_days' => null],
+            2 => ['frequency' => 0, 'monetary' => 1500.49, 'recency_days' => null],
+        ]);
+
+        self::assertTrue($this->condition->isSatisfied(['customer_id' => 1], ['amount' => '1 500,50']));
+        self::assertFalse($this->condition->isSatisfied(['customer_id' => 2], ['amount' => '1 500,50']));
+        self::assertSame([1], $this->condition->resolveCustomerIds(['amount' => '1 500,50']));
+    }
 }

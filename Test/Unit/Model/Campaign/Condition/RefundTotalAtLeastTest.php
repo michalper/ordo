@@ -54,9 +54,9 @@ class RefundTotalAtLeastTest extends TestCase
         self::assertFalse($this->condition->isSatisfied(['refund_total' => 'abc'], ['amount' => '1']));
     }
 
-    public function testMissingOrNonNumericThresholdMeansZero(): void
+    public function testMissingThresholdMeansZeroAndAnUnreadableOneMatchesNothing(): void
     {
         self::assertTrue($this->condition->isSatisfied(['refund_total' => 0.0], []));
-        self::assertTrue($this->condition->isSatisfied(['refund_total' => 5.0], ['amount' => 'x']));
+        self::assertFalse($this->condition->isSatisfied(['refund_total' => 5.0], ['amount' => 'x']));
     }
 }

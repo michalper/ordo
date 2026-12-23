@@ -13,6 +13,8 @@ use Ordo\Automation\Model\Rfm\RfmCalculator;
  */
 class MonetaryTotalAtLeast implements ConditionInterface, BulkResolvableConditionInterface
 {
+    use ReadsAmountTrait;
+
     public function __construct(
         private readonly RfmCalculator $rfmCalculator
     ) {
@@ -21,13 +23,13 @@ class MonetaryTotalAtLeast implements ConditionInterface, BulkResolvableConditio
     public function isSatisfied(array $context, array $params): bool
     {
         $customerId = (int) ($context['customer_id'] ?? 0);
-        $amount = $params['amount'] ?? null;
+        $amount = $this->readAmount($params['amount'] ?? null);
 
-        if ($customerId <= 0 || $amount === null || !is_numeric($amount)) {
+        if ($customerId <= 0 || $amount === null) {
             return false;
         }
 
-        return $this->rfmCalculator->getMonetaryTotal($customerId) >= (float) $amount;
+        return $this->rfmCalculator->getMonetaryTotal($customerId) >= $amount;
     }
 
     /**
@@ -37,22 +39,20 @@ class MonetaryTotalAtLeast implements ConditionInterface, BulkResolvableConditio
      */
     public function resolveCustomerIds(array $params): array
     {
-        $amount = $params['amount'] ?? null;
+        $amount = $this->readAmount($params['amount'] ?? null);
 
-        if ($amount === null || !is_numeric($amount)) {
+        if ($amount === null) {
             return [];
         }
 
-        $threshold = (float) $amount;
-
-        if ($threshold <= 0.0) {
+        if ($amount <= 0.0) {
             return $this->rfmCalculator->getAllCustomerIds();
         }
 
         $matching = [];
 
         foreach ($this->rfmCalculator->getAggregatesForAllCustomers() as $customerId => $aggregate) {
-            if ($aggregate['monetary'] >= $threshold) {
+            if ($aggregate['monetary'] >= $amount) {
                 $matching[] = $customerId;
             }
         }

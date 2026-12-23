@@ -54,9 +54,9 @@ class CartSubtotalAtLeastTest extends TestCase
         self::assertFalse($this->condition->isSatisfied(['cart_subtotal' => 'abc'], ['amount' => '1']));
     }
 
-    public function testMissingOrNonNumericThresholdMeansZero(): void
+    public function testMissingThresholdMeansZeroAndAnUnreadableOneMatchesNothing(): void
     {
         self::assertTrue($this->condition->isSatisfied(['cart_subtotal' => 0.0], []));
-        self::assertTrue($this->condition->isSatisfied(['cart_subtotal' => 5.0], ['amount' => 'x']));
+        self::assertFalse($this->condition->isSatisfied(['cart_subtotal' => 5.0], ['amount' => 'x']));
     }
 }

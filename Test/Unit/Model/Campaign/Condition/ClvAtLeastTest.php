@@ -69,4 +69,15 @@ class ClvAtLeastTest extends TestCase
     {
         self::assertSame(['amount'], array_column($this->condition->getParamFields(), 'name'));
     }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAnAmountWithACommaAndSpacesIsRead(): void
+    {
+        $this->clvCalculator->method('getProjectedClv')->willReturnMap([[1, 1500.5], [2, 1500.49]]);
+        $this->clvCalculator->method('getClvScores')->willReturn([1 => 1500.5, 2 => 1500.49]);
+
+        self::assertTrue($this->condition->isSatisfied(['customer_id' => 1], ['amount' => '1 500,50']));
+        self::assertFalse($this->condition->isSatisfied(['customer_id' => 2], ['amount' => '1 500,50']));
+        self::assertSame([1], $this->condition->resolveCustomerIds(['amount' => '1 500,50']));
+    }
 }
