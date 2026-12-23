@@ -10,10 +10,9 @@ use Magento\Framework\App\CsrfAwareActionInterface;
 use Magento\Framework\App\Request\InvalidRequestException;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\Result\JsonFactory;
-use Magento\Framework\Event\ManagerInterface as EventManagerInterface;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Track\VisitorEventRecorder;
 use Ordo\Automation\Model\Track\VisitorIdentityResolver;
-use Ordo\Automation\Model\VisitorEventLogger;
 
 /**
  * Public, unauthenticated endpoint the frontend JS tracker (view/frontend/web/js/tracker.js)
@@ -30,31 +29,12 @@ use Ordo\Automation\Model\VisitorEventLogger;
  */
 class Event extends Action implements HttpPostActionInterface, CsrfAwareActionInterface
 {
-    private const array ALLOWED_EVENT_TYPES = [
-        'page_view',
-        'product_view',
-        'category_view',
-        'element_clicked',
-        'checkout_start',
-        'exit_intent',
-        'search_no_results',
-        // utm_source/utm_campaign (docs/adr/0085) are automatic, like page_view - tracker.js
-        // sends these itself when present in the landing URL's own query string, no theme
-        // integration needed. VisitorAggregator tags on the first occurrence (not a repeated-
-        // threshold signal like product_view/element_clicked), since a single ad click is the
-        // whole signal.
-        'utm_source',
-        'utm_campaign',
-    ];
-    private const int MAX_KEY_LENGTH = 255;
-
     public function __construct(
         Context $context,
         private readonly JsonFactory $resultJsonFactory,
-        private readonly VisitorEventLogger $visitorEventLogger,
+        private readonly VisitorEventRecorder $visitorEventRecorder,
         private readonly VisitorIdentityResolver $visitorIdentityResolver,
-        private readonly Config $config,
-        private readonly EventManagerInterface $eventManager
+        private readonly Config $config
     ) {
         parent::__construct($context);
     }
@@ -73,32 +53,9 @@ class Event extends Action implements HttpPostActionInterface, CsrfAwareActionIn
         $eventKey = $this->getRequest()->getParam('event_key');
         $eventKey = is_scalar($eventKey) ? (string) $eventKey : null;
 
-        if ($visitorId === '' || !in_array($eventType, self::ALLOWED_EVENT_TYPES, true)) {
-            return $result->setData(['ok' => false, 'reason' => 'invalid_payload']);
-        }
-
-        $eventKey = $eventKey !== null ? substr($eventKey, 0, self::MAX_KEY_LENGTH) : null;
         $customerId = $this->visitorIdentityResolver->resolveCustomerId();
-
-        $this->visitorEventLogger->log($visitorId, $eventType, $eventKey, $customerId);
-
-        // exit_intent is a live, anonymous-capable trigger (see
-        // Api\Data\CampaignTriggerInterface::TRIGGER_EXIT_INTENT and docs/adr/0037), unlike every
-        // other type above, which only ever feeds VisitorAggregator's threshold-based tagging -
-        // dispatching it is this controller's own job precisely because there's no Magento-core
-        // event for "the tracking endpoint was called" to observe instead.
-        if ($eventType === 'exit_intent') {
-            $this->eventManager->dispatch('ordo_visitor_exit_intent', ['visitor_id' => $visitorId]);
-        }
-
-        // search_no_results (docs/adr/0076) is also a live trigger, same reasoning as exit_intent
-        // above - but unlike that one, a search is meaningful for a logged-in customer too, so
-        // customer_id rides along whenever this request is authenticated.
-        if ($eventType === 'search_no_results') {
-            $this->eventManager->dispatch('ordo_visitor_search_no_results', [
-                'visitor_id' => $visitorId,
-                'customer_id' => $customerId,
-            ]);
+        if (!$this->visitorEventRecorder->record($visitorId, $eventType, $eventKey, $customerId)) {
+            return $result->setData(['ok' => false, 'reason' => 'invalid_payload']);
         }
 
         return $result->setData(['ok' => true]);
