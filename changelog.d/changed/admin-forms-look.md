@@ -1,0 +1,1 @@
+- The score rule, lead routing rule, ad audience, free gift, content block, WhatsApp template and email draft forms have the look of the segment form: labels above the fields and short fields for numbers. Attribute, operator and value are on one line.
