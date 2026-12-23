@@ -5,6 +5,7 @@ namespace Ordo\Automation\Test\Unit\Block\Adminhtml\Segment;
 
 use Magento\Backend\Block\Template\Context;
 use Magento\Framework\App\ObjectManager;
+use Magento\Framework\AuthorizationInterface;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Framework\Registry;
 use Magento\Framework\UrlInterface;
@@ -27,6 +28,7 @@ class AudienceSizeTest extends TestCase
     private UrlInterface $urlBuilder;
     private AudienceSize $block;
     private AudienceSizeRecountState $recountState;
+    private AuthorizationInterface $authorization;
 
     protected function setUp(): void
     {
@@ -39,6 +41,9 @@ class AudienceSizeTest extends TestCase
 
         $context = $this->createStub(Context::class);
         $context->method('getUrlBuilder')->willReturn($this->urlBuilder);
+
+        $this->authorization = $this->createStub(AuthorizationInterface::class);
+        $context->method('getAuthorization')->willReturn($this->authorization);
 
         $this->recountState = $this->createStub(AudienceSizeRecountState::class);
         $this->block = new AudienceSize($context, $this->registry, $this->recountState);
@@ -135,5 +140,54 @@ class AudienceSizeTest extends TestCase
             ['status' => 'idle', 'size' => null, 'computed_at' => ''],
             $this->block->getStoredAudienceSize()
         );
+    }
+
+    public function testTheListOfCustomersIsTheCustomerGridFilteredByTheSegment(): void
+    {
+        $segment = $this->createStub(Segment::class);
+        $segment->method('getEntityId')->willReturn(7);
+        $this->registry->method('registry')->willReturn($segment);
+        $this->urlBuilder->method('getUrl')->willReturnMap([
+            ['customer/index/index', ['_query' => ['filters' => ['ordo_segment_id' => 7]]], 'https://example.com/list'],
+        ]);
+
+        self::assertSame('https://example.com/list', $this->block->getCustomersUrl());
+    }
+
+    public function testTheListIsOfferedForASavedSegmentToAdminsWhoMaySeeCustomers(): void
+    {
+        $segmentId = 7;
+        $allowed = true;
+        $segment = $this->createStub(Segment::class);
+        $segment->method('getEntityId')->willReturnCallback(function () use (&$segmentId) {
+            return $segmentId;
+        });
+        $this->registry->method('registry')->willReturn($segment);
+        $this->authorization->method('isAllowed')->willReturnCallback(
+            function (string $resource) use (&$allowed): bool {
+                return $allowed && $resource === 'Magento_Customer::manage';
+            }
+        );
+
+        self::assertTrue($this->block->canShowCustomers());
+        $allowed = false;
+        self::assertFalse($this->block->canShowCustomers());
+        $allowed = true;
+        $segmentId = null;
+        self::assertFalse($this->block->canShowCustomers());
+    }
+
+    public function testTheScriptGetsItsTexts(): void
+    {
+        self::assertSame([
+            'size' => 'Matching customers: %1',
+            'notCounted' => 'Not counted yet',
+            'counting' => 'Counting…',
+            'failed' => 'Could not count the customers. Try again.',
+            'stillCounting' => 'Still counting. Come back in a few minutes.',
+            'countedAt' => 'Counted %1',
+            'changedHint' => 'You changed the conditions. Count again to see how many customers match now.',
+            'previewHint' => 'With your unsaved changes. Save the segment to see the list of customers.',
+        ], json_decode($this->block->getTextsJson(), true));
     }
 }

@@ -50,12 +50,13 @@ class AudienceSizeRecountState
     }
 
     /**
-     * idle -> running for the hourly cron: skips segments queued/running elsewhere or counted
-     * within the cooldown.
+     * -> running for the hourly cron and a segment blast: skips segments being counted elsewhere or
+     * counted within the cooldown. A segment waiting in the queue is taken over, so a consumer that
+     * doesn't run can't hold it back; the message then finds nothing left to do.
      */
     public function claimForCron(int $segmentId): bool
     {
-        return $this->transition($segmentId, self::STATUS_RUNNING, [$this->idleOrStale(), $this->notFresh()]);
+        return $this->transition($segmentId, self::STATUS_RUNNING, [$this->notRunningOrStale(), $this->notFresh()]);
     }
 
     /**
@@ -188,6 +189,14 @@ class AudienceSizeRecountState
         $connection = $this->resourceConnection->getConnection();
 
         return $connection->quoteInto('audience_size_status = ?', self::STATUS_IDLE)
+            . ' OR ' . $connection->quoteInto('audience_size_requested_at < ?', $this->staleBefore());
+    }
+
+    private function notRunningOrStale(): string
+    {
+        $connection = $this->resourceConnection->getConnection();
+
+        return $connection->quoteInto('audience_size_status <> ?', self::STATUS_RUNNING)
             . ' OR ' . $connection->quoteInto('audience_size_requested_at < ?', $this->staleBefore());
     }
 

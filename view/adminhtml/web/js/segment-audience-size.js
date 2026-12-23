@@ -1,20 +1,13 @@
 /**
- * "Estimated Audience Size" panel (audiencesize.phtml). Counting a segment can take minutes on a
- * big store, so nothing is counted in the browser's request: "Refresh" POSTs to
- * Controller\Adminhtml\Segment\AudienceSize, which only queues a recount (or, when the segment was
- * counted moments ago or is already being counted, answers with what is stored) and returns at
- * once. While a recount is queued/running this panel polls Controller\Adminhtml\Segment\
- * AudienceSizeStatus - one primary-key read per poll - every 3 s, then 5 s, then 10 s, and stops
- * once the stored count is newer than the one it started from, when the page is left, or after
- * POLL_TIMEOUT_MS (then it says to check back later). Plain fetch(), not $.ajax() - same idiom as
- * segment-sku-autocomplete.js/free-gift-offer-form.js elsewhere in this module.
+ * "How many customers" line at the top of the segment form (audiencesize.phtml).
  *
- * Also tracks whether the page has any unsaved edit since load: the count is always resolved from
- * the segment's *saved* conditions, so an admin who edits a condition then clicks Refresh without
- * saving first would otherwise see a number that still reflects the old, saved definition. Any
- * input/change anywhere on the page outside this panel (and outside the unrelated bulk-actions
- * panel) marks the page dirty and shows a warning next to the count; it only ever needs to turn
- * on, never back off, within one edit session (saving reloads the page).
+ * Counting can take minutes on a big store, so the browser never waits for it: "Count customers"
+ * POSTs a request that only queues the count and then this module polls a status endpoint, one
+ * primary-key read per poll. What is counted depends on the form:
+ *  - saved and untouched: the segment itself (AudienceSize/AudienceSizeStatus). The result is stored
+ *    with the list of its customers, which "Show customers" opens;
+ *  - new, or with changed conditions or websites: what is on the screen (CountPreview/
+ *    CountPreviewStatus). Nothing is saved, so there is a number but no list.
  */
 define([
     'jquery',
@@ -23,13 +16,9 @@ define([
 ], function ($, jobStatusClient) {
     'use strict';
 
-    // 3 polls at 3 s, 3 at 5 s, then every 10 s.
-    var POLL_DELAYS_MS = [3000, 3000, 3000, 5000, 5000, 5000, 10000],
+    // 3 polls at 1 s (most counts are quick), 3 at 3 s, 3 at 5 s, then every 10 s.
+    var POLL_DELAYS_MS = [1000, 1000, 1000, 3000, 3000, 3000, 5000, 5000, 5000, 10000],
         POLL_TIMEOUT_MS = 600000,
-        MSG_RECALCULATING = 'Recalculating...',
-        MSG_FAILED = 'Could not calculate audience size.',
-        MSG_STILL_RUNNING = 'Still recalculating - check back later.',
-        MSG_NOT_CALCULATED = 'Not calculated yet',
         // Swappable by the tests, so polling can be driven without real waiting.
         timers = {
             setTimeout: function (fn, ms) {
@@ -42,7 +31,8 @@ define([
                 return Date.now();
             }
         },
-        isDirty = false,
+        readDefinition = null,
+        isChanged = false,
         activePoll = null;
 
     /**
@@ -54,40 +44,64 @@ define([
     }
 
     /**
-     * Shows a stored, idle status: the count and when it was computed.
+     * @param {jQuery} $panel
+     * @param {{value: ?String, hint: String, hasList: Boolean, isBusy: Boolean}} view a null value
+     *  keeps the one on the page
+     */
+    function render($panel, view) {
+        if (view.value !== null) {
+            $panel.find('[data-audience-size-value]').text(view.value);
+        }
+        $panel.find('[data-audience-size-hint]').text(view.hint);
+        $panel.find('[data-audience-size-refresh]').prop('disabled', Boolean(view.isBusy));
+        $panel.find('[data-audience-size-customers]').prop('hidden', !view.hasList);
+    }
+
+    /**
+     * @param {jQuery} $panel
+     * @param {Number} size
+     * @return {String}
+     */
+    function sizeText($panel, size) {
+        return texts($panel).size.replace('%1', size.toLocaleString());
+    }
+
+    function texts($panel) {
+        return $panel.data('audienceSizeTexts');
+    }
+
+    /**
+     * @param {String} computedAt UTC, 'YYYY-MM-DD HH:MM:SS'
+     * @return {String} in the time zone and format of the browser
+     */
+    function localTime(computedAt) {
+        return new Date(computedAt.replace(' ', 'T') + 'Z')
+            .toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'});
+    }
+
+    /**
+     * The stored count of the saved segment.
      *
      * @param {jQuery} $panel
      * @param {{size: ?Number, computed_at: ?String}} data
      */
     function renderStored($panel, data) {
-        var $value = $panel.find('[data-audience-size-value]');
+        var isCounted = typeof data.size === 'number' && Boolean(data.computed_at);
 
         $panel.data('audienceSizeComputedAt', data.computed_at || '');
+        render($panel, {
+            value: isCounted ? sizeText($panel, data.size) : texts($panel).notCounted,
+            hint: isCounted ? texts($panel).countedAt.replace('%1', localTime(data.computed_at)) : '',
+            hasList: isCounted
+        });
+    }
 
-        if (typeof data.size !== 'number') {
-            $value.text(MSG_NOT_CALCULATED);
-
-            return;
-        }
-
-        $value.text(data.size + ' customer(s)' + (data.computed_at ? ' (as of ' + data.computed_at + ' UTC)' : ''));
+    function renderFailed($panel) {
+        render($panel, {value: texts($panel).failed, hint: ''});
     }
 
     /**
-     * @param {jQuery} $panel
-     * @param {String} text
-     */
-    function finish($panel, text) {
-        if (text !== null) {
-            $panel.find('[data-audience-size-value]').text(text);
-        }
-
-        $panel.find('[data-audience-size-refresh]').prop('disabled', false);
-        activePoll = null;
-    }
-
-    /**
-     * @param {Object} poll see pollOnce()
+     * @param {Object} poll see startPolling()
      * @param {?Object} data the status endpoint's answer, null when it failed
      * @return {String} done/failed/stopped, or 'pending' to poll again
      */
@@ -102,26 +116,26 @@ define([
             return 'pending';
         }
 
-        if (data?.computed_at && data.computed_at !== poll.baseline) {
-            renderStored(poll.$panel, data);
-            finish(poll.$panel, null);
+        activePoll = null;
+        if (data && poll.isFinished(data)) {
+            poll.renderResult(data);
 
             return 'done';
         }
 
-        // Idle again without a newer count: the recount failed (or the segment is gone).
-        finish(poll.$panel, MSG_FAILED);
+        renderFailed(poll.$panel);
 
         return 'failed';
     }
 
     /**
-     * @param {Object} poll {$panel, statusUrl, baseline, startedAt, attempt, timer, stopped}
+     * @param {Object} poll
      * @return {Promise<String>} how polling ended: done/failed/timeout/stopped
      */
     function pollOnce(poll) {
         if (timers.now() - poll.startedAt >= POLL_TIMEOUT_MS) {
-            finish(poll.$panel, MSG_STILL_RUNNING);
+            activePoll = null;
+            render(poll.$panel, {value: texts(poll.$panel).stillCounting, hint: ''});
 
             return Promise.resolve('timeout');
         }
@@ -130,27 +144,20 @@ define([
     }
 
     /**
-     * Shows "Recalculating..." and polls until the stored count is newer than the one shown now.
-     *
      * @param {jQuery} $panel
+     * @param {{statusUrl: String, isFinished: Function, renderResult: Function}} count
      * @return {Promise<String>}
      */
-    function startPolling($panel) {
+    function startPolling($panel, count) {
         stopPolling();
-
-        $panel.find('[data-audience-size-value]').text(MSG_RECALCULATING);
-        $panel.find('[data-audience-size-refresh]').prop('disabled', true);
-
-        activePoll = {
+        render($panel, {value: texts($panel).counting, hint: '', isBusy: true});
+        activePoll = $.extend({
             $panel: $panel,
-            statusUrl: $panel.data('audienceSizeStatusUrl')
-                + '?segment_id=' + encodeURIComponent($panel.data('segmentId')),
-            baseline: $panel.data('audienceSizeComputedAt') || '',
             startedAt: timers.now(),
             attempt: 0,
             timer: null,
             stopped: false
-        };
+        }, count);
 
         return pollOnce(activePoll);
     }
@@ -161,74 +168,117 @@ define([
         }
 
         activePoll.stopped = true;
-        timers.clearTimeout(activePoll.timer);
+        if (activePoll.timer !== null) {
+            timers.clearTimeout(activePoll.timer);
+        }
         activePoll = null;
     }
 
     /**
-     * @param {jQuery} $panel the .ordo-audience-size-panel wrapper
-     * @return {Promise}
+     * Waits until the saved segment's stored count is newer than the one shown now.
      */
-    function refresh($panel) {
-        var $button = $panel.find('[data-audience-size-refresh]');
+    function pollStored($panel) {
+        var baseline = $panel.data('audienceSizeComputedAt') || '';
 
-        $button.prop('disabled', true);
+        return startPolling($panel, {
+            statusUrl: $panel.data('audienceSizeStatusUrl')
+                + '?segment_id=' + encodeURIComponent($panel.data('segmentId')),
+            isFinished: function (data) {
+                // Idle again without a newer count: it failed, or the segment is gone.
+                return Boolean(data.computed_at) && data.computed_at !== baseline;
+            },
+            renderResult: function (data) {
+                renderStored($panel, data);
+            }
+        });
+    }
 
-        // POST with the admin form key: queuing a recount changes the segment's state, and
-        // Magento's admin CSRF check silently 302s a POST without form_key to the dashboard - see
-        // template-test-send.js's identical comment.
-        return fetch($panel.data('audienceSizeUrl'), {
+    function pollPreview($panel, token) {
+        return startPolling($panel, {
+            statusUrl: $panel.data('previewStatusUrl') + '?token=' + encodeURIComponent(token),
+            isFinished: function (data) {
+                return data.status === 'done';
+            },
+            renderResult: function (data) {
+                render($panel, {value: sizeText($panel, data.size), hint: texts($panel).previewHint});
+            }
+        });
+    }
+
+    /**
+     * @param {String} url
+     * @param {Object} params
+     * @return {Promise<?Object>} null when it failed
+     */
+    function post(url, params) {
+        // Without the form key Magento answers a POST with a redirect to the dashboard.
+        return fetch(url, {
             method: 'POST',
             credentials: 'same-origin',
             headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-            body: new URLSearchParams({
-                segment_id: String($panel.data('segmentId')),
-                form_key: window.FORM_KEY || ''
-            }).toString()
-        })
-            .then(function (response) {
-                return response.ok ? response.json() : null;
-            })
-            .catch(function () {
-                return null;
-            })
-            .then(function (data) {
-                if (data && jobStatusClient.isPending(data.status)) {
-                    return 'pending';
-                }
-
-                if (data?.status === 'idle') {
-                    renderStored($panel, data);
-                    finish($panel, null);
-
-                    return 'done';
-                }
-
-                finish($panel, MSG_FAILED);
-
-                return 'failed';
-            })
-            .then(function (outcome) {
-                return outcome === 'pending' ? startPolling($panel) : outcome;
-            });
+            body: new URLSearchParams($.extend({form_key: window.FORM_KEY || ''}, params)).toString()
+        }).then(function (response) {
+            return response.ok ? response.json() : null;
+        }).catch(function () {
+            return null;
+        });
     }
 
     /**
      * @param {jQuery} $panel the .ordo-audience-size-panel wrapper
+     * @return {Promise<String>}
      */
-    function markDirty($panel) {
-        if (isDirty) {
-            return;
+    function count($panel) {
+        var segmentId = Number($panel.data('segmentId')),
+            isPreview = (isChanged || !segmentId) && readDefinition !== null,
+            request = {segment_id: String(segmentId)};
+
+        stopPolling();
+        render($panel, {value: texts($panel).counting, hint: '', isBusy: true});
+        // The answer to the request itself can be outdated too, if the form is edited meanwhile.
+        activePoll = {stopped: false, timer: null};
+
+        if (isPreview) {
+            request.definition = JSON.stringify(readDefinition());
         }
 
-        isDirty = true;
-        // One line replaces the other, so the form below doesn't move under the cursor.
-        $panel.find('[data-audience-size-hint]').hide();
-        $panel.find('[data-audience-size-unsaved-warning]').show();
+        return (function (pending) {
+            return post($panel.data(isPreview ? 'previewUrl' : 'audienceSizeUrl'), request).then(function (data) {
+                if (pending.stopped) {
+                    return 'stopped';
+                }
+                if (data && jobStatusClient.isPending(data.status)) {
+                    return isPreview ? pollPreview($panel, data.token) : pollStored($panel);
+                }
+                activePoll = null;
+                if (data?.status === 'idle') {
+                    renderStored($panel, data);
+
+                    return 'done';
+                }
+                renderFailed($panel);
+
+                return 'failed';
+            });
+        })(activePoll);
     }
 
     /**
-     * Page load: show what is stored, and keep polling if a recount is already queued/running.
+     * The conditions or websites changed: the number on the page is no longer about them.
+     *
+     * @param {jQuery} $panel
+     */
+    function markChanged($panel) {
+        var wasCounting = activePoll !== null;
+
+        isChanged = true;
+        stopPolling();
+        render($panel, {value: wasCounting ? texts($panel).notCounted : null, hint: texts($panel).changedHint});
+    }
+
+    /**
+     * Page load: show what is stored, and keep polling if a count is already queued/running - it is
+     * right after the segment was saved.
      *
      * @param {jQuery} $panel
      * @return {?Promise<String>}
@@ -245,44 +295,40 @@ define([
             computed_at: $panel.data('audienceSizeComputedAt') || null
         });
 
-        return jobStatusClient.isPending($panel.data('audienceSizeStatus')) ? startPolling($panel) : null;
+        return jobStatusClient.isPending($panel.data('audienceSizeStatus')) ? pollStored($panel) : null;
     }
 
     $('[data-audience-size-refresh]').on('click', function () {
-        // `void`: refresh() never rejects (every failure is caught and shown); returned only so
-        // the tests can await the render it drives.
-        void refresh($(this).closest('.ordo-audience-size-panel'));
+        // `void`: count() never rejects (every failure is caught and shown).
+        void count($(this).closest('.ordo-audience-size-panel'));
     });
 
-    $(document).on('input change', function (e) {
-        var $target = $(e.target);
-
+    $(document).on('change', '[name="website_ids"]', function (event) {
         // Magento's form fires change events of its own while it fills in the saved values.
-        if (!e.originalEvent?.isTrusted) {
-            return;
+        if (event.originalEvent?.isTrusted) {
+            markChanged($('.ordo-audience-size-panel'));
         }
-
-        if ($target.closest('.ordo-audience-size-panel, .ordo-bulk-actions-panel').length) {
-            return;
-        }
-
-        markDirty($('.ordo-audience-size-panel'));
     });
 
     $(window).on('pagehide beforeunload', stopPolling);
 
     void init($('.ordo-audience-size-panel'));
 
-    // Exposed for Test/js/segment-audience-size.test.js - segment-condition-field.js also
-    // calls markDirty().
     return {
-        refresh: refresh,
-        markDirty: markDirty,
+        count: count,
+        markChanged: markChanged,
         init: init,
-        startPolling: startPolling,
         stopPolling: stopPolling,
         pollDelay: pollDelay,
         timers: timers,
-        POLL_TIMEOUT_MS: POLL_TIMEOUT_MS
+        POLL_TIMEOUT_MS: POLL_TIMEOUT_MS,
+
+        /**
+         * @param {Function} reader returns {conditions, condition_logic, website_ids} as they are on
+         *  the form now (segment-condition-field.js)
+         */
+        setDefinitionReader: function (reader) {
+            readDefinition = reader;
+        }
     };
 });

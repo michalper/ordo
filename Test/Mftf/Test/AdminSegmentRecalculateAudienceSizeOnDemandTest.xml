@@ -5,8 +5,8 @@
         <annotations>
             <features value="Ordo Automation"/>
             <stories value="Segmentation"/>
-            <title value="An admin can queue a recount of a segment audience size from the edit page Refresh button and from the segment grid mass action, and sees the stored count once the queue consumer has run"/>
-            <description value="No cron is run in this test, so the stored audience size can only change because the admin request queued a recount and the ordo.automation.segment.audience_size consumer (drained by the test, no background consumer in MFTF) stored it. Step 1: one tagged customer; Refresh shows Recalculating..., then the edit page status polling shows 1 and the grid shows 1. Step 2: a second, never counted segment; selecting both in the grid queues only the second (the first is within the cooldown and reported as skipped), the grid marks it (recalculating...) until the consumer runs, then shows 1. Same tagging (CustomerTagTestHelper) and grid-row reading technique as AdminSegmentAudienceSizeReflectsRealDataTest."/>
+            <title value="Saving a segment counts its customers in the background, the count opens the list of customers, unsaved conditions can be counted too, and the segment grid shows the count"/>
+            <description value="No cron is run in this test, so a count can only come from the ordo.automation.segment.audience_size consumer (drained by the test, no background consumer in MFTF). Step 1: one tagged customer; the saved segment shows Counting, then 1 once the consumer has run, and the grid shows 1; an added condition that is not saved is counted separately (0) and leaves the saved count alone; Show customers opens the customer grid with only that customer. Step 2: a second segment; the grid mass action skips both (one just counted, one waiting since it was saved), the grid marks the second (recalculating...) until the consumer runs, then shows 1. Same tagging (CustomerTagTestHelper) and grid-row reading technique as AdminSegmentAudienceSizeReflectsRealDataTest."/>
             <severity value="MINOR"/>
             <group value="ordo_automation"/>
             <group value="campaign2"/>
@@ -44,18 +44,42 @@
         <see selector=".message-success" userInput="The segment has been saved." stepKey="seeSegmentSuccessMessage"/>
         <grabFromCurrentUrl regex="/entity_id\/(\d+)/" stepKey="grabSegmentId"/>
 
-        <!-- Step 1: Refresh on the edit page only queues the recount and says so; once the
-             consumer has run, the page's own status polling shows the stored count. -->
-        <waitForElementVisible selector="[data-audience-size-refresh]" stepKey="waitForRefreshButton"/>
-        <see selector="[data-audience-size-value]" userInput="Not calculated yet" stepKey="seeNotCalculatedYet"/>
-        <click selector="[data-audience-size-refresh]" stepKey="clickRefreshAudienceSize"/>
-        <waitForText selector="[data-audience-size-value]" userInput="Recalculating..." stepKey="seeRecalculating"/>
+        <!-- Step 1: saving queued the count and the page says so; once the consumer has run, the
+             page's own status polling shows the stored count. -->
+        <waitForText selector="[data-audience-size-value]" userInput="Counting…" stepKey="seeCounting"/>
         <!-- No background consumer runs between MFTF tests (DB queue only, see AGENTS.md), so the
              test drains the queue itself, same as AdminSegmentBulkActionAddTagTest. -->
         <helper class="\Ordo\Automation\Test\Mftf\Helper\QueueConsumerHelper" method="drainQueueWithRetry" stepKey="runAudienceSizeConsumerForRefresh">
             <argument name="topic">ordo.automation.segment.audience_size</argument>
         </helper>
-        <waitForText selector="[data-audience-size-value]" userInput="1 customer(s)" time="60" stepKey="seeStoredAudienceSizeIsOne"/>
+        <waitForText selector="[data-audience-size-value]" userInput="Matching customers: 1" time="60" stepKey="seeStoredAudienceSizeIsOne"/>
+
+        <!-- Conditions that aren't saved: a second tag nobody has yet, joined by "and". -->
+        <actionGroup ref="AdminAddSegmentConditionActionGroup" stepKey="addUnsavedCondition">
+            <argument name="type" value="tag"/>
+        </actionGroup>
+        <fillField selector="[name='conditions[conditions][1][tags]']" userInput="recalc_audience_test_b" stepKey="fillUnsavedCondition"/>
+        <pressKey selector="[name='conditions[conditions][1][tags]']" parameterArray="[\Facebook\WebDriver\WebDriverKeys::ENTER]" stepKey="fillUnsavedConditionEnter"/>
+        <waitForText selector="[data-audience-size-hint]" userInput="You changed the conditions." stepKey="seeCountIsOutdated"/>
+        <click selector="[data-audience-size-refresh]" stepKey="clickCountCustomers"/>
+        <waitForText selector="[data-audience-size-value]" userInput="Counting…" stepKey="seeCountingUnsaved"/>
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\QueueConsumerHelper" method="drainQueueWithRetry" stepKey="runConsumerForUnsavedConditions">
+            <argument name="topic">ordo.automation.segment.audience_size</argument>
+        </helper>
+        <waitForText selector="[data-audience-size-value]" userInput="Matching customers: 0" time="60" stepKey="seeUnsavedCountIsZero"/>
+        <dontSeeElement selector="[data-audience-size-customers]" stepKey="dontSeeListOfUnsavedConditions"/>
+
+        <!-- The saved segment is untouched, and its list is Magento's customer grid. -->
+        <magentoCLI command="indexer:reindex customer_grid" stepKey="reindexCustomerGrid"/>
+        <amOnPage url="admin/ordo/segment/edit/entity_id/{$grabSegmentId}" stepKey="reopenSegment"/>
+        <waitForText selector="[data-audience-size-value]" userInput="Matching customers: 1" stepKey="seeSavedCountIsStillOne"/>
+        <click selector="[data-audience-size-customers]" stepKey="clickShowCustomers"/>
+        <waitForPageLoad stepKey="waitForCustomerGrid"/>
+        <waitForText selector=".admin__data-grid-filters-current" userInput="Recalculate Audience Test Segment" stepKey="seeSegmentFilter"/>
+        <waitForText selector=".data-grid" userInput="$createCustomer1.email$" stepKey="seeSegmentCustomer"/>
+        <dontSee selector=".data-grid" userInput="$createCustomer2.email$" stepKey="dontSeeOtherCustomer"/>
+        <click selector=".admin__data-grid-header [data-action='grid-filter-reset']" stepKey="clearCustomerGridFilter"/>
+        <waitForPageLoad stepKey="waitForClearedCustomerGrid"/>
 
         <amOnPage url="admin/ordo/segment/" stepKey="goToSegmentGridAfterRefresh"/>
         <waitForPageLoad stepKey="waitForSegmentGridAfterRefresh"/>
@@ -67,8 +91,8 @@
             <actualResult type="variable">grabGridRowAfterRefresh</actualResult>
         </assertStringContainsString>
 
-        <!-- Step 2: a second segment, never counted. Selecting both in the grid queues only the
-             second one: the first was counted moments ago (cooldown) and is reported as skipped. -->
+        <!-- Step 2: a second segment. Selecting both in the grid queues nothing more: the first was
+             counted moments ago (cooldown) and the second is waiting since it was saved. -->
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CustomerTagTestHelper" method="addTagViaApi" stepKey="tagCustomer2">
             <argument name="restBaseUrl">{{_ENV.MAGENTO_BASE_URL}}rest</argument>
             <argument name="customerId">$createCustomer2.id$</argument>
@@ -97,10 +121,10 @@
         <click selector="//tr[contains(., 'Recalculate Audience Second Segment')]//input[@type='checkbox']" stepKey="clickSecondSegmentRowCheckbox"/>
         <waitForElementVisible selector="button.action-select" stepKey="waitForActionsButton"/>
         <click selector="button.action-select" stepKey="clickActionsButton"/>
-        <waitForElementVisible selector="//li[contains(., 'Recalculate Audience Size')]" stepKey="waitForRecalculateMenuItem"/>
-        <click selector="//li[contains(., 'Recalculate Audience Size')]" stepKey="clickRecalculateMenuItem"/>
+        <waitForElementVisible selector="//li[contains(., 'Count customers')]" stepKey="waitForRecalculateMenuItem"/>
+        <click selector="//li[contains(., 'Count customers')]" stepKey="clickRecalculateMenuItem"/>
         <waitForPageLoad stepKey="waitForMassActionRedirect"/>
-        <see selector=".message-success" userInput="1 segment(s) queued for audience size recalculation, 1 skipped (already up to date or in progress)." stepKey="seeMassActionQueuedMessage"/>
+        <see selector=".message-success" userInput="0 segment(s) queued for audience size recalculation, 2 skipped (already up to date or in progress)." stepKey="seeMassActionQueuedMessage"/>
         <waitForElementVisible selector="//tr[contains(., 'Recalculate Audience Second Segment')]" stepKey="waitForSecondSegmentRowAfterMassAction"/>
         <executeJS function="var rows = document.querySelectorAll('.data-grid tbody tr'); for (var i = 0; i &lt; rows.length; i++) { if (rows[i].textContent.indexOf('Recalculate Audience Second Segment') !== -1) { var cells = rows[i].querySelectorAll('td'); return '|' + Array.from(cells).map(function(c){return c.textContent.trim();}).join('|') + '|'; } } return '';" stepKey="grabSecondRowWhileQueued"/>
         <assertStringContainsString stepKey="seeSecondSegmentMarkedRecalculating">

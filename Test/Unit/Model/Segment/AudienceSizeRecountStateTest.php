@@ -55,7 +55,7 @@ class AudienceSizeRecountStateTest extends TestCase
         self::assertFalse($this->makeState()->requestRecount(7));
     }
 
-    public function testClaimForCronFlipsIdleOrStaleAndNotFreshSegmentToRunning(): void
+    public function testClaimForCronTakesOverAQueuedSegmentButNotARunningOrFreshOne(): void
     {
         self::assertTrue($this->makeState()->claimForCron(3));
 
@@ -64,7 +64,7 @@ class AudienceSizeRecountStateTest extends TestCase
             ['audience_size_status' => 'running', 'audience_size_requested_at' => self::NOW],
             [
                 "entity_id = '3'",
-                "(audience_size_status = 'idle' OR audience_size_requested_at < '" . self::STALE_BEFORE . "')",
+                "(audience_size_status <> 'running' OR audience_size_requested_at < '" . self::STALE_BEFORE . "')",
                 "(audience_size_computed_at IS NULL OR members_computed_at IS NULL OR audience_size_computed_at < '" . self::FRESH_AFTER . "')",
             ],
         ]], $this->updates);

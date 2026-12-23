@@ -15,6 +15,7 @@ use Ordo\Automation\Model\ResourceModel\Segment\Website as SegmentWebsiteResourc
 use Ordo\Automation\Model\ResourceModel\Segment\Website\Collection as SegmentWebsiteCollection;
 use Ordo\Automation\Model\ResourceModel\Segment\Website\CollectionFactory as SegmentWebsiteCollectionFactory;
 use Ordo\Automation\Model\Segment;
+use Ordo\Automation\Model\Segment\ConditionRowsNormalizer;
 use Ordo\Automation\Model\Segment\SegmentSaveProcessor;
 use Ordo\Automation\Model\SegmentCondition;
 use Ordo\Automation\Model\SegmentConditionFactory;
@@ -94,7 +95,7 @@ class SegmentSaveProcessorTest extends TestCase
     private function makeProcessor(): SegmentSaveProcessor
     {
         return new SegmentSaveProcessor(
-            $this->conditionPool,
+            new ConditionRowsNormalizer($this->conditionPool),
             $this->segmentFactory,
             $this->segmentResource,
             $this->segmentConditionFactory,

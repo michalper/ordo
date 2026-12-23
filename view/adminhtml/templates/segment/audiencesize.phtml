@@ -1,42 +1,28 @@
 <?php
 /** @var \Ordo\Automation\Block\Adminhtml\Segment\AudienceSize $block */
 /** @var \Magento\Framework\Escaper $escaper */
-if (!$block->isSegmentSaved()) {
-    return;
-}
 $stored = $block->getStoredAudienceSize();
 ?>
-<div class="admin__fieldset-wrapper ordo-audience-size-panel"
+<div class="ordo-audience-size-panel"
      data-segment-id="<?= (int) $block->getSegmentId() ?>"
      data-audience-size-url="<?= $escaper->escapeUrl($block->getAudienceSizeUrl()) ?>"
      data-audience-size-status-url="<?= $escaper->escapeUrl($block->getAudienceSizeStatusUrl()) ?>"
+     data-preview-url="<?= $escaper->escapeUrl($block->getUrl('*/segment/countPreview')) ?>"
+     data-preview-status-url="<?= $escaper->escapeUrl($block->getUrl('*/segment/countPreviewStatus')) ?>"
      data-audience-size-status="<?= $escaper->escapeHtmlAttr($stored['status']) ?>"
      data-audience-size-size="<?= $stored['size'] === null ? '' : (int) $stored['size'] ?>"
-     data-audience-size-computed-at="<?= $escaper->escapeHtmlAttr($stored['computed_at']) ?>">
-    <div class="admin__fieldset-wrapper-title">
-        <strong><?= $escaper->escapeHtml(__('Estimated Audience Size')) ?></strong>
-    </div>
-    <div class="admin__fieldset-wrapper-content">
-        <p data-audience-size-hint="1">
-            <?= $escaper->escapeHtml(
-                __('Customers currently matching this segment\'s saved conditions.')
-            ) ?>
-        </p>
-        <p class="ordo-audience-size-unsaved-warning" data-audience-size-unsaved-warning="1" style="display: none">
-            <?= $escaper->escapeHtml(
-                __(
-                    'You have unsaved changes on this page — the count below still reflects this'
-                    . ' segment\'s last saved conditions, not what\'s currently on screen.'
-                )
-            ) ?>
-        </p>
-        <div class="ordo-audience-size-value" data-audience-size-value="1">
-            <?= $escaper->escapeHtml(__('Not calculated yet')) ?>
-        </div>
-        <button type="button" class="action-secondary" data-audience-size-refresh="1">
-            <span><?= $escaper->escapeHtml(__('Refresh')) ?></span>
-        </button>
-    </div>
+     data-audience-size-computed-at="<?= $escaper->escapeHtmlAttr($stored['computed_at']) ?>"
+     data-audience-size-texts="<?= $escaper->escapeHtmlAttr($block->getTextsJson()) ?>">
+    <strong class="ordo-audience-size-value" data-audience-size-value="1" aria-live="polite"></strong>
+    <button type="button" class="ordo-audience-size-button" data-audience-size-refresh="1">
+        <?= $escaper->escapeHtml(__('Count customers')) ?>
+    </button>
+    <?php if ($block->canShowCustomers()): ?>
+        <a href="<?= $escaper->escapeUrl($block->getCustomersUrl()) ?>" data-audience-size-customers="1" hidden>
+            <?= $escaper->escapeHtml(__('Show customers')) ?>
+        </a>
+    <?php endif; ?>
+    <span class="ordo-audience-size-hint" data-audience-size-hint="1"></span>
 </div>
 <script>
 require(['Ordo_Automation/js/segment-audience-size']);

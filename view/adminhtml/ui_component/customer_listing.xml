@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- "Ordo Segment" in the filters of Magento's customer grid, and a link that opens the grid with a
+     filter already set (?filters[ordo_segment_id]=3), used by "Show customers" on the segment page. -->
+<listing xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+    <listingToolbar name="listing_top">
+        <filters name="listing_filters">
+            <filterSelect name="ordo_segment_id" provider="${ $.parentName }">
+                <settings>
+                    <options class="Ordo\Automation\Model\Config\Source\SegmentOptions"/>
+                    <caption translate="true">All customers</caption>
+                    <label translate="true">Ordo Segment</label>
+                    <dataScope>ordo_segment_id</dataScope>
+                </settings>
+            </filterSelect>
+        </filters>
+    </listingToolbar>
+    <container name="ordo_url_filter" component="Magento_Ui/js/grid/url-filter-applier">
+        <argument name="data" xsi:type="array">
+            <item name="config" xsi:type="array">
+                <item name="listingNamespace" xsi:type="string">customer_listing</item>
+            </item>
+        </argument>
+    </container>
+</listing>
