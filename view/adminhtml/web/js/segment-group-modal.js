@@ -119,7 +119,8 @@ define([
     // second value field to a UI that was deliberately kept to one field per row.
     var LIST_VALUE_KEYS = new Set(['tags']);
 
-    var VALUE_FIELD_BY_TYPE = {
+    // One field, or a list of them for a type that needs more than one value.
+    var VALUE_FIELDS_BY_TYPE = {
         tag: {key: 'tags', label: 'Tags (comma-separated)'},
         order_total_gte: {key: 'amount', label: 'Amount'},
         cart_subtotal_gte: {key: 'amount', label: 'Amount'},
@@ -139,6 +140,26 @@ define([
         not_in_segment: {key: 'segment_id', label: 'Segment', select: true, optionsSelector: '[data-index="segment_id"] select'},
         loyalty_tier_at_least: {key: 'tier', label: 'Minimum tier', select: true, optionsSelector: '[data-index="tier"] select'},
         nps_score_at_least: {key: 'threshold', label: 'Minimum score (0-10)'},
+        nps_score_at_most: {key: 'threshold', label: 'Maximum score (0-10)'},
+        survey_response_equals: [
+            {key: 'question', label: 'Question'},
+            {key: 'response_text', label: 'Expected answer'}
+        ],
+        event_occurred: [
+            {key: 'event_type', label: 'Event', select: true, optionsSelector: '[data-index="event_type"] select'},
+            {key: 'event_key', label: 'SKU (optional)'},
+            {key: 'within_days', label: 'Within days'}
+        ],
+        message_engaged: [
+            {key: 'campaign_id', label: 'Campaign', select: true, optionsSelector: '[data-index="campaign_id"] select'},
+            {
+                key: 'engagement_type',
+                label: 'Opened or clicked',
+                select: true,
+                optionsSelector: '[data-index="engagement_type"] select'
+            },
+            {key: 'engagement_within_days', label: 'Within days'}
+        ],
         reorder_cycle_at_risk: {key: 'ratio_at_least', label: 'Drift ratio, at least (1.0 = exactly on schedule)'},
         churn_risk_at_least: {key: 'churn_risk_ratio_at_least', label: 'Churn risk ratio, at least (1.0 = exactly on their own cadence)'},
         country_in: {key: 'countries', label: 'Countries (comma-separated ISO codes)'},
@@ -266,6 +287,28 @@ define([
     }
 
     /**
+     * @param {Object} field one entry of VALUE_FIELDS_BY_TYPE
+     * @param {*} existing the saved value, if any
+     * @return {jQuery}
+     */
+    function buildValueInput(field, existing) {
+        var $select;
+
+        if (!field.select) {
+            return $('<input type="text" class="admin__control-text ordo-group-value-input">').val(
+                LIST_VALUE_KEYS.has(field.key) && Array.isArray(existing) ? existing.join(', ') : (existing || '')
+            );
+        }
+
+        $select = $('<select class="admin__control-select ordo-group-value-select"></select>');
+        readSelectOptions(field.optionsSelector).forEach(function (opt) {
+            $('<option></option>').attr('value', opt.value).text(opt.label).appendTo($select);
+        });
+
+        return $select.val(String(existing || ''));
+    }
+
+    /**
      * @param {jQuery} $valueWrap
      * @param {String} type
      * @param {Object} existingParams a leaf condition's flat params object, OR - for type
@@ -274,7 +317,7 @@ define([
      * @param {Function} [sync] only read for type 'group' (threaded into buildGroupPanel())
      */
     function renderValueField($valueWrap, type, existingParams, sync) {
-        var field = VALUE_FIELD_BY_TYPE[type];
+        var fields = [].concat(VALUE_FIELDS_BY_TYPE[type] || []);
 
         $valueWrap.empty();
 
@@ -283,33 +326,16 @@ define([
             return;
         }
 
-        if (field?.select) {
-            var $select = $('<select class="admin__control-select ordo-group-value-select"></select>'),
-                existingValue = String(existingParams[field.key] || '');
-
+        fields.forEach(function (field) {
             $('<label></label>').text(field.label).appendTo($valueWrap);
-            readSelectOptions(field.optionsSelector).forEach(function (opt) {
-                $('<option></option>').attr('value', opt.value).text(opt.label).appendTo($select);
-            });
-            $select.val(existingValue).appendTo($valueWrap);
-            $valueWrap.data('valueKey', field.key);
-        } else if (field) {
-            var existing = existingParams[field.key],
-                displayValue = LIST_VALUE_KEYS.has(field.key) && Array.isArray(existing)
-                    ? existing.join(', ')
-                    : (existing || '');
+            buildValueInput(field, existingParams[field.key]).data('valueKey', field.key).appendTo($valueWrap);
+        });
 
-            $('<label></label>').text(field.label).appendTo($valueWrap);
-            $('<input type="text" class="admin__control-text ordo-group-value-input">')
-                .val(displayValue)
-                .appendTo($valueWrap);
-            $valueWrap.data('valueKey', field.key);
-        } else {
+        if (!fields.length) {
             $('<label></label>').text('Advanced (JSON)').appendTo($valueWrap);
             $('<textarea class="admin__control-textarea ordo-group-json"></textarea>')
                 .val(Object.keys(existingParams).length ? JSON.stringify(existingParams) : '')
                 .appendTo($valueWrap);
-            $valueWrap.data('valueKey', null);
         }
 
         if (EVENT_ONLY_TYPES.has(type)) {
@@ -472,25 +498,33 @@ define([
 
     /**
      * @param {jQuery} $valueWrap a non-group row's own .ordo-group-value wrapper
-     * @return {Object} the row's params - from its one value field, or its JSON textarea fallback
+     * @return {Object} the row's params - from its value fields, or its JSON textarea fallback
      */
     function readRowParams($valueWrap) {
-        var valueKey = $valueWrap.data('valueKey');
+        var params = {},
+            $inputs = $valueWrap.children('input, select');
 
-        return valueKey ? readValueFieldParams($valueWrap, valueKey) : readJsonTextareaParams($valueWrap);
+        if (!$inputs.length) {
+            return readJsonTextareaParams($valueWrap);
+        }
+        $inputs.each(function () {
+            Object.assign(params, readValueFieldParams($(this)));
+        });
+
+        return params;
     }
 
     /**
-     * @param {jQuery} $valueWrap
-     * @param {String} valueKey
+     * @param {jQuery} $input
      * @return {Object}
      */
-    function readValueFieldParams($valueWrap, valueKey) {
+    function readValueFieldParams($input) {
         var params = {},
+            valueKey = $input.data('valueKey'),
             // String(...).trim() instead of jQuery's own $.trim() - removed in jQuery 4
             // (deprecated since 3.5) in favor of the native method; String(...) keeps the
             // same null/undefined-safe behavior $.trim() had for a possibly-empty .val().
-            value = String($valueWrap.find('input, select').val() ?? '').trim(),
+            value = String($input.val() ?? '').trim(),
             tags;
 
         if (value === '') {
