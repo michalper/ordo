@@ -33,7 +33,7 @@ use Ordo\Automation\Model\Cron\RunTimeBudget;
  * @phpstan-type CheckoutAbandonedRow array{
  *     quote_id: int|string,
  *     customer_id: int|string,
- *     subtotal: float|string,
+ *     base_subtotal: float|string,
  *     reminders_sent: int|string
  * }
  */
@@ -108,7 +108,7 @@ class SendCheckoutAbandonmentReminders
                             CampaignTriggerInterface::TRIGGER_CHECKOUT_ABANDONED,
                             [
                                 'customer_id' => (int) $row['customer_id'],
-                                'cart_subtotal' => (float) $row['subtotal'],
+                                'cart_subtotal' => (float) $row['base_subtotal'],
                             ]
                         );
                     }
@@ -156,7 +156,7 @@ class SendCheckoutAbandonmentReminders
         );
 
         $select = $connection->select()
-            ->from(['q' => $quoteTable], ['quote_id' => 'q.entity_id', 'customer_id', 'subtotal'])
+            ->from(['q' => $quoteTable], ['quote_id' => 'q.entity_id', 'customer_id', 'base_subtotal'])
             ->joinLeft(
                 ['l' => $logTable],
                 'l.quote_id = q.entity_id',
@@ -176,7 +176,8 @@ class SendCheckoutAbandonmentReminders
             $select->where('q.updated_at >= ?', $oldest);
         }
         $select
-            ->where('q.subtotal >= ?', $minSubtotal)
+            // One amount in the store's base currency, like every other amount in Ordo.
+            ->where('q.base_subtotal >= ?', $minSubtotal)
             ->where($hasCheckoutStartSinceCreated)
             ->where($notExistsOrderSince)
             ->group('q.entity_id')

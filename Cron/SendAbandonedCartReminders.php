@@ -36,6 +36,7 @@ use Ordo\Automation\Model\Sms\MessageLogWriter;
  *     customer_email: string,
  *     customer_firstname: string|null,
  *     subtotal: float|string,
+ *     base_subtotal: float|string,
  *     quote_currency_code: string|null,
  *     store_id: int|string,
  *     reminders_sent: int|string
@@ -110,6 +111,7 @@ class SendAbandonedCartReminders
                     'customer_email',
                     'customer_firstname',
                     'subtotal',
+                    'base_subtotal',
                     'quote_currency_code',
                     'store_id',
                 ]
@@ -124,7 +126,8 @@ class SendAbandonedCartReminders
             ->where('q.items_count > 0')
             ->where('q.updated_at <= ?', $cutoff)
             ->where('q.customer_email IS NOT NULL')
-            ->where('q.subtotal >= ?', $minSubtotal);
+            // The setting is one amount in the store's base currency, like every other amount in Ordo.
+            ->where('q.base_subtotal >= ?', $minSubtotal);
         $maxAgeDays = $this->config->getAbandonedCartMaxAgeDays($storeId);
         if ($maxAgeDays > 0) {
             $oldest = date('Y-m-d H:i:s', (int) strtotime("-{$delayMinutes} minutes -{$maxAgeDays} days"));
@@ -322,7 +325,7 @@ class SendAbandonedCartReminders
 
         $this->campaignDispatcher->dispatch('cart_abandoned', [
             'customer_id' => (int) $row['customer_id'],
-            'cart_subtotal' => (float) $row['subtotal'],
+            'cart_subtotal' => (float) $row['base_subtotal'],
         ]);
     }
 

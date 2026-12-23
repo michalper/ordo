@@ -109,11 +109,18 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
 
     /**
      * @param array<int, array{0: string, 1: mixed}> $whereCalls
+     * @param array<int, array{0: mixed, 1: mixed}> $fromCalls
      */
-    private function makeRecordingSelect(array &$whereCalls): Select
+    private function makeRecordingSelect(array &$whereCalls, array &$fromCalls = []): Select
     {
         $select = $this->createStub(Select::class);
-        $select->method('from')->willReturnSelf();
+        $select->method('from')->willReturnCallback(
+            static function (mixed $table, mixed $columns) use ($select, &$fromCalls): Select {
+                $fromCalls[] = [$table, $columns];
+
+                return $select;
+            }
+        );
         $select->method('joinLeft')->willReturnSelf();
         $select->method('group')->willReturnSelf();
         $select->method('having')->willReturnSelf();
@@ -144,8 +151,9 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         $config->expects(self::once())->method('getCheckoutAbandonmentMaxAgeDays')->with(2)->willReturn(0);
 
         $whereCalls = [];
+        $fromCalls = [];
         $connection = $this->createMock(AdapterInterface::class);
-        $connection->method('select')->willReturn($this->makeRecordingSelect($whereCalls));
+        $connection->method('select')->willReturn($this->makeRecordingSelect($whereCalls, $fromCalls));
         $connection->expects(self::once())->method('fetchAll')->willReturn([]);
 
         $logger = $this->createMock(LoggerInterface::class);
@@ -161,7 +169,11 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         )->execute();
 
         self::assertContains(['q.store_id = ?', 2], $whereCalls);
-        self::assertContains(['q.subtotal >= ?', 50.0], $whereCalls);
+        self::assertContains(['q.base_subtotal >= ?', 50.0], $whereCalls);
+        self::assertContains(
+            [['q' => 'quote'], ['quote_id' => 'q.entity_id', 'customer_id', 'base_subtotal']],
+            $fromCalls
+        );
     }
 
     /**
@@ -234,16 +246,16 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
         $connection->method('fetchAll')->willReturn([
-            ['quote_id' => 10, 'customer_id' => 5, 'subtotal' => 150.0, 'reminders_sent' => 0],
+            ['quote_id' => 10, 'customer_id' => 5, 'base_subtotal' => '150.0000', 'reminders_sent' => 0],
         ]);
         $this->stubFetchOne($connection, 0);
         $connection->expects(self::once())->method('insert');
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
-        $dispatcher->expects(self::once())->method('dispatch')->with('checkout_abandoned', [
+        $dispatcher->expects(self::once())->method('dispatch')->with('checkout_abandoned', self::identicalTo([
             'customer_id' => 5,
             'cart_subtotal' => 150.0,
-        ]);
+        ]));
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')->with(self::stringContains('1 checkout_abandoned'));
@@ -258,7 +270,7 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
         $connection->method('fetchAll')->willReturn([
-            ['quote_id' => 10, 'customer_id' => 5, 'subtotal' => 150.0, 'reminders_sent' => 1],
+            ['quote_id' => 10, 'customer_id' => 5, 'base_subtotal' => 150.0, 'reminders_sent' => 1],
         ]);
         // 1 already-logged reminder >= the configured max of 1 - claimUnderLimit() must refuse.
         $this->stubFetchOne($connection, 1);
@@ -276,7 +288,7 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
         $connection->method('fetchAll')->willReturn([
-            ['quote_id' => 10, 'customer_id' => 5, 'subtotal' => 150.0, 'reminders_sent' => 0],
+            ['quote_id' => 10, 'customer_id' => 5, 'base_subtotal' => 150.0, 'reminders_sent' => 0],
         ]);
         $this->stubFetchOne($connection, 0);
         $connection->expects(self::once())->method('insert');
@@ -313,9 +325,9 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($this->makeSelect());
         $connection->expects(self::once())->method('fetchAll')->willReturn([
-            ['quote_id' => 10, 'customer_id' => 5, 'subtotal' => 150.0, 'reminders_sent' => 0],
-            ['quote_id' => 11, 'customer_id' => 6, 'subtotal' => 150.0, 'reminders_sent' => 0],
-            ['quote_id' => 12, 'customer_id' => 7, 'subtotal' => 150.0, 'reminders_sent' => 0],
+            ['quote_id' => 10, 'customer_id' => 5, 'base_subtotal' => 150.0, 'reminders_sent' => 0],
+            ['quote_id' => 11, 'customer_id' => 6, 'base_subtotal' => 150.0, 'reminders_sent' => 0],
+            ['quote_id' => 12, 'customer_id' => 7, 'base_subtotal' => 150.0, 'reminders_sent' => 0],
         ]);
         $this->stubFetchOne($connection, 0);
         $connection->expects(self::once())->method('insert');
@@ -339,10 +351,10 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         $connection->method('select')->willReturn($this->makeSelect());
         $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
             [
-                ['quote_id' => 10, 'customer_id' => 5, 'subtotal' => 150.0, 'reminders_sent' => 0],
-                ['quote_id' => 11, 'customer_id' => 6, 'subtotal' => 150.0, 'reminders_sent' => 0],
+                ['quote_id' => 10, 'customer_id' => 5, 'base_subtotal' => 150.0, 'reminders_sent' => 0],
+                ['quote_id' => 11, 'customer_id' => 6, 'base_subtotal' => 150.0, 'reminders_sent' => 0],
             ],
-            [['quote_id' => 12, 'customer_id' => 7, 'subtotal' => 150.0, 'reminders_sent' => 0]]
+            [['quote_id' => 12, 'customer_id' => 7, 'base_subtotal' => 150.0, 'reminders_sent' => 0]]
         );
         $this->stubFetchOne($connection, 0);
         $logger = $this->createMock(LoggerInterface::class);
