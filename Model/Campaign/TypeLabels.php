@@ -66,14 +66,14 @@ class TypeLabels
     private function actionLabels(): array
     {
         return [
-            'add_tag' => (string) __('Add Tag'),
-            'remove_tag' => (string) __('Remove Tag'),
+            'add_tag' => (string) __('Add a tag'),
+            'remove_tag' => (string) __('Remove a tag'),
             'send_email' => (string) __('Send Email'),
             'generate_coupon' => (string) __('Generate Coupon'),
             'popup' => (string) __('Show Popup'),
-            'add_points' => (string) __('Add Points'),
-            'add_loyalty_points' => (string) __('Add Loyalty Points'),
-            'assign_lead_routing_rule' => (string) __('Assign Lead Routing Rule'),
+            'add_points' => (string) __('Add score points'),
+            'add_loyalty_points' => (string) __('Give loyalty points'),
+            'assign_lead_routing_rule' => (string) __('Assign a sales rep'),
             'add_product_recommendations' => (string) __('Add Product Recommendations'),
             'add_dynamic_content' => (string) __('Add Dynamic Content'),
             'send_sms' => (string) __('Send SMS'),

@@ -629,12 +629,33 @@ define([
     'uiRegistry',
     'drawflow',
     'Ordo_Automation/js/tag-chip-editor',
+    'Ordo_Automation/js/choice-select',
     'mage/translate',
     'domReady!'
-], function ($, registry, Drawflow, tagChipEditor) {
+], function ($, registry, Drawflow, tagChipEditor, choiceSelect) {
     'use strict';
 
-    var $t = $.mage.__;
+    var $t = $.mage.__,
+        MENU_TITLES = {
+            trigger: $t('Choose a trigger'),
+            condition: $t('Choose a condition'),
+            action: $t('Choose an action')
+        };
+
+    /**
+     * @param {jQuery} $select a type select already in its place
+     * @param {String} kind
+     * @param {Object} typesConfig
+     */
+    function offerMenu($select, kind, typesConfig) {
+        choiceSelect($select, {
+            title: MENU_TITLES[kind],
+            search: $t('Search'),
+            close: $t('Close'),
+            nothingFound: $t('Nothing found.'),
+            groups: typesConfig.menus?.[kind] || []
+        });
+    }
 
     /**
      * One variant's own action row inside the variant editor widget - a type <select> (every
@@ -689,10 +710,13 @@ define([
                 }),
             $removeButton = $('<button type="button" class="ordo-flow-variant-action-remove" title="' +
                 escapeHtml($t('Remove action')) + '" aria-label="' + escapeHtml($t('Remove action')) + '">&times;</button>')
-                .on('click', onRemove);
+                .on('click', onRemove),
+            $row = $('<div class="ordo-flow-variant-action-row"></div>')
+                .append($typeSelect, $paramsTextarea, $removeButton);
 
-        return $('<div class="ordo-flow-variant-action-row"></div>')
-            .append($typeSelect, $paramsTextarea, $removeButton);
+        offerMenu($typeSelect, 'action', typesConfig);
+
+        return $row;
     }
 
     /**
@@ -878,7 +902,8 @@ define([
                 .html(buildGroupTypeOptionsHtml(typesConfig, item.type)),
             $remove = $('<button type="button" class="ordo-flow-group-row-remove">&times;</button>')
                 .attr({ title: $t('Remove condition'), 'aria-label': $t('Remove condition') })
-                .on('click', onRemove);
+                .on('click', onRemove),
+            $head = $('<div class="ordo-flow-group-row-head"></div>').append($type, $remove);
 
         function renderValue() {
             $value.empty();
@@ -897,10 +922,9 @@ define([
         });
         renderValue();
 
-        return $('<div class="ordo-flow-group-row"></div>').append(
-            $('<div class="ordo-flow-group-row-head"></div>').append($type, $remove),
-            $value
-        );
+        offerMenu($type, 'condition', typesConfig);
+
+        return $('<div class="ordo-flow-group-row"></div>').append($head, $value);
     }
 
     /**
@@ -1438,6 +1462,7 @@ define([
                     renderFields($node, kind, $(this).val(), {});
                     updateTestSendButtonVisibility($node, $(this).val());
                 });
+                offerMenu($typeSelect, kind, typesConfig);
             }
 
             if (flowData?.drawflow) {

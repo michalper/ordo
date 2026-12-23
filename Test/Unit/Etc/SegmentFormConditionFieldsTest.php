@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Etc;
 
+use Ordo\Automation\Model\Campaign\MenuGroups;
 use Ordo\Automation\Model\Campaign\TypeLabels;
 use Ordo\Automation\Model\Segment\ConditionMenu;
 use Ordo\Automation\Model\Segment\ConditionSentences;
@@ -28,12 +29,12 @@ class SegmentFormConditionFieldsTest extends TestCase
 
     public function testEveryConditionTypeThatWorksInASegmentHasItsPlaceInTheMenu(): void
     {
-        $menu = new ConditionMenu(new TypeLabels());
+        $menu = new ConditionMenu(new TypeLabels(), new MenuGroups());
         $types = $this->conditionTypes();
         $groups = $menu->getGroups([...$types, 'my_own_type']);
         $other = array_pop($groups);
         $offered = array_merge(...array_map(
-            static fn (array $group): array => array_column($group['items'], 'type'),
+            static fn (array $group): array => array_column($group['items'], 'value'),
             $groups
         ));
         $expected = array_filter($types, static fn (string $type): bool => !$menu->isCampaignOnly($type));
@@ -42,7 +43,7 @@ class SegmentFormConditionFieldsTest extends TestCase
 
         self::assertSame($expected, $offered);
         self::assertSame(
-            ['label' => 'Other', 'items' => [['type' => 'my_own_type', 'label' => 'My Own Type']]],
+            ['label' => 'Other', 'items' => [['value' => 'my_own_type', 'label' => 'My Own Type']]],
             $other
         );
     }

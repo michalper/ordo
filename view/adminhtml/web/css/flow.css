@@ -677,3 +677,12 @@
     opacity: .5;
     cursor: not-allowed;
 }
+
+/* Drawflow positions every svg on the canvas as a connection line. */
+.ordo-flow-node .ordo-choice-button svg {
+    position: static;
+}
+
+.ordo-flow-node .ordo-choice-button {
+    margin-bottom: 6px;
+}

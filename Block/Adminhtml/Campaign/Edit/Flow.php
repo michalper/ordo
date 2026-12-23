@@ -13,12 +13,11 @@ use Ordo\Automation\Model\Campaign;
 use Ordo\Automation\Model\Campaign\ActionPool;
 use Ordo\Automation\Model\Campaign\ConditionPool;
 use Ordo\Automation\Model\Campaign\OptionSourceFlattener;
-use Ordo\Automation\Model\Campaign\TypeLabels;
+use Ordo\Automation\Model\Campaign\TypeMenu;
 use Ordo\Automation\Model\CampaignAction;
 use Ordo\Automation\Model\CampaignCondition;
 use Ordo\Automation\Model\CampaignTrigger;
 use Ordo\Automation\Model\Config\Source\SegmentOptions;
-use Ordo\Automation\Model\Config\Source\TriggerEvent;
 use Ordo\Automation\Model\ResourceModel\Campaign\Action\CollectionFactory as ActionCollectionFactory;
 use Ordo\Automation\Model\ResourceModel\Campaign\Condition\CollectionFactory as ConditionCollectionFactory;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as TriggerCollectionFactory;
@@ -39,6 +38,12 @@ use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as Tr
 class Flow extends Template
 {
     /**
+     * @var array<string, array<int, array{label: string, items: array<int, array{value: string,
+     *     label: string}>}>>|null
+     */
+    private ?array $menus = null;
+
+    /**
      * @param array<string, mixed> $data
      */
     public function __construct(
@@ -47,10 +52,9 @@ class Flow extends Template
         private readonly TriggerCollectionFactory $triggerCollectionFactory,
         private readonly ConditionCollectionFactory $conditionCollectionFactory,
         private readonly ActionCollectionFactory $actionCollectionFactory,
-        private readonly TriggerEvent $triggerEventSource,
         private readonly ConditionPool $conditionPool,
         private readonly ActionPool $actionPool,
-        private readonly TypeLabels $typeLabels,
+        private readonly TypeMenu $typeMenu,
         private readonly SegmentOptions $segmentOptions,
         array $data = [],
         ?JsonHelper $jsonHelper = null,
@@ -71,56 +75,53 @@ class Flow extends Template
     }
 
     /**
+     * The menus to choose a trigger, condition or action from; the palette lists them in the same order.
+     *
+     * @return array<string, array<int, array{label: string, items: array<int, array{value: string,
+     *     label: string}>}>>
+     */
+    public function getMenus(): array
+    {
+        return $this->menus ??= [
+            'trigger' => $this->typeMenu->getTriggers(),
+            'condition' => $this->typeMenu->getConditions(),
+            'action' => $this->typeMenu->getActions(),
+        ];
+    }
+
+    /**
      * @return string[]
      */
     public function getTriggerEventTypes(): array
     {
-        return array_column($this->triggerEventSource->toOptionArray(), 'value');
+        return array_keys($this->getTriggerEventLabels());
     }
 
     /**
-     * 'group' is appended here for the same reason as 'split' in getActionTypes() below: it's a
-     * reserved pseudo-type with no ConditionPool class (Model\Condition\GroupWalker evaluates it
-     * before any pool lookup), but the canvas still needs it in its condition type list so an
-     * admin can add a nested AND/OR condition group. Its node body is the group editor in
-     * campaign-flow-editor.js, not per-type fields.
-     *
      * @return string[]
      */
     public function getConditionTypes(): array
     {
-        return [...$this->conditionPool->getAvailableTypes(), 'group'];
+        return array_keys($this->getConditionTypeLabels());
     }
 
     /**
-     * 'split' is deliberately appended here rather than registered in ActionPool -
-     * CampaignDispatcher::runSplit() intercepts type === 'split' before the ActionPool lookup
-     * (the same reserved-pseudo-type shape the 'group' condition type already has), so it has no
-     * ActionInterface implementation of its own to register. Still needs to appear in the Flow
-     * canvas's own action type list, though, or an admin could never actually add one.
-     *
      * @return string[]
      */
     public function getActionTypes(): array
     {
-        return [...$this->actionPool->getAvailableTypes(), 'split'];
+        return array_keys($this->getActionTypeLabels());
     }
 
     /**
-     * type => human-readable label, for the canvas's palette chips and node type dropdowns —
-     * the raw type key (e.g. "order_total_gte") is what di.xml registers and what gets
-     * persisted, but nobody building a campaign should have to read it. See TypeLabels.
+     * type => name, for the palette and the node type fields. The type is what gets saved; nobody
+     * building a campaign should have to read it.
      *
      * @return array<string, string>
      */
     public function getTriggerEventLabels(): array
     {
-        $labels = [];
-        foreach ($this->triggerEventSource->toOptionArray() as $option) {
-            $labels[(string) $option['value']] = (string) $option['label'];
-        }
-
-        return $labels;
+        return $this->labels($this->getMenus()['trigger']);
     }
 
     /**
@@ -128,14 +129,7 @@ class Flow extends Template
      */
     public function getConditionTypeLabels(): array
     {
-        $labels = [];
-        foreach ($this->getConditionTypes() as $type) {
-            $labels[$type] = $type === 'group'
-                ? (string) __('Group (nested AND/OR)')
-                : $this->typeLabels->conditionLabel($type);
-        }
-
-        return $labels;
+        return $this->labels($this->getMenus()['condition']);
     }
 
     /**
@@ -143,12 +137,16 @@ class Flow extends Template
      */
     public function getActionTypeLabels(): array
     {
-        $labels = [];
-        foreach ($this->getActionTypes() as $type) {
-            $labels[$type] = $this->typeLabels->actionLabel($type);
-        }
+        return $this->labels($this->getMenus()['action']);
+    }
 
-        return $labels;
+    /**
+     * @param array<int, array{label: string, items: array<int, array{value: string, label: string}>}> $menu
+     * @return array<string, string>
+     */
+    private function labels(array $menu): array
+    {
+        return array_column(array_merge(...array_column($menu, 'items')), 'label', 'value');
     }
 
     /**
