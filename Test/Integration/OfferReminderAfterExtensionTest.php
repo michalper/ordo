@@ -68,7 +68,7 @@ class OfferReminderAfterExtensionTest extends TestCase
             'customer_id' => (int) $saved->getId(),
             'reference' => uniqid('ordo-'),
             'status' => 'sent',
-            'total' => 100,
+            'total' => 1234.5,
             'currency_code' => 'EUR',
             'expires_at' => $this->inDays(1),
         ]);
@@ -136,6 +136,7 @@ class OfferReminderAfterExtensionTest extends TestCase
         $sender = $this->createStub(ReminderEmailSender::class);
         $sender->method('send')->willReturnCallback(function (string $template, array $vars): void {
             $this->sentFor[] = $vars['offer_expires_at'];
+            self::assertSame('1,234.50', $vars['offer_total']);
         });
 
         self::$objectManager->create(SendOfferExpiryReminders::class, [

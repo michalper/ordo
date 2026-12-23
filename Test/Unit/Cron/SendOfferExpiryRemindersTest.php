@@ -44,6 +44,9 @@ class SendOfferExpiryRemindersTest extends TestCase
     use MakesCronRunLoggerTrait;
     use MakesStoreSettingGroupsTrait;
 
+    /** @var array<string, mixed> variables of the last mail */
+    private array $sentVars = [];
+
     private function makeSelect(): Select
     {
         $select = $this->createStub(Select::class);
@@ -145,7 +148,7 @@ class SendOfferExpiryRemindersTest extends TestCase
         $offer->method('getEntityId')->willReturn(4);
         $offer->method('getCustomerId')->willReturn(5);
         $offer->method('getReference')->willReturn('OFR-1');
-        $offer->method('getTotal')->willReturn(199.0);
+        $offer->method('getTotal')->willReturn(1234.5);
         $offer->method('getCurrencyCode')->willReturn('PLN');
         $offer->method('getExpiresAt')->willReturn('2026-03-01');
         $offer->method('canSelfExtend')->willReturn(true);
@@ -171,6 +174,9 @@ class SendOfferExpiryRemindersTest extends TestCase
         $logger->expects(self::once())->method('info')->with(self::stringContains('1 offer expiry reminders'));
 
         $this->makeCron($config, $collectionFactory, $resourceConnection, $logger)->execute();
+
+        self::assertSame('1,234.50', $this->sentVars['offer_total']);
+        self::assertSame('PLN', $this->sentVars['offer_currency']);
     }
 
     /**
@@ -572,7 +578,13 @@ class SendOfferExpiryRemindersTest extends TestCase
         $transportBuilder = $this->createStub(TransportBuilder::class);
         $transportBuilder->method('setTemplateIdentifier')->willReturnSelf();
         $transportBuilder->method('setTemplateOptions')->willReturnSelf();
-        $transportBuilder->method('setTemplateVars')->willReturnSelf();
+        $transportBuilder->method('setTemplateVars')->willReturnCallback(
+            function (array $vars) use ($transportBuilder): TransportBuilder {
+                $this->sentVars = $vars;
+
+                return $transportBuilder;
+            }
+        );
         $transportBuilder->method('setFromByScope')->willReturnSelf();
         $transportBuilder->method('addTo')->willReturnSelf();
         $transportBuilder->method('getTransport')->willReturn($this->createStub(TransportInterface::class));

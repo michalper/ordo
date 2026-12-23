@@ -111,12 +111,12 @@ class OfferManagementTest extends TestCase
         $offer->method('getCustomerId')->willReturn(5);
         $offer->method('getStatus')->willReturn('sent');
         $offer->method('canSelfExtend')->willReturnMap([[2, true]]);
-        $offer->method('getExpiresAt')->willReturn('2026-01-01 00:00:00');
+        $offer->method('getExpiresAt')->willReturn('2026-01-01');
         $offer->method('getExtensionCount')->willReturn(0);
         $this->offerRepository->method('getById')->willReturnMap([[10, $offer]]);
         $this->offerRepository->expects(self::never())->method('save');
         $this->offerResource->expects(self::once())->method('claimSelfExtension')
-            ->with($offer, '2026-01-08 00:00:00', 0)
+            ->with($offer, '2026-01-08', 0)
             ->willReturn(true);
 
         $this->userContext->method('getUserId')->willReturn(5);
@@ -134,7 +134,7 @@ class OfferManagementTest extends TestCase
         $offer->method('getCustomerId')->willReturn(5);
         $offer->method('getStatus')->willReturn('sent');
         $offer->method('canSelfExtend')->willReturnMap([[2, true]]);
-        $offer->method('getExpiresAt')->willReturn('2026-01-01 00:00:00');
+        $offer->method('getExpiresAt')->willReturn('2026-01-01');
         $offer->method('getExtensionCount')->willReturn(0);
 
         $reloaded = $this->createStub(Offer::class);
@@ -162,7 +162,7 @@ class OfferManagementTest extends TestCase
         $offer->method('getCustomerId')->willReturn(5);
         $offer->method('getStatus')->willReturn('sent');
         $offer->method('canSelfExtend')->willReturnMap([[2, true]]);
-        $offer->method('getExpiresAt')->willReturn('2026-01-01 00:00:00');
+        $offer->method('getExpiresAt')->willReturn('2026-01-01');
         $offer->method('getExtensionCount')->willReturn(0);
 
         $reloaded = $this->createStub(Offer::class);
