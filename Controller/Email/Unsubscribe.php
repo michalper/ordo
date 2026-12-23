@@ -8,9 +8,11 @@ use Magento\Framework\App\Action\Context;
 use Magento\Framework\App\Action\HttpGetActionInterface;
 use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\App\CsrfAwareActionInterface;
+use Magento\Framework\App\Request\Http;
 use Magento\Framework\App\Request\InvalidRequestException;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\ResultFactory;
+use Magento\Framework\View\Element\Template;
 use Magento\Framework\View\Result\Page;
 use Ordo\Automation\Model\ConsentManager;
 use Ordo\Automation\Model\Email\UnsubscribeToken;
@@ -21,11 +23,10 @@ use Ordo\Automation\Model\Email\UnsubscribeTokenManager;
  * List-Unsubscribe header (Model\Email\UnsubscribeContext, Plugin\Email\
  * EmailMessageUnsubscribeHeaderPlugin) points at - see docs/adr/0058-email-one-click-unsubscribe.md.
  *
- * Accepts both GET (a human clicking the footer link) and POST (RFC 8058's
- * List-Unsubscribe-Post, a mail client's own one-click button) on the same action - the token
- * itself carries everything needed to act, so there's no reason to duplicate this into two thin
- * controllers the way Controller\Approval\{Approve,Reject} are two actions (those differ in what
- * they DO; this one does the same thing regardless of which verb reached it).
+ * GET (a human clicking the footer link) only shows a page with a button; POST unsubscribes, from
+ * that button or from a mail client's own one-click button (RFC 8058's List-Unsubscribe-Post).
+ * Mail scanners open every link in a message, so a GET that unsubscribed would opt out customers
+ * who never clicked - the same reason Controller\Approval\AbstractApprovalAction asks first.
  *
  * Deliberately NOT rate-limited the way Model\Approval\ApprovalRateLimiter guards the order-
  * approval endpoints - see the token's own docblock for why it can't be brute-forced in any
@@ -58,7 +59,7 @@ class Unsubscribe extends Action implements HttpGetActionInterface, HttpPostActi
             $this->messageManager->addErrorMessage(
                 __('This unsubscribe link is invalid.')
             );
-        } else {
+        } elseif ($this->isPostRequest()) {
             $this->consentManager->setConsent(
                 $payload->customerId,
                 $payload->channel,
@@ -75,8 +76,21 @@ class Unsubscribe extends Action implements HttpGetActionInterface, HttpPostActi
         /** @var Page $resultPage */
         $resultPage = $this->resultFactory->create(ResultFactory::TYPE_PAGE);
         $resultPage->getConfig()->getTitle()->set((string) __('Email Preferences'));
+        if ($payload instanceof UnsubscribeToken && !$this->isPostRequest()) {
+            $block = $resultPage->getLayout()->getBlock('ordo.email.unsubscribe');
+            if ($block instanceof Template) {
+                $block->setData('token', $token);
+            }
+        }
 
         return $resultPage;
+    }
+
+    private function isPostRequest(): bool
+    {
+        $request = $this->getRequest();
+
+        return $request instanceof Http && $request->isPost();
     }
 
     public function createCsrfValidationException(RequestInterface $request): ?InvalidRequestException

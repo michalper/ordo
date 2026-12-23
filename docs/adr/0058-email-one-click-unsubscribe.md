@@ -2,7 +2,10 @@
 
 ## Status
 
-Accepted.
+Accepted. Changed 2026-12-23: opening the link no longer unsubscribes by itself. Mail scanners open
+every link in a message, so customers who never clicked were opted out. The link now shows a page with
+one button, and only a POST unsubscribes. The mail client's own one-click button is a POST and works as
+before, without the page.
 
 ## Context
 
