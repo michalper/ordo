@@ -774,7 +774,8 @@ class CampaignDispatcherTest extends TestCase
         $scheduled = $this->createMock(CampaignScheduledAction::class);
         $scheduled->expects(self::once())->method('setCampaignId')->with(1);
         $scheduled->expects(self::once())->method('setResumeActionId')->with(42);
-        $scheduled->expects(self::once())->method('setContext')->with(['customer_id' => 1, 'campaign_id' => 1]);
+        $scheduled->expects(self::once())->method('setContext')
+            ->with(['customer_id' => 1, 'trigger_event' => 'order_placed', 'campaign_id' => 1]);
         $scheduled->expects(self::once())->method('setRunAt');
         $this->campaignScheduledActionFactory->method('create')->willReturn($scheduled);
         $this->campaignScheduledActionResource->expects(self::once())->method('save')->with($scheduled);
@@ -1381,8 +1382,8 @@ class CampaignDispatcherTest extends TestCase
 
         $scoreCondition = $this->createMock(ConditionInterface::class);
         $scoreCondition->method('isSatisfied')->willReturnMap([
-            [[], ['threshold' => 999], false],
-            [[], ['threshold' => 1], true],
+            [['trigger_event' => 'order_placed'], ['threshold' => 999], false],
+            [['trigger_event' => 'order_placed'], ['threshold' => 1], true],
         ]);
 
         $this->conditionPool = new ConditionPool(['has_tag' => $tagCondition, 'score_at_least' => $scoreCondition]);
@@ -1484,7 +1485,8 @@ class CampaignDispatcherTest extends TestCase
             ->willReturn($this->makeConditionCollection([$groupRow]));
 
         $scoreCondition = $this->createMock(ConditionInterface::class);
-        $scoreCondition->expects(self::once())->method('isSatisfied')->with([], [])->willReturn(true);
+        $scoreCondition->expects(self::once())->method('isSatisfied')
+            ->with(['trigger_event' => 'order_placed'], [])->willReturn(true);
         $this->conditionPool = new ConditionPool(['score_at_least' => $scoreCondition]);
 
         $actionRow = $this->createMock(CampaignAction::class);
