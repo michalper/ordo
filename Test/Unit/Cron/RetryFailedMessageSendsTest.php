@@ -124,6 +124,43 @@ class RetryFailedMessageSendsTest extends TestCase
         $this->makeCron()->execute();
     }
 
+    /**
+     * Quiet hours or a better send hour during a retry: the retry waits, uses up no attempt, and
+     * keeps what the gates noted in the context.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecutePostponesARetryTheActionDeferred(): void
+    {
+        $retry = $this->createMock(MessageSendRetry::class);
+        $retry->method('getAttempts')->willReturn(1);
+        $retry->method('getActionType')->willReturn('send_email');
+        $retry->method('getContext')->willReturn(['customer_id' => 1]);
+        $retry->method('getParams')->willReturn([]);
+
+        $collection = $this->createStub(MessageSendRetryCollection::class);
+        $collection->method('getIterator')->willReturn(new \ArrayIterator([$retry]));
+        $this->collectionFactory->method('create')->willReturn($collection);
+
+        $action = $this->createStub(ActionInterface::class);
+        $action->method('execute')->willReturnCallback(static function (array &$context): void {
+            $context['ordo_sto_waited_action_id'] = 15;
+            $context[MessageSendRetryQueue::RETRY_POSTPONED_UNTIL] = '2026-01-16 08:00:00';
+        });
+        $this->actionPool->method('get')->willReturn($action);
+        $this->resource->method('claim')->willReturn(true);
+
+        $retry->expects(self::once())->method('setContext')
+            ->with(['customer_id' => 1, 'ordo_sto_waited_action_id' => 15]);
+        $retry->expects(self::once())->method('setNextRetryAt')->with('2026-01-16 08:00:00');
+        $retry->expects(self::never())->method('setAttempts');
+        $this->resource->expects(self::once())->method('save')->with($retry);
+        $this->resource->expects(self::never())->method('delete');
+        $this->logger->expects(self::once())->method('info')
+            ->with(self::stringContains('retried 0 message send(s), 0 exhausted'));
+
+        $this->makeCron()->execute();
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testExecuteCountsAnExhaustedRetryBudgetInTheSummary(): void
     {

@@ -155,7 +155,7 @@ abstract class AbstractRetryFailedCron
      * @param TRetry $retry
      * @return bool|null true toward execute()'s "retried" tally, false toward its "exhausted"
      *   tally, null for everything that moves neither - the claim race was lost, the row was
-     *   dropped (not a retryable failure), or it failed but still has retries left.
+     *   dropped (not a retryable failure) or postponed, or it failed but still has retries left.
      */
     private function retryOne(AbstractModel&RetryRecordInterface $retry, string $now): ?bool
     {
@@ -177,6 +177,9 @@ abstract class AbstractRetryFailedCron
                     break;
                 case RetryAttemptOutcome::Dropped:
                     $this->retryResource->delete($retry);
+                    break;
+                case RetryAttemptOutcome::Postponed:
+                    $this->retryResource->save($retry);
                     break;
                 case RetryAttemptOutcome::DeadLettered:
                     $result = false;

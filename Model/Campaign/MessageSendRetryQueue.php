@@ -37,6 +37,12 @@ class MessageSendRetryQueue
      */
     public const string RETRY_CONTEXT_FLAG = '__message_send_retry_attempt';
 
+    /**
+     * Context key CampaignDispatcher::deferActionUntil() sets during a RETRY_CONTEXT_FLAG attempt
+     * instead of scheduling a campaign resume: the UTC time the retry has to wait for.
+     */
+    public const string RETRY_POSTPONED_UNTIL = '__message_send_retry_postponed_until';
+
     public function __construct(
         private readonly MessageSendRetryFactory $messageSendRetryFactory,
         private readonly MessageSendRetryResource $messageSendRetryResource,
