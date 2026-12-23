@@ -4,8 +4,19 @@ declare(strict_types=1);
 namespace Ordo\Automation\Cron;
 
 use Magento\Catalog\Api\Data\ProductInterface;
+use Magento\Catalog\Api\ProductRepositoryInterface;
+use Magento\Framework\Api\SearchCriteriaBuilder;
+use Magento\Framework\App\ResourceConnection;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
+use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\CampaignDispatcher;
+use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\CustomerStoreFilter;
+use Ordo\Automation\Model\Cron\RunTimeBudget;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
+use Ordo\Automation\Model\PriceWatch\GuestPriceWatchNotifier;
 use Ordo\Automation\Model\PriceWatch\PriceWatchSubscription;
+use Ordo\Automation\Model\PriceWatch\SalableProductReader;
 
 /**
  * The back-in-stock counterpart to Cron\ScanPriceDropAlerts, same shape: scans
@@ -25,6 +36,33 @@ use Ordo\Automation\Model\PriceWatch\PriceWatchSubscription;
  */
 class ScanBackInStockAlerts extends AbstractPriceWatchScanCron
 {
+    public function __construct(
+        Config $config,
+        ResourceConnection $resourceConnection,
+        ProductRepositoryInterface $productRepository,
+        SearchCriteriaBuilder $searchCriteriaBuilder,
+        CampaignDispatcher $campaignDispatcher,
+        GuestPriceWatchNotifier $guestPriceWatchNotifier,
+        CronRunLogger $cronRunLogger,
+        RunTimeBudget $runTimeBudget,
+        StoreSettingGroups $storeSettingGroups,
+        CustomerStoreFilter $customerStoreFilter,
+        private readonly SalableProductReader $salableProductReader
+    ) {
+        parent::__construct(
+            $config,
+            $resourceConnection,
+            $productRepository,
+            $searchCriteriaBuilder,
+            $campaignDispatcher,
+            $guestPriceWatchNotifier,
+            $cronRunLogger,
+            $runTimeBudget,
+            $storeSettingGroups,
+            $customerStoreFilter
+        );
+    }
+
     protected function watchType(): string
     {
         return PriceWatchSubscription::WATCH_TYPE_BACK_IN_STOCK;
@@ -45,9 +83,24 @@ class ScanBackInStockAlerts extends AbstractPriceWatchScanCron
         return 'back in stock';
     }
 
+    protected function loadBatchValues(array $rows): array
+    {
+        $salable = $this->salableProductReader->read(
+            array_map(static fn (array $row): int => (int) $row['product_id'], $rows)
+        );
+
+        $values = [];
+        foreach ($rows as $row) {
+            $values[(int) $row['entity_id']] = isset($salable[(int) $row['product_id']]);
+        }
+
+        return $values;
+    }
+
     protected function readCurrentValue(ProductInterface $product, mixed $loadedValue): mixed
     {
-        return $product->isSalable();
+        // isSalable() still tells whether the product is enabled and, for a configurable one, has variants.
+        return $loadedValue === true && $product->isSalable();
     }
 
     protected function isNotifiableChange(mixed $oldValue, mixed $newValue): bool

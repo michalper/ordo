@@ -17,6 +17,7 @@ use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\PriceWatch\GuestPriceWatchNotifier;
+use Ordo\Automation\Model\PriceWatch\SalableProductReader;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -61,8 +62,15 @@ class ScanBackInStockAlertsTest extends TestCase
         ?CampaignDispatcher $dispatcher = null,
         ?LoggerInterface $logger = null,
         ?GuestPriceWatchNotifier $guestNotifier = null,
-        ?RunTimeBudget $runTimeBudget = null
+        ?RunTimeBudget $runTimeBudget = null,
+        bool $inStock = true,
+        ?SalableProductReader $reader = null
     ): ScanBackInStockAlerts {
+        $salableProductReader = $this->createStub(SalableProductReader::class);
+        $salableProductReader->method('read')->willReturnCallback(
+            static fn (array $productIds): array => $inStock ? array_fill_keys($productIds, true) : []
+        );
+
         return new ScanBackInStockAlerts(
             $config,
             $resourceConnection,
@@ -73,7 +81,8 @@ class ScanBackInStockAlertsTest extends TestCase
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
             $runTimeBudget ?? $this->createStub(RunTimeBudget::class),
             $this->makeStoreSettingGroups(),
-            $this->makeCustomerStoreFilter()
+            $this->makeCustomerStoreFilter(),
+            $reader ?? $salableProductReader
         );
     }
 
@@ -122,6 +131,87 @@ class ScanBackInStockAlertsTest extends TestCase
         $logger->expects(self::once())->method('info')->with(self::stringContains('1 back in stock triggers'));
 
         $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher, $logger)->execute();
+    }
+
+    /**
+     * Product 10 is disabled, 11 is sold out, 12 and 13 are back. The database returns strings.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testEveryWatchInTheBatchFollowsItsOwnProduct(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isPriceWatchEnabled')->willReturn(true);
+        $config->method('getPriceWatchScanBatchSize')->willReturn(200);
+
+        $rows = [];
+        $products = [];
+        foreach ([1 => 10, 2 => 11, 3 => 12, 4 => 13] as $watchId => $productId) {
+            $rows[] = [
+                'entity_id' => (string) $watchId,
+                'customer_id' => '5',
+                'product_id' => (string) $productId,
+                'last_known_in_stock' => '0',
+            ];
+            $product = $this->createStub(Product::class);
+            $product->method('getId')->willReturn((string) $productId);
+            $product->method('isSalable')->willReturn($productId !== 10);
+            $products[] = $product;
+        }
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
+        $connection->method('fetchAll')->willReturn($rows);
+        $connection->method('update')->willReturn(1);
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
+        $productRepository = $this->createStub(ProductRepositoryInterface::class);
+        $productRepository->method('getList')->willReturn($this->makeSearchResults($products));
+
+        $announced = [];
+        $dispatcher = $this->createStub(CampaignDispatcher::class);
+        $dispatcher->method('dispatch')->willReturnCallback(
+            static function (string $trigger, array $context) use (&$announced): void {
+                $announced[] = $context['product_id'];
+            }
+        );
+        $reader = $this->createMock(SalableProductReader::class);
+        $reader->expects(self::once())->method('read')->with(self::identicalTo([10, 11, 12, 13]))
+            ->willReturn([10 => true, 12 => true, 13 => true]);
+
+        $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher, reader: $reader)->execute();
+
+        self::assertSame([12, 13], $announced);
+    }
+
+    /**
+     * A product read outside the storefront calls itself salable, whatever its stock is.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteWaitsWhileTheProductIsStillOutOfStock(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isPriceWatchEnabled')->willReturn(true);
+        $config->method('getPriceWatchScanBatchSize')->willReturn(200);
+
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->makeSelect());
+        $connection->method('fetchAll')->willReturn([
+            ['entity_id' => 1, 'customer_id' => 5, 'product_id' => 10, 'last_known_in_stock' => 0],
+        ]);
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
+
+        $product = $this->createStub(Product::class);
+        $product->method('getId')->willReturn(10);
+        $product->method('isSalable')->willReturn(true);
+        $productRepository = $this->createStub(ProductRepositoryInterface::class);
+        $productRepository->method('getList')->willReturn($this->makeSearchResults([$product]));
+
+        $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+
+        $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher, inStock: false)->execute();
     }
 
     #[AllowMockObjectsWithoutExpectations]
