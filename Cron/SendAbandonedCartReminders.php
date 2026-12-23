@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Cron;
 
+use Magento\Directory\Model\CurrencyFactory;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Helper\Config;
@@ -35,6 +36,7 @@ use Ordo\Automation\Model\Sms\MessageLogWriter;
  *     customer_email: string,
  *     customer_firstname: string|null,
  *     subtotal: float|string,
+ *     quote_currency_code: string|null,
  *     store_id: int|string,
  *     reminders_sent: int|string
  * }
@@ -60,7 +62,8 @@ class SendAbandonedCartReminders
         private readonly ReminderLogStore $reminderLogStore,
         private readonly StoreManagerInterface $storeManager,
         private readonly CartRestoreToken $cartRestoreToken,
-        private readonly RunTimeBudget $runTimeBudget
+        private readonly RunTimeBudget $runTimeBudget,
+        private readonly CurrencyFactory $currencyFactory
     ) {
     }
 
@@ -101,7 +104,15 @@ class SendAbandonedCartReminders
         $select = $connection->select()
             ->from(
                 ['q' => $quoteTable],
-                ['entity_id', 'customer_id', 'customer_email', 'customer_firstname', 'subtotal', 'store_id']
+                [
+                    'entity_id',
+                    'customer_id',
+                    'customer_email',
+                    'customer_firstname',
+                    'subtotal',
+                    'quote_currency_code',
+                    'store_id',
+                ]
             )
             ->joinLeft(
                 ['l' => $logTable],
@@ -244,7 +255,9 @@ class SendAbandonedCartReminders
             [
                 'customer_name' => $row['customer_firstname'] ?: 'there',
                 'cart_items' => $items,
-                'cart_subtotal' => $row['subtotal'],
+                'cart_subtotal' => $this->currencyFactory
+                    ->create(['data' => ['currency_code' => $row['quote_currency_code']]])
+                    ->formatTxt((float) $row['subtotal']),
                 'restore_url' => $this->cartRestoreToken->restoreUrl((int) $row['entity_id'], $store),
             ],
             $row['customer_email'],

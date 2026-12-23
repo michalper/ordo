@@ -161,7 +161,7 @@ class HoldOrderForApproval implements ObserverInterface
             self::XML_PATH_EMAIL_TEMPLATE,
             [
                 'order_increment_id' => $order->getIncrementId(),
-                'order_total' => $order->getGrandTotal(),
+                'order_total' => $order->formatPriceTxt((float) $order->getGrandTotal()),
                 'customer_name' => trim(
                     $order->getCustomerFirstname() . ' ' . $order->getCustomerLastname()
                 ),

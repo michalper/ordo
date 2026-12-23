@@ -6,6 +6,7 @@ namespace Ordo\Automation\Test\Unit\Cron;
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Customer\Api\Data\CustomerSearchResultsInterface;
+use Magento\Directory\Model\Currency;
 use Magento\Framework\Api\SearchCriteria;
 use Magento\Framework\Api\SearchCriteriaBuilder;
 use Magento\Framework\App\ResourceConnection;
@@ -198,13 +199,28 @@ class SendCreditLimitAlertsTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')->with(self::stringContains('sent 2 credit limit alerts'));
 
+        $store = $this->createStub(Store::class);
+        $store->method('getBaseCurrency')->willReturn($this->makeCurrency());
+        $salesRepEmailContext = $this->createStub(SalesRepEmailContext::class);
+        $salesRepEmailContext->method('getForLoadedCustomer')->willReturn(['sales_rep_name' => 'Rep']);
+        $sentAmounts = [];
+        $emailSender = $this->createStub(ReminderEmailSender::class);
+        $emailSender->method('getStore')->willReturn($store);
+        $emailSender->method('send')->willReturnCallback(
+            function (string $template, array $vars) use (&$sentAmounts): void {
+                self::assertArrayHasKey('customer_name', $vars);
+                self::assertSame('Rep', $vars['sales_rep_name']);
+                $sentAmounts[] = $vars['used_credit'] . ' of ' . $vars['credit_limit'];
+            }
+        );
+
         (new SendCreditLimitAlerts(
             $config,
             $calculator,
             $customerMapBuilder,
-            $this->createStub(ReminderEmailSender::class),
+            $emailSender,
             $this->makeReminderLogStore($resourceConnection),
-            $this->createStub(SalesRepEmailContext::class),
+            $salesRepEmailContext,
             $consentManager,
             $this->createStub(TriggerOutcomeLogger::class),
             $this->makeCronRunLogger($logger),
@@ -212,6 +228,7 @@ class SendCreditLimitAlertsTest extends TestCase
         ))->execute();
 
         self::assertSame([[5, 80, 85.06], [9, 100, 120.0]], $inserted);
+        self::assertSame(['850.55 PLN of 1000.00 PLN', '1200.00 PLN of 1000.00 PLN'], $sentAmounts);
     }
 
     public function testExecuteLogsZeroSentWhenNoCustomersHaveACreditLimit(): void
@@ -508,6 +525,7 @@ class SendCreditLimitAlertsTest extends TestCase
 
         $store = $this->createStub(Store::class);
         $store->method('getId')->willReturn(1);
+        $store->method('getBaseCurrency')->willReturn($this->makeCurrency());
         $storeManager = $this->createStub(StoreManagerInterface::class);
         $storeManager->method('getStore')->willReturn($store);
 
@@ -540,5 +558,13 @@ class SendCreditLimitAlertsTest extends TestCase
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
             $this->makeCustomerStoreResolver()
         );
+    }
+
+    private function makeCurrency(): Currency
+    {
+        $currency = $this->createStub(Currency::class);
+        $currency->method('formatTxt')->willReturnCallback(fn (float $amount) => sprintf('%.2F PLN', $amount));
+
+        return $currency;
     }
 }
