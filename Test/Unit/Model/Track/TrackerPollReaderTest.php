@@ -64,6 +64,7 @@ class TrackerPollReaderTest extends TestCase
         $collection->method('addTargetFilter')->willReturnSelf();
         $collection->method('setPageSize')->willReturnSelf();
         $collection->method('getIterator')->willReturn(new \ArrayIterator($popups));
+        $collection->method('count')->willReturn(count($popups));
 
         return $collection;
     }
@@ -145,6 +146,64 @@ class TrackerPollReaderTest extends TestCase
         $this->notificationCollectionFactory->method('create')->willReturn($this->makeNotificationCollection([]));
 
         self::assertSame(['notifications' => []], $reader->resolve(42, ''));
+    }
+
+    /**
+     * Popups queued while the customer was away all passed the cap at queue time, so it is
+     * checked again before one is handed out; a held-back popup is not claimed.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAWaitingPopupIsHeldBackWhileTheCapIsReached(): void
+    {
+        $reader = $this->makeReader();
+        $this->disableEverythingExcept('popup');
+        $this->config->method('getPopupFrequencyCapHours')->willReturn(24);
+
+        $shown = $this->createMock(PendingPopupCollection::class);
+        $shown->expects(self::once())->method('targetHasRecentlyReceivedPopup')
+            ->with(42, null, self::callback(
+                static fn (string $since): bool => abs((int) strtotime($since) - (time() - 24 * 3600)) <= 5
+            ))
+            ->willReturn(true);
+        $this->pendingPopupCollectionFactory->method('create')->willReturnOnConsecutiveCalls(
+            $this->makePopupCollection([$this->createStub(PendingPopup::class)]),
+            $shown
+        );
+        $this->connection->expects(self::never())->method('update');
+
+        self::assertSame(['popup' => null], $reader->resolve(42, ''));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAWaitingPopupIsHandedOutWhenNoneWasShownWithinTheCap(): void
+    {
+        $reader = $this->makeReader();
+        $this->disableEverythingExcept('popup');
+        $this->config->method('getPopupFrequencyCapHours')->willReturn(1);
+
+        $popup = $this->createStub(PendingPopup::class);
+        $popup->method('getHeadline')->willReturn('Hello!');
+        $shown = $this->createMock(PendingPopupCollection::class);
+        $shown->expects(self::once())->method('targetHasRecentlyReceivedPopup')
+            ->with(null, 'v1', self::anything())->willReturn(false);
+        $this->pendingPopupCollectionFactory->method('create')
+            ->willReturnOnConsecutiveCalls($this->makePopupCollection([$popup]), $shown);
+        $this->connection->method('update')->willReturn(1);
+
+        self::assertSame('Hello!', $reader->resolve(null, 'v1')['popup']['headline']);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testTheCapIsNotQueriedWhenNoPopupWaits(): void
+    {
+        $reader = $this->makeReader();
+        $this->disableEverythingExcept('popup');
+        $this->config->method('getPopupFrequencyCapHours')->willReturn(24);
+
+        $this->pendingPopupCollectionFactory->expects(self::once())->method('create')
+            ->willReturn($this->makePopupCollection([]));
+
+        self::assertSame(['popup' => null], $reader->resolve(42, 'v1'));
     }
 
     #[AllowMockObjectsWithoutExpectations]
@@ -275,6 +334,20 @@ class TrackerPollReaderTest extends TestCase
             ],
             $reader->resolve(null, 'v1')
         );
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testPopupIsNullWhenAnotherPollClaimedEveryCandidate(): void
+    {
+        $this->disableEverythingExcept('popup');
+        $popup = $this->createStub(PendingPopup::class);
+        $popup->method('getEntityId')->willReturn(1);
+        $this->pendingPopupCollectionFactory->method('create')->willReturn($this->makePopupCollection([$popup]));
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('update')->willReturn(0);
+        $this->resourceConnection->method('getConnection')->willReturn($connection);
+
+        self::assertSame(['popup' => null], $this->makeReader()->resolve(5, ''));
     }
 
     #[AllowMockObjectsWithoutExpectations]
