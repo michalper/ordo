@@ -39,14 +39,8 @@
         </argument>
     </dataSource>
 
-    <!-- Every column below already declares its own <filter> type, but a bare <columns> section
-         has no toggle to ever open them - see Campaign grid's own listingToolbar comment (the
-         ROADMAP.md "No column filtering on any grid" finding): without an explicit
-         <listingToolbar>, this module's grids render just the raw table, with no visible
-         filter/search/paging panel at all. Unlike the Campaign grid (deliberately scoped to just
-         a massaction, to avoid an un-asked-for UI change), this listing's own "Customer" column
-         is documented (SCENARIOS.md's own #23 Conversations-grid row) as filterable, so the
-         panel that actually makes that true belongs here. -->
+    <!-- The <filter> types on the columns below only show up with <filters> here
+         (Test/Unit/Etc/ListingFiltersTest enforces it on every listing). -->
     <listingToolbar name="listing_top">
         <paging name="listing_paging"/>
         <filters name="listing_filters"/>

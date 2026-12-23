@@ -141,7 +141,7 @@ class CollectionTest extends TestCase
 
         self::assertSame(['billing_address'], (fn () => $this->countDroppableJoinAliases)->call($collection));
         self::assertSame(
-            ['fields' => ['country_id' => 'billing_address.country_id', 'city' => 'billing_address.city']],
+            ['fields' => ['entity_id' => 'main_table.entity_id', 'country_id' => 'billing_address.country_id', 'city' => 'billing_address.city']],
             (fn () => $this->_map)->call($collection)
         );
     }

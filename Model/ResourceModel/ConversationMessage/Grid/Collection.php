@@ -9,6 +9,7 @@ use Magento\Framework\Data\Collection\EntityFactoryInterface;
 use Magento\Framework\Event\ManagerInterface;
 use Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult;
 use Ordo\Automation\Model\ResourceModel\ConversationMessage as ConversationMessageResource;
+use Ordo\Automation\Model\ResourceModel\FiltersComputedColumnsTrait;
 use Ordo\Automation\Model\ResourceModel\GridCountWithoutUnusedJoinsTrait;
 use Psr\Log\LoggerInterface;
 use Zend_Db_Expr;
@@ -20,6 +21,7 @@ use Zend_Db_Expr;
  */
 class Collection extends SearchResult
 {
+    use FiltersComputedColumnsTrait;
     use GridCountWithoutUnusedJoinsTrait;
 
     /**
@@ -29,6 +31,16 @@ class Collection extends SearchResult
      * @var string[]
      */
     private array $countDroppableJoinAliases = ['customer'];
+
+    /**
+     * Joined tables have columns with the same names, so these need the table spelled out.
+     *
+     * @var array<string, array<string, string>>
+     */
+    protected $_map = ['fields' => [
+        'entity_id' => 'main_table.entity_id',
+        'customer_email' => 'customer.email',
+    ]];
 
     private const string CUSTOMER_NAME_EXPR = "CONCAT(customer.firstname, ' ', customer.lastname)";
 
@@ -70,34 +82,10 @@ class Collection extends SearchResult
     }
 
     /**
-     * "customer_name" is a computed SELECT-list alias (see _initSelect() above), not a real
-     * column - MySQL rejects a WHERE clause referencing a SELECT alias directly ("Unknown
-     * column 'customer_name' in 'where clause'", error 1054), a real fatal error the Customer
-     * filter in this grid's own listingToolbar hit the moment it actually got one (see that
-     * element's own docblock - this listing had no visible filter panel at all before). The
-     * $_map mechanism other Grid Collections in this module use for a real column's ambiguous
-     * name (e.g. Model\ResourceModel\ReorderCycle\Grid\Collection's own entity_id fix) doesn't
-     * work here either - it quotes its mapped value as if it were a plain identifier, which
-     * mangles a function-call expression like CONCAT(...) into more invalid SQL, confirmed via
-     * a real second failed attempt. prepareSqlCondition() against the raw expression directly is
-     * the correct tool for a genuinely computed column. Model\ResourceModel\MessageLog\Grid\
-     * Collection has the identical join/alias shape and the identical latent bug, fixed the same
-     * way in that class.
-     *
-     * @param string|array<int|string, mixed> $field
-     * @param string|array<string, mixed>|null $condition
-     * @return $this
+     * @return array<string, string>
      */
-    public function addFieldToFilter($field, $condition = null)
+    private function computedColumnExpressions(): array
     {
-        if ($field === 'customer_name' && $condition !== null) {
-            $this->getSelect()->where(
-                $this->getConnection()->prepareSqlCondition(self::CUSTOMER_NAME_EXPR, $condition)
-            );
-
-            return $this;
-        }
-
-        return parent::addFieldToFilter($field, $condition);
+        return ['customer_name' => self::CUSTOMER_NAME_EXPR];
     }
 }

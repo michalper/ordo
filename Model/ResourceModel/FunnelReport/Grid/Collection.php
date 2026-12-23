@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\ResourceModel\FunnelReport\Grid;
 
 use Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult;
+use Ordo\Automation\Model\ResourceModel\FiltersComputedColumnsTrait;
 
 /**
  * Backing collection for the standalone purchase funnel report grid (ordo_funnelreport_listing) -
@@ -25,30 +26,46 @@ use Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult;
  */
 class Collection extends SearchResult
 {
+    use FiltersComputedColumnsTrait;
+
+    /** Column => [visitors of that stage, visitors of the stage before]. */
+    private const array DROP_OFF_STAGES = [
+        'cart_add_drop_off_rate' => ['cart_add_visitors', 'product_view_visitors'],
+        'checkout_start_drop_off_rate' => ['checkout_start_visitors', 'cart_add_visitors'],
+        'completed_order_drop_off_rate' => ['completed_order_visitors', 'checkout_start_visitors'],
+    ];
+
     protected function _initSelect(): void
     {
         parent::_initSelect();
 
-        $completedOrderVisitors = 'main_table.completed_order_visitors';
-        $this->getSelect()
-            ->columns([
-                // ROUND((1 - next_stage / NULLIF(this_stage, 0)) * 100, 1) - percentage points,
-                // same convention CohortRetention\Grid\Collection's own retention_rate column
-                // already uses (store the already-multiplied value, label the column "(%)"), not
-                // a raw 0..1 fraction. NULLIF guards the zero-visitor case (no rate to show, not
-                // a 100% drop-off - nobody reached this stage at all that day), same guard
-                // ProductPerformance\Grid\Collection's own abandon_rate uses.
-                'cart_add_drop_off_rate' => new \Zend_Db_Expr(
-                    'ROUND((1 - (main_table.cart_add_visitors / NULLIF(main_table.product_view_visitors, 0))) * 100, 1)'
-                ),
-                'checkout_start_drop_off_rate' => new \Zend_Db_Expr(
-                    'ROUND((1 - (main_table.checkout_start_visitors / '
-                    . 'NULLIF(main_table.cart_add_visitors, 0))) * 100, 1)'
-                ),
-                'completed_order_drop_off_rate' => new \Zend_Db_Expr(sprintf(
-                    'ROUND((1 - (%s / NULLIF(main_table.checkout_start_visitors, 0))) * 100, 1)',
-                    $completedOrderVisitors
-                )),
-            ]);
+        $this->getSelect()->columns(array_map(
+            static fn (string $expression): \Zend_Db_Expr => new \Zend_Db_Expr($expression),
+            $this->computedColumnExpressions()
+        ));
+    }
+
+    private function dropOffRate(string $stage, string $previousStage): string
+    {
+        // ROUND((1 - next_stage / NULLIF(this_stage, 0)) * 100, 1) - percentage points,
+        // same convention CohortRetention\Grid\Collection's own retention_rate column
+        // already uses (store the already-multiplied value, label the column "(%)"), not
+        // a raw 0..1 fraction. NULLIF guards the zero-visitor case (no rate to show, not
+        // a 100% drop-off - nobody reached this stage at all that day), same guard
+        // ProductPerformance\Grid\Collection's own abandon_rate uses.
+        return sprintf('ROUND((1 - (main_table.%s / NULLIF(main_table.%s, 0))) * 100, 1)', $stage, $previousStage);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function computedColumnExpressions(): array
+    {
+        $expressions = [];
+        foreach (self::DROP_OFF_STAGES as $column => [$stage, $previousStage]) {
+            $expressions[$column] = $this->dropOffRate($stage, $previousStage);
+        }
+
+        return $expressions;
     }
 }

@@ -8,6 +8,7 @@ use Magento\Framework\Data\Collection\Db\FetchStrategyInterface;
 use Magento\Framework\Data\Collection\EntityFactoryInterface;
 use Magento\Framework\Event\ManagerInterface;
 use Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult;
+use Ordo\Automation\Model\ResourceModel\FiltersComputedColumnsTrait;
 use Ordo\Automation\Model\ResourceModel\GridCountWithoutUnusedJoinsTrait;
 use Ordo\Automation\Model\ResourceModel\MessageLog as MessageLogResource;
 use Psr\Log\LoggerInterface;
@@ -24,6 +25,7 @@ use Zend_Db_Expr;
  */
 class Collection extends SearchResult
 {
+    use FiltersComputedColumnsTrait;
     use GridCountWithoutUnusedJoinsTrait;
 
     /**
@@ -43,13 +45,13 @@ class Collection extends SearchResult
      * the "Delete" mass action (Controller\Adminhtml\MessageLog\MassDelete) hits this the same
      * way via Magento\Ui\Component\MassAction\Filter::getCollection().
      *
-     * "customer_name" (see addFieldToFilter() below) has the identical problem for a different
-     * reason - it's a computed SELECT-list alias (CONCAT(...) below), not a real column, and
-     * $_map itself doesn't work for it (see that method's own docblock for why).
-     *
      * @var array<string, array<string, string>>
      */
-    protected $_map = ['fields' => ['entity_id' => 'main_table.entity_id']];
+    protected $_map = ['fields' => [
+        'entity_id' => 'main_table.entity_id',
+        'updated_at' => 'main_table.updated_at',
+        'customer_email' => 'customer.email',
+    ]];
 
     private const string CUSTOMER_NAME_EXPR = "CONCAT(customer.firstname, ' ', customer.lastname)";
 
@@ -91,30 +93,10 @@ class Collection extends SearchResult
     }
 
     /**
-     * "customer_name" is a computed SELECT-list alias (see _initSelect() above), not a real
-     * column - MySQL rejects a WHERE clause referencing a SELECT alias directly ("Unknown
-     * column 'customer_name' in 'where clause'", error 1054), confirmed for real via
-     * Model\ResourceModel\ConversationMessage\Grid\Collection's own identical join/alias shape
-     * (see that class's own docblock). $_map (used above for entity_id) doesn't work here
-     * either - it quotes its mapped value as if it were a plain identifier, which mangles a
-     * function-call expression like CONCAT(...) into more invalid SQL, confirmed via a real
-     * second failed attempt. prepareSqlCondition() against the raw expression directly is the
-     * correct tool for a genuinely computed column.
-     *
-     * @param string|array<int|string, mixed> $field
-     * @param string|array<string, mixed>|null $condition
-     * @return $this
+     * @return array<string, string>
      */
-    public function addFieldToFilter($field, $condition = null)
+    private function computedColumnExpressions(): array
     {
-        if ($field === 'customer_name' && $condition !== null) {
-            $this->getSelect()->where(
-                $this->getConnection()->prepareSqlCondition(self::CUSTOMER_NAME_EXPR, $condition)
-            );
-
-            return $this;
-        }
-
-        return parent::addFieldToFilter($field, $condition);
+        return ['customer_name' => self::CUSTOMER_NAME_EXPR];
     }
 }

@@ -57,12 +57,13 @@
     <!--
         Mass-action counterpart to the "ids" selectionsColumn below, which used to render
         checkboxes that did nothing (ROADMAP.md "No column filtering on any grid"'s sibling
-        finding: "no bulk actions on grids either"). No <filters> panel here yet - adding one is a
-        separate UI change. The <paging> is what makes the data provider load one page of rows
-        instead of the whole table (Test/Unit/Etc/ListingPagingTest enforces it on every listing).
+        finding: "no bulk actions on grids either"). The <paging> is what makes the data provider
+        load one page of rows instead of the whole table (Test/Unit/Etc/ListingPagingTest enforces
+        it on every listing).
     -->
     <listingToolbar name="listing_top">
         <paging name="listing_paging"/>
+        <filters name="listing_filters"/>
         <massaction name="listing_massaction">
             <action name="enable">
                 <settings>

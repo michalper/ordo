@@ -27,6 +27,16 @@ use Psr\Log\LoggerInterface;
 class Collection extends SearchResult
 {
     /**
+     * Joined tables have columns with the same names, so these need the table spelled out.
+     *
+     * @var array<string, array<string, string>>
+     */
+    protected $_map = ['fields' => [
+        'entity_id' => 'main_table.entity_id',
+        'sku' => 'main_table.sku',
+    ]];
+
+    /**
      * @param string $mainTable
      * @param string|null $resourceModel
      * @param string|null $identifierName

@@ -8,6 +8,7 @@ use Magento\Framework\Data\Collection\Db\FetchStrategyInterface;
 use Magento\Framework\Data\Collection\EntityFactoryInterface;
 use Magento\Framework\Event\ManagerInterface;
 use Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult;
+use Ordo\Automation\Model\ResourceModel\FiltersComputedColumnsTrait;
 use Ordo\Automation\Model\ResourceModel\GridCountWithoutUnusedJoinsTrait;
 use Ordo\Automation\Model\ResourceModel\ReorderCycle as ReorderCycleResource;
 use Psr\Log\LoggerInterface;
@@ -26,6 +27,7 @@ use Zend_Db_Expr;
  */
 class Collection extends SearchResult
 {
+    use FiltersComputedColumnsTrait;
     use GridCountWithoutUnusedJoinsTrait;
 
     /**
@@ -47,7 +49,13 @@ class Collection extends SearchResult
      *
      * @var array<string, array<string, string>>
      */
-    protected $_map = ['fields' => ['entity_id' => 'main_table.entity_id']];
+    protected $_map = ['fields' => [
+        'entity_id' => 'main_table.entity_id',
+        'updated_at' => 'main_table.updated_at',
+        'customer_email' => 'customer.email',
+    ]];
+
+    private const string CUSTOMER_NAME_EXPR = "CONCAT(customer.firstname, ' ', customer.lastname)";
 
     public function __construct(
         EntityFactoryInterface $entityFactory,
@@ -80,7 +88,7 @@ class Collection extends SearchResult
             ['customer' => $this->resourceConnection->getTableName('customer_entity')],
             'customer.entity_id = main_table.customer_id',
             [
-                'customer_name' => new Zend_Db_Expr("CONCAT(customer.firstname, ' ', customer.lastname)"),
+                'customer_name' => new Zend_Db_Expr(self::CUSTOMER_NAME_EXPR),
                 'customer_email' => 'customer.email',
             ]
         );
@@ -188,5 +196,13 @@ class Collection extends SearchResult
         );
 
         return $stats;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function computedColumnExpressions(): array
+    {
+        return ['customer_name' => self::CUSTOMER_NAME_EXPR];
     }
 }

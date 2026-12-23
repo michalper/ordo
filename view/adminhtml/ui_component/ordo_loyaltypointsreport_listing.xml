@@ -41,6 +41,7 @@
 
     <listingToolbar name="listing_top">
         <paging name="listing_paging"/>
+        <filters name="listing_filters"/>
     </listingToolbar>
 
     <!-- Read-only - no mass actions. One row per calendar month; see

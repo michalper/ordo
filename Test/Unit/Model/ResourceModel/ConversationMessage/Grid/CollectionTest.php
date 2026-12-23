@@ -130,10 +130,8 @@ class CollectionTest extends TestCase
         $result = $collection->addFieldToFilter('customer_name', ['like' => '%John%']);
 
         self::assertSame($collection, $result);
-        // The mocked where() reports its full 3-parameter signature (value/type filled with
-        // their real defaults) even though the override itself calls where() with one argument.
         self::assertSame(
-            ["CONCAT(customer.firstname, ' ', customer.lastname) LIKE '%John%'", null, null],
+            ["CONCAT(customer.firstname, ' ', customer.lastname) LIKE '%John%'", null, Select::TYPE_CONDITION],
             $whereArgs
         );
     }
@@ -185,15 +183,15 @@ class CollectionTest extends TestCase
         $connection->method('select')->willReturn($select);
         $connection->method('quoteIdentifier')->willReturnArgument(0);
         $connection->expects(self::once())->method('prepareSqlCondition')
-            ->with('customer_email', ['eq' => 'a@example.com'])
-            ->willReturn("customer_email = 'a@example.com'");
+            ->with('customer.email', ['eq' => 'a@example.com'])
+            ->willReturn("customer.email = 'a@example.com'");
 
         $collection = $this->buildCollection($connection);
 
         $result = $collection->addFieldToFilter('customer_email', ['eq' => 'a@example.com']);
 
         self::assertSame($collection, $result);
-        self::assertSame(["customer_email = 'a@example.com'", null, Select::TYPE_CONDITION], $whereArgs);
+        self::assertSame(["customer.email = 'a@example.com'", null, Select::TYPE_CONDITION], $whereArgs);
     }
 
     public function testCountSqlDropsTheCustomerJoinWithoutACustomerFilter(): void
