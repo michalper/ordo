@@ -45,7 +45,7 @@ class RuleCandidateFilterTest extends TestCase
     }
 
     private function condition(
-        string $attribute,
+        ?string $attribute,
         string $operator,
         mixed $value,
         ?string $scope = null,
@@ -155,6 +155,7 @@ class RuleCandidateFilterTest extends TestCase
             $this->condition('materials', '==', '10', input: 'multiselect', backend: 'varchar'),
             $this->condition('quote_item_qty', '==', '10', input: 'text', attributeId: null),
             'not a condition',
+            $this->condition(null, '==', '12'),
             $this->condition('size', '==', '9'),
         ]));
 
