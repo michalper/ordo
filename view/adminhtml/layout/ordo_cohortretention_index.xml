@@ -9,7 +9,7 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_cohortretention_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_cohortretention_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">One row per cohort month and months-since-first-purchase pair. A cohort is every registered customer (guest orders have no identity to track repeat purchases against, so they're excluded) grouped by the calendar month of their own first order. "Months Since First Purchase" 0 is always 100% retention by definition — everyone in a cohort ordered in their own first month; later rows show what share of that same cohort placed another order N months on. Sort/filter by cohort month to read one cohort's retention curve, or by months-since to compare every cohort at the same point in their lifecycle. The numbers are calculated every night (orders placed today show up tomorrow); right after installing or updating the module the report stays empty until that first nightly run.</argument>
+                    <argument name="intro_text" xsi:type="string">Customers grouped by the month of their first order, and what share of them ordered again in the following months. Month 0 is always 100%. Orders without an account are not included. Calculated every night, so the report is empty until the first night after installation.</argument>
                 </arguments>
             </block>
             <uiComponent name="ordo_cohortretention_listing"/>

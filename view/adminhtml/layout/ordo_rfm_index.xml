@@ -9,7 +9,7 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_rfm_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_rfm_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">Recency/Frequency/Monetary standing for every customer who has placed at least one order, calculated every night from order history — R/F/M Quintile columns rank customers 1 (lowest) to 5 (highest) against each other. Use the Qualifies For column to see which of your segments a customer's current standing puts them in.</argument>
+                    <argument name="intro_text" xsi:type="string">How recently, how often and for how much each customer buys, rated from 1 (lowest) to 5 (highest). Calculated every night. "Qualifies For" shows the segments the customer belongs to.</argument>
                 </arguments>
             </block>
             <block class="Magento\Framework\View\Element\Template" name="ordo_rfm_scores_status"

@@ -5,7 +5,7 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_cronrunlog_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_cronrunlog_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">Every summary/failure line every cron in this module has ever logged - the same "Ordo_Automation: ..." text CronRunLogger already writes to var/log, now also queryable here without log-tailing.</argument>
+                    <argument name="intro_text" xsi:type="string">What the background jobs of Ordo Automation did and which of them failed.</argument>
                 </arguments>
             </block>
             <uiComponent name="ordo_cronrunlog_listing"/>

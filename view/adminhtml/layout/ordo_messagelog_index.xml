@@ -9,7 +9,7 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_messagelog_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_messagelog_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">Read-only delivery record of every SMS, email, and push notification a campaign action sent — use it to check whether a specific send actually went through, or why it failed.</argument>
+                    <argument name="intro_text" xsi:type="string">Every SMS, email and push notification sent by campaigns. Check here whether a message went out, or why it failed.</argument>
                 </arguments>
             </block>
             <uiComponent name="ordo_messagelog_listing"/>

@@ -9,7 +9,7 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_adaudience_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_adaudience_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">Syncs a saved segment to Google Ads or Meta as a remarketing audience, kept up to date on a schedule — use this to retarget ads at customers you've already segmented in this module.</argument>
+                    <argument name="intro_text" xsi:type="string">Sends the customers of a segment to Google Ads or Meta and keeps the list up to date, so you can show ads to them.</argument>
                 </arguments>
             </block>
             <block class="Ordo\Automation\Block\Adminhtml\Listing\AdAudienceEmptyStateHint"
@@ -17,8 +17,8 @@
                    template="Ordo_Automation::listing_empty_state.phtml"
                    after="ordo_adaudience_listing_intro" before="ordo_adaudience_listing">
                 <arguments>
-                    <argument name="hint_text" xsi:type="string">No ad audiences yet — sync a segment here to keep a Google Ads / Meta remarketing audience automatically up to date.</argument>
-                    <argument name="cta_label" xsi:type="string">Create your first ad audience</argument>
+                    <argument name="hint_text" xsi:type="string">No ad audiences yet. Choose a segment and its customers will be kept up to date in Google Ads or Meta.</argument>
+                    <argument name="cta_label" xsi:type="string">Create</argument>
                     <argument name="cta_path" xsi:type="string">ordo/adaudience/new</argument>
                 </arguments>
             </block>

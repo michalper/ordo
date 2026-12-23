@@ -9,7 +9,7 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_emailtemplateversion_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_emailtemplateversion_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">Read-only: every snapshot taken of a Magento email template's content, across every template, each time it was saved (Marketing &gt; Email Templates). Restore a row to copy that snapshot's subject/content back onto the live template.</argument>
+                    <argument name="intro_text" xsi:type="string">Earlier versions of your email templates, saved each time a template was changed. Restore one to put its subject and content back.</argument>
                 </arguments>
             </block>
             <uiComponent name="ordo_emailtemplateversion_listing"/>

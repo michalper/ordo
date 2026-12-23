@@ -9,7 +9,7 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_contentblock_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_contentblock_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">Reusable HTML, RSS, or product-list snippets referenced by campaign emails — editing a block here updates every campaign that uses it, instead of editing the same content in each campaign individually.</argument>
+                    <argument name="intro_text" xsi:type="string">Pieces of content used in campaign emails: HTML, news from an RSS feed or a list of products. Change a block once and every campaign that uses it changes too.</argument>
                 </arguments>
             </block>
             <block class="Ordo\Automation\Block\Adminhtml\Listing\ContentBlockEmptyStateHint"
@@ -17,8 +17,8 @@
                    template="Ordo_Automation::listing_empty_state.phtml"
                    after="ordo_contentblock_listing_intro" before="ordo_contentblock_listing">
                 <arguments>
-                    <argument name="hint_text" xsi:type="string">No content blocks yet — a block is a reusable HTML/RSS/product-list snippet you can drop into any campaign email.</argument>
-                    <argument name="cta_label" xsi:type="string">Create your first content block</argument>
+                    <argument name="hint_text" xsi:type="string">No content blocks yet. Create one and use it in any campaign email.</argument>
+                    <argument name="cta_label" xsi:type="string">Create</argument>
                     <argument name="cta_path" xsi:type="string">ordo/contentblock/new</argument>
                 </arguments>
             </block>

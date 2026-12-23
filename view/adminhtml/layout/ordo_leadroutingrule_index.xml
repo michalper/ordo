@@ -9,7 +9,7 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_leadroutingrule_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_leadroutingrule_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">Automatically assigns a qualifying lead (a new registration, or an existing customer whose lead score just crossed the configured threshold) to a sales rep from a rule matched pool, round-robin. An existing assignment — automatic or manual — is never overwritten.</argument>
+                    <argument name="intro_text" xsi:type="string">Assigns new customers, and customers who reach the score you set, to sales reps in turn. A customer who already has a sales rep keeps them.</argument>
                 </arguments>
             </block>
             <block class="Ordo\Automation\Block\Adminhtml\Listing\LeadRoutingRuleEmptyStateHint"
@@ -17,8 +17,8 @@
                    template="Ordo_Automation::listing_empty_state.phtml"
                    after="ordo_leadroutingrule_listing_intro" before="ordo_leadroutingrule_listing">
                 <arguments>
-                    <argument name="hint_text" xsi:type="string">No routing rules yet — a rule matches a qualifying customer and assigns them, round-robin, to one of its own pool of sales reps.</argument>
-                    <argument name="cta_label" xsi:type="string">Create your first routing rule</argument>
+                    <argument name="hint_text" xsi:type="string">No rules yet. A rule chooses customers and assigns them in turn to the sales reps on its list.</argument>
+                    <argument name="cta_label" xsi:type="string">Create</argument>
                     <argument name="cta_path" xsi:type="string">ordo/leadroutingrule/new</argument>
                 </arguments>
             </block>

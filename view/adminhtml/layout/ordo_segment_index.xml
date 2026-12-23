@@ -9,7 +9,7 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_segment_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_segment_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">Saved, reusable customer conditions (RFM standing, tags, order history, and more). Reference a segment from any campaign via the "In Segment" condition instead of rebuilding the same logic for every campaign that needs it.</argument>
+                    <argument name="intro_text" xsi:type="string">Groups of customers chosen by conditions, such as orders, tags or spending. Create a segment once and use it in many campaigns.</argument>
                 </arguments>
             </block>
             <block class="Ordo\Automation\Block\Adminhtml\Listing\SegmentEmptyStateHint"
@@ -17,8 +17,8 @@
                    template="Ordo_Automation::listing_empty_state.phtml"
                    after="ordo_segment_listing_intro" before="ordo_segment_listing">
                 <arguments>
-                    <argument name="hint_text" xsi:type="string">No segments yet — a segment is a saved set of customer conditions you can reuse across any number of campaigns.</argument>
-                    <argument name="cta_label" xsi:type="string">Create your first segment</argument>
+                    <argument name="hint_text" xsi:type="string">No segments yet. Create one and use it in any number of campaigns.</argument>
+                    <argument name="cta_label" xsi:type="string">Create</argument>
                     <argument name="cta_path" xsi:type="string">ordo/segment/new</argument>
                 </arguments>
             </block>

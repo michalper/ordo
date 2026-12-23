@@ -9,7 +9,7 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_reorder_cycle_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_reorder_cycle_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">Read-only view of what the reorder-detection engine has calculated for each customer/SKU pair, including whether a sent reminder actually led to a reorder. You don't need to check this screen for reminders to keep working — it's here to verify the detection looks right.</argument>
+                    <argument name="intro_text" xsi:type="string">How often each customer buys a product again, and whether a reminder led to an order. Reminders work without checking this page.</argument>
                 </arguments>
             </block>
             <block class="Ordo\Automation\Block\Adminhtml\BackgroundJob\Status" name="ordo_reorder_cycle_recalculate_now_button"
