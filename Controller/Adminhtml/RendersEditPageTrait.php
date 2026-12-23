@@ -61,7 +61,7 @@ trait RendersEditPageTrait
         if ($entityId) {
             $this->loadEntityById($entity, $entityId);
             if (!$entity->getEntityId()) {
-                $this->messageManager->addErrorMessage(__('This %1 no longer exists.', $this->missingEntityLabel()));
+                $this->messageManager->addErrorMessage(__('This %1 no longer exists.', __($this->missingEntityLabel())));
 
                 return $this->resultRedirectFactory->create()->setPath('*/*/');
             }
@@ -74,8 +74,8 @@ trait RendersEditPageTrait
         $resultPage->setActiveMenu($this->activeMenu());
         $resultPage->getConfig()->getTitle()->prepend(
             $entityId
-                ? __('Edit %1 "%2"', $this->editEntityLabel(), $this->entityDisplayName($entity))
-                : __('New %1', $this->editEntityLabel())
+                ? __('Edit %1 "%2"', __($this->editEntityLabel()), $this->entityDisplayName($entity))
+                : __('New %1', __($this->editEntityLabel()))
         );
 
         return $resultPage;

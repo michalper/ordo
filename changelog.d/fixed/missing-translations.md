@@ -1,0 +1,1 @@
+- About 70 texts in the admin panel and the shop that stayed in English in every language are now translated, among them the unsubscribe page, the order approval page, loyalty point messages and the titles of edit pages. The setup guide, the segment overlap page and several field notes are shorter and no longer use technical terms.

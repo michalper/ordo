@@ -106,7 +106,11 @@ class SaveTest extends AbstractAdminActionTestCase
             ->willReturn(['SMS']);
 
         $this->messageManager->expects(self::once())->method('addSuccessMessage');
-        $this->messageManager->expects(self::once())->method('addWarningMessage');
+        $this->messageManager->expects(self::once())->method('addWarningMessage')->with(self::callback(
+            static fn (mixed $message): bool => (string) $message === 'Not fully set up yet: SMS. The campaign will '
+                . 'send nothing this way until you finish the settings in Stores → Configuration → Ordo Automation → '
+                . 'Messaging Channels.'
+        ));
 
         $redirect = $this->createMock(Redirect::class);
         $redirect->method('setPath')->willReturnSelf();

@@ -27,7 +27,8 @@ class Form extends Template
 
     public function getEntityLabel(): string
     {
-        return $this->stringData('entity_label');
+        // Not translate="true" in the layout: Magento caches the layout for all languages together.
+        return (string) __($this->stringData('entity_label'));
     }
 
     private function stringData(string $key): string

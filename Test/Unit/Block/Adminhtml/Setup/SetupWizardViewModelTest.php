@@ -89,4 +89,21 @@ class SetupWizardViewModelTest extends TestCase
 
         self::assertTrue($viewModel->isComplete());
     }
+
+    public function testStepsSayWhatToDo(): void
+    {
+        $steps = $this->makeViewModel(false, '', false, '', 0, 0)->getSteps();
+
+        self::assertSame(
+            [
+                [
+                    'Configure a messaging channel',
+                    'Connect SMS (Twilio) or WhatsApp (Meta). Without it, campaigns can\'t send these messages.',
+                ],
+                ['Build a segment', 'A group of customers you can use in many campaigns.'],
+                ['Build a campaign', 'Choose what starts the campaign and what it should do.'],
+            ],
+            array_map(static fn (array $step): array => [$step['title'], $step['desc']], $steps)
+        );
+    }
 }

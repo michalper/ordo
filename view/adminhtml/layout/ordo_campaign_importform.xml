@@ -7,7 +7,7 @@
                 <arguments>
                     <argument name="import_url_path" xsi:type="string">ordo/campaign/import</argument>
                     <argument name="back_url_path" xsi:type="string">ordo/campaign/index</argument>
-                    <argument name="entity_label" xsi:type="string" translate="true">Campaign</argument>
+                    <argument name="entity_label" xsi:type="string">Campaign</argument>
                 </arguments>
             </block>
         </referenceContainer>

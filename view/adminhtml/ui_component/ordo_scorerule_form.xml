@@ -159,7 +159,7 @@
                 <label translate="true">Websites</label>
                 <dataScope>website_ids</dataScope>
                 <tooltip>
-                    <description>Leave empty to match customers on every website.</description>
+                    <description translate="true">Leave empty to match customers on every website.</description>
                 </tooltip>
             </settings>
             <formElements>

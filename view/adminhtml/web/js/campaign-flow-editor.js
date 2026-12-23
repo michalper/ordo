@@ -2335,8 +2335,7 @@ define([
 
                 if (emptyGroupIds.length) {
                     errors.push($t(
-                        'A condition group (highlighted) has no conditions in it. An empty group ' +
-                        'never matches, so the campaign would never run - add a condition or remove the group.'
+                        'A condition group (highlighted) has no conditions in it. An empty group never matches, so the campaign would never run - add a condition or remove the group.'
                     ));
                     badNodeIds = badNodeIds.concat(emptyGroupIds);
                 }
@@ -2366,10 +2365,7 @@ define([
 
                     if (disconnectedIds.length) {
                         errors.push($t(
-                            'This flow has more than one Trigger chain that never connect to each ' +
-                            'other (highlighted). A campaign\'s triggers must all lead into the ' +
-                            'same shared sequence of conditions/actions — connect them together, ' +
-                            'or build the other one as a separate campaign.'
+                            'The highlighted triggers lead to separate chains. All triggers of a campaign must lead to the same conditions and actions. Connect them, or create a separate campaign.'
                         ));
                         badNodeIds = badNodeIds.concat(disconnectedIds);
                     }
@@ -2423,9 +2419,7 @@ define([
                 // merchant would see as one problem (e.g. loading a second, disconnected template).
                 if (badNodeIds.length > badNodeCountBeforeReachabilityCheck) {
                     errors.push($t(
-                        'Every node must be connected from a Trigger all the way through to an ' +
-                        'Action — the highlighted node(s) are either disconnected or a condition ' +
-                        'that doesn\'t lead anywhere.'
+                        'The highlighted blocks are not connected. Every block must lead from a trigger to an action.'
                     ));
                 }
 

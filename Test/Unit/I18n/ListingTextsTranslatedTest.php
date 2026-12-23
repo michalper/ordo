@@ -64,7 +64,8 @@ class ListingTextsTranslatedTest extends TestCase
         $texts = [];
         foreach (glob(self::MODULE_DIR . '/view/adminhtml/layout/*.xml') ?: [] as $file) {
             $layout = simplexml_load_file($file);
-            $names = '@name="intro_text" or @name="hint_text" or @name="cta_label"';
+            $names = '@name="intro_text" or @name="hint_text" or @name="cta_label"'
+                . ' or @name="entity_label" or @name="button_label"';
             foreach ($layout ? ($layout->xpath("//argument[$names]") ?: []) : [] as $argument) {
                 $texts[(string) $argument] = isset($argument['translate']);
             }

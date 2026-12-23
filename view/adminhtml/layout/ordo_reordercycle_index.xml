@@ -18,7 +18,7 @@
                     <argument name="job_code" xsi:type="string">reorder_cycle_recalculation</argument>
                     <argument name="run_route" xsi:type="string">ordo/reordercycle/recalculatenow</argument>
                     <argument name="status_route" xsi:type="string">ordo/reordercycle/recalculatestatus</argument>
-                    <argument name="button_label" xsi:type="string" translate="true">Recalculate Now</argument>
+                    <argument name="button_label" xsi:type="string">Recalculate Now</argument>
                 </arguments>
             </block>
             <uiComponent name="ordo_reorder_cycle_listing"/>

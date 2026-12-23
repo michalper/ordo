@@ -1591,7 +1591,7 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor initCampaignFlowEditor()',
 
         const $error = global.$('.ordo-flow-error');
         assert.notStrictEqual($error.css('display'), 'none');
-        assert.true($error.text().includes('disconnected or a condition'));
+        assert.true($error.text().includes('blocks are not connected'));
         assert.true(global.$('#node-' + nodeIds[1]).hasClass('ordo-flow-node-error'));
     });
 
@@ -1694,7 +1694,7 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor initCampaignFlowEditor()',
 
         global.$('[data-flow-action="apply"]').trigger('click');
 
-        assert.true(global.$('.ordo-flow-error').text().includes('more than one Trigger chain'));
+        assert.true(global.$('.ordo-flow-error').text().includes('lead to separate chains'));
         assert.strictEqual(global.$('.ordo-flow-node-error').length, 2, 'the whole second, disconnected chain is flagged');
     });
 

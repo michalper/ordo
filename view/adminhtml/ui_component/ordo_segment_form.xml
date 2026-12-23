@@ -101,7 +101,7 @@
                 <dataType>boolean</dataType>
                 <label translate="true">Customer-facing</label>
                 <tooltip>
-                    <description>Exposes this segment's id/name to the storefront via the ordoMySegments GraphQL query, for personalization. Leave off for internal/operational segments (e.g. ones only used by a Segment Blast campaign trigger or an "In Segment" condition) - most segments should stay off.</description>
+                    <description translate="true">Lets the storefront know that the customer is in this segment, so your theme can show different content. Most segments don't need it.</description>
                 </tooltip>
             </settings>
             <formElements>
@@ -122,7 +122,7 @@
                 <label translate="true">Websites</label>
                 <dataScope>website_ids</dataScope>
                 <tooltip>
-                    <description>Leave empty to match customers on every website.</description>
+                    <description translate="true">Leave empty to match customers on every website.</description>
                 </tooltip>
             </settings>
             <formElements>

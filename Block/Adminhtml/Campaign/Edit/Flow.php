@@ -250,11 +250,9 @@ class Flow extends Template
                         'name' => 'scheduled_at',
                         'label' => (string) __('Start at (store timezone, optional)'),
                         'notice' => (string) __(
-                            'Leave blank to start as soon as the next scan (every 5 minutes) sees this'
-                            . ' trigger. Format: YYYY-MM-DD HH:MM:SS, e.g. 2026-11-28 09:00:00. Dispatches'
-                            . ' once per segment member, re-resolved on every scan until none are left'
-                            . ' unclaimed - see this trigger\'s own docblock for what that means for a'
-                            . ' customer who joins the segment later.'
+                            'Leave blank to start at the next check (every 5 minutes). Format: '
+                            . 'YYYY-MM-DD HH:MM:SS, e.g. 2026-11-28 09:00:00. Each customer in '
+                            . 'the segment gets the campaign once, also those who join later.'
                         ),
                     ],
                 ],
