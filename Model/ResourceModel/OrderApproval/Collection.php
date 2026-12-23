@@ -6,6 +6,7 @@ namespace Ordo\Automation\Model\ResourceModel\OrderApproval;
 use Magento\Framework\Model\ResourceModel\Db\Collection\AbstractCollection;
 use Ordo\Automation\Model\OrderApproval as OrderApprovalModel;
 use Ordo\Automation\Model\ResourceModel\OrderApproval as OrderApprovalResource;
+use Ordo\Automation\Setup\Patch\Data\AddPendingApprovalOrderStatus;
 
 class Collection extends AbstractCollection
 {
@@ -15,12 +16,18 @@ class Collection extends AbstractCollection
     }
 
     /**
-     * Approvals still pending after the given cutoff timestamp — the escalation cron's input.
+     * Approvals still pending after the given cutoff timestamp — the escalation cron's input. Only
+     * while the order itself still waits: canceling it or changing its status in the admin leaves the
+     * approval row pending, but there is nothing left to approve.
      */
     public function addStalePendingFilter(string $cutoff): self
     {
         $this->addFieldToFilter('status', OrderApprovalModel::STATUS_PENDING);
         $this->addFieldToFilter('created_at', ['lteq' => $cutoff]);
+        $waitingOrderIds = $this->getConnection()->select()
+            ->from($this->getTable('sales_order'), ['entity_id'])
+            ->where('status = ?', AddPendingApprovalOrderStatus::STATUS_PENDING_APPROVAL);
+        $this->getSelect()->where('main_table.order_id IN (' . $waitingOrderIds->assemble() . ')');
         return $this;
     }
 
