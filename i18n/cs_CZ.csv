@@ -1677,6 +1677,7 @@
 "What each {{1}}, {{2}}, ... above actually means for this template, e.g. ""{{1}} = first name, {{2}} = order number"" - shown next to this template everywhere a campaign's ""Send WhatsApp"" action picks it, so configuring the action does not depend on remembering what you meant here.","Co znamená každý zástupný symbol {{1}}, {{2}}, ... výše pro tuto šablonu, např. „{{1}} = křestní jméno, {{2}} = číslo objednávky“ – zobrazuje se vedle této šablony všude tam, kde ji vybere akce kampaně „Odeslat WhatsApp“, takže konfigurace akce nezávisí na zapamatování si, co jste tím mysleli."
 "What started the campaign","Co spustilo kampaň"
 "What the background jobs of Ordo Automation did and which of them failed.","Co udělaly úlohy Ordo Automation na pozadí a které z nich selhaly."
+"What the customer opted out of is kept, so they stay unsubscribed.","Odhlášení zákazníka zůstanou uložena, takže zůstane odhlášený."
 "WhatsApp","WhatsApp"
 "WhatsApp (Meta Cloud API)","WhatsApp (Meta Cloud API)"
 "WhatsApp Business Account (WABA) ID","ID firemního účtu WhatsApp (WABA)"

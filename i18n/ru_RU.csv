@@ -1677,6 +1677,7 @@
 "What each {{1}}, {{2}}, ... above actually means for this template, e.g. ""{{1}} = first name, {{2}} = order number"" - shown next to this template everywhere a campaign's ""Send WhatsApp"" action picks it, so configuring the action does not depend on remembering what you meant here.","Что означает каждый плейсхолдер {{1}}, {{2}}, ... выше для этого шаблона, например «{{1}} = имя, {{2}} = номер заказа» — отображается рядом с этим шаблоном везде, где действие кампании «Отправить WhatsApp» выбирает его, поэтому настройка действия не зависит от того, что вы имели в виду здесь."
 "What started the campaign","Что запустило кампанию"
 "What the background jobs of Ordo Automation did and which of them failed.","Что сделали фоновые задания Ordo Automation и какие из них завершились с ошибкой."
+"What the customer opted out of is kept, so they stay unsubscribed.","Отказы клиента от рассылок сохраняются, поэтому он останется отписанным."
 "WhatsApp","WhatsApp"
 "WhatsApp (Meta Cloud API)","WhatsApp (Meta Cloud API)"
 "WhatsApp Business Account (WABA) ID","ID аккаунта WhatsApp Business (WABA)"

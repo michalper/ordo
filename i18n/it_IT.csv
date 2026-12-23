@@ -1677,6 +1677,7 @@
 "What each {{1}}, {{2}}, ... above actually means for this template, e.g. ""{{1}} = first name, {{2}} = order number"" - shown next to this template everywhere a campaign's ""Send WhatsApp"" action picks it, so configuring the action does not depend on remembering what you meant here.","Cosa significa ciascun segnaposto {{1}}, {{2}}, ... sopra per questo modello, ad es. ""{{1}} = nome, {{2}} = numero ordine"" - mostrato accanto a questo modello ovunque l'azione della campagna ""Invia WhatsApp"" lo selezioni, così configurare l'azione non dipende dal ricordare cosa intendevi qui."
 "What started the campaign","Cosa ha avviato la campagna"
 "What the background jobs of Ordo Automation did and which of them failed.","Cosa hanno fatto le attività in background di Ordo Automation e quali non sono riuscite."
+"What the customer opted out of is kept, so they stay unsubscribed.","Le disiscrizioni del cliente vengono conservate, quindi resta disiscritto."
 "WhatsApp","WhatsApp"
 "WhatsApp (Meta Cloud API)","WhatsApp (Meta Cloud API)"
 "WhatsApp Business Account (WABA) ID","ID account WhatsApp Business (WABA)"

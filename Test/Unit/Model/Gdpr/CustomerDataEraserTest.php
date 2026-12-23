@@ -25,7 +25,12 @@ class CustomerDataEraserTest extends TestCase
 
                     return count($referralDeletes);
                 }
-                self::assertSame(['customer_id = ?' => 42], $where);
+                self::assertSame(
+                    in_array($table, ['ordo_customer_consent', 'ordo_customer_consent_topic'], true)
+                        ? ['customer_id = ?' => 42, 'consented = ?' => 1]
+                        : ['customer_id = ?' => 42],
+                    $where
+                );
 
                 return 1;
             }

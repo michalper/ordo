@@ -5,8 +5,8 @@
         <annotations>
             <features value="Ordo Automation"/>
             <stories value="Campaign engine"/>
-            <title value="An admin-recorded email opt-out really blocks send_email, and GDPR erasure really deletes the consent row"/>
-            <description value="Closes ROADMAP.md's 'GDPR/consent manager' gap. Proves two real, separate effects: (1) Controller/Adminhtml/Gdpr/SetConsent.php's own admin-UI toggle writes a real ordo_customer_consent row that Model/Campaign/Action/SendEmail.php's ConsentManager::hasConsent() check genuinely reads before a real order_placed-triggered send_email action would otherwise fire (same real order/consumer chain as AdminCampaignSendEmailActionTest, but asserting the email's ABSENCE via MailHogHelper::assertNoEmailReceived(), not its presence); (2) Controller/Adminhtml/Gdpr/Erase.php genuinely deletes that same row, confirmed via direct DB read (GdprTestHelper) since the admin page itself gives no other observable proof of a deletion having happened."/>
+            <title value="An admin-recorded email opt-out really blocks send_email, and survives a GDPR erasure"/>
+            <description value="Closes ROADMAP.md's 'GDPR/consent manager' gap. Proves two real, separate effects: (1) Controller/Adminhtml/Gdpr/SetConsent.php's own admin-UI toggle writes a real ordo_customer_consent row that Model/Campaign/Action/SendEmail.php's ConsentManager::hasConsent() check genuinely reads before a real order_placed-triggered send_email action would otherwise fire (same real order/consumer chain as AdminCampaignSendEmailActionTest, but asserting the email's ABSENCE via MailHogHelper::assertNoEmailReceived(), not its presence); (2) Controller/Adminhtml/Gdpr/Erase.php asks first and keeps that opt-out, confirmed via direct DB read (GdprTestHelper)."/>
             <severity value="CRITICAL"/>
             <group value="ordo_automation"/>
             <group value="campaign2"/>
@@ -88,21 +88,25 @@
         </helper>
 
         <!-- Step 5: the erasure half - back on the GDPR page, erase this customer's data for
-             real, then confirm the consent row from Step 2 is genuinely gone (the admin page
-             itself gives no other observable proof of a deletion). -->
+             real (only after the question was confirmed), then check that the opt-out from Step 2 is
+             still there: erasing it would sign the customer up again (docs/adr/0158). -->
         <amOnPage url="admin/ordo/gdpr/index" stepKey="goBackToGdprPage"/>
         <waitForPageLoad stepKey="waitForGdprPageAgain"/>
         <fillField selector="#ordo-gdpr-email" userInput="$createCustomer.email$" stepKey="fillSearchEmailAgain"/>
         <click selector="//button[contains(., 'Search')]" stepKey="clickSearchAgain"/>
         <waitForPageLoad stepKey="waitForSearchResultAgain"/>
         <waitForElementVisible selector="//button[contains(., 'Erase all data')]" stepKey="waitForEraseButton"/>
-        <executeJS function="window.confirm = function() { return true; };" stepKey="autoConfirmEraseDialog"/>
         <click selector="//button[contains(., 'Erase all data')]" stepKey="clickEraseAllData"/>
+        <waitForElementVisible selector=".modal-popup.confirm .action-primary" stepKey="waitForEraseQuestion"/>
+        <see selector=".modal-popup.confirm" userInput="Permanently erase all Ordo Automation data" stepKey="seeEraseQuestion"/>
+        <click selector=".modal-popup.confirm .action-primary" stepKey="confirmErase"/>
         <waitForPageLoad stepKey="waitForEraseRedirect"/>
         <see selector=".message-success" userInput="Erased" stepKey="seeErasedMessage"/>
 
-        <helper class="\Ordo\Automation\Test\Mftf\Helper\GdprTestHelper" method="assertNoConsentRowForCustomer" stepKey="assertConsentRowErased">
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\GdprTestHelper" method="assertConsentRow" stepKey="assertOptOutKept">
             <argument name="customerId">$createCustomer.id$</argument>
+            <argument name="channel">email</argument>
+            <argument name="consented">0</argument>
         </helper>
     </test>
 </tests>

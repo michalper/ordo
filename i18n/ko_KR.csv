@@ -1677,6 +1677,7 @@
 "What each {{1}}, {{2}}, ... above actually means for this template, e.g. ""{{1}} = first name, {{2}} = order number"" - shown next to this template everywhere a campaign's ""Send WhatsApp"" action picks it, so configuring the action does not depend on remembering what you meant here.","위의 각 {{1}}, {{2}}, ...이 이 템플릿에 대해 실제로 의미하는 바는 무엇입니까? ""{{1}} = 이름, {{2}} = 주문 번호"" - 캠페인의 ""WhatsApp 보내기"" 작업이 선택하는 모든 곳에서 이 템플릿 옆에 표시되므로 작업 구성은 여기에서 의미하는 바를 기억하는 데 달려 있지 않습니다."
 "What started the campaign","캠페인을 시작한 항목"
 "What the background jobs of Ordo Automation did and which of them failed.","Ordo Automation의 백그라운드 작업이 한 일과 실패한 작업입니다."
+"What the customer opted out of is kept, so they stay unsubscribed.","고객의 수신 거부 설정은 유지되므로 계속 수신 거부 상태로 남습니다."
 "WhatsApp","왓츠앱"
 "WhatsApp (Meta Cloud API)","WhatsApp(메타클라우드 API)"
 "WhatsApp Business Account (WABA) ID","WhatsApp 비즈니스 계정(WABA) ID"

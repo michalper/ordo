@@ -1677,6 +1677,7 @@
 "What each {{1}}, {{2}}, ... above actually means for this template, e.g. ""{{1}} = first name, {{2}} = order number"" - shown next to this template everywhere a campaign's ""Send WhatsApp"" action picks it, so configuring the action does not depend on remembering what you meant here.","上面的每个占位符 {{1}}、{{2}}、... 对此模板的具体含义，例如""{{1}} = 名字，{{2}} = 订单号"" — 在营销活动的""发送 WhatsApp""操作选择此模板的任何地方都会显示在旁边，因此配置该操作时无需记住您此处的意图。"
 "What started the campaign","启动活动的来源"
 "What the background jobs of Ordo Automation did and which of them failed.","Ordo Automation 后台任务完成了什么，以及哪些失败了。"
+"What the customer opted out of is kept, so they stay unsubscribed.","客户的退订记录会保留，因此仍保持退订状态。"
 "WhatsApp","WhatsApp"
 "WhatsApp (Meta Cloud API)","WhatsApp（Meta Cloud API）"
 "WhatsApp Business Account (WABA) ID","WhatsApp Business 账户（WABA）ID"
