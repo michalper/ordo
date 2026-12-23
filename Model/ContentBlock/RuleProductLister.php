@@ -29,7 +29,9 @@ use Magento\Store\Model\StoreManagerInterface;
  * Scans the catalog page by page (self::PAGE_SIZE at a time), stopping once $limit matches are
  * found or self::MAX_SCANNED products have been examined — same bounded-scan discipline as
  * RfmCalculator/ProductRecommender elsewhere in this module, since a rule with a broad/no
- * condition could otherwise force a full-catalog scan on every content block resolve.
+ * condition could otherwise force a full-catalog scan on every content block resolve. The database
+ * first narrows the catalog to products that can match (RuleCandidateFilter), so the bound applies
+ * to those: a rule about one SKU or category finds its products wherever they are in the catalog.
  *
  * The result is the same for every customer, so it is cached for CACHE_LIFETIME seconds: a
  * campaign email renders the block once per recipient, and each scan loads up to 2000 products.
@@ -50,7 +52,8 @@ class RuleProductLister
         private readonly ProductCollectionFactory $productCollectionFactory,
         private readonly CacheInterface $cache,
         private readonly SerializerInterface $serializer,
-        private readonly StoreManagerInterface $storeManager
+        private readonly StoreManagerInterface $storeManager,
+        private readonly RuleCandidateFilter $candidateFilter
     ) {
     }
 
@@ -96,6 +99,9 @@ class RuleProductLister
         while (count($skus) < $limit && $scanned < self::MAX_SCANNED) {
             $collection = $this->productCollectionFactory->create();
             $collection->addAttributeToSelect('*');
+            $this->candidateFilter->apply($collection, $combine);
+            // Without an order the database may repeat or skip products between pages.
+            $collection->addAttributeToSort('entity_id');
             $collection->setPageSize(self::PAGE_SIZE);
             $collection->setCurPage($page);
 
