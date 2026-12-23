@@ -656,8 +656,8 @@ hit for Commerce SaaS/App Builder.
 - ~~**Stalled/failed payment recovery.**~~ — shipped, see `docs/adr/0047-stalled-payment-recovery.md`.
   New `Cron\SendStalledPaymentReminders` (hourly) reminds a registered customer once about an order
   sitting in Magento's own `pending_payment` state past a configurable lead time, with deliberately
-  hedged email copy ("if you've already paid, there's nothing more to do") since this module can't
-  distinguish an abandoned online-gateway checkout from an offline method awaiting manual confirmation.
+  hedged email copy ("if you've already paid, there's nothing more to do") since a gateway may
+  confirm a payment late. Orders paid by bank transfer are not in that state and get no reminder.
 
 **A fresh 2026-11-12 brainstorm round (second pass, after the churn-risk/milestones/stalled-payment
 batch above shipped), checked against established marketing-automation, loyalty, and CDP platforms'

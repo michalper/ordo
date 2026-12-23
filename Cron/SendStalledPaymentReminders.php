@@ -21,10 +21,9 @@ use Ordo\Automation\Model\CustomerStoreResolver;
  * has no recurring billing for this module to hook into at all — but the same, already-
  * precedented "cron scan against a claim column" shape every other reminder feature here uses
  * (CLAUDE.md's own architecture note). An order can sit in Magento's own `pending_payment` state
- * (`Order::STATE_PENDING_PAYMENT`) for reasons ranging from a customer who abandoned an online
- * gateway mid-redirect to an offline method (bank transfer) still waiting on manual confirmation
- * of a payment the customer already made — this module has no way to tell those apart from the
- * order state alone, so the email copy (`stalled_payment_reminder.html`) is deliberately hedged
+ * (`Order::STATE_PENDING_PAYMENT`) because the customer abandoned an online gateway mid-redirect,
+ * or because the gateway has not confirmed a payment the customer already made — this module has no
+ * way to tell those apart from the order state alone, so the email copy (`stalled_payment_reminder.html`) is deliberately hedged
  * ("if you've already paid, no action is needed") rather than presuming the customer forgot to
  * pay. See docs/adr/0047.
  */

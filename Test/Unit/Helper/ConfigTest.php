@@ -753,7 +753,7 @@ class ConfigTest extends TestCase
         self::assertSame(30, $this->config->getAnomalyRevenueDropThresholdPercent());
         self::assertSame(50, $this->config->getAnomalyConversionOutlierThresholdPercent());
         self::assertSame(7, $this->config->getAnomalyAlertCooldownDays());
-        self::assertSame(24, $this->config->getStalledPaymentLeadHours());
+        self::assertSame(4, $this->config->getStalledPaymentLeadHours());
     }
 
     public function testOutboundRateLimitGettersReturnAnExplicitZeroRatherThanFallingBackToTheDefault(): void

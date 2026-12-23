@@ -815,11 +815,12 @@ class Config
 
     /**
      * How many hours an order must have sat in Magento's own pending-payment state before
-     * Cron\SendStalledPaymentReminders reminds the customer about it.
+     * Cron\SendStalledPaymentReminders reminds the customer about it. The default has to stay well
+     * below 8 hours: that is when Magento itself cancels such orders by default.
      */
     public function getStalledPaymentLeadHours(?int $storeId = null): int
     {
-        return $this->intConfig(self::XML_PATH_STALLED_PAYMENT_LEAD_HOURS, 24, $storeId);
+        return $this->intConfig(self::XML_PATH_STALLED_PAYMENT_LEAD_HOURS, 4, $storeId);
     }
 
     /**
