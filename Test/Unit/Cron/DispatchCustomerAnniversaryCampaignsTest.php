@@ -6,6 +6,7 @@ namespace Ordo\Automation\Test\Unit\Cron;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\Stdlib\DateTime\DateTime;
+use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Framework\DB\Select;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Cron\DispatchCustomerAnniversaryCampaigns;
@@ -108,8 +109,12 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
         ResourceConnection $resourceConnection,
         TriggerCollectionFactory $triggerCollectionFactory,
         ?CampaignDispatcher $dispatcher = null,
-        ?LoggerInterface $logger = null
+        ?LoggerInterface $logger = null,
+        string $localTime = 'now'
     ): DispatchCustomerAnniversaryCampaigns {
+        $timezone = $this->createStub(TimezoneInterface::class);
+        $timezone->method('date')->willReturn(new \DateTime($localTime));
+
         return new DispatchCustomerAnniversaryCampaigns(
             $config,
             $resourceConnection,
@@ -119,7 +124,8 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
             new RunTimeBudget($this->createStub(DateTime::class)),
             $this->makeStoreSettingGroups(),
-            $this->makeCustomerStoreFilter()
+            $this->makeCustomerStoreFilter(),
+            $timezone
         );
     }
 
@@ -366,7 +372,7 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
         $triggerCollectionFactory = $this->createMock(TriggerCollectionFactory::class);
         $triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([$trigger]));
 
-        $year = (int) date('Y');
+        $year = 2031;
         $connection = $this->makeConnection([42]);
         $connection->expects(self::once())->method('insert')->with(
             'ordo_customer_anniversary_trigger_claim',
@@ -374,10 +380,12 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
             self::identicalTo(['customer_id' => 42, 'campaign_id' => 5, 'fired_year' => $year])
         );
 
+        // The shop's own New Year, whatever the server's clock says.
         $this->makeCron(
             $config,
             $this->makeResourceConnection($connection),
-            $triggerCollectionFactory
+            $triggerCollectionFactory,
+            localTime: '2031-01-01 05:00:00'
         )->execute();
 
         self::assertContains(['`customer_id` IN (?)', [42]], $this->whereCalls);
