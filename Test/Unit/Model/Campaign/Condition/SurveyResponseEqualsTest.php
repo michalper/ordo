@@ -79,6 +79,21 @@ class SurveyResponseEqualsTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testLetterCaseIsIgnoredAlsoInNonLatinLetters(): void
+    {
+        $prompt = $this->createStub(SurveyPrompt::class);
+        $prompt->method('getResponseText')->willReturn('ŻÓŁTY kolor');
+        $collection = $this->createStub(SurveyPromptCollection::class);
+        $collection->method('getFirstItem')->willReturn($prompt);
+        $this->surveyPromptCollectionFactory->method('create')->willReturn($collection);
+
+        self::assertTrue($this->condition->isSatisfied(
+            ['customer_id' => 42],
+            ['question' => 'Favorite color?', 'response_text' => 'żółty Kolor']
+        ));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testReturnsFalseWhenLatestResponseDoesNotMatch(): void
     {
         $prompt = $this->createMock(SurveyPrompt::class);

@@ -44,7 +44,8 @@ class SurveyResponseEquals implements ConditionInterface, BulkResolvableConditio
         $latest = $collection->getFirstItem();
         $responseText = $latest->getResponseText();
 
-        return $responseText !== null && $responseText === $expected;
+        // The set-level query below compares in the database, which ignores letter case.
+        return is_string($responseText) && mb_strtolower($responseText) === mb_strtolower($expected);
     }
 
     /**
