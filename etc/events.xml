@@ -94,6 +94,9 @@
     <event name="customer_save_after">
         <observer name="ordo_automation_evaluate_customer_score_rules" instance="Ordo\Automation\Observer\EvaluateCustomerScoreRules"/>
     </event>
+    <event name="customer_save_after_data_object">
+        <observer name="ordo_automation_resume_email_after_address_change" instance="Ordo\Automation\Observer\ResumeEmailAfterAddressChange"/>
+    </event>
     <event name="ordo_customer_score_threshold_crossed">
         <observer name="ordo_automation_dispatch_score_threshold_campaigns" instance="Ordo\Automation\Observer\DispatchScoreThresholdCampaigns"/>
         <observer name="ordo_automation_assign_lead_routing_rule_on_score_threshold" instance="Ordo\Automation\Observer\AssignLeadRoutingRule"/>

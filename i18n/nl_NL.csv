@@ -1568,6 +1568,7 @@
 "This content block no longer exists.","Dit contentblok bestaat niet meer."
 "This customer has opted out of email - reminder not sent.","Deze klant heeft zich afgemeld voor e-mail - herinnering niet verzonden."
 "This draft no longer exists.","Dit concept bestaat niet meer."
+"This email address does not exist, so Ordo stopped sending to it. Emails start again when the customer changes the address.","Dit e-mailadres bestaat niet, dus Ordo stuurt er niets meer naartoe. Zodra de klant het adres wijzigt, worden er weer e-mails gestuurd."
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","Deze flow heeft meer dan één triggerketen die nooit met elkaar verbonden zijn (gemarkeerd). De triggers van een campagne moeten allemaal naar dezelfde gedeelde reeks voorwaarden/acties leiden — verbind ze met elkaar, of bouw de andere als een aparte campagne."
 "This free gift offer no longer exists.","Dit cadeau-aanbod bestaat niet meer."
 "This grid does not support deleting rows in bulk.","In deze lijst kunt u niet meerdere rijen tegelijk verwijderen."

@@ -42,6 +42,9 @@ use Ordo\Automation\Model\ResourceModel\CustomerConsentTopic\CollectionFactory a
  */
 class ConsentManager
 {
+    private const string SOURCE_BOUNCED = 'email_bounced';
+    private const string SOURCE_ADDRESS_CHANGED = 'email_changed';
+
     public function __construct(
         private readonly CustomerConsentCollectionFactory $customerConsentCollectionFactory,
         private readonly CustomerConsentFactory $customerConsentFactory,
@@ -74,6 +77,33 @@ class ConsentManager
         $this->customerConsentResource->save($consent);
 
         $this->writeConsentLog($customerId, $channel, null, $consented, $source);
+    }
+
+    /**
+     * The customer's address does not exist, so no email is sent to it any more (docs/adr/0160). An
+     * opt-out the customer already has is left as it is, with its own source.
+     */
+    public function stopBouncedEmail(int $customerId): void
+    {
+        if ($this->hasConsent($customerId, ConsentChannel::Email)) {
+            $this->setConsent($customerId, ConsentChannel::Email, false, self::SOURCE_BOUNCED);
+        }
+    }
+
+    public function resumeBouncedEmail(int $customerId): void
+    {
+        if ($this->isEmailStoppedByBounce($customerId)) {
+            $this->setConsent($customerId, ConsentChannel::Email, true, self::SOURCE_ADDRESS_CHANGED);
+        }
+    }
+
+    public function isEmailStoppedByBounce(int $customerId): bool
+    {
+        $consent = $this->findConsent($customerId, ConsentChannel::Email);
+
+        return $consent instanceof CustomerConsent
+            && !$consent->isConsented()
+            && $consent->getSource() === self::SOURCE_BOUNCED;
     }
 
     /**

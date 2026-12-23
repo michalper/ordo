@@ -1568,6 +1568,7 @@
 "This content block no longer exists.","Bu içerik bloğu artık mevcut değil."
 "This customer has opted out of email - reminder not sent.","Bu müşteri e-postayı devre dışı bıraktı; hatırlatma gönderilmedi."
 "This draft no longer exists.","Bu taslak artık mevcut değil."
+"This email address does not exist, so Ordo stopped sending to it. Emails start again when the customer changes the address.","Bu e-posta adresi mevcut değil, bu yüzden Ordo bu adrese göndermeyi durdurdu. Müşteri adresini değiştirdiğinde gönderim yeniden başlar."
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","Bu akışın birbirine hiçbir zaman bağlanmayan birden fazla Tetikleyici zinciri vardır (vurgulanmıştır). Bir kampanyanın tetikleyicilerinin tümü aynı paylaşılan koşullar/eylemler dizisine yol açmalıdır; bunları birbirine bağlamalı veya diğerini ayrı bir kampanya olarak oluşturmalıdır."
 "This free gift offer no longer exists.","Bu ücretsiz hediye teklifi artık mevcut değil."
 "This grid does not support deleting rows in bulk.","Bu listede birden çok satır aynı anda silinemez."

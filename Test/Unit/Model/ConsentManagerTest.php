@@ -20,6 +20,7 @@ use Ordo\Automation\Model\ResourceModel\CustomerConsentTopic as CustomerConsentT
 use Ordo\Automation\Model\ResourceModel\CustomerConsentTopic\Collection as CustomerConsentTopicCollection;
 use Ordo\Automation\Model\ResourceModel\CustomerConsentTopic\CollectionFactory as CustomerConsentTopicCollectionFactory;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class ConsentManagerTest extends TestCase
@@ -195,6 +196,75 @@ class ConsentManagerTest extends TestCase
         $this->consentResource->expects(self::once())->method('save')->with($existing);
 
         $this->manager->setConsent(42, ConsentChannel::Sms, true, 'unsubscribe_link');
+    }
+
+    private function storedConsent(?bool $consented, ?string $source = null): CustomerConsent
+    {
+        $row = $this->createMock(CustomerConsent::class);
+        $row->method('getId')->willReturn($consented === null ? null : 1);
+        $row->method('isConsented')->willReturn((bool) $consented);
+        $row->method('getSource')->willReturn($source);
+        $this->collectionFactory->method('create')->willReturnCallback(fn () => $this->makeCollection($row));
+
+        return $row;
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testStopsEmailsToABouncedAddress(): void
+    {
+        $this->storedConsent(null);
+        $new = $this->createMock(CustomerConsent::class);
+        $new->expects(self::once())->method('setChannel')->with('email');
+        $new->expects(self::once())->method('setConsented')->with(false);
+        $new->expects(self::once())->method('setSource')->with('email_bounced');
+        $this->consentFactory->method('create')->willReturn($new);
+        $this->consentResource->expects(self::once())->method('save')->with($new);
+
+        $this->manager->stopBouncedEmail(42);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testABounceDoesNotReplaceTheCustomersOwnOptOut(): void
+    {
+        $this->storedConsent(false, 'unsubscribe_link');
+        $this->consentResource->expects(self::never())->method('save');
+
+        $this->manager->stopBouncedEmail(42);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testResumesEmailsStoppedByABounce(): void
+    {
+        $row = $this->storedConsent(false, 'email_bounced');
+        $row->expects(self::once())->method('setConsented')->with(true);
+        $row->expects(self::once())->method('setSource')->with('email_changed');
+        $this->consentResource->expects(self::once())->method('save')->with($row);
+
+        self::assertTrue($this->manager->isEmailStoppedByBounce(42));
+        $this->manager->resumeBouncedEmail(42);
+    }
+
+    /**
+     * @return array<string, array{bool|null, string|null}>
+     */
+    public static function consentsNotStoppedByABounce(): array
+    {
+        return [
+            'no consent row' => [null, 'email_bounced'],
+            'opted out by the customer' => [false, 'unsubscribe_link'],
+            'opted in again' => [true, 'email_bounced'],
+        ];
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    #[DataProvider('consentsNotStoppedByABounce')]
+    public function testAnAddressChangeLeavesOtherConsentsAlone(?bool $consented, ?string $source): void
+    {
+        $this->storedConsent($consented, $source);
+        $this->consentResource->expects(self::never())->method('save');
+
+        self::assertFalse($this->manager->isEmailStoppedByBounce(42));
+        $this->manager->resumeBouncedEmail(42);
     }
 
     #[AllowMockObjectsWithoutExpectations]

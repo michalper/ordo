@@ -227,6 +227,8 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
   `Model/ConsentChannel.php` — per-channel (email/SMS/WhatsApp/push/RCS) consent tracking, plus a
   second, additive per-topic register (`Model/ConsentTopic.php`, promotional/account-updates)
 - `Controller/Adminhtml/Gdpr/` — admin export/erase/set-consent actions
+- `Controller/Email/StatusCallback.php` stops email to an address that bounced for good;
+  `Observer/ResumeEmailAfterAddressChange.php` starts it again when the customer changes the address
 - `Api/ConsentPreferencesManagementInterface.php` — the one service every self-service transport
   calls: `GET/PUT /V1/ordo/consent-preferences/mine*` REST, `ordoConsentPreferences`/
   `setOrdoConsent`/`setOrdoConsentTopic` GraphQL, and `Controller/Consent/*` (a storefront

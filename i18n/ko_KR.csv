@@ -1568,6 +1568,7 @@
 "This content block no longer exists.","이 콘텐츠 블록은 더 이상 존재하지 않습니다."
 "This customer has opted out of email - reminder not sent.","이 고객은 이메일 수신을 거부했습니다. 알림이 전송되지 않았습니다."
 "This draft no longer exists.","이 초안은 더 이상 존재하지 않습니다."
+"This email address does not exist, so Ordo stopped sending to it. Emails start again when the customer changes the address.","존재하지 않는 이메일 주소이므로 Ordo가 발송을 중지했습니다. 고객이 주소를 변경하면 발송이 다시 시작됩니다."
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","이 흐름에는 서로 연결되지 않는 트리거 체인이 두 개 이상 있습니다(강조 표시됨). 캠페인의 트리거는 모두 동일한 공유 조건/작업 순서로 이어져야 합니다. 이를 함께 연결하거나 다른 트리거를 별도의 캠페인으로 구축해야 합니다."
 "This free gift offer no longer exists.","이 무료 선물 제안은 더 이상 존재하지 않습니다."
 "This grid does not support deleting rows in bulk.","이 목록에서는 여러 행을 한꺼번에 삭제할 수 없습니다."

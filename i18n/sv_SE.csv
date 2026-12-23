@@ -1568,6 +1568,7 @@
 "This content block no longer exists.","Detta innehållsblock finns inte längre."
 "This customer has opted out of email - reminder not sent.","Den här kunden har valt bort e-post – påminnelse har inte skickats."
 "This draft no longer exists.","Detta utkast finns inte längre."
+"This email address does not exist, so Ordo stopped sending to it. Emails start again when the customer changes the address.","E-postadressen finns inte, så Ordo har slutat skicka till den. Utskicken börjar igen när kunden byter adress."
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","Detta flöde har mer än en triggerkedja som aldrig ansluter till varandra (markerade). En kampanjs utlösare måste alla leda till samma delade sekvens av villkor/åtgärder – koppla dem samman, eller bygg den andra som en separat kampanj."
 "This free gift offer no longer exists.","Detta gratispresenterbjudande finns inte längre."
 "This grid does not support deleting rows in bulk.","I den här listan går det inte att ta bort flera rader samtidigt."

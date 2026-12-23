@@ -54,6 +54,11 @@ class Index extends Template
         );
     }
 
+    public function isEmailStoppedByBounce(): bool
+    {
+        return $this->consentManager->isEmailStoppedByBounce($this->getCustomerId());
+    }
+
     public function getSearchFormAction(): string
     {
         return $this->getUrl('*/*/index');
