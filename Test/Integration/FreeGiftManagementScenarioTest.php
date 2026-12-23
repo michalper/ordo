@@ -8,6 +8,7 @@ use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Framework\App\Bootstrap;
 use Magento\Framework\App\Config\ReinitableConfigInterface;
 use Magento\Framework\App\Config\Storage\WriterInterface as ConfigWriter;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Quote\Api\CartManagementInterface;
 use Magento\Quote\Api\CartRepositoryInterface;
@@ -179,6 +180,29 @@ class FreeGiftManagementScenarioTest extends TestCase
         $giftItemRowsAfterTrim = self::$objectManager->get(QuoteGiftItemCollectionFactory::class)->create()
             ->addQuoteFilter($this->cartId);
         self::assertSame(0, $giftItemRowsAfterTrim->getSize(), 'The stale marker row must be cleaned up too.');
+    }
+
+    public function testAFailedSwapKeepsTheOldGiftCounted(): void
+    {
+        $this->paidSku = 'ordo-freegift-paid-' . uniqid('', true);
+        $this->giftSku = 'ordo-freegift-gift-' . uniqid('', true);
+        $paidProduct = $this->createSimpleProduct($this->paidSku, 100.00);
+        $this->createSimpleProduct($this->giftSku, 25.00);
+        $goneSku = 'ordo-freegift-gone-' . uniqid('', true);
+        $this->offerId = $this->createOffer('Integration Test Gift Swap Offer', 50.00, 1, [$this->giftSku, $goneSku]);
+        $this->cartId = $this->createGuestCartWithProduct($paidProduct);
+        $management = self::$objectManager->get(FreeGiftManagementInterface::class);
+        $selection = self::$objectManager->get(FreeGiftSelectionInterfaceFactory::class)->create();
+        $management->selectGifts($this->cartId, $selection->setSkus([$this->giftSku]));
+
+        try {
+            $management->selectGifts($this->cartId, $selection->setSkus([$goneSku]));
+            self::fail('A gift that is not in the catalog cannot be added.');
+        } catch (NoSuchEntityException) {
+            $markers = self::$objectManager->get(QuoteGiftItemCollectionFactory::class)->create()
+                ->addQuoteFilter($this->cartId);
+            self::assertSame([$this->giftSku], $markers->getColumnValues('sku'));
+        }
     }
 
     /**

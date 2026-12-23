@@ -427,7 +427,9 @@ class FreeGiftManagementTest extends AbstractModelTestCase
     {
         $this->stubOffersAndTiers([1], [$this->tier(1, 100.0, 1)]);
         $this->stubProducts([$this->product(1, 'SKU-A')]);
-        $this->stubGiftItems([]);
+        $this->stubGiftItems([
+            new QuoteGiftItem($this->makeModelContext(), $this->makeRegistry(), $this->makeModelResource()),
+        ]);
 
         $quote = $this->quote(150.0);
         $this->cartRepository->method('get')->willReturn($quote);
@@ -436,7 +438,11 @@ class FreeGiftManagementTest extends AbstractModelTestCase
         $this->productRepository->method('get')->willReturnMap([['SKU-A', $product]]);
         $quote->method('addProduct')->willReturn('Not enough stock.');
 
+        // The gift already in the cart stays there, so it must stay counted as a gift.
+        $this->giftItemResource->expects(self::never())->method('delete');
+        $this->cartRepository->expects(self::never())->method('save');
         $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('Could not add gift "SKU-A" to the cart: Not enough stock.');
         $this->management->selectGifts(7, $this->selection(['SKU-A']));
     }
 
