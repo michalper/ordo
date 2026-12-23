@@ -1,1 +1,0 @@
-- Filtering the Conversations list by ID or customer email no longer ends with an error.
