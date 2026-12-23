@@ -103,7 +103,7 @@
 }
 
 /* Full Screen (button above) puts the whole Flow card into the browser's native full-screen
-   mode - the canvas keeps its fixed 460px height otherwise (see .ordo-flow-canvas below), which
+   mode - the canvas keeps its own height otherwise (see .ordo-flow-canvas below), which
    is exactly the cramped view a merchant is trying to escape. `:-webkit-full-screen` covers
    older WebKit; standard `:fullscreen` covers everything current. */
 .ordo-flow-wrapper:fullscreen,
@@ -326,7 +326,7 @@
     position: relative;
     flex: 1 1 auto;
     min-width: 0;
-    height: 460px;
+    height: clamp(460px, 65vh, 800px);
     border: 1px solid var(--ordo-color-border);
     border-radius: 8px;
     background-color: #fbfcfd;
@@ -571,7 +571,7 @@
 }
 
 /* No CSS file in this module had a single media query until this one - reported directly: the
-   palette (fixed 200px) + canvas (fixed 460px height) pairing had no fallback layout at all,
+   palette (fixed 200px) + canvas pairing had no fallback layout at all,
    just squeezing/overflowing at a tablet-width viewport, the one width Magento's own admin theme
    is otherwise built to support. Stacks the palette above the canvas and gives the palette a
    fixed height of its own instead of the row's shared flex-basis once there's no room to sit
@@ -704,4 +704,9 @@
 .ordo-flow-variant-action-row {
     padding: 8px 0 2px;
     border-top: 1px solid var(--ordo-color-border);
+}
+
+.ordo-campaign-funnel {
+    clear: both;
+    padding-top: 24px;
 }

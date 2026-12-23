@@ -283,8 +283,8 @@ class FlowTest extends TestCase
 
     /**
      * A saved condition group loads as a 'group' node carrying its {logic, conditions} params,
-     * and - since that node is drawn wider - the next node starts further right than after a
-     * standard condition node.
+     * and - since that node is drawn wider - the actions start further right. All conditions stand in
+     * one column, because each of them is connected to the trigger and to the action.
      */
     #[AllowMockObjectsWithoutExpectations]
     public function testGetFlowDataJsonLoadsAConditionGroupAndLeavesRoomAfterIt(): void
@@ -310,15 +310,20 @@ class FlowTest extends TestCase
         $actionCollection = $this->createStub(ActionCollection::class);
         $actionCollection->method('addCampaignFilter');
         $actionCollection->method('setOrder');
-        $actionCollection->method('getIterator')->willReturn(new \ArrayIterator([]));
+        $action = $this->createStub(CampaignAction::class);
+        $action->method('getType')->willReturn('add_tag');
+        $action->method('getParamsJson')->willReturn('{}');
+        $actionCollection->method('getIterator')->willReturn(new \ArrayIterator([$action]));
         $this->actionCollectionFactory->method('create')->willReturn($actionCollection);
 
         $data = json_decode($this->makeBlock()->getFlowDataJson(), true)['drawflow']['Home']['data'];
 
         self::assertStringContainsString('<option value="group" selected="selected">', $data[3]['html']);
         self::assertStringContainsString($groupParams, $data[3]['html']);
-        self::assertSame(260, $data[3]['pos_x'] - $data[2]['pos_x'], 'standard node -> next');
-        self::assertSame(340, $data[4]['pos_x'] - $data[3]['pos_x'], 'group node -> next');
+        self::assertSame(
+            [[60, 60], [320, 150], [320, 310], [320, 470], [660, 150]],
+            array_map(static fn (array $node): array => [$node['pos_x'], $node['pos_y']], array_values($data))
+        );
     }
 
     #[AllowMockObjectsWithoutExpectations]

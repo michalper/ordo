@@ -1423,6 +1423,28 @@ define([
             }
 
             /**
+             * A saved campaign opens with its triggers in one column and its conditions in another. The
+             * server can't know how tall they are, so nodes that overlap the one above are moved down.
+             */
+            function spreadColumns() {
+                var nodes = editor.drawflow.drawflow[editor.module].data,
+                    bottoms = {};
+
+                Object.keys(nodes).forEach(function (nodeId) {
+                    var node = nodes[nodeId],
+                        element = $(container).find('#node-' + nodeId)[0],
+                        top = Math.max(node.pos_y, bottoms[node.pos_x] ?? node.pos_y);
+
+                    if (top !== node.pos_y) {
+                        node.pos_y = top;
+                        element.style.top = top + 'px';
+                        editor.updateConnectionNodes('node-' + nodeId);
+                    }
+                    bottoms[node.pos_x] = top + element.offsetHeight + 30;
+                });
+            }
+
+            /**
              * @param {jQuery} $node
              * @param {String} kind
              */
@@ -1467,6 +1489,7 @@ define([
 
                 bindNode($node, $node.attr('data-kind'));
             });
+            spreadColumns();
 
             // Structural edits push a history entry right away; field edits are debounced (see
             // scheduleHistoryPush()'s own docblock) since Drawflow's own events only cover
