@@ -20,6 +20,9 @@ use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
 use Ordo\Automation\Model\ResourceModel\Segment\Condition as SegmentConditionResource;
 use Ordo\Automation\Model\Segment\AudienceSizeRecountState;
 use Ordo\Automation\Model\Segment\SegmentAudienceSizeRecalculator;
+use Ordo\Automation\Model\Segment\SegmentMemberResolver;
+use Ordo\Automation\Model\Segment\SegmentMemberStore;
+use Ordo\Automation\Model\Segment\SegmentSaveProcessor;
 use Ordo\Automation\Model\SegmentConditionFactory;
 use Ordo\Automation\Model\SegmentFactory;
 use PHPUnit\Framework\TestCase;
@@ -230,5 +233,56 @@ class SegmentChangeTriggersTest extends TestCase
 
         self::assertSame([], $this->recount($segmentId), 'nothing changed');
         self::assertSame([], $tagged('segment_change_other'));
+    }
+
+    /**
+     * An admin saves the segment with other conditions while it is being counted. Nobody joined or
+     * left: the list of the old conditions must not be kept as the one to compare with.
+     */
+    public function testEditingASegmentWhileItIsBeingCountedStartsNothing(): void
+    {
+        $old = 'segment-change-old-' . uniqid('', true);
+        $new = 'segment-change-new-' . uniqid('', true);
+        $tagManager = self::$objectManager->get(CustomerTagManager::class);
+        $first = $this->createCustomer();
+        $second = $this->createCustomer();
+        $tagManager->addTag($first, $old);
+        $tagManager->addTag($second, $new);
+        $segmentId = $this->createTagSegment($old);
+        $this->createCampaign('segment_joined', $segmentId, 'segment_change_joined');
+        $this->createCampaign('segment_left', $segmentId, 'segment_change_left');
+
+        $resolver = self::$objectManager->get(SegmentMemberResolver::class);
+        $counts = 0;
+        $editedMeanwhile = $this->createStub(SegmentMemberResolver::class);
+        $editedMeanwhile->method('getMatchingCustomerIds')->willReturnCallback(
+            static function (int $id) use ($resolver, $new, &$counts): array {
+                $customerIds = $resolver->getMatchingCustomerIds($id);
+                if (++$counts === 1) {
+                    self::$objectManager->get(SegmentSaveProcessor::class)->process([
+                        'entity_id' => $id,
+                        'name' => 'Segment change test edited',
+                        'enabled' => 1,
+                        'condition_logic' => 'all',
+                        'conditions' => ['conditions' => [['type' => 'tag', 'tags' => (string) json_encode([$new])]]],
+                    ]);
+                }
+
+                return $customerIds;
+            }
+        );
+        $recalculator = self::$objectManager->create(
+            SegmentAudienceSizeRecalculator::class,
+            ['segmentMemberResolver' => $editedMeanwhile]
+        );
+
+        self::$objectManager->get(AudienceSizeRecountState::class)->requestRecount($segmentId);
+        self::assertSame(1, $recalculator->recalculateQueued($segmentId));
+        self::assertSame(2, $counts, 'counted again with the new conditions');
+        self::assertSame(
+            [$second],
+            self::$objectManager->get(SegmentMemberStore::class)->fetchCustomerIds($segmentId)
+        );
+        self::assertSame([], $this->recount($segmentId), 'an edit is not a customer joining or leaving');
     }
 }

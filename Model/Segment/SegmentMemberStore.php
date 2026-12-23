@@ -33,13 +33,14 @@ class SegmentMemberStore
 
     /**
      * Makes the stored membership equal $customerIds: inserts the new members and deletes the
-     * ones that left, in chunks, then stamps members_computed_at. Rows that did not change are
-     * not touched, so an hourly recount of a stable segment writes almost nothing.
+     * ones that left, in chunks. Rows that did not change are not touched, so an hourly recount of
+     * a stable segment writes almost nothing. members_computed_at is set afterwards, together with
+     * the count (AudienceSizeRecountState::storeAndRelease()).
      *
      * @param int[] $customerIds
      * @return array{joined: int[], left: int[]}
      */
-    public function replace(int $segmentId, array $customerIds, string $computedAt): array
+    public function replace(int $segmentId, array $customerIds): array
     {
         $connection = $this->resourceConnection->getConnection();
         $memberTable = $this->resourceConnection->getTableName(self::MEMBER_TABLE);
@@ -73,12 +74,6 @@ class SegmentMemberStore
                 'customer_id IN (?)' => $chunk,
             ]);
         }
-
-        $connection->update(
-            $this->resourceConnection->getTableName(self::SEGMENT_TABLE),
-            ['members_computed_at' => $computedAt],
-            ['entity_id = ?' => $segmentId]
-        );
 
         return ['joined' => $toInsert, 'left' => $toDelete];
     }

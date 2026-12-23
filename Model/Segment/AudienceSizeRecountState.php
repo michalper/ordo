@@ -74,16 +74,69 @@ class AudienceSizeRecountState
     }
 
     /**
-     * Stores the new count and releases the lock in one UPDATE.
+     * What the segment's members depend on (conditions, how they are joined, websites) as one value,
+     * to notice an edit made while the segment was being counted.
      */
-    public function storeAndRelease(int $segmentId, int $size, string $computedAt): void
+    public function getDefinition(int $segmentId): string
     {
-        $this->update($segmentId, [
-            'estimated_audience_size' => $size,
-            'audience_size_computed_at' => $computedAt,
-            'audience_size_status' => self::STATUS_IDLE,
-            'audience_size_requested_at' => null,
-        ]);
+        return $this->readDefinition($segmentId, false);
+    }
+
+    private function readDefinition(int $segmentId, bool $lock): string
+    {
+        $connection = $this->resourceConnection->getConnection();
+        $logic = $connection->fetchOne(
+            $connection->select()
+                ->from($this->resourceConnection->getTableName(self::TABLE), ['condition_logic'])
+                ->where('entity_id = ?', $segmentId)
+                ->forUpdate($lock)
+        );
+        $conditions = $connection->fetchAll(
+            $connection->select()
+                ->from($this->resourceConnection->getTableName('ordo_segment_condition'), ['type', 'params'])
+                ->where('segment_id = ?', $segmentId)
+                ->order(['sort_order ASC', 'entity_id ASC'])
+        );
+        $websiteIds = $connection->fetchCol(
+            $connection->select()
+                ->from($this->resourceConnection->getTableName('ordo_segment_website'), ['website_id'])
+                ->where('segment_id = ?', $segmentId)
+                ->order('website_id ASC')
+        );
+
+        return json_encode([$logic, $conditions, $websiteIds], JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Stores the new count, marks the stored membership as current and releases the lock in one
+     * UPDATE - unless the segment was edited since $definition was read. Its row is locked for the
+     * comparison, so a save made at the same moment waits and then clears both timestamps itself.
+     *
+     * @return bool false if the segment was edited and nothing was stored
+     */
+    public function storeAndRelease(int $segmentId, string $definition, int $size, string $computedAt): bool
+    {
+        $connection = $this->resourceConnection->getConnection();
+        $connection->beginTransaction();
+        try {
+            $unchanged = $this->readDefinition($segmentId, true) === $definition;
+            if ($unchanged) {
+                $this->update($segmentId, [
+                    'estimated_audience_size' => $size,
+                    'audience_size_computed_at' => $computedAt,
+                    'members_computed_at' => $computedAt,
+                    'audience_size_status' => self::STATUS_IDLE,
+                    'audience_size_requested_at' => null,
+                ]);
+            }
+
+            $connection->commit();
+        } catch (\Throwable $e) {
+            $connection->rollBack();
+            throw $e;
+        }
+
+        return $unchanged;
     }
 
     public function release(int $segmentId): void

@@ -56,7 +56,7 @@ class SegmentMemberStoreTest extends TestCase
         return new SegmentMemberStore($resourceConnection);
     }
 
-    public function testReplaceInsertsNewMembersDeletesGoneOnesAndStampsTheSegment(): void
+    public function testReplaceInsertsNewMembersDeletesGoneOnes(): void
     {
         $this->connection->method('fetchCol')->willReturn(['1', '2', '3']);
         $this->connection->expects(self::once())->method('insertFromSelect')->with(
@@ -70,13 +70,9 @@ class SegmentMemberStoreTest extends TestCase
             'pfx_ordo_segment_member',
             ['segment_id = ?' => 7, 'customer_id IN (?)' => [1]]
         );
-        $this->connection->expects(self::once())->method('update')->with(
-            'pfx_ordo_segment',
-            ['members_computed_at' => '2026-12-19 10:00:00'],
-            ['entity_id = ?' => 7]
-        );
+        $this->connection->expects(self::never())->method('update');
 
-        $changes = $this->makeStore()->replace(7, [2, '3', 4, 5, 4, 'x'], '2026-12-19 10:00:00');
+        $changes = $this->makeStore()->replace(7, [2, '3', 4, 5, 4, 'x']);
 
         self::assertSame(['joined' => [4, 5], 'left' => [1]], $changes);
 
@@ -92,16 +88,16 @@ class SegmentMemberStoreTest extends TestCase
         self::assertSame(['where', ['entity_id IN (?)', [4, 5]]], $where);
     }
 
-    public function testReplaceOfAnUnchangedSegmentOnlyStampsIt(): void
+    public function testReplaceOfAnUnchangedSegmentWritesNothing(): void
     {
         $this->connection->method('fetchCol')->willReturn(['1', '2']);
         $this->connection->expects(self::never())->method('insertFromSelect');
         $this->connection->expects(self::never())->method('delete');
-        $this->connection->expects(self::once())->method('update');
+        $this->connection->expects(self::never())->method('update');
 
         self::assertSame(
             ['joined' => [], 'left' => []],
-            $this->makeStore()->replace(7, [2, 1], '2026-12-19 10:00:00')
+            $this->makeStore()->replace(7, [2, 1])
         );
     }
 
@@ -118,7 +114,7 @@ class SegmentMemberStoreTest extends TestCase
             }
         );
 
-        $this->makeStore()->replace(9, range(1, 1001), 'now');
+        $this->makeStore()->replace(9, range(1, 1001));
 
         self::assertSame(1000, SegmentMemberStore::WRITE_CHUNK_SIZE);
         $insertedIds = array_map(static fn (array $calls): array => $calls[1][1][1], array_slice($this->selects, 1));
