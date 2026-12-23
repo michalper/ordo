@@ -255,6 +255,11 @@ define([
     $(document).on('input change', function (e) {
         var $target = $(e.target);
 
+        // Magento's form fires change events of its own while it fills in the saved values.
+        if (!e.originalEvent?.isTrusted) {
+            return;
+        }
+
         if ($target.closest('.ordo-audience-size-panel, .ordo-bulk-actions-panel').length) {
             return;
         }
