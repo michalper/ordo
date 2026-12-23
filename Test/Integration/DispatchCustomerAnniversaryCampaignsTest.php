@@ -15,9 +15,9 @@ use Magento\Sales\Model\Order\PaymentFactory;
 use Magento\Sales\Model\OrderFactory;
 use Magento\Sales\Model\ResourceModel\Order as OrderResource;
 use Magento\Store\Model\ScopeInterface;
+use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Cron\DispatchCustomerAnniversaryCampaigns;
-use Ordo\Automation\Test\Integration\Fixture\FixedDateCustomerAnniversaryCampaigns;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Campaign;
 use Ordo\Automation\Model\CampaignActionFactory;
@@ -445,14 +445,13 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
 
     private function runCronOn(string $today): void
     {
-        FixedDateCustomerAnniversaryCampaigns::$today = $today;
-        try {
-            self::$objectManager->create(FixedDateCustomerAnniversaryCampaigns::class, [
-                'config' => $this->makeEnabledConfig(),
-            ])->execute();
-        } finally {
-            FixedDateCustomerAnniversaryCampaigns::$today = 'now';
-        }
+        $timezone = $this->createStub(TimezoneInterface::class);
+        $timezone->method('date')->willReturn(new \DateTime($today));
+
+        self::$objectManager->create(DispatchCustomerAnniversaryCampaigns::class, [
+            'config' => $this->makeEnabledConfig(),
+            'timezone' => $timezone,
+        ])->execute();
     }
 
     private function createCustomerBornOnFeb29(): int

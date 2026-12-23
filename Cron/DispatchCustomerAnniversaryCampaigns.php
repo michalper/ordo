@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Cron;
 
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
@@ -44,7 +45,8 @@ class DispatchCustomerAnniversaryCampaigns extends AbstractTriggerRowClaimedDisp
         CronRunLogger $cronRunLogger,
         RunTimeBudget $runTimeBudget,
         private readonly StoreSettingGroups $storeSettingGroups,
-        private readonly CustomerStoreFilter $customerStoreFilter
+        private readonly CustomerStoreFilter $customerStoreFilter,
+        private readonly TimezoneInterface $timezone
     ) {
         parent::__construct(
             $campaignTriggerCollectionFactory,
@@ -205,10 +207,11 @@ class DispatchCustomerAnniversaryCampaigns extends AbstractTriggerRowClaimedDisp
     }
 
     /**
-     * Overridable so a test can run the cron as of a fixed date (e.g. Feb 28 of a non-leap year).
+     * The shop's own day, not the UTC one: in America the UTC day changes in the evening, while
+     * this cron still runs, so the message went out the evening before.
      */
-    protected function today(): \DateTimeImmutable
+    private function today(): \DateTimeImmutable
     {
-        return new \DateTimeImmutable();
+        return \DateTimeImmutable::createFromInterface($this->timezone->date());
     }
 }
