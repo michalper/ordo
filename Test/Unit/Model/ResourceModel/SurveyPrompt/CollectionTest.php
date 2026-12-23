@@ -51,6 +51,32 @@ class CollectionTest extends AbstractCollectionTestCase
         self::assertSame($collection, $result);
     }
 
+    public function testTheLatestNpsAnswerIsNotHiddenByAnAnswerWithoutAScore(): void
+    {
+        $filters = [];
+        $collection = $this->getMockBuilder(Collection::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['addFieldToFilter', 'setOrder', 'setPageSize'])
+            ->getMock();
+        $collection->method('addFieldToFilter')->willReturnCallback(
+            static function (string $field, array $condition) use (&$filters, $collection): Collection {
+                $filters[$field] = $condition;
+
+                return $collection;
+            }
+        );
+        $collection->expects(self::once())->method('setOrder')->with('responded_at', 'DESC')->willReturnSelf();
+        $collection->expects(self::once())->method('setPageSize')->with(1)->willReturnSelf();
+
+        $collection->addLatestResponseFilter(42);
+
+        self::assertSame([
+            'customer_id' => ['eq' => 42],
+            'score' => ['notnull' => true],
+            'responded_at' => ['notnull' => true],
+        ], $filters);
+    }
+
     public function testAddLatestResponseFilterForQuestionIsFluent(): void
     {
         $collection = $this->makeCollection();

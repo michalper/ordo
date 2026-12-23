@@ -109,7 +109,14 @@ class NpsScoreAtLeastTest extends TestCase
     {
         $select = $this->createStub(\Magento\Framework\DB\Select::class);
         $select->method('from')->willReturnSelf();
-        $select->method('where')->willReturnSelf();
+        $where = [];
+        $select->method('where')->willReturnCallback(
+            static function (string $condition) use (&$where, $select): \Magento\Framework\DB\Select {
+                $where[] = $condition;
+
+                return $select;
+            }
+        );
         $select->method('group')->willReturnSelf();
         $select->method('join')->willReturnSelf();
         $select->method('distinct')->willReturnSelf();
@@ -125,6 +132,12 @@ class NpsScoreAtLeastTest extends TestCase
         $condition = new NpsScoreAtLeast($this->surveyPromptCollectionFactory, $resourceConnection);
 
         self::assertSame([3, 5], $condition->resolveCustomerIds(['threshold' => '9']));
+        self::assertSame([
+            'customer_id IS NOT NULL',
+            'responded_at IS NOT NULL',
+            'score IS NOT NULL',
+            'sp.score >= ?',
+        ], $where);
     }
 
     #[AllowMockObjectsWithoutExpectations]
