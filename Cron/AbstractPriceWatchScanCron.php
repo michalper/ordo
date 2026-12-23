@@ -105,10 +105,7 @@ abstract class AbstractPriceWatchScanCron
      * }> $rows
      * @return array<int, mixed> by the row's entity_id
      */
-    protected function loadBatchValues(array $rows): array
-    {
-        return [];
-    }
+    abstract protected function loadBatchValues(array $rows): array;
 
     public function execute(): void
     {
