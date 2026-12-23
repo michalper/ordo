@@ -20,6 +20,7 @@ use Ordo\Automation\Model\MessageLogEvent;
 use Ordo\Automation\Model\MessageLogEventWriter;
 use Ordo\Automation\Model\ResourceModel\MessageLog as MessageLogResource;
 use Ordo\Automation\Model\ResourceModel\MessageLog\CollectionFactory as MessageLogCollectionFactory;
+use Ordo\Automation\Plugin\Email\EmailMessageMessageIdPlugin;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -124,7 +125,7 @@ class StatusCallback extends Action implements HttpPostActionInterface, CsrfAwar
     }
 
     /**
-     * One batched IN(...) load for every event's own smtp-id in this webhook call, instead of
+     * One batched IN(...) load for every event's own message id in this webhook call, instead of
      * one query per event - found via a full-repo /simplify sweep, same "one query, not N"
      * reasoning as every other batch load in this module.
      *
@@ -136,7 +137,7 @@ class StatusCallback extends Action implements HttpPostActionInterface, CsrfAwar
         $messageIds = [];
         foreach ($events as $event) {
             $eventType = (string) ($event['event'] ?? '');
-            $messageId = (string) ($event['smtp-id'] ?? '');
+            $messageId = $this->messageId($event);
             $isHandled = isset(self::EVENT_TO_STATUS[$eventType]) || isset(self::EVENT_TO_LOG_EVENT_TYPE[$eventType]);
             if ($isHandled && $messageId !== '') {
                 $messageIds[$messageId] = true;
@@ -160,6 +161,19 @@ class StatusCallback extends Action implements HttpPostActionInterface, CsrfAwar
     }
 
     /**
+     * Opens, clicks, unsubscribes and spam reports have no smtp-id, only the id sent along by
+     * Plugin\Email\EmailMessageMessageIdPlugin. Messages sent before that have smtp-id at most.
+     *
+     * @param array<array-key, mixed> $event
+     */
+    private function messageId(array $event): string
+    {
+        $messageId = $event[EmailMessageMessageIdPlugin::SENDGRID_ARGUMENT] ?? $event['smtp-id'] ?? '';
+
+        return is_string($messageId) ? $messageId : '';
+    }
+
+    /**
      * @param array<array-key, mixed> $event
      * @param array<string, MessageLog> $logsByMessageId
      */
@@ -168,9 +182,9 @@ class StatusCallback extends Action implements HttpPostActionInterface, CsrfAwar
         $eventType = (string) ($event['event'] ?? '');
         $status = self::EVENT_TO_STATUS[$eventType] ?? null;
         $logEventType = self::EVENT_TO_LOG_EVENT_TYPE[$eventType] ?? null;
-        $messageId = (string) ($event['smtp-id'] ?? '');
+        $messageId = $this->messageId($event);
 
-        // Unknown event type or no smtp-id to look up by - nothing this webhook handles.
+        // Unknown event type or no message id to look up by - nothing this webhook handles.
         if (($status === null && $logEventType === null) || $messageId === '') {
             return;
         }

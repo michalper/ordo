@@ -348,6 +348,32 @@ class StatusCallbackTest extends AbstractFrontendActionTestCase
         $controller->execute();
     }
 
+    /**
+     * What SendGrid really sends for an open: no smtp-id, only the id sent along with the message.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAnEventWithoutSmtpIdIsMatchedByTheIdSentAlong(): void
+    {
+        $controller = $this->makeController();
+        $this->stubHeaders('real-signature', '1700000000');
+        $this->request->method('getContent')->willReturn((string) json_encode([
+            ['event' => 'open', 'sg_message_id' => 'x.filter0001', 'ordo_message_id' => '<abc@example.com>'],
+            ['event' => 'open', 'smtp-id' => '<other@example.com>', 'ordo_message_id' => '<abc@example.com>'],
+            ['event' => 'open', 'ordo_message_id' => ['not', 'text']],
+            ['event' => 'open', 'sg_message_id' => 'x.filter0001'],
+        ]));
+        $this->signatureValidator->method('isValid')->willReturn(true);
+        $collection = $this->createMock(MessageLogCollection::class);
+        $collection->method('getIterator')->willReturn(new \ArrayIterator([$this->makeMessageLog(7)]));
+        $collection->expects(self::once())->method('addFieldToFilter')
+            ->with('provider_message_id', ['in' => ['<abc@example.com>']])->willReturnSelf();
+        $this->messageLogCollectionFactory->method('create')->willReturn($collection);
+
+        $this->messageLogEventWriter->expects(self::exactly(2))->method('recordOpened')->with(7);
+
+        $controller->execute();
+    }
+
     #[AllowMockObjectsWithoutExpectations]
     public function testValidSignatureWithDeliveredThenOpenLeavesStatusAsDelivered(): void
     {
