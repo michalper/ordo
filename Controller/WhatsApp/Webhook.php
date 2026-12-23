@@ -300,7 +300,8 @@ class Webhook extends Action implements HttpGetActionInterface, HttpPostActionIn
      */
     private function processInboundMessage(array $message): void
     {
-        $from = (string) ($message['from'] ?? '');
+        // Meta sends the number without the "+" every number is stored with on our side.
+        $from = ltrim((string) ($message['from'] ?? ''), '+');
         $providerMessageId = isset($message['id']) ? (string) $message['id'] : null;
         $body = (string) ($this->toArray($message['text'] ?? null)['body'] ?? '');
 
@@ -308,7 +309,7 @@ class Webhook extends Action implements HttpGetActionInterface, HttpPostActionIn
             return;
         }
 
-        $this->inboundMessageProcessor->process(ConsentChannel::WhatsApp, $from, $body, $providerMessageId);
+        $this->inboundMessageProcessor->process(ConsentChannel::WhatsApp, '+' . $from, $body, $providerMessageId);
     }
 
     /**

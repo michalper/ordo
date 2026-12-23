@@ -23,7 +23,7 @@
                  address against. -->
             <helper class="\Ordo\Automation\Test\Mftf\Helper\MessageLogTestHelper" method="insertMessageLog" stepKey="insertPriorWhatsAppSend">
                 <argument name="channel">whatsapp</argument>
-                <argument name="toAddress">15551239999</argument>
+                <argument name="toAddress">+15551239999</argument>
                 <argument name="status">sent</argument>
                 <argument name="customerId">$createCustomer.id$</argument>
             </helper>
@@ -34,8 +34,8 @@
             <actionGroup ref="AdminLogoutActionGroup" stepKey="logoutAsAdmin"/>
         </after>
 
-        <!-- Step 1: the real, signed webhook POST - the same "from" address the prior send
-             above went to, so this customer resolves for real. -->
+        <!-- Step 1: the real, signed webhook POST - the number the prior send above went to, but
+             without the "+": that is how Meta sends it, and how it is not stored. -->
         <helper class="\Ordo\Automation\Test\Mftf\Helper\WhatsAppWebhookTestHelper" method="postSignedInboundMessage" stepKey="postInboundWebhook">
             <argument name="appSecret">whatsapp_test_app_secret</argument>
             <argument name="fromAddress">15551239999</argument>
@@ -69,5 +69,26 @@
         <click selector="//button[@data-action='grid-filter-apply']" stepKey="applyNonMatchingCustomerFilter"/>
         <waitForPageLoad stepKey="waitForNonMatchingFilteredGrid"/>
         <dontSee selector="table.data-grid" userInput="Conversation grid test inbound message" stepKey="dontSeeMessageAfterNonMatchingFilter"/>
+
+        <!-- Step 4: "Stop." from the same number opts this customer out of WhatsApp. -->
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\WhatsAppWebhookTestHelper" method="postSignedInboundMessage" stepKey="postStopWebhook">
+            <argument name="appSecret">whatsapp_test_app_secret</argument>
+            <argument name="fromAddress">15551239999</argument>
+            <argument name="body">Stop.</argument>
+            <argument name="baseUrl">{{_ENV.MAGENTO_BASE_URL}}</argument>
+            <argument name="providerMessageId">wamid.test0000000000000000000001</argument>
+        </helper>
+        <assertEquals stepKey="assertStopWebhookAccepted">
+            <expectedResult type="int">200</expectedResult>
+            <actualResult type="variable">postStopWebhook</actualResult>
+        </assertEquals>
+        <amOnPage url="admin/ordo/gdpr/index" stepKey="goToGdprPage"/>
+        <waitForPageLoad stepKey="waitForGdprPage"/>
+        <fillField selector="#ordo-gdpr-email" userInput="$createCustomer.email$" stepKey="fillSearchEmail"/>
+        <click selector="//button[contains(., 'Search')]" stepKey="clickSearch"/>
+        <waitForPageLoad stepKey="waitForSearchResult"/>
+        <waitForElementVisible selector="button[name='channel'][value='whatsapp']" stepKey="waitForWhatsAppConsentButton"/>
+        <see selector="button[name='channel'][value='whatsapp']" userInput="Opt in" stepKey="seeWhatsAppOptedOut"/>
+        <see selector="button[name='channel'][value='sms']" userInput="Opt out" stepKey="seeSmsStillOptedIn"/>
     </test>
 </tests>
