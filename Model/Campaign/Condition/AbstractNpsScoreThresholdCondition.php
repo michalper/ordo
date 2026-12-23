@@ -11,7 +11,7 @@ use Ordo\Automation\Model\ResourceModel\SurveyPrompt\CollectionFactory as Survey
 /**
  * Shared by NpsScoreAtLeast/NpsScoreAtMost - extracted after SonarCloud's new-code duplication
  * gate flagged the two as near-identical (same "threshold" dedicated field, same single
- * most-recent-*answered*-prompt read via SurveyPrompt\Collection::addLatestResponseFilter(),
+ * most-recent-NPS-answer read via SurveyPrompt\Collection::addLatestResponseFilter(),
  * same self-join shape for the set-level resolveCustomerIds(), differing only in the comparison
  * direction). Each subclass supplies only that comparison, never a raw SQL fragment - the
  * operator string sqlComparisonOperator() returns is a fixed literal chosen from a small,
@@ -60,8 +60,8 @@ abstract class AbstractNpsScoreThresholdCondition implements ConditionInterface,
 
     /**
      * Set-level counterpart to isSatisfied(): every customer whose single most recent
-     * *answered* prompt satisfies the threshold - the self-join picks each customer's latest
-     * responded_at first, so an old matching score never counts for a customer whose newest
+     * NPS answer satisfies the threshold - the self-join picks each customer's latest
+     * responded_at with a score first, so an old matching score never counts for a customer whose newest
      * answer no longer satisfies it.
      */
     public function resolveCustomerIds(array $params): array
@@ -79,6 +79,7 @@ abstract class AbstractNpsScoreThresholdCondition implements ConditionInterface,
             ->from($table, ['customer_id', 'max_responded_at' => new \Zend_Db_Expr('MAX(responded_at)')])
             ->where('customer_id IS NOT NULL')
             ->where('responded_at IS NOT NULL')
+            ->where('score IS NOT NULL')
             ->group('customer_id');
 
         $ids = $connection->fetchCol(
