@@ -13,6 +13,7 @@ use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\Cron\RunTimeBudget;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
 use Ordo\Automation\Model\CustomerMapBuilder;
 use Ordo\Automation\Model\CustomerStoreResolver;
 
@@ -46,17 +47,28 @@ class SendStalledPaymentReminders
         private readonly ConsentManager $consentManager,
         private readonly CustomerStoreResolver $customerStoreResolver,
         private readonly CronRunLogger $cronRunLogger,
-        private readonly RunTimeBudget $runTimeBudget
+        private readonly RunTimeBudget $runTimeBudget,
+        private readonly StoreSettingGroups $storeSettingGroups
     ) {
     }
 
     public function execute(): void
     {
-        if (!$this->config->isStalledPaymentReminderEnabled()) {
+        $groups = $this->storeSettingGroups->group(
+            fn (int $storeId): ?array => $this->config->isStalledPaymentReminderEnabled($storeId) ? [
+                'leadHours' => $this->config->getStalledPaymentLeadHours($storeId),
+                'maxAgeDays' => $this->config->getStalledPaymentMaxAgeDays($storeId),
+            ] : null
+        );
+        if ($groups === []) {
             return;
         }
 
-        $orders = $this->fetchStalledOrders();
+        $orders = [];
+        foreach ($groups as ['storeIds' => $storeIds, 'settings' => $settings]) {
+            $orders[] = $this->fetchStalledOrders($storeIds, $settings['leadHours'], $settings['maxAgeDays']);
+        }
+        $orders = array_merge(...$orders);
         if ($orders === []) {
             $this->cronRunLogger->logSummary(sprintf('sent %d stalled payment reminder(s)', 0));
             return;
@@ -138,16 +150,15 @@ class SendStalledPaymentReminders
      * are excluded by the LEFT JOIN below as a cheap pre-filter; ReminderLogStore::claim() is
      * still the actual, race-safe guard against a double-send.
      *
+     * @param list<int>|null $storeIds null for the orders of every store view
      * @return array<int, array{order_id: int, customer_id: int, increment_id: string}>
      */
-    private function fetchStalledOrders(): array
+    private function fetchStalledOrders(?array $storeIds, int $leadHours, int $maxAgeDays): array
     {
         $connection = $this->resourceConnection->getConnection();
         $orderTable = $this->resourceConnection->getTableName('sales_order');
         $logTable = $this->resourceConnection->getTableName(self::REMINDER_LOG_TABLE);
 
-        $leadHours = $this->config->getStalledPaymentLeadHours();
-        $maxAgeDays = $this->config->getStalledPaymentMaxAgeDays();
         $cutoff = date('Y-m-d H:i:s', (int) strtotime('-' . $leadHours . ' hours'));
 
         $select = $connection->select()
@@ -161,6 +172,9 @@ class SendStalledPaymentReminders
             ->where('o.customer_id IS NOT NULL')
             ->where('o.created_at <= ?', $cutoff)
             ->where('l.entity_id IS NULL');
+        if ($storeIds !== null) {
+            $select->where('o.store_id IN (?)', $storeIds);
+        }
         if ($maxAgeDays > 0) {
             // Orders that became due long ago (e.g. years of old pending-payment orders, the
             // first time the feature is switched on) are left alone.

@@ -36,6 +36,7 @@ use Psr\Log\LoggerInterface;
 class SendStalledPaymentRemindersTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+    use MakesStoreSettingGroupsTrait;
 
     private function makeSelect(): Select
     {
@@ -225,7 +226,8 @@ class SendStalledPaymentRemindersTest extends TestCase
             $consentManager,
             $this->makeCustomerStoreResolver(),
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
-            $this->makeBudget()
+            $this->makeBudget(),
+            $this->makeStoreSettingGroups()
         ))->execute();
     }
 
@@ -272,7 +274,8 @@ class SendStalledPaymentRemindersTest extends TestCase
             $this->makeConsentManager(),
             $this->makeCustomerStoreResolver(),
             $this->makeCronRunLogger($logger),
-            $this->makeBudget()
+            $this->makeBudget(),
+            $this->makeStoreSettingGroups()
         ))->execute();
     }
 
@@ -316,7 +319,8 @@ class SendStalledPaymentRemindersTest extends TestCase
             $this->makeConsentManager(),
             $this->makeCustomerStoreResolver(),
             $this->makeCronRunLogger($logger),
-            $this->makeBudget()
+            $this->makeBudget(),
+            $this->makeStoreSettingGroups()
         ))->execute();
     }
 
@@ -458,11 +462,67 @@ class SendStalledPaymentRemindersTest extends TestCase
         return $budget;
     }
 
+    #[AllowMockObjectsWithoutExpectations]
+    public function testOrdersOfEachStoreViewUseItsOwnSettings(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isStalledPaymentReminderEnabled')->willReturnCallback(
+            static fn (?int $storeId): bool => $storeId !== 1
+        );
+        $config->method('getStalledPaymentLeadHours')->willReturnCallback(
+            static fn (?int $storeId): int => $storeId === 2 ? 3 : 6
+        );
+        $config->method('getStalledPaymentMaxAgeDays')->willReturnCallback(
+            static fn (?int $storeId): int => $storeId === 2 ? 0 : 2
+        );
+
+        $where = [];
+        $select = $this->createStub(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('joinLeft')->willReturnSelf();
+        $select->method('where')->willReturnCallback(
+            function (string $condition, mixed $value = null) use ($select, &$where): Select {
+                if (str_starts_with($condition, 'o.created_at')) {
+                    $where[] = [$condition, (int) round((time() - (int) strtotime((string) $value)) / 3600)];
+                } elseif ($condition === 'o.store_id IN (?)') {
+                    $where[] = [$condition, $value];
+                }
+
+                return $select;
+            }
+        );
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [['order_id' => 100, 'customer_id' => 5, 'increment_id' => '100000001']],
+            [['order_id' => 101, 'customer_id' => 5, 'increment_id' => '100000002']]
+        );
+        $this->stubFetchOne($connection, 0);
+        $connection->expects(self::exactly(2))->method('insert');
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnArgument(0);
+
+        $this->makeCron($config, $resourceConnection, null, null, 1, 2, 3)->execute();
+
+        self::assertSame(
+            [
+                ['o.created_at <= ?', 3],
+                ['o.store_id IN (?)', [2]],
+                ['o.created_at <= ?', 6],
+                ['o.store_id IN (?)', [3]],
+                ['o.created_at >= ?', 54],
+            ],
+            $where
+        );
+    }
+
     private function makeCron(
         Config $config,
         ResourceConnection $resourceConnection,
         ?LoggerInterface $logger = null,
-        ?RunTimeBudget $runTimeBudget = null
+        ?RunTimeBudget $runTimeBudget = null,
+        int ...$storeIds
     ): SendStalledPaymentReminders {
         $customer = $this->createStub(CustomerInterface::class);
         $customer->method('getId')->willReturn(5);
@@ -499,7 +559,8 @@ class SendStalledPaymentRemindersTest extends TestCase
             $this->makeConsentManager(),
             $this->makeCustomerStoreResolver(),
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
-            $runTimeBudget ?? $this->makeBudget()
+            $runTimeBudget ?? $this->makeBudget(),
+            $this->makeStoreSettingGroups(...$storeIds)
         );
     }
 }

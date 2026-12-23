@@ -4,12 +4,15 @@ declare(strict_types=1);
 namespace Ordo\Automation\Cron;
 
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\DB\Select;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\CustomerStoreFilter;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\Cron\RunTimeBudget;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
 
 /**
  * The wishlist-funnel counterpart to Cron\SendBrowseAbandonmentReminders, same "claim before
@@ -56,7 +59,9 @@ class SendWishlistAbandonmentReminders extends AbstractCappedTriggerDispatchCron
         CampaignDispatcher $campaignDispatcher,
         CronRunLogger $cronRunLogger,
         ReminderLogStore $reminderLogStore,
-        RunTimeBudget $runTimeBudget
+        RunTimeBudget $runTimeBudget,
+        private readonly StoreSettingGroups $storeSettingGroups,
+        private readonly CustomerStoreFilter $customerStoreFilter
     ) {
         parent::__construct(
             $resourceConnection,
@@ -69,7 +74,7 @@ class SendWishlistAbandonmentReminders extends AbstractCappedTriggerDispatchCron
 
     protected function isEnabled(): bool
     {
-        return $this->config->isWishlistAbandonmentEnabled();
+        return $this->settingGroups() !== [];
     }
 
     protected function logTable(): string
@@ -88,14 +93,45 @@ class SendWishlistAbandonmentReminders extends AbstractCappedTriggerDispatchCron
     }
 
     /**
+     * @return list<array{storeIds: list<int>|null, settings: array{delayDays: int, maxReminders: int, maxAgeDays: int}}>
+     */
+    private function settingGroups(): array
+    {
+        return $this->storeSettingGroups->group(
+            fn (int $storeId): ?array => $this->config->isWishlistAbandonmentEnabled($storeId) ? [
+                'delayDays' => $this->config->getWishlistAbandonmentDelayDays($storeId),
+                'maxReminders' => $this->config->getWishlistAbandonmentMaxReminders($storeId),
+                'maxAgeDays' => $this->config->getWishlistAbandonmentMaxAgeDays($storeId),
+            ] : null
+        );
+    }
+
+    /**
+     * Rows of one customer always come from one group, so they stay newest first.
+     *
      * @return array<int, WishlistAbandonedRow>
      */
     protected function fetchDueRows(): array
     {
-        $delayDays = $this->config->getWishlistAbandonmentDelayDays();
-        $maxReminders = $this->config->getWishlistAbandonmentMaxReminders();
+        $rows = [];
+        foreach ($this->settingGroups() as ['storeIds' => $storeIds, 'settings' => $settings]) {
+            $rows[] = $this->fetchDueRowsForStores($storeIds, $settings);
+        }
+
+        return array_merge(...$rows);
+    }
+
+    /**
+     * @param list<int>|null $storeIds
+     * @param array{delayDays: int, maxReminders: int, maxAgeDays: int} $settings
+     * @return array<int, WishlistAbandonedRow>
+     */
+    private function fetchDueRowsForStores(?array $storeIds, array $settings): array
+    {
+        $delayDays = $settings['delayDays'];
+        $maxReminders = $settings['maxReminders'];
         $cutoff = date('Y-m-d H:i:s', (int) strtotime("-{$delayDays} days"));
-        $maxAgeDays = $this->config->getWishlistAbandonmentMaxAgeDays();
+        $maxAgeDays = $settings['maxAgeDays'];
         // 0 = no limit: the epoch keeps the condition in place but excludes nothing.
         $oldest = $maxAgeDays > 0
             ? date('Y-m-d H:i:s', (int) strtotime('-' . ($delayDays + $maxAgeDays) . ' days'))
@@ -141,6 +177,9 @@ class SendWishlistAbandonmentReminders extends AbstractCappedTriggerDispatchCron
             // this every extra reminder went out at the very next cron tick.
             ->having('MAX(l.sent_at) IS NULL OR MAX(l.sent_at) <= ?', $cutoff)
             ->order('last_event_at DESC');
+
+        /** @var Select $select order() is documented to return the parent class */
+        $this->customerStoreFilter->apply($select, 'w.customer_id', $storeIds);
 
         /** @var array<int, WishlistAbandonedRow> $rows */
         $rows = $connection->fetchAll($select);

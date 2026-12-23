@@ -197,8 +197,8 @@ class PruneMessageLogSendStalledPaymentRemindersTagLoyaltyMilestonesTest extends
     private function makeStalledPaymentConfig(): Config
     {
         $scopeConfig = self::$objectManager->create(MutableScopeConfig::class);
-        $scopeConfig->setValue('ordo_automation/stalled_payment/enabled', 1, ScopeInterface::SCOPE_STORE);
-        $scopeConfig->setValue('ordo_automation/stalled_payment/lead_hours', 24, ScopeInterface::SCOPE_STORE);
+        $scopeConfig->setValue('ordo_automation/stalled_payment/enabled', 1, ScopeInterface::SCOPE_STORE, '1');
+        $scopeConfig->setValue('ordo_automation/stalled_payment/lead_hours', 24, ScopeInterface::SCOPE_STORE, '1');
 
         return self::$objectManager->create(Config::class, ['scopeConfig' => $scopeConfig]);
     }

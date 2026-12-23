@@ -10,6 +10,7 @@ use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Cron\SendWishlistAbandonmentReminders;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
+use Ordo\Automation\Model\Cron\CustomerStoreFilter;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\Cron\RunTimeBudget;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -20,6 +21,7 @@ use Psr\Log\LoggerInterface;
 class SendWishlistAbandonmentRemindersTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+    use MakesStoreSettingGroupsTrait;
 
     private function makeSelect(): Select
     {
@@ -30,6 +32,7 @@ class SendWishlistAbandonmentRemindersTest extends TestCase
         $select->method('where')->willReturnSelf();
         $select->method('group')->willReturnSelf();
         $select->method('having')->willReturnSelf();
+        $select->method('order')->willReturnSelf();
 
         return $select;
     }
@@ -309,13 +312,99 @@ class SendWishlistAbandonmentRemindersTest extends TestCase
         self::assertSame('MAX(wi.added_at)', (string) $fromCalls[0][1]['last_event_at']);
     }
 
+    #[AllowMockObjectsWithoutExpectations]
+    public function testEachStoreViewUsesItsOwnSettings(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isWishlistAbandonmentEnabled')->willReturnCallback(
+            static fn (?int $storeId): bool => $storeId !== 1
+        );
+        $config->method('getWishlistAbandonmentDelayDays')->willReturnCallback(
+            static fn (?int $storeId): int => $storeId === 2 ? 5 : 9
+        );
+        $config->method('getWishlistAbandonmentMaxReminders')->willReturnCallback(
+            static fn (?int $storeId): int => $storeId === 2 ? 1 : 3
+        );
+        $config->method('getWishlistAbandonmentMaxAgeDays')->willReturn(0);
+
+        $cutoffs = [];
+        $caps = [];
+        $select = $this->createStub(Select::class);
+        foreach (['from', 'joinLeft', 'joinInner', 'group', 'order'] as $method) {
+            $select->method($method)->willReturnSelf();
+        }
+        $select->method('where')->willReturnCallback(
+            function (string $condition, mixed $value = null) use ($select, &$cutoffs): Select {
+                if ($condition === 'wi.added_at <= ?') {
+                    $cutoffs[] = (int) round((time() - (int) strtotime((string) $value)) / 86400);
+                }
+
+                return $select;
+            }
+        );
+        $select->method('having')->willReturnCallback(
+            function (string $condition, mixed $value = null) use ($select, &$caps): Select {
+                if ($condition === 'reminders_sent < ?') {
+                    $caps[] = $value;
+                }
+
+                return $select;
+            }
+        );
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('quoteIdentifier')->willReturnArgument(0);
+        $connection->method('fetchOne')->willReturnCallback(
+            static fn ($query): int => is_string($query) && str_contains($query, 'GET_LOCK') ? 1 : 0
+        );
+        $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [['customer_id' => 5, 'event_key' => 'SKU-1', 'reminders_sent' => 0]],
+            [['customer_id' => 6, 'event_key' => 'SKU-1', 'reminders_sent' => 0]]
+        );
+
+        $limits = [];
+        $customerStoreFilter = $this->createStub(CustomerStoreFilter::class);
+        $customerStoreFilter->method('apply')->willReturnCallback(
+            function (Select $select, string $column, ?array $storeIds) use (&$limits): void {
+                $limits[] = [$column, $storeIds];
+            }
+        );
+        $customers = [];
+        $dispatcher = $this->createStub(CampaignDispatcher::class);
+        $dispatcher->method('dispatch')->willReturnCallback(
+            function (string $trigger, array $context) use (&$customers): void {
+                $customers[] = $context['customer_id'];
+            }
+        );
+
+        $this->makeCron(
+            $config,
+            $this->makeResourceConnection($connection),
+            $dispatcher,
+            null,
+            null,
+            true,
+            $customerStoreFilter,
+            1,
+            2,
+            3
+        )->execute();
+
+        self::assertSame([['w.customer_id', [2]], ['w.customer_id', [3]]], $limits);
+        self::assertSame([5, 9], $cutoffs);
+        self::assertSame([1, 3], $caps);
+        self::assertSame([5, 6], $customers);
+    }
+
     private function makeCron(
         Config $config,
         ResourceConnection $resourceConnection,
         ?CampaignDispatcher $dispatcher = null,
         ?LoggerInterface $logger = null,
         ?RunTimeBudget $runTimeBudget = null,
-        bool $hasListeners = true
+        bool $hasListeners = true,
+        ?CustomerStoreFilter $customerStoreFilter = null,
+        int ...$storeIds
     ): SendWishlistAbandonmentReminders {
         $dispatcher ??= $this->createStub(CampaignDispatcher::class);
         $dispatcher->method('hasCampaignsForTrigger')->willReturnCallback(
@@ -333,7 +422,9 @@ class SendWishlistAbandonmentRemindersTest extends TestCase
             $dispatcher,
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
             new ReminderLogStore($resourceConnection),
-            $runTimeBudget
+            $runTimeBudget,
+            $this->makeStoreSettingGroups(...$storeIds),
+            $customerStoreFilter ?? $this->createStub(CustomerStoreFilter::class)
         );
     }
 }
