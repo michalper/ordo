@@ -1576,6 +1576,7 @@
 "This content block no longer exists.","Этот блок контента больше не существует."
 "This customer has opted out of email - reminder not sent.","Этот клиент отказался от email-рассылок - напоминание не отправлено."
 "This draft no longer exists.","Этот черновик больше не существует."
+"This email address does not exist, so Ordo stopped sending to it. Emails start again when the customer changes the address.","Этот адрес электронной почты не существует, поэтому Ordo больше на него не пишет. Отправка возобновится, когда клиент сменит адрес."
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","В этом потоке несколько цепочек триггеров, которые никогда не соединяются друг с другом (выделены). Все триггеры кампании должны вести к одной общей последовательности условий/действий — соедините их между собой или создайте другую как отдельную кампанию."
 "This free gift offer no longer exists.","Это предложение подарка больше не существует."
 "This grid does not support deleting rows in bulk.","В этом списке нельзя удалить несколько строк сразу."

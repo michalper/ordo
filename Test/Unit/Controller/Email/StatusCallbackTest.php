@@ -9,6 +9,7 @@ use Ordo\Automation\Controller\Email\StatusCallback;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\ConsentChannel;
 use Ordo\Automation\Model\ConsentManager;
+use Ordo\Automation\Model\CustomerEmailLookup;
 use Ordo\Automation\Model\Email\SendGridSignatureValidator;
 use Ordo\Automation\Model\MessageLog;
 use Ordo\Automation\Model\MessageLog\StatusDowngradeGuard;
@@ -18,6 +19,7 @@ use Ordo\Automation\Model\ResourceModel\MessageLog\Collection as MessageLogColle
 use Ordo\Automation\Model\ResourceModel\MessageLog\CollectionFactory as MessageLogCollectionFactory;
 use Ordo\Automation\Test\Unit\Controller\AbstractFrontendActionTestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 
 class StatusCallbackTest extends AbstractFrontendActionTestCase
@@ -31,6 +33,7 @@ class StatusCallbackTest extends AbstractFrontendActionTestCase
     private MessageLogResource&\PHPUnit\Framework\MockObject\MockObject $messageLogResource;
     private MessageLogEventWriter&\PHPUnit\Framework\MockObject\MockObject $messageLogEventWriter;
     private ConsentManager&\PHPUnit\Framework\MockObject\MockObject $consentManager;
+    private CustomerEmailLookup&\PHPUnit\Framework\MockObject\MockObject $customerEmailLookup;
     private LoggerInterface $logger;
     private Json $jsonResult;
 
@@ -44,6 +47,7 @@ class StatusCallbackTest extends AbstractFrontendActionTestCase
         $this->messageLogResource = $this->createMock(MessageLogResource::class);
         $this->messageLogEventWriter = $this->createMock(MessageLogEventWriter::class);
         $this->consentManager = $this->createMock(ConsentManager::class);
+        $this->customerEmailLookup = $this->createMock(CustomerEmailLookup::class);
         $this->logger = $this->createMock(LoggerInterface::class);
 
         $this->jsonResult = $this->createMock(Json::class);
@@ -63,6 +67,7 @@ class StatusCallbackTest extends AbstractFrontendActionTestCase
             $this->messageLogResource,
             $this->messageLogEventWriter,
             $this->consentManager,
+            $this->customerEmailLookup,
             new StatusDowngradeGuard(),
             $this->logger
         );
@@ -184,6 +189,79 @@ class StatusCallbackTest extends AbstractFrontendActionTestCase
 
         self::assertSame('undelivered', $log->getStatus());
         self::assertSame('550 mailbox unavailable', $log->getErrorCode());
+    }
+
+    /**
+     * @param array<string, string> $event
+     */
+    private function receiveBounce(array $event, ?int $customerId): void
+    {
+        $controller = $this->makeController();
+        $this->stubHeaders('real-signature', '1700000000');
+        $this->request->method('getContent')
+            ->willReturn(json_encode([['smtp-id' => '<abc@example.com>'] + $event]));
+        $this->signatureValidator->method('isValid')->willReturn(true);
+        $log = $this->makeMessageLog(7, $customerId);
+        $log->setToAddress('Jan@example.com');
+        $this->messageLogCollectionFactory->method('create')->willReturn($this->makeLogCollection($log));
+        $this->messageLogResource->expects(self::once())->method('save')->with($log);
+
+        $controller->execute();
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testStopsEmailsToAnAddressThatDoesNotExist(): void
+    {
+        $this->customerEmailLookup->expects(self::once())->method('getEmails')->with([42])
+            ->willReturn([42 => 'jan@example.com']);
+        $this->consentManager->expects(self::once())->method('stopBouncedEmail')->with(42);
+        $this->consentManager->expects(self::never())->method('setConsent');
+
+        $this->receiveBounce(['event' => 'bounce', 'type' => 'bounce'], 42);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testABounceOfAnAddressTheCustomerNoLongerHasStopsNothing(): void
+    {
+        $this->customerEmailLookup->method('getEmails')->willReturn([42 => 'new@example.com']);
+        $this->consentManager->expects(self::never())->method('stopBouncedEmail');
+
+        $this->receiveBounce(['event' => 'bounce', 'type' => 'bounce'], 42);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testABounceOfADeletedCustomerStopsNothing(): void
+    {
+        $this->customerEmailLookup->method('getEmails')->willReturn([]);
+        $this->consentManager->expects(self::never())->method('stopBouncedEmail');
+
+        $this->receiveBounce(['event' => 'bounce', 'type' => 'bounce'], 42);
+    }
+
+    /**
+     * @return array<string, array{array<string, string>, int|null}>
+     */
+    public static function eventsThatDoNotProveAMissingAddress(): array
+    {
+        return [
+            'temporary refusal' => [['event' => 'bounce', 'type' => 'blocked'], 42],
+            'no type' => [['event' => 'bounce'], 42],
+            'dropped' => [['event' => 'dropped', 'type' => 'bounce'], 42],
+            'unknown customer' => [['event' => 'bounce', 'type' => 'bounce'], null],
+        ];
+    }
+
+    /**
+     * @param array<string, string> $event
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    #[DataProvider('eventsThatDoNotProveAMissingAddress')]
+    public function testOtherEventsStopNothing(array $event, ?int $customerId): void
+    {
+        $this->customerEmailLookup->expects(self::never())->method('getEmails');
+        $this->consentManager->expects(self::never())->method('stopBouncedEmail');
+
+        $this->receiveBounce($event, $customerId);
     }
 
     /**

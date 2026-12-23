@@ -94,6 +94,9 @@
     <event name="customer_save_after">
         <observer name="ordo_automation_evaluate_customer_score_rules" instance="Ordo\Automation\Observer\EvaluateCustomerScoreRules"/>
     </event>
+    <event name="customer_save_after_data_object">
+        <observer name="ordo_automation_resume_email_after_address_change" instance="Ordo\Automation\Observer\ResumeEmailAfterAddressChange"/>
+    </event>
     <event name="newsletter_subscriber_save_after">
         <observer name="ordo_automation_sync_newsletter_consent" instance="Ordo\Automation\Observer\SyncNewsletterConsent"/>
     </event>

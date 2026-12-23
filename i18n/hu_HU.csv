@@ -1576,6 +1576,7 @@
 "This content block no longer exists.","Ez a tartalomblokk már nem létezik."
 "This customer has opted out of email - reminder not sent.","Ez az ügyfél leiratkozott az e-mailekről – az emlékeztetőt nem küldték el."
 "This draft no longer exists.","Ez a tervezet már nem létezik."
+"This email address does not exist, so Ordo stopped sending to it. Emails start again when the customer changes the address.","Ez az e-mail-cím nem létezik, ezért az Ordo már nem küld rá. A küldés újraindul, ha a vásárló megváltoztatja a címet."
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","Ennek a folyamatnak egynél több triggerlánca van, amelyek soha nem kapcsolódnak egymáshoz (kiemelve). A kampány triggereinek ugyanabba a megosztott feltétel-/műveletsorozatba kell vezetniük – kapcsolja össze őket, vagy építse fel a másikat külön kampányként."
 "This free gift offer no longer exists.","Ez az ingyenes ajándékajánlat már nem létezik."
 "This grid does not support deleting rows in bulk.","Ebben a listában nem lehet egyszerre több sort törölni."

@@ -1576,6 +1576,7 @@
 "This content block no longer exists.","Ta vsebinski blok ne obstaja več."
 "This customer has opted out of email - reminder not sent.","Ta stranka se je odpovedala e-pošti – opomnik ni bil poslan."
 "This draft no longer exists.","Ta osnutek ne obstaja več."
+"This email address does not exist, so Ordo stopped sending to it. Emails start again when the customer changes the address.","Ta e-poštni naslov ne obstaja, zato je Ordo nanj nehal pošiljati. Pošiljanje se nadaljuje, ko kupec spremeni naslov."
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","Ta tok ima več kot eno verigo sprožilcev, ki se med seboj nikoli ne povežejo (poudarjeno). Vsi sprožilci oglaševalske akcije morajo voditi v isto skupno zaporedje pogojev/dejanj – povežite jih skupaj ali zgradite drugega kot ločeno oglaševalsko akcijo."
 "This free gift offer no longer exists.","Ta brezplačna ponudba daril ne obstaja več."
 "This grid does not support deleting rows in bulk.","Na tem seznamu ni mogoče brisati več vrstic hkrati."

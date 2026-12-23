@@ -13,6 +13,7 @@ use Magento\Framework\Controller\Result\JsonFactory;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\ConsentChannel;
 use Ordo\Automation\Model\ConsentManager;
+use Ordo\Automation\Model\CustomerEmailLookup;
 use Ordo\Automation\Model\Email\SendGridSignatureValidator;
 use Ordo\Automation\Model\MessageLog;
 use Ordo\Automation\Model\MessageLog\StatusDowngradeGuard;
@@ -81,6 +82,7 @@ class StatusCallback extends Action implements HttpPostActionInterface, CsrfAwar
         private readonly MessageLogResource $messageLogResource,
         private readonly MessageLogEventWriter $messageLogEventWriter,
         private readonly ConsentManager $consentManager,
+        private readonly CustomerEmailLookup $customerEmailLookup,
         private readonly StatusDowngradeGuard $statusDowngradeGuard,
         private readonly LoggerInterface $logger
     ) {
@@ -250,6 +252,28 @@ class StatusCallback extends Action implements HttpPostActionInterface, CsrfAwar
                 false,
                 'sendgrid_' . $eventType
             );
+        }
+
+        $this->stopEmailsToMissingAddress($log, $event, $eventType);
+    }
+
+    /**
+     * Only a "bounce" of type "bounce" means that the address does not exist. Type "blocked" is a
+     * refusal that can pass, for example a full mailbox or a rejected sender. The event may also be
+     * about an address the customer has changed since.
+     *
+     * @param array<array-key, mixed> $event
+     */
+    private function stopEmailsToMissingAddress(MessageLog $log, array $event, string $eventType): void
+    {
+        $customerId = $log->getCustomerId();
+        if ($customerId === null || $eventType !== 'bounce' || ($event['type'] ?? null) !== 'bounce') {
+            return;
+        }
+
+        $email = $this->customerEmailLookup->getEmails([$customerId])[$customerId] ?? '';
+        if (strcasecmp($email, $log->getToAddress()) === 0) {
+            $this->consentManager->stopBouncedEmail($customerId);
         }
     }
 

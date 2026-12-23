@@ -1576,6 +1576,7 @@
 "This content block no longer exists.","Tento blok obsahu již neexistuje."
 "This customer has opted out of email - reminder not sent.","Tento zákazník se odhlásil z e-mailů - připomenutí nebylo odesláno."
 "This draft no longer exists.","Tento koncept již neexistuje."
+"This email address does not exist, so Ordo stopped sending to it. Emails start again when the customer changes the address.","Tato e-mailová adresa neexistuje, proto na ni Ordo přestalo posílat. Odesílání se obnoví, až zákazník adresu změní."
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","Toto schéma obsahuje více než jeden řetězec spouštěčů, které se nikdy vzájemně nepropojí (zvýrazněno). Všechny spouštěče kampaně musí vést do stejné sdílené sekvence podmínek/akcí — propojte je dohromady, nebo vytvořte druhý jako samostatnou kampaň."
 "This free gift offer no longer exists.","Tato nabídka dárku zdarma již neexistuje."
 "This grid does not support deleting rows in bulk.","V tomto seznamu nelze mazat více řádků najednou."

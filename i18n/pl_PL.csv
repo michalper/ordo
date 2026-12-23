@@ -1576,6 +1576,7 @@
 "This content block no longer exists.","Ten blok treści już nie istnieje."
 "This customer has opted out of email - reminder not sent.","Ten klient zrezygnował z e-maili - przypomnienie nie zostało wysłane."
 "This draft no longer exists.","Ta wersja robocza już nie istnieje."
+"This email address does not exist, so Ordo stopped sending to it. Emails start again when the customer changes the address.","Ten adres e-mail nie istnieje, więc Ordo przestało na niego wysyłać. Wysyłka wróci, gdy klient zmieni adres."
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","Ten przepływ zawiera więcej niż jeden łańcuch wyzwalaczy, które nigdy się ze sobą nie łączą (wyróżnione). Wszystkie wyzwalacze kampanii muszą prowadzić do tej samej, wspólnej sekwencji warunków/akcji — połącz je ze sobą albo zbuduj drugi jako osobną kampanię."
 "This free gift offer no longer exists.","Ta oferta gratisu już nie istnieje."
 "This grid does not support deleting rows in bulk.","Na tej liście nie można usuwać wielu wierszy naraz."

@@ -46,6 +46,14 @@
             <div class="ordo-section-head">
                 <h2><?= $escaper->escapeHtml($consentTitle) ?></h2>
             </div>
+            <?php if ($block->isEmailStoppedByBounce()): ?>
+                <p class="ordo-listing-intro">
+                    <?= $escaper->escapeHtml(__(
+                        'This email address does not exist, so Ordo stopped sending to it.'
+                        . ' Emails start again when the customer changes the address.'
+                    )) ?>
+                </p>
+            <?php endif; ?>
             <form action="<?= $escaper->escapeUrl($block->getSetConsentFormAction()) ?>" method="post">
                 <?= $block->getBlockHtml('formkey') ?>
                 <input type="hidden" name="customer_id" value="<?= (int) $block->getCustomerId() ?>"/>
