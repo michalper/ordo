@@ -76,14 +76,17 @@ class Send extends Action implements HttpPostActionInterface
     {
         $to = trim((string) $this->getRequest()->getParam('to'));
         $subjectMessage = (string) $this->getRequest()->getParam('message', '');
+        // An email step sends the template picked in it; the Template Test Send page has no such field.
+        $picked = $this->getRequest()->getParam('template', '');
+        $template = is_string($picked) && trim($picked) !== '' ? trim($picked) : 'ordo_campaign_generic';
 
         if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
             throw new \InvalidArgumentException('Enter a valid email address to send the test to.');
         }
 
-        $this->sendRetrier->attempt(function () use ($to, $subjectMessage): void {
+        $this->sendRetrier->attempt(function () use ($to, $subjectMessage, $template): void {
             $transport = $this->transportBuilder
-                ->setTemplateIdentifier('ordo_campaign_generic')
+                ->setTemplateIdentifier($template)
                 ->setTemplateOptions(['area' => \Magento\Framework\App\Area::AREA_FRONTEND, 'store' => 0])
                 ->setTemplateVars(['customer_name' => 'Test', 'message' => $subjectMessage])
                 ->setFromByScope('general')

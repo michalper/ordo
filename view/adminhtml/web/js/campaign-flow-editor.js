@@ -168,6 +168,10 @@ function buildTestSendPayload(channel, to, fieldValues) {
         payload.message = fieldValues.message || '';
     }
 
+    if (channel === 'email') {
+        payload.template = fieldValues.template || '';
+    }
+
     return payload;
 }
 

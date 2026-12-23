@@ -16,6 +16,7 @@ use Ordo\Automation\Model\WhatsAppTemplate;
 use Ordo\Automation\Model\WhatsAppTemplateFactory;
 use Ordo\Automation\Test\Unit\Controller\AbstractAdminActionTestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class SendTest extends AbstractAdminActionTestCase
 {
@@ -59,20 +60,33 @@ class SendTest extends AbstractAdminActionTestCase
     /** @var array<string, mixed> */
     private array $lastResultData = [];
 
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function emailTemplateProvider(): array
+    {
+        return [
+            'the template picked in an email step' => [' 12 ', '12'],
+            'none, from the Template Test Send page' => ['', 'ordo_campaign_generic'],
+        ];
+    }
+
     #[AllowMockObjectsWithoutExpectations]
-    public function testExecuteSendsATestEmail(): void
+    #[DataProvider('emailTemplateProvider')]
+    public function testExecuteSendsATestEmail(string $picked, string $sent): void
     {
         $context = $this->makeContext();
         $this->request->method('getParam')->willReturnMap([
             ['channel', null, 'email'],
             ['to', null, 'test@example.com'],
             ['message', '', 'Hello!'],
+            ['template', '', $picked],
         ]);
 
         $transport = $this->createMock(TransportInterface::class);
         $transport->expects(self::once())->method('sendMessage');
 
-        $this->transportBuilder->method('setTemplateIdentifier')->willReturnSelf();
+        $this->transportBuilder->expects(self::once())->method('setTemplateIdentifier')->with($sent)->willReturnSelf();
         $this->transportBuilder->method('setTemplateOptions')->willReturnSelf();
         $this->transportBuilder->method('setTemplateVars')->willReturnSelf();
         $this->transportBuilder->method('setFromByScope')->willReturnSelf();
