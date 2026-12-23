@@ -161,4 +161,23 @@ class FrequencyCapCustomerPreferenceScenarioTest extends TestCase
 
         self::assertTrue($this->makeManager(adminMaxMessages: 5)->hasCapacity($customerId));
     }
+
+    public function testMessagesThatNeverArrivedLeaveTheAllowanceAlone(): void
+    {
+        $customerId = $this->createCustomer(maxMessagesPerWindow: 2);
+        $this->recordSentMessages($customerId, 2);
+        $resource = self::$objectManager->get(ResourceConnection::class);
+        foreach (['failed', 'undelivered'] as $index => $status) {
+            $resource->getConnection()->update(
+                $resource->getTableName('ordo_message_log'),
+                ['status' => $status],
+                ['entity_id = ?' => $this->messageLogIds[$index]]
+            );
+        }
+
+        self::assertTrue($this->makeManager(adminMaxMessages: null)->hasCapacity($customerId));
+
+        $this->recordSentMessages($customerId, 2);
+        self::assertFalse($this->makeManager(adminMaxMessages: null)->hasCapacity($customerId));
+    }
 }
