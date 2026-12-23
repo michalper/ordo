@@ -34,6 +34,11 @@ use Ordo\Automation\Model\ResourceModel\Segment\SegmentAudienceSizeHistory as Se
  */
 class SegmentAudienceSizeRecalculator
 {
+    /**
+     * Counts of one segment in a row when it is edited during each of them.
+     */
+    private const int MAX_ATTEMPTS = 3;
+
     public function __construct(
         private readonly SegmentCollectionFactory $segmentCollectionFactory,
         private readonly SegmentMemberResolver $segmentMemberResolver,
@@ -70,8 +75,9 @@ class SegmentAudienceSizeRecalculator
                     continue;
                 }
 
-                $this->recountClaimed($segmentId, $now);
-                $count++;
+                if ($this->recountClaimed($segmentId, $now) !== null) {
+                    $count++;
+                }
             }
         } finally {
             $this->segmentMemberResolver->endBatch();
@@ -84,7 +90,8 @@ class SegmentAudienceSizeRecalculator
      * Recounts one segment an admin queued (queue consumer). Does nothing if the segment is no
      * longer queued - e.g. a duplicate message, or the segment was deleted.
      *
-     * @return int|null The segment's new audience size, or null if it was not claimed.
+     * @return int|null The segment's new audience size, or null if it was not claimed or was being
+     *   edited all the time (the next cron pass counts it).
      */
     public function recalculateQueued(int $segmentId): ?int
     {
@@ -115,20 +122,33 @@ class SegmentAudienceSizeRecalculator
             return false;
         }
 
-        $this->recountClaimed($segmentId, $this->dateTime->gmtDate());
-
-        return true;
+        return $this->recountClaimed($segmentId, $this->dateTime->gmtDate()) !== null;
     }
 
-    private function recountClaimed(int $segmentId, string $now): int
+    /**
+     * An edit made during the count makes its result an answer to the old conditions: it is thrown
+     * away and the segment is counted again. Stored, it would look like the list for the new
+     * conditions, and the next count would announce the difference between the two as customers who
+     * joined and left.
+     */
+    private function recountClaimed(int $segmentId, string $now): ?int
     {
         try {
             $previousSize = $this->recountState->getStatus($segmentId)['size'] ?? null;
-            $customerIds = $this->segmentMemberResolver->getMatchingCustomerIds($segmentId);
-            $size = count($customerIds);
-            $hadList = $this->memberStore->getComputedAt($segmentId) !== null;
-            $changes = $this->memberStore->replace($segmentId, $customerIds, $now);
-            $this->recountState->storeAndRelease($segmentId, $size, $now);
+            $attempt = 0;
+            do {
+                if (++$attempt > self::MAX_ATTEMPTS) {
+                    $this->recountState->release($segmentId);
+
+                    return null;
+                }
+
+                $definition = $this->recountState->getDefinition($segmentId);
+                $hadList = $this->memberStore->getComputedAt($segmentId) !== null;
+                $customerIds = $this->segmentMemberResolver->getMatchingCustomerIds($segmentId);
+                $size = count($customerIds);
+                $changes = $this->memberStore->replace($segmentId, $customerIds);
+            } while (!$this->recountState->storeAndRelease($segmentId, $definition, $size, $now));
         } catch (\Throwable $e) {
             $this->recountState->release($segmentId);
             throw $e;

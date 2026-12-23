@@ -134,6 +134,57 @@ class SegmentSaveProcessorTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testTheStoredCountIsClearedBeforeTheConditionsAreWritten(): void
+    {
+        $calls = [];
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('beginTransaction')->willReturnCallback(
+            static function () use (&$calls, $connection): AdapterInterface {
+                $calls[] = 'begin';
+
+                return $connection;
+            }
+        );
+        $connection->method('update')->willReturnCallback(static function (mixed ...$args) use (&$calls): int {
+            $calls[] = $args;
+
+            return 1;
+        });
+        $this->resourceConnection = $this->createStub(ResourceConnection::class);
+        $this->resourceConnection->method('getConnection')->willReturn($connection);
+        $this->resourceConnection->method('getTableName')->willReturnCallback(
+            static fn (string $name): string => 'pfx_' . $name
+        );
+        $segment = $this->createStub(Segment::class);
+        $segment->method('getEntityId')->willReturn(7);
+        $this->segmentFactory->method('create')->willReturn($segment);
+        $this->segmentConditionCollectionFactory->method('create')->willReturn($this->emptyConditionCollection());
+        $this->segmentConditionFactory->method('create')->willReturn($this->createStub(SegmentCondition::class));
+        $this->segmentConditionResource->method('save')->willReturnCallback(
+            function () use (&$calls): SegmentConditionResource {
+                $calls[] = 'condition';
+
+                return $this->segmentConditionResource;
+            }
+        );
+
+        $this->makeProcessor()->process([
+            'name' => 'VIP',
+            'conditions' => ['conditions' => [['type' => 'monetary_total_at_least', 'amount' => '5']]],
+        ]);
+
+        self::assertSame([
+            'begin',
+            [
+                'pfx_ordo_segment',
+                ['audience_size_computed_at' => null, 'members_computed_at' => null],
+                ['entity_id = ?' => 7],
+            ],
+            'condition',
+        ], $calls);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testProcessSavesNewSegmentAndConditions(): void
     {
         $processor = $this->makeProcessor();

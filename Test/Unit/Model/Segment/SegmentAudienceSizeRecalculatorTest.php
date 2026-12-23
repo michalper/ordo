@@ -36,6 +36,7 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
     protected function setUp(): void
     {
         $this->recountState = $this->createMock(AudienceSizeRecountState::class);
+        $this->recountState->method('getDefinition')->willReturn('conditions');
         $this->resolver = $this->createMock(SegmentMemberResolver::class);
         $this->historyResource = $this->createMock(SegmentAudienceSizeHistoryResource::class);
         $this->historyEntry = $this->createMock(SegmentAudienceSizeHistory::class);
@@ -61,8 +62,10 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
         });
         $stored = [];
         $this->recountState->expects(self::exactly(2))->method('storeAndRelease')->willReturnCallback(
-            static function (int $segmentId, int $size, string $now) use (&$stored): void {
+            static function (int $segmentId, string $definition, int $size, string $now) use (&$stored): bool {
                 $stored[] = [$segmentId, $size, $now];
+
+                return true;
             }
         );
 
@@ -99,7 +102,7 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
         $this->recountState->expects(self::once())->method('claimQueued')->with(8)->willReturn(true);
         $this->recountState->method('getStatus')->with(8)->willReturn(['status' => 'running', 'size' => 1, 'computed_at' => 'x']);
         $this->resolver->expects(self::once())->method('getMatchingCustomerIds')->with(8)->willReturn([4, 5]);
-        $this->recountState->expects(self::once())->method('storeAndRelease')->with(8, 2, self::NOW);
+        $this->recountState->expects(self::once())->method('storeAndRelease')->with(8, 'conditions', 2, self::NOW)->willReturn(true);
         $this->recountState->expects(self::never())->method('release');
 
         self::assertSame(2, $this->makeRecalculator([])->recalculateQueued(8));
@@ -134,6 +137,7 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
     #[AllowMockObjectsWithoutExpectations]
     public function testAHistoryRowIsWrittenOnlyWhenTheSizeChanged(?int $previousSize, bool $expectHistory): void
     {
+        $this->recountState->method('storeAndRelease')->willReturn(true);
         $this->recountState->method('claimQueued')->willReturn(true);
         $this->recountState->method('getStatus')->willReturn(['status' => 'running', 'size' => $previousSize, 'computed_at' => null]);
         $this->resolver->method('getMatchingCustomerIds')->willReturn([1, 2, 3]);
@@ -149,6 +153,7 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
     #[AllowMockObjectsWithoutExpectations]
     public function testAMissingStatusRowCountsAsNeverComputed(): void
     {
+        $this->recountState->method('storeAndRelease')->willReturn(true);
         $this->recountState->method('claimQueued')->willReturn(true);
         $this->recountState->method('getStatus')->willReturn(null);
         $this->resolver->method('getMatchingCustomerIds')->willReturn([]);
@@ -163,14 +168,16 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
         $calls = [];
         $this->recountState->method('claimQueued')->willReturn(true);
         $this->resolver->method('getMatchingCustomerIds')->willReturn([4, 5]);
-        $this->memberStore->expects(self::once())->method('replace')->with(8, [4, 5], self::NOW)
+        $this->memberStore->expects(self::once())->method('replace')->with(8, [4, 5])
             ->willReturnCallback(static function () use (&$calls): array {
                 $calls[] = 'members';
 
                 return ['joined' => [], 'left' => []];
             });
-        $this->recountState->method('storeAndRelease')->willReturnCallback(static function () use (&$calls): void {
+        $this->recountState->method('storeAndRelease')->willReturnCallback(static function () use (&$calls): bool {
             $calls[] = 'release';
+
+            return true;
         });
 
         self::assertSame(2, $this->makeRecalculator([])->recalculateQueued(8));
@@ -180,6 +187,7 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
     #[AllowMockObjectsWithoutExpectations]
     public function testCampaignsHearAboutChangesOnlyWhenThereWasAListToCompareWith(): void
     {
+        $this->recountState->method('storeAndRelease')->willReturn(true);
         $changes = ['joined' => [5], 'left' => [6]];
         $this->recountState->method('claimQueued')->willReturn(true);
         $this->resolver->method('getMatchingCustomerIds')->willReturn([4, 5]);
@@ -248,8 +256,8 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
         $this->memberStore->method('getComputedAt')->willReturn($computedAt);
         $this->recountState->expects(self::once())->method('claimForCron')->with(3)->willReturn(true);
         $this->resolver->expects(self::once())->method('getMatchingCustomerIds')->with(3)->willReturn([9]);
-        $this->memberStore->expects(self::once())->method('replace')->with(3, [9], self::NOW);
-        $this->recountState->expects(self::once())->method('storeAndRelease')->with(3, 1, self::NOW);
+        $this->memberStore->expects(self::once())->method('replace')->with(3, [9]);
+        $this->recountState->expects(self::once())->method('storeAndRelease')->with(3, 'conditions', 1, self::NOW)->willReturn(true);
 
         self::assertTrue($this->makeRecalculator([])->refreshMembershipIfOlderThan(3, 3600));
     }
@@ -260,6 +268,54 @@ class SegmentAudienceSizeRecalculatorTest extends TestCase
         $this->memberStore->method('getComputedAt')->willReturn(null);
         $this->recountState->method('claimForCron')->willReturn(false);
         $this->resolver->expects(self::never())->method('getMatchingCustomerIds');
+
+        self::assertFalse($this->makeRecalculator([])->refreshMembershipIfOlderThan(3, 3600));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testASegmentEditedDuringTheCountIsCountedAgainAndCampaignsHearNothing(): void
+    {
+        $this->recountState->method('claimQueued')->willReturn(true);
+        $this->resolver->expects(self::exactly(2))->method('getMatchingCustomerIds')->with(8)
+            ->willReturnOnConsecutiveCalls([4], [5, 6]);
+        // There was a list for the old conditions; the edit cleared it.
+        $this->memberStore->method('getComputedAt')->willReturnOnConsecutiveCalls(self::NOW, null);
+        $this->memberStore->method('replace')->willReturn(['joined' => [5, 6], 'left' => [4]]);
+        $stored = [];
+        $this->recountState->method('storeAndRelease')->willReturnCallback(
+            static function (int $segmentId, string $definition, int $size) use (&$stored): bool {
+                $stored[] = $size;
+
+                return count($stored) === 2;
+            }
+        );
+        $this->recountState->expects(self::never())->method('release');
+        $this->changePublisher->expects(self::never())->method('publish');
+
+        self::assertSame(2, $this->makeRecalculator([])->recalculateQueued(8));
+        self::assertSame([1, 2], $stored);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testASegmentEditedDuringEveryCountIsLeftForTheNextPass(): void
+    {
+        $this->recountState->method('claimForCron')->willReturn(true);
+        $this->resolver->expects(self::exactly(3))->method('getMatchingCustomerIds')->willReturn([4]);
+        $this->memberStore->method('getComputedAt')->willReturn(null);
+        $this->recountState->expects(self::exactly(3))->method('storeAndRelease')->willReturn(false);
+        $this->recountState->expects(self::once())->method('release')->with(8);
+        $this->historyResource->expects(self::never())->method('save');
+        $this->changePublisher->expects(self::never())->method('publish');
+
+        self::assertSame(0, $this->makeRecalculator([8])->recalculateAll());
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testRefreshMembershipReportsStaleWhenTheSegmentKeepsBeingEdited(): void
+    {
+        $this->memberStore->method('getComputedAt')->willReturn(null);
+        $this->recountState->method('claimForCron')->willReturn(true);
+        $this->recountState->method('storeAndRelease')->willReturn(false);
 
         self::assertFalse($this->makeRecalculator([])->refreshMembershipIfOlderThan(3, 3600));
     }

@@ -81,6 +81,7 @@ class SegmentSaveProcessor
         $connection->beginTransaction();
         try {
             $this->segmentResource->save($segment);
+            $this->clearComputedAt((int) $segment->getEntityId());
             $this->saveConditions((int) $segment->getEntityId(), $conditionRows);
             $this->saveWebsites((int) $segment->getEntityId(), $websiteIds);
             $connection->commit();
@@ -90,6 +91,20 @@ class SegmentSaveProcessor
         }
 
         return $segment;
+    }
+
+    /**
+     * The model save above writes only the columns that differ from what was loaded, so it leaves out
+     * timestamps that a count running at the same time has set since. This UPDATE always runs, and
+     * makes that count wait for this save before it compares the conditions.
+     */
+    private function clearComputedAt(int $segmentId): void
+    {
+        $this->resourceConnection->getConnection()->update(
+            $this->resourceConnection->getTableName('ordo_segment'),
+            ['audience_size_computed_at' => null, 'members_computed_at' => null],
+            ['entity_id = ?' => $segmentId]
+        );
     }
 
     /**

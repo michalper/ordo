@@ -21,6 +21,9 @@ if an enabled campaign listens for that segment and the segment is switched on.
 
 - **The first count starts nothing.** Saving a segment clears `members_computed_at`, so the count after a
   save has nothing to compare with: a new or changed segment doesn't greet 40,000 customers as new.
+- **An edit during a count throws the count away** and starts it again. The conditions are compared before
+  the result is stored, with the segment's row locked, so a list for the old conditions is never kept as the
+  one to compare the next count with.
 - **Which campaigns run** is decided in `CampaignDispatcher`: the cached list of campaigns per trigger also
   holds the segments their triggers name.
 - **Joining again starts the campaign again.** Quiet hours and message limits apply as for any campaign.

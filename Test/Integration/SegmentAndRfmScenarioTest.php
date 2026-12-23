@@ -389,7 +389,12 @@ class SegmentAndRfmScenarioTest extends TestCase
         $connection = self::$objectManager->get(\Magento\Framework\App\ResourceConnection::class)->getConnection();
 
         self::assertFalse($isOnList(), 'never counted');
-        $store->replace($segmentId, [$customerId], '2026-12-23 10:00:00');
+        $store->replace($segmentId, [$customerId]);
+        $connection->update(
+            'ordo_segment',
+            ['members_computed_at' => '2026-12-23 10:00:00'],
+            ['entity_id = ?' => $segmentId]
+        );
         self::assertTrue($isOnList());
         self::assertFalse($this->segmentMatcher->isCustomerInSegment($segmentId, $customerId));
 
