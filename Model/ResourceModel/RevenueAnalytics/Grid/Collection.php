@@ -219,6 +219,10 @@ class Collection extends SearchResult
      * The same facts as perOrderColumns(), turned around for the two campaign names: from the
      * campaigns with a matching name to their orders, instead of a lookup for every order.
      *
+     * The matching orders of campaign_name are a derived table (DISTINCT keeps MySQL from merging it
+     * away), so they are collected first. As a plain IN subquery with few or no matches, MySQL
+     * walked every order of the store by created_at looking for a page of them (4-11 s on 460k).
+     *
      * @param string|array<string, mixed> $condition
      */
     private function computedColumnCondition(string $field, string|array $condition): ?string
@@ -227,12 +231,13 @@ class Collection extends SearchResult
 
         return match ($field) {
             'campaign_name' => sprintf(
-                'main_table.entity_id IN (SELECT outcome.order_id FROM %1$s AS outcome'
+                'main_table.entity_id IN (SELECT matching.order_id FROM (SELECT DISTINCT outcome.order_id'
+                . ' FROM %1$s AS outcome'
                 . ' INNER JOIN %2$s AS campaign ON campaign.entity_id = outcome.campaign_id'
                 . ' WHERE outcome.order_id IS NOT NULL AND %3$s'
                 . ' AND NOT EXISTS (SELECT 1 FROM %1$s AS lower_outcome'
                 . ' WHERE lower_outcome.order_id = outcome.order_id'
-                . ' AND lower_outcome.campaign_id < outcome.campaign_id))',
+                . ' AND lower_outcome.campaign_id < outcome.campaign_id)) AS matching)',
                 $this->quotedTable('ordo_campaign_outcome_log'),
                 $this->quotedTable('ordo_campaign'),
                 $connection->prepareSqlCondition('campaign.name', $condition)
