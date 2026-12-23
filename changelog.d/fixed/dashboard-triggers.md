@@ -1,0 +1,1 @@
+- The dashboard counts campaigns for every trigger. It knew only the first six, left the others out, and showed a technical code such as `price_drop` as the trigger of a campaign.

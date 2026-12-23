@@ -4,12 +4,15 @@ declare(strict_types=1);
 namespace Ordo\Automation\Test\Unit\Block\Adminhtml\Dashboard;
 
 use Magento\Framework\App\CacheInterface;
+use Magento\Framework\DB\Adapter\AdapterInterface;
+use Magento\Framework\DB\Select;
 use Magento\Framework\Pricing\Helper\Data as PricingHelper;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Block\Adminhtml\Dashboard\DashboardViewModel;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Campaign;
+use Ordo\Automation\Model\Campaign\TypeMenu;
 use Ordo\Automation\Model\CampaignOutcomeLogger;
 use Ordo\Automation\Model\Clv\ClvCalculator;
 use Ordo\Automation\Model\Cron\CronRunLog;
@@ -54,6 +57,12 @@ class DashboardViewModelTest extends TestCase
         ?AnomalyAlertCollectionFactory $anomalyAlertCollectionFactory = null,
         ?ReferralCollectionFactory $referralCollectionFactory = null
     ): DashboardViewModel {
+        $typeMenu = $this->createStub(TypeMenu::class);
+        $typeMenu->method('getTriggerLabels')->willReturn([
+            CampaignTriggerInterface::TRIGGER_ORDER_PLACED => 'Order Placed',
+            CampaignTriggerInterface::TRIGGER_TAG_ADDED => 'Tag Added',
+        ]);
+
         $pricingHelper ??= $this->createStub(PricingHelper::class);
         $pricingHelper->method('currency')->willReturnCallback(
             fn (float $amount): string => '$' . number_format($amount, 2)
@@ -78,7 +87,8 @@ class DashboardViewModelTest extends TestCase
             $cronRunLogCollectionFactory ?? $this->createStub(CronRunLogCollectionFactory::class),
             $clvCalculator ?? $this->createStub(ClvCalculator::class),
             $anomalyAlertCollectionFactory ?? $this->createStub(AnomalyAlertCollectionFactory::class),
-            $referralCollectionFactory ?? $this->createStub(ReferralCollectionFactory::class)
+            $referralCollectionFactory ?? $this->createStub(ReferralCollectionFactory::class),
+            $typeMenu
         );
     }
 
@@ -299,46 +309,31 @@ class DashboardViewModelTest extends TestCase
         self::assertSame('No trigger configured', $viewModel->getTriggerLabelsForCampaign(5));
     }
 
-    public function testGetTriggerLabelIncludesVisitorTagAdded(): void
+    #[AllowMockObjectsWithoutExpectations]
+    public function testGetCampaignCountsByTriggerCountsEveryTriggerInOneQuery(): void
     {
-        $viewModel = $this->makeViewModel();
+        $select = $this->createMock(Select::class);
+        $select->expects(self::once())->method('reset')->with(Select::COLUMNS)->willReturnSelf();
+        $select->expects(self::once())->method('columns')
+            ->with(['trigger_event', 'campaigns' => 'COUNT(*)'])->willReturnSelf();
+        $select->expects(self::once())->method('group')->with('trigger_event')->willReturnSelf();
+        $select->expects(self::once())->method('order')
+            ->with(['campaigns DESC', 'trigger_event ASC'])->willReturnSelf();
 
-        self::assertSame(
-            'Visitor Tag Added (anonymous)',
-            $viewModel->getTriggerLabel(CampaignTriggerInterface::TRIGGER_VISITOR_TAG_ADDED)
-        );
-    }
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->expects(self::once())->method('fetchPairs')->with($select)
+            ->willReturn(['order_placed' => '3', 'segment_joined' => '1']);
 
-    public function testGetCampaignCountForTriggerFiltersByTriggerEvent(): void
-    {
-        $collection = $this->createMock(CampaignTriggerCollection::class);
-        $collection->expects(self::once())->method('addFieldToFilter')
-            ->with('trigger_event', CampaignTriggerInterface::TRIGGER_ORDER_PLACED);
-        $collection->method('getSize')->willReturn(3);
+        $collection = $this->createStub(CampaignTriggerCollection::class);
+        $collection->method('getSelect')->willReturn($select);
+        $collection->method('getConnection')->willReturn($connection);
 
         $campaignTriggerCollectionFactory = $this->createStub(CampaignTriggerCollectionFactory::class);
         $campaignTriggerCollectionFactory->method('create')->willReturn($collection);
 
         $viewModel = $this->makeViewModel(null, null, null, $campaignTriggerCollectionFactory);
 
-        self::assertSame(3, $viewModel->getCampaignCountForTrigger(CampaignTriggerInterface::TRIGGER_ORDER_PLACED));
-    }
-
-    public function testGetFixedTriggerEventsReturnsAllKnownTriggers(): void
-    {
-        $viewModel = $this->makeViewModel();
-
-        self::assertSame(
-            [
-                CampaignTriggerInterface::TRIGGER_ORDER_PLACED,
-                CampaignTriggerInterface::TRIGGER_CUSTOMER_REGISTERED,
-                CampaignTriggerInterface::TRIGGER_TAG_ADDED,
-                CampaignTriggerInterface::TRIGGER_CART_ABANDONED,
-                CampaignTriggerInterface::TRIGGER_VISITOR_TAG_ADDED,
-                CampaignTriggerInterface::TRIGGER_SCORE_THRESHOLD_CROSSED,
-            ],
-            $viewModel->getFixedTriggerEvents()
-        );
+        self::assertSame(['order_placed' => 3, 'segment_joined' => 1], $viewModel->getCampaignCountsByTrigger());
     }
 
     public function testGetTriggerOutcomeLabelReturnsKnownLabel(): void

@@ -4,13 +4,14 @@ declare(strict_types=1);
 namespace Ordo\Automation\Block\Adminhtml\Dashboard;
 
 use Magento\Framework\App\CacheInterface;
+use Magento\Framework\DB\Select;
 use Magento\Framework\Pricing\Helper\Data as PricingHelper;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Api\Data\CampaignInterface;
-use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Campaign;
+use Ordo\Automation\Model\Campaign\TypeMenu;
 use Ordo\Automation\Model\CampaignOutcomeLogger;
 use Ordo\Automation\Model\CampaignTrigger;
 use Ordo\Automation\Model\Clv\ClvCalculator;
@@ -48,18 +49,9 @@ class DashboardViewModel implements ArgumentInterface
      */
     private const int FAILED_CRON_LOOKBACK_HOURS = 24;
 
-    private const array TRIGGER_LABELS = [
-        CampaignTriggerInterface::TRIGGER_ORDER_PLACED => 'Order Placed',
-        CampaignTriggerInterface::TRIGGER_CUSTOMER_REGISTERED => 'Customer Registered',
-        CampaignTriggerInterface::TRIGGER_TAG_ADDED => 'Tag Added',
-        CampaignTriggerInterface::TRIGGER_CART_ABANDONED => 'Cart Abandoned',
-        CampaignTriggerInterface::TRIGGER_VISITOR_TAG_ADDED => 'Visitor Tag Added (anonymous)',
-        CampaignTriggerInterface::TRIGGER_SCORE_THRESHOLD_CROSSED => 'Score Threshold Crossed',
-    ];
-
     /**
      * Labels for the 5 cron-driven triggers tracked by TriggerOutcomeLogger — a separate set
-     * from TRIGGER_LABELS/FIXED_TRIGGER_EVENTS above, which are campaign trigger *events*
+     * from the campaign triggers (getTriggerLabel()), which are *events*
      * (order_placed, tag_added, ...), not these standalone scheduled sends.
      */
     private const array TRIGGER_OUTCOME_LABELS = [
@@ -93,7 +85,8 @@ class DashboardViewModel implements ArgumentInterface
         private readonly CronRunLogCollectionFactory $cronRunLogCollectionFactory,
         private readonly ClvCalculator $clvCalculator,
         private readonly AnomalyAlertCollectionFactory $anomalyAlertCollectionFactory,
-        private readonly ReferralCollectionFactory $referralCollectionFactory
+        private readonly ReferralCollectionFactory $referralCollectionFactory,
+        private readonly TypeMenu $typeMenu
     ) {
     }
 
@@ -278,8 +271,7 @@ class DashboardViewModel implements ArgumentInterface
 
     /**
      * @return array<int, array{tier: string, label: string, count: int}> bronze/silver/gold, in
-     *   ascending order - same "always show every row, even zero" convention as
-     *   getFixedTriggerEvents() above.
+     *   ascending order, every tier even when nobody is in it.
      */
     public function getLoyaltyTierDistribution(): array
     {
@@ -302,42 +294,31 @@ class DashboardViewModel implements ArgumentInterface
 
     public function getTriggerLabel(string $triggerEvent): string
     {
-        return self::TRIGGER_LABELS[$triggerEvent] ?? $triggerEvent;
+        return $this->typeMenu->getTriggerLabels()[$triggerEvent] ?? $triggerEvent;
     }
 
     /**
-     * How many campaigns use this trigger. One row per (campaign_id, trigger_event) — the
-     * unique constraint on ordo_campaign_trigger (see Save.php's saveTriggers()) means a
-     * campaign can never have the same trigger twice, so a plain filtered count is already an
-     * accurate campaign count, no explicit DISTINCT needed.
-     */
-    public function getCampaignCountForTrigger(string $triggerEvent): int
-    {
-        return $this->cachedCount(
-            'campaign_for_trigger_' . $triggerEvent,
-            function () use ($triggerEvent): int {
-                $collection = $this->campaignTriggerCollectionFactory->create();
-                $collection->addFieldToFilter('trigger_event', $triggerEvent);
-
-                return $collection->getSize();
-            }
-        );
-    }
-
-    /**
-     * The fixed, known trigger set (Model\Config\Source\TriggerEvent's list) — every one of
-     * these always gets a dashboard row, including a trigger no campaign currently uses (0),
-     * rather than only showing rows for triggers that happen to already have a campaign. That's
-     * the point of a "per fixed trigger" breakdown: it answers "which of the triggers we
-     * support are actually being used" just as much as "how many campaigns use each one". Simply
-     * TRIGGER_LABELS' own keys - kept as a second, hand-maintained constant array until a
-     * full-repo /simplify sweep found the two had to stay in sync by hand for no reason.
+     * How many campaigns use each trigger, the most used first; triggers without a campaign are
+     * left out, there are too many of them to list. A campaign can't have the same trigger twice
+     * (unique key on ordo_campaign_trigger), so counting rows counts campaigns.
      *
-     * @return string[]
+     * @return array<string, int> trigger event => number of campaigns
      */
-    public function getFixedTriggerEvents(): array
+    public function getCampaignCountsByTrigger(): array
     {
-        return array_keys(self::TRIGGER_LABELS);
+        return $this->cachedRows('campaigns_by_trigger', function (): array {
+            $collection = $this->campaignTriggerCollectionFactory->create();
+            $select = $collection->getSelect()
+                ->reset(Select::COLUMNS)
+                ->columns(['trigger_event', 'campaigns' => 'COUNT(*)'])
+                ->group('trigger_event')
+                ->order(['campaigns DESC', 'trigger_event ASC']);
+
+            /** @var array<string, string> $counts */
+            $counts = $collection->getConnection()->fetchPairs($select);
+
+            return array_map(static fn (string $count): int => (int) $count, $counts);
+        });
     }
 
     /**
@@ -466,8 +447,7 @@ class DashboardViewModel implements ArgumentInterface
 
     /**
      * Sent count, responded count, response rate percent for each of the 5 cron-driven
-     * triggers — a fixed row per trigger, same "always show all, even zero" pattern as
-     * getFixedTriggerEvents(), so a trigger that hasn't sent anything yet still gets a row.
+     * triggers — a fixed row per trigger, so a trigger that hasn't sent anything yet still gets a row.
      * One aggregate query via TriggerOutcomeLogger::getStats(), not one per trigger.
      *
      * @return array<string, array{

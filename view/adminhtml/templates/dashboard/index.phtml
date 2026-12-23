@@ -90,23 +90,26 @@ $segmentNavDesc = __(
         </div>
     </div>
 
+    <?php $campaignsByTrigger = $viewModel->getCampaignCountsByTrigger(); ?>
+    <?php if ($campaignsByTrigger !== []): ?>
     <div class="ordo-dashboard-triggers">
         <div class="ordo-section-head">
             <h2><?= $escaper->escapeHtml(__('Campaigns by trigger')) ?></h2>
         </div>
         <div class="ordo-trigger-stats">
-            <?php foreach ($viewModel->getFixedTriggerEvents() as $triggerEvent): ?>
+            <?php foreach ($campaignsByTrigger as $triggerEvent => $campaignCount): ?>
                 <div class="ordo-trigger-stat-row">
                     <span class="ordo-trigger-stat-label"><?=
                         $escaper->escapeHtml($viewModel->getTriggerLabel($triggerEvent))
                     ?></span>
                     <span class="ordo-trigger-stat-value"><?=
-                        $escaper->escapeHtml((string) $viewModel->getCampaignCountForTrigger($triggerEvent))
+                        $escaper->escapeHtml((string) $campaignCount)
                     ?></span>
                 </div>
             <?php endforeach; ?>
         </div>
     </div>
+    <?php endif; ?>
 
     <div class="ordo-dashboard-triggers">
         <div class="ordo-section-head">
