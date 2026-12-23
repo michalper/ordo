@@ -48,7 +48,9 @@ class MailHogHelper extends Helper
         $body = (string) ($item['Content']['Body'] ?? '');
         $encoding = $item['Content']['Headers']['Content-Transfer-Encoding'][0] ?? '';
         if ($encoding === 'quoted-printable') {
-            $body = quoted_printable_decode($body);
+            // SMTP doubles a dot that starts a line and MailHog keeps both: an address wrapped just
+            // before a dot came out as "172.17..0.1".
+            $body = quoted_printable_decode((string) preg_replace('/^\.\./m', '.', $body));
         } elseif ($encoding === 'base64') {
             $body = (string) base64_decode($body, true);
         }
