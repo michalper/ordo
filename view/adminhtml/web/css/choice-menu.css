@@ -133,8 +133,10 @@ select[hidden] {
     color: var(--ordo-color-muted);
 }
 
-.ordo-choice-button:hover {
+.ordo-choice-button:hover,
+.ordo-choice-button:focus {
     background: var(--ordo-color-accent-tint);
+    color: var(--ordo-color-ink);
 }
 
 .ordo-choice-button svg {
