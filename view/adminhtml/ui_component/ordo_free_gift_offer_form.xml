@@ -83,7 +83,7 @@
 
     <fieldset name="tiers_fieldset">
         <settings>
-            <label translate="true">Cascading tiers — every tier the cart subtotal reaches ADDS its gift slots, cumulative</label>
+            <label translate="true">How many gifts</label>
         </settings>
         <dynamicRows name="tiers">
             <settings>
@@ -102,7 +102,7 @@
                 <field name="min_subtotal" formElement="input" sortOrder="10">
                     <settings>
                         <dataType>text</dataType>
-                        <label translate="true">Minimum cart subtotal</label>
+                        <label translate="true">Cart subtotal from</label>
                         <validation>
                             <rule name="required-entry" xsi:type="boolean">true</rule>
                             <rule name="validate-number" xsi:type="boolean">true</rule>
@@ -112,7 +112,7 @@
                 <field name="gift_slots" formElement="input" sortOrder="20">
                     <settings>
                         <dataType>text</dataType>
-                        <label translate="true">Gift slots this tier adds</label>
+                        <label translate="true">Gifts added at this amount</label>
                         <validation>
                             <rule name="required-entry" xsi:type="boolean">true</rule>
                             <rule name="validate-digits" xsi:type="boolean">true</rule>
@@ -138,7 +138,7 @@
 
     <fieldset name="products_fieldset">
         <settings>
-            <label translate="true">Gift pool — SKUs a customer may pick from once eligible</label>
+            <label translate="true">Gifts to choose from</label>
         </settings>
         <dynamicRows name="products">
             <settings>
