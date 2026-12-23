@@ -5,6 +5,7 @@ namespace Ordo\Automation\Model\Recommendation;
 
 use Magento\Catalog\Model\Product;
 use Magento\Catalog\Model\Product\Attribute\Source\Status as ProductStatus;
+use Magento\Catalog\Model\Product\Visibility;
 use Magento\Catalog\Model\ResourceModel\Product\Collection;
 use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory;
 use Magento\CatalogInventory\Model\ResourceModel\Stock\Status as StockStatus;
@@ -20,7 +21,8 @@ class SellableProductFilter
     public function __construct(
         private readonly CollectionFactory $productCollectionFactory,
         private readonly StockStatus $stockStatusResource,
-        private readonly StoreManagerInterface $storeManager
+        private readonly StoreManagerInterface $storeManager,
+        private readonly ProductPageResolver $productPageResolver
     ) {
     }
 
@@ -28,6 +30,7 @@ class SellableProductFilter
     {
         $collection->addStoreFilter((int) $this->storeManager->getStore()->getId());
         $collection->addAttributeToFilter('status', ['eq' => ProductStatus::STATUS_ENABLED]);
+        $collection->addAttributeToFilter('visibility', ['neq' => Visibility::VISIBILITY_NOT_VISIBLE]);
         // The flag stops Magento from joining the same table again when a storefront collection loads.
         // Its own helper sets it too, but lets sold out products through if the shop displays them.
         $this->stockStatusResource->addStockDataToCollection($collection, true);
@@ -36,16 +39,18 @@ class SellableProductFilter
 
     /**
      * @param string[] $skus
-     * @return list<string> the sellable ones, in the given order
+     * @return list<string> the sellable ones, in the given order; a variant without a page of its own
+     *     is replaced by the product it belongs to
      */
     public function filter(array $skus): array
     {
-        if ($skus === []) {
+        $pages = $this->productPageResolver->resolve($skus);
+        if ($pages === []) {
             return [];
         }
 
         $collection = $this->productCollectionFactory->create();
-        $collection->addAttributeToFilter('sku', ['in' => $skus]);
+        $collection->addAttributeToFilter('sku', ['in' => array_merge(...array_values($pages))]);
         $this->apply($collection);
 
         $sellable = [];
@@ -54,9 +59,16 @@ class SellableProductFilter
             $sellable[strtolower((string) $product->getSku())] = true;
         }
 
-        return array_values(array_filter(
-            $skus,
-            static fn (string $sku): bool => isset($sellable[strtolower($sku)])
-        ));
+        $found = [];
+        foreach ($skus as $sku) {
+            foreach ($pages[strtolower($sku)] ?? [] as $page) {
+                if (isset($sellable[strtolower($page)])) {
+                    $found[] = $page;
+                    break;
+                }
+            }
+        }
+
+        return array_values(array_unique($found));
     }
 }

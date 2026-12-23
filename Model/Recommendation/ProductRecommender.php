@@ -31,7 +31,8 @@ class ProductRecommender
         private readonly ResourceConnection $resourceConnection,
         private readonly BestSellerRanking $bestSellerRanking,
         private readonly CoPurchaseIndex $coPurchaseIndex,
-        private readonly SellableProductFilter $sellableProductFilter
+        private readonly SellableProductFilter $sellableProductFilter,
+        private readonly ProductPageResolver $productPageResolver
     ) {
     }
 
@@ -47,15 +48,17 @@ class ProductRecommender
 
         $ownSkus = $this->ownSkus($customerId);
 
+        // Someone who bought the red shirt has the shirt, so its page is not recommended either.
+        $ownPages = array_merge($ownSkus, ...array_values($this->productPageResolver->resolve($ownSkus)));
+
         $recommended = [];
         if ($ownSkus !== []) {
             $related = $this->coPurchaseIndex->relatedSkus($ownSkus, $limit + CoPurchaseIndex::RELATED_PER_SKU);
-            $recommended = $this->sellableProductFilter->filter($related);
+            $recommended = array_diff($this->sellableProductFilter->filter($related), $ownPages);
         }
 
         if (count($recommended) < $limit) {
-            $exclude = array_merge($ownSkus, $recommended);
-            $recommended = array_merge($recommended, $this->bestSellerSkus($exclude));
+            $recommended = array_merge($recommended, $this->bestSellerSkus($ownPages));
         }
 
         return array_slice(array_values(array_unique($recommended)), 0, $limit);
@@ -92,11 +95,10 @@ class ProductRecommender
     private function bestSellerSkus(array $exclude): array
     {
         $excludeSet = array_flip($exclude);
-        $ranked = array_filter(
-            $this->bestSellerRanking->getRankedSkus(),
+
+        return array_filter(
+            $this->sellableProductFilter->filter($this->bestSellerRanking->getRankedSkus()),
             static fn (string $sku): bool => !isset($excludeSet[$sku])
         );
-
-        return $this->sellableProductFilter->filter($ranked);
     }
 }
