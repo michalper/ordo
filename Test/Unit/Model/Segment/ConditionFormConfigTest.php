@@ -185,6 +185,7 @@ class ConditionFormConfigTest extends TestCase
 
         self::assertNotEmpty($expected);
         self::assertSame($expected, $passed);
+        self::assertContainsOnlyString($texts);
         self::assertNotContains('', $texts);
     }
 }
