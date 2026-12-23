@@ -6,6 +6,7 @@ namespace Ordo\Automation\Model;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Exception\LocalizedException;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Cron\CustomerStoreFilter;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -30,7 +31,8 @@ class LoyaltyPointsManager
         private readonly ResourceConnection $resourceConnection,
         private readonly Config $config,
         private readonly CouponGenerator $couponGenerator,
-        private readonly LoggerInterface $logger
+        private readonly LoggerInterface $logger,
+        private readonly CustomerStoreFilter $customerStoreFilter
     ) {
     }
 
@@ -153,8 +155,10 @@ class LoyaltyPointsManager
      * serves them; every customer on the page is then handled completely, so their rows drop out
      * of the next page. A customer whose lock is busy (a redemption in progress) or whose
      * expiry fails is left for the next run and excluded from the rest of this one.
+     *
+     * @param list<int>|null $storeIds only customers of these store views, null for all customers
      */
-    public function expireOldEarnedPoints(int $expiryDays): void
+    public function expireOldEarnedPoints(int $expiryDays, ?array $storeIds = null): void
     {
         $connection = $this->resourceConnection->getConnection();
         $table = $this->resourceConnection->getTableName('ordo_loyalty_points_ledger');
@@ -169,6 +173,7 @@ class LoyaltyPointsManager
                 ->where('created_at <= ?', $cutoff)
                 ->order('created_at ASC')
                 ->limit(self::EXPIRY_PAGE_SIZE);
+            $this->customerStoreFilter->apply($select, 'customer_id', $storeIds);
             if ($leftForNextRun !== []) {
                 $select->where('customer_id NOT IN (?)', array_keys($leftForNextRun));
             }

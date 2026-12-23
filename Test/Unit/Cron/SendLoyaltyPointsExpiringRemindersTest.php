@@ -10,6 +10,7 @@ use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Cron\SendLoyaltyPointsExpiringReminders;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
+use Ordo\Automation\Model\Cron\CustomerStoreFilter;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -19,6 +20,7 @@ use Psr\Log\LoggerInterface;
 class SendLoyaltyPointsExpiringRemindersTest extends TestCase
 {
     use MakesCronRunLoggerTrait;
+    use MakesStoreSettingGroupsTrait;
 
     private function makeSelect(): Select
     {
@@ -247,12 +249,43 @@ class SendLoyaltyPointsExpiringRemindersTest extends TestCase
         $this->makeCron($config, $resourceConnection, hasCampaign: false)->execute();
     }
 
+    #[AllowMockObjectsWithoutExpectations]
+    public function testEachStoreViewFollowsItsOwnSettings(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isLoyaltyPointsEnabled')->willReturnMap([[1, false], [2, true], [3, true], [4, true]]);
+        $config->method('getLoyaltyPointsExpiryDays')->willReturnMap([[1, 30], [2, 30], [3, 60], [4, 30]]);
+        $config->method('getLoyaltyPointsExpiryWarningDays')->willReturn(5);
+
+        $filters = [];
+        $filter = $this->createStub(CustomerStoreFilter::class);
+        $filter->method('apply')->willReturnCallback(
+            function (Select $select, string $column, ?array $storeIds) use (&$filters): void {
+                $filters[] = [$column, $storeIds];
+            }
+        );
+
+        $this->makeCron(
+            $config,
+            $this->makeResourceConnection($this->makeConnection([])),
+            storeIds: [1, 2, 3, 4],
+            customerStoreFilter: $filter
+        )->execute();
+
+        self::assertSame([['l.customer_id', [2, 4]], ['l.customer_id', [3]]], $filters);
+    }
+
+    /**
+     * @param list<int> $storeIds
+     */
     private function makeCron(
         Config $config,
         ResourceConnection $resourceConnection,
         ?CampaignDispatchPublisher $publisher = null,
         ?LoggerInterface $logger = null,
-        bool $hasCampaign = true
+        bool $hasCampaign = true,
+        array $storeIds = [1],
+        ?CustomerStoreFilter $customerStoreFilter = null
     ): SendLoyaltyPointsExpiringReminders {
         $dispatcher = $this->createStub(CampaignDispatcher::class);
         $dispatcher->method('hasCampaignsForTrigger')->willReturnCallback(
@@ -266,7 +299,9 @@ class SendLoyaltyPointsExpiringRemindersTest extends TestCase
             $dispatcher,
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
             new ReminderLogStore($resourceConnection),
-            $publisher ?? $this->createStub(CampaignDispatchPublisher::class)
+            $publisher ?? $this->createStub(CampaignDispatchPublisher::class),
+            $this->makeStoreSettingGroups(...$storeIds),
+            $customerStoreFilter ?? $this->createStub(CustomerStoreFilter::class)
         );
     }
 }

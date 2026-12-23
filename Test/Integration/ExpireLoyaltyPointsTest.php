@@ -78,6 +78,32 @@ class ExpireLoyaltyPointsTest extends TestCase
         self::assertSame([-100, -20], $this->expired(self::CUSTOMER_PARTLY_SPENT));
     }
 
+    public function testOnlyCustomersOfTheGivenStoreViewsAreHandled(): void
+    {
+        $resource = self::$objectManager->get(ResourceConnection::class);
+        $connection = $resource->getConnection();
+        $connection->beginTransaction();
+        try {
+            $customerIds = [];
+            foreach ([0, 1] as $storeId) {
+                $connection->insert($resource->getTableName('customer_entity'), [
+                    'email' => uniqid('ordo-expiry-', true) . '@example.test',
+                    'website_id' => $storeId,
+                    'store_id' => $storeId,
+                ]);
+                $customerIds[$storeId] = (int) $connection->lastInsertId();
+                $this->insert($customerIds[$storeId], 'earn', 100, 4010);
+            }
+
+            $this->manager()->expireOldEarnedPoints(self::EXPIRY_DAYS, [1]);
+
+            self::assertSame([-100], $this->expired($customerIds[1]));
+            self::assertSame([], $this->expired($customerIds[0]));
+        } finally {
+            $connection->rollBack();
+        }
+    }
+
     private function manager(): LoyaltyPointsManager
     {
         return self::$objectManager->get(LoyaltyPointsManager::class);

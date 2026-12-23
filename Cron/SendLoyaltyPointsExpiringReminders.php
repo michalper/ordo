@@ -8,7 +8,9 @@ use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\CustomerStoreFilter;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
 use Ordo\Automation\Model\LoyaltyPointsManager;
 use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 
@@ -54,16 +56,16 @@ class SendLoyaltyPointsExpiringReminders
         private readonly CampaignDispatcher $campaignDispatcher,
         private readonly CronRunLogger $cronRunLogger,
         private readonly ReminderLogStore $reminderLogStore,
-        private readonly CampaignDispatchPublisher $publisher
+        private readonly CampaignDispatchPublisher $publisher,
+        private readonly StoreSettingGroups $storeSettingGroups,
+        private readonly CustomerStoreFilter $customerStoreFilter
     ) {
     }
 
     public function execute(): void
     {
-        $expiryDays = $this->config->getLoyaltyPointsExpiryDays();
-        $warningDays = $this->config->getLoyaltyPointsExpiryWarningDays();
-
-        if (!$this->config->isLoyaltyPointsEnabled() || $expiryDays <= 0 || $warningDays <= 0) {
+        $groups = $this->storeSettingGroups->group($this->storeSettings(...));
+        if ($groups === []) {
             return;
         }
 
@@ -74,6 +76,40 @@ class SendLoyaltyPointsExpiringReminders
             return;
         }
 
+        $queued = 0;
+        foreach ($groups as $group) {
+            $rows = $this->fetchDueRows(
+                $group['settings']['expiryDays'],
+                $group['settings']['warningDays'],
+                $group['storeIds']
+            );
+            foreach (array_chunk($rows, CampaignDispatchPublisher::BATCH_SIZE) as $chunk) {
+                $queued += $this->claimAndPublish($chunk);
+            }
+        }
+
+        $this->cronRunLogger->logSummary(sprintf('queued %d loyalty points expiring triggers', $queued));
+    }
+
+    /**
+     * @return array{expiryDays: int, warningDays: int}|null null when the store view sends no warnings
+     */
+    private function storeSettings(int $storeId): ?array
+    {
+        $expiryDays = $this->config->getLoyaltyPointsExpiryDays($storeId);
+        $warningDays = $this->config->getLoyaltyPointsExpiryWarningDays($storeId);
+
+        return $this->config->isLoyaltyPointsEnabled($storeId) && $expiryDays > 0 && $warningDays > 0
+            ? ['expiryDays' => $expiryDays, 'warningDays' => $warningDays]
+            : null;
+    }
+
+    /**
+     * @param list<int>|null $storeIds null for every store view
+     * @return array<int, LoyaltyPointsExpiringRow>
+     */
+    private function fetchDueRows(int $expiryDays, int $warningDays, ?array $storeIds): array
+    {
         $expiryCutoff = date('Y-m-d H:i:s', (int) strtotime("-{$expiryDays} days"));
         $warningCutoff = date('Y-m-d H:i:s', (int) strtotime('-' . ($expiryDays - $warningDays) . ' days'));
 
@@ -89,16 +125,12 @@ class SendLoyaltyPointsExpiringReminders
             ->where('l.created_at > ?', $expiryCutoff)
             ->where('l.created_at <= ?', $warningCutoff)
             ->where('r.entity_id IS NULL');
+        $this->customerStoreFilter->apply($select, 'l.customer_id', $storeIds);
 
         /** @var array<int, LoyaltyPointsExpiringRow> $rows */
         $rows = $connection->fetchAll($select);
 
-        $queued = 0;
-        foreach (array_chunk($rows, CampaignDispatchPublisher::BATCH_SIZE) as $chunk) {
-            $queued += $this->claimAndPublish($chunk);
-        }
-
-        $this->cronRunLogger->logSummary(sprintf('queued %d loyalty points expiring triggers', $queued));
+        return $rows;
     }
 
     /**

@@ -9,6 +9,7 @@ use Magento\Framework\DB\Select;
 use Magento\Framework\Exception\LocalizedException;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CouponGenerator;
+use Ordo\Automation\Model\Cron\CustomerStoreFilter;
 use Ordo\Automation\Model\LoyaltyPointsManager;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
@@ -46,7 +47,8 @@ class LoyaltyPointsManagerTest extends TestCase
             $this->resourceConnection,
             $this->config,
             $this->couponGenerator,
-            $this->logger
+            $this->logger,
+            $this->createStub(CustomerStoreFilter::class)
         );
     }
 
@@ -97,7 +99,13 @@ class LoyaltyPointsManagerTest extends TestCase
         $resourceConnection->method('getConnection')->willReturn($connection);
         $resourceConnection->method('getTableName')->willReturnArgument(0);
 
-        $manager = new LoyaltyPointsManager($resourceConnection, $this->config, $this->couponGenerator, $this->logger);
+        $manager = new LoyaltyPointsManager(
+            $resourceConnection,
+            $this->config,
+            $this->couponGenerator,
+            $this->logger,
+            $this->createStub(CustomerStoreFilter::class)
+        );
 
         self::assertSame(
             [

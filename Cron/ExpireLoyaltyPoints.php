@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Cron;
 
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Cron\StoreSettingGroups;
 use Ordo\Automation\Model\LoyaltyPointsManager;
 
 /**
@@ -14,17 +15,20 @@ class ExpireLoyaltyPoints
 {
     public function __construct(
         private readonly LoyaltyPointsManager $loyaltyPointsManager,
-        private readonly Config $config
+        private readonly Config $config,
+        private readonly StoreSettingGroups $storeSettingGroups
     ) {
     }
 
     public function execute(): void
     {
-        $expiryDays = $this->config->getLoyaltyPointsExpiryDays();
-        if ($expiryDays <= 0) {
-            return;
-        }
+        $groups = $this->storeSettingGroups->group(function (int $storeId): ?array {
+            $expiryDays = $this->config->getLoyaltyPointsExpiryDays($storeId);
 
-        $this->loyaltyPointsManager->expireOldEarnedPoints($expiryDays);
+            return $expiryDays > 0 ? ['expiryDays' => $expiryDays] : null;
+        });
+        foreach ($groups as $group) {
+            $this->loyaltyPointsManager->expireOldEarnedPoints($group['settings']['expiryDays'], $group['storeIds']);
+        }
     }
 }
