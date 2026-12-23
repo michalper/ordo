@@ -14,6 +14,7 @@ use Ordo\Automation\Model\Config\Source\AbTestDecisionMetric;
 use Ordo\Automation\Model\ResourceModel\Campaign\Action as CampaignActionResource;
 use Ordo\Automation\Model\ResourceModel\Campaign\Action\Collection as CampaignActionCollection;
 use Ordo\Automation\Model\ResourceModel\Campaign\Action\CollectionFactory as CampaignActionCollectionFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class SplitWinnerCalculatorTest extends TestCase
@@ -356,11 +357,11 @@ class SplitWinnerCalculatorTest extends TestCase
 
     public function testClickRateCountsOnlyMessagesThatWentOutSinceTheTestStarted(): void
     {
-        $conditions = [];
+        $calls = [];
         $connection = $this->createStub(AdapterInterface::class);
         $connection->method('select')->willReturnCallback(
-            function () use (&$conditions): Select {
-                return $this->makeRecordingSelect($conditions);
+            function () use (&$calls): Select {
+                return $this->makeRecordingSelect($calls);
             }
         );
         $connection->method('fetchPairs')->willReturnOnConsecutiveCalls(['a' => 100, 'b' => 100], ['a' => 20, 'b' => 25]);
@@ -372,22 +373,32 @@ class SplitWinnerCalculatorTest extends TestCase
 
         self::assertSame('b', $saved['winner']);
         $sentMessages = [
-            ['ml.campaign_id = ?', 1],
-            ['ml.variant IN (?)', ['a', 'b']],
-            ['ml.status NOT IN (?)', ['failed', 'suppressed']],
-            ['ml.status != ? OR ml.provider_message_id IS NOT NULL', 'opted_out'],
-            ['ml.sent_at >= ?', '2026-01-02 03:04:05'],
+            ['from', ['ml' => 'ordo_message_log'], []],
+            ['where', 'ml.campaign_id = ?', 1],
+            ['where', 'ml.variant IN (?)', ['a', 'b']],
+            ['where', 'ml.status NOT IN (?)', ['failed', 'suppressed']],
+            ['where', 'ml.status != ? OR ml.provider_message_id IS NOT NULL', 'opted_out'],
+            ['group', 'ml.variant'],
+            ['where', 'ml.sent_at >= ?', '2026-01-02 03:04:05'],
         ];
-        self::assertSame([...$sentMessages, ...$sentMessages, ['mle.event_type = ?', 'clicked']], $conditions);
+        self::assertSame([
+            ...$sentMessages,
+            ['columns', ['variant', 'sent' => 'COUNT(*)']],
+            ...$sentMessages,
+            ['columns', ['variant', 'clicked' => 'COUNT(DISTINCT ml.entity_id)']],
+            ['joinInner', ['mle' => 'ordo_message_log_event'], 'mle.message_log_id = ml.entity_id', []],
+            ['where', 'mle.event_type = ?', 'clicked'],
+        ], $calls);
     }
 
     public function testOutcomesAreCountedSinceTheTestStarted(): void
     {
-        $conditions = [];
+        $calls = [];
+        $selects = [];
         $connection = $this->createStub(AdapterInterface::class);
         $connection->method('select')->willReturnCallback(
-            function () use (&$conditions): Select {
-                return $this->makeRecordingSelect($conditions);
+            function () use (&$calls, &$selects): Select {
+                return $selects[] = $this->makeRecordingSelect($calls);
             }
         );
         $connection->method('fetchAll')->willReturn([
@@ -406,30 +417,106 @@ class SplitWinnerCalculatorTest extends TestCase
 
         self::assertSame('b', $this->decide(AbTestDecisionMetric::CONVERSION_RATE, $params, $connection, $allTime)['winner']);
         self::assertSame([
-            ['campaign_id = ?', 1],
-            ['variant IN (?)', ['a', 'b']],
-            ['is_holdout = ?', 0],
-            ['sent_at >= ?', '2026-01-02 03:04:05'],
-        ], $conditions);
+            ['from', 'ordo_campaign_outcome_log', ['variant', 'order_id', 'sends' => 'COUNT(*)']],
+            ['where', 'campaign_id = ?', 1],
+            ['where', 'variant IN (?)', ['a', 'b']],
+            ['where', 'is_holdout = ?', 0],
+            ['where', 'sent_at >= ?', '2026-01-02 03:04:05'],
+            ['group', ['variant', 'order_id']],
+            ['from', ['o' => $selects[0]], [
+                'variant',
+                'sent' => 'SUM(o.sends)',
+                'converted' => 'COUNT(so.entity_id)',
+                'revenue' => 'SUM(so.base_grand_total)',
+            ]],
+            [
+                'joinLeft',
+                ['so' => 'sales_order'],
+                "so.entity_id = o.order_id AND (so.state IS NULL OR so.state != 'canceled')",
+                [],
+            ],
+            ['group', 'o.variant'],
+        ], $calls);
         self::assertSame('a', $this->decide(AbTestDecisionMetric::REVENUE, $params, $connection, $allTime)['winner']);
     }
 
     /**
-     * @param array<int, array{string, mixed}> $conditions
+     * @return array<string, array{array<string, int>, array<string, int>, int, ?string}>
      */
-    private function makeRecordingSelect(array &$conditions): Select
+    public static function missingRowCases(): array
+    {
+        return [
+            'no clicks at all is 0%, not less' => [['a' => 100, 'b' => 100], ['b' => 0], 100, 'a'],
+            'no clicks at all is 0%, not more' => [['a' => 100, 'b' => 100], ['a' => 0], 100, 'a'],
+            'nothing sent is below the minimum' => [['a' => 100], ['a' => 5], 1, null],
+            'nothing sent and no minimum' => [['b' => 100], ['b' => 5], 0, 'b'],
+        ];
+    }
+
+    /**
+     * @param array<string, int> $sent
+     * @param array<string, int> $clicked
+     */
+    #[DataProvider('missingRowCases')]
+    public function testAVariantMissingFromTheResultsCountsAsZero(
+        array $sent,
+        array $clicked,
+        int $minSampleSize,
+        ?string $winner
+    ): void {
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturnCallback(fn (): Select => $this->makeSelect());
+        $connection->method('fetchPairs')->willReturnOnConsecutiveCalls($sent, $clicked);
+
+        $saved = $this->decide(
+            AbTestDecisionMetric::CTR,
+            ['variants' => [['key' => 'a', 'weight' => 50], ['key' => 'b', 'weight' => 50]]],
+            $connection,
+            [],
+            $minSampleSize
+        );
+
+        self::assertSame($winner, $saved['winner'] ?? null);
+    }
+
+    #[DataProvider('outcomeMetrics')]
+    public function testAVariantMissingFromTheOutcomesCountsAsZero(string $metric): void
+    {
+        $params = ['variants' => [['key' => 'a', 'weight' => 50], ['key' => 'b', 'weight' => 50]]];
+        $rows = [['campaign_id' => 1, 'variant' => 'b', 'sent' => 100, 'converted' => 1, 'conversion_rate' => 1.0, 'revenue' => 5.0]];
+        $connection = $this->createStub(AdapterInterface::class);
+
+        self::assertSame([], $this->decide($metric, $params, $connection, $rows, 1));
+        self::assertSame('b', $this->decide($metric, $params, $connection, $rows, 0)['winner']);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function outcomeMetrics(): array
+    {
+        return [
+            'conversion rate' => [AbTestDecisionMetric::CONVERSION_RATE],
+            'revenue' => [AbTestDecisionMetric::REVENUE],
+        ];
+    }
+
+    /**
+     * @param list<array<int, mixed>> $calls
+     */
+    private function makeRecordingSelect(array &$calls): Select
     {
         $select = $this->createStub(Select::class);
-        foreach (['from', 'columns', 'joinInner', 'joinLeft', 'group'] as $method) {
-            $select->method($method)->willReturnSelf();
-        }
-        $select->method('where')->willReturnCallback(
-            static function (string $condition, mixed $value) use (&$conditions, $select): Select {
-                $conditions[] = [$condition, $value];
+        foreach (['from', 'columns', 'joinInner', 'joinLeft', 'where', 'group'] as $method) {
+            $select->method($method)->willReturnCallback(
+                static function (mixed ...$arguments) use (&$calls, $select, $method): Select {
+                    // The stub fills in the optional arguments the caller left out.
+                    $calls[] = [$method, ...array_filter($arguments, static fn (mixed $value): bool => $value !== null)];
 
-                return $select;
-            }
-        );
+                    return $select;
+                }
+            );
+        }
 
         return $select;
     }
@@ -441,9 +528,9 @@ class SplitWinnerCalculatorTest extends TestCase
      * @param array<int, array<string, mixed>> $allTimeStats
      * @return array<string, mixed>
      */
-    private function decide(string $metric, array $params, AdapterInterface $connection, array $allTimeStats): array
+    private function decide(string $metric, array $params, AdapterInterface $connection, array $allTimeStats, int $minSampleSize = 100): array
     {
-        $saved = '';
+        $saved = '[]';
         $actionRow = $this->createStub(CampaignAction::class);
         $actionRow->method('getCampaignId')->willReturn(1);
         $actionRow->method('getParams')->willReturn($params);
@@ -456,13 +543,14 @@ class SplitWinnerCalculatorTest extends TestCase
         );
 
         $calculator = new SplitWinnerCalculator(
-            $this->makeConfig(enabled: true, metric: $metric),
+            $this->makeConfig(enabled: true, minSampleSize: $minSampleSize, metric: $metric),
             $this->makeResourceConnection($connection),
             $this->makeCollectionFactory([$actionRow]),
             $this->createStub(CampaignActionResource::class),
             $this->makeOutcomeLogger($allTimeStats)
         );
-        self::assertSame(1, $calculator->decideWinners());
+        $decided = $calculator->decideWinners();
+        self::assertSame($saved === '[]' ? 0 : 1, $decided);
 
         return json_decode($saved, true);
     }

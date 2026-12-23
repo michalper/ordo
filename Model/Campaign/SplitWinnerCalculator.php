@@ -107,9 +107,11 @@ class SplitWinnerCalculator
         $campaignId = $actionRow->getCampaignId();
         $since = $params[CampaignActionResource::TEST_STARTED_AT] ?? null;
         $since = is_string($since) ? $since : null;
-        $stats = $metric === AbTestDecisionMetric::CTR
-            ? $this->fetchStats($campaignId, $keys, $since)
-            : $this->fetchOutcomeStats($campaignId, $keys, $since);
+        $stats = match ($metric) {
+            AbTestDecisionMetric::CONVERSION_RATE => $this->fetchOutcomeStats($campaignId, $keys, $since, 'converted'),
+            AbTestDecisionMetric::REVENUE => $this->fetchOutcomeStats($campaignId, $keys, $since, 'revenue'),
+            default => $this->fetchClickStats($campaignId, $keys, $since),
+        };
 
         // $keys is never empty here (the count($keys) < 2 guard above already returned), and
         // every metric's own score is always >= 0.0 > this loop's own initial -1.0, so its first
@@ -117,19 +119,15 @@ class SplitWinnerCalculator
         $bestKey = $keys[0];
         $bestScore = -1.0;
         foreach ($keys as $key) {
-            $sent = $stats[$key]['sent'] ?? 0;
+            ['sent' => $sent, 'total' => $total] = $stats[$key];
             if ($sent < $minSampleSize) {
                 // At least one variant still hasn't reached the minimum sample size - not ready
                 // to decide yet, re-checked again on the next pass.
                 return false;
             }
 
-            $score = match ($metric) {
-                AbTestDecisionMetric::CONVERSION_RATE => $this->perSend($stats[$key]['converted'] ?? 0, $sent),
-                // Per send, not in total: a variant with more traffic would win on volume alone.
-                AbTestDecisionMetric::REVENUE => $this->perSend($stats[$key]['revenue'] ?? 0.0, $sent),
-                default => $this->perSend($stats[$key]['clicked'] ?? 0, $sent),
-            };
+            // Per send, not in total: a variant with more traffic would win on volume alone.
+            $score = $sent > 0 ? $total / $sent : 0.0;
             if ($score > $bestScore) {
                 $bestScore = $score;
                 $bestKey = $key;
@@ -155,16 +153,11 @@ class SplitWinnerCalculator
         return true;
     }
 
-    private function perSend(int|float $total, int $sent): float
-    {
-        return $sent > 0 ? $total / $sent : 0.0;
-    }
-
     /**
      * @param string[] $variantKeys
-     * @return array<string, array{sent: int, clicked: int}>
+     * @return array<string, array{sent: int, total: float}> total: messages clicked at least once
      */
-    private function fetchStats(int $campaignId, array $variantKeys, ?string $since): array
+    private function fetchClickStats(int $campaignId, array $variantKeys, ?string $since): array
     {
         $connection = $this->resourceConnection->getConnection();
 
@@ -190,7 +183,7 @@ class SplitWinnerCalculator
         foreach ($variantKeys as $key) {
             $stats[$key] = [
                 'sent' => (int) ($sentRows[$key] ?? 0),
-                'clicked' => (int) ($clickedRows[$key] ?? 0),
+                'total' => (float) ($clickedRows[$key] ?? 0),
             ];
         }
 
@@ -222,16 +215,17 @@ class SplitWinnerCalculator
     }
 
     /**
-     * Same {variant key => stats} shape as fetchStats(), but sourced from the campaign outcome log
+     * Same shape as fetchClickStats(), but sourced from the campaign outcome log
      * (sent/converted/revenue) for the conversion-rate/revenue metrics - a deliberately separate
-     * "sent" count from fetchStats()'s own (ordo_campaign_outcome_log vs. ordo_message_log), so
+     * "sent" count from fetchClickStats()'s own (ordo_campaign_outcome_log vs. ordo_message_log), so
      * the minimum-sample-size gate always matches whichever table the chosen metric actually
      * reads from.
      *
      * @param string[] $variantKeys
-     * @return array<string, array{sent: int, converted: int, revenue: float}>
+     * @param 'converted'|'revenue' $column
+     * @return array<string, array{sent: int, total: float}>
      */
-    private function fetchOutcomeStats(int $campaignId, array $variantKeys, ?string $since): array
+    private function fetchOutcomeStats(int $campaignId, array $variantKeys, ?string $since, string $column): array
     {
         $rows = $since === null
             ? $this->campaignOutcomeLogger->getStats($campaignId)
@@ -248,8 +242,7 @@ class SplitWinnerCalculator
         foreach ($variantKeys as $key) {
             $stats[$key] = [
                 'sent' => (int) ($byVariant[$key]['sent'] ?? 0),
-                'converted' => (int) ($byVariant[$key]['converted'] ?? 0),
-                'revenue' => (float) ($byVariant[$key]['revenue'] ?? 0.0),
+                'total' => (float) ($byVariant[$key][$column] ?? 0),
             ];
         }
 
