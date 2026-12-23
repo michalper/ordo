@@ -39,6 +39,7 @@
         <ordo_tracking>
             <tracking>
                 <visitor_tag_retention_days>90</visitor_tag_retention_days>
+                <cookie_consent>0</cookie_consent>
             </tracking>
         </ordo_tracking>
     </default>

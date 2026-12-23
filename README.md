@@ -128,6 +128,8 @@ access to that data.
   Conversations grid, not just receive and tag it.
 - Predictive send-time optimization — opt-in per `send_email` action, defers to each customer's own
   historically-best email open/click hour (email-only: the only channel with open/click data).
+- Cookie consent for tracking — on-site tracking can wait until the visitor accepts cookies, in Magento's own
+  notice or in another cookie tool.
 - On-site behavior tracking — a dependency-free JS snippet turning page/product/category views into campaign-engine
   tags, with an optional bridge mirroring tracked events into a store's existing Google Tag Manager `dataLayer`,
   an exit-intent trigger for last-chance popups, and an on-site search trigger/condition for a query that returned

@@ -37,6 +37,9 @@
  * When "tracking > exit_intent_enabled" is on, also fires an "exit_intent" tracking event (see
  * startExitIntentDetection below) once per tab session — see docs/adr/0037.
  *
+ * When "tracking > cookie_consent" is on, nothing above starts, no visitor cookie is set and no event
+ * leaves the page until the visitor accepts cookies — see hasConsent() below and docs/adr/0163.
+ *
  * window.ordoRenderSocialProof(sku, containerSelector) is another theme integration point, same
  * shape as window.ordoTrack()/window.ordoSubscribeToPriceWatch(): the PDP template calls it with
  * the product it already knows and a container it has placed in its own markup — see
@@ -107,6 +110,11 @@
     var ONCE_PER_SESSION_KEY_PREFIX = 'ordo_once_';
     var ONCE_PER_SESSION_MAX_KEY_LENGTH = 100;
 
+    // How often to look for the visitor's answer to the cookie question.
+    var CONSENT_CHECK_MS = 1000;
+    // Events of this page that wait for that answer: [eventType, eventKey].
+    var waitingEvents = [];
+
     // Captured synchronously, at the top of this script's own execution — document.currentScript
     // is only reliable for a plain, synchronously-executing <script src> tag like this one; it
     // would already be null by the time an async callback ran.
@@ -120,6 +128,54 @@
     function writeCookie(name, value, days) {
         var expires = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toUTCString();
         document.cookie = name + '=' + encodeURIComponent(value) + '; expires=' + expires + '; path=/; SameSite=Lax';
+    }
+
+    /**
+     * Whether the visitor allowed tracking. True when the store doesn't ask (no
+     * data-consent-cookie). Otherwise the answer is in a cookie of Magento's own notice or another
+     * cookie tool: the cookie must exist and contain data-consent-text. Read on every call, so a
+     * withdrawn consent counts from the next event. Same check as Model\Track\TrackingConsent.
+     */
+    function hasConsent() {
+        var name = currentScript?.dataset.consentCookie;
+        if (name === undefined) {
+            return true;
+        }
+
+        var prefix = name + '=';
+        var cookie = document.cookie.split('; ').find(function (item) {
+            return item.startsWith(prefix);
+        });
+        var value = cookie ? cookie.slice(prefix.length) : '';
+        try {
+            value = decodeURIComponent(value);
+        } catch {
+            // Not percent-encoded: use it as it is.
+        }
+
+        return name !== '' && value !== '' && value.includes(currentScript.dataset.consentText || '');
+    }
+
+    /**
+     * Runs start() now, or as soon as the visitor accepts cookies on this page. Cookie tools have no
+     * common event for that, so the cookie itself is checked, which costs nothing.
+     */
+    function whenAllowed(start) {
+        if (hasConsent()) {
+            start();
+            return;
+        }
+
+        // Left from before the store asked, or from before the visitor changed their mind.
+        if (readCookie(COOKIE_NAME)) {
+            writeCookie(COOKIE_NAME, '', -1);
+        }
+        var timer = setInterval(function () {
+            if (hasConsent()) {
+                clearInterval(timer);
+                start();
+            }
+        }, CONSENT_CHECK_MS);
     }
 
     function generateVisitorId() {
@@ -150,6 +206,11 @@
      * the server-side popup frequency cap would drop it anyway. dataLayer still gets every one.
      */
     function track(eventType, eventKey) {
+        if (!hasConsent()) {
+            waitingEvents.push([eventType, eventKey]);
+            return;
+        }
+
         if (!ONCE_PER_SESSION_EVENT_TYPES.has(eventType) || firstTimeThisSession(eventType, eventKey)) {
             var body = new URLSearchParams({
                 visitor_id: getVisitorId(),
@@ -1180,10 +1241,15 @@
     // page_view goes to dataLayer only: nothing on the server reads page_view rows, so posting
     // one on every pageview was a wasted request and insert. getVisitorId() still runs so a
     // first-time visitor gets the cookie on their first page, as before.
-    getVisitorId();
-    pushToDataLayer('page_view', null);
-    captureAcquisitionSource();
-    startPolling(15, renderPollResponse);
-    startExitIntentDetection();
-    startEmailCaptureTimer();
+    whenAllowed(function () {
+        getVisitorId();
+        pushToDataLayer('page_view', null);
+        captureAcquisitionSource();
+        waitingEvents.splice(0).forEach(function (event) {
+            track(event[0], event[1]);
+        });
+        startPolling(15, renderPollResponse);
+        startExitIntentDetection();
+        startEmailCaptureTimer();
+    });
 })();

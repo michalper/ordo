@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tests xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="urn:magento:mftf:Test/etc/testSchema.xsd">
+    <test name="StorefrontTrackingWaitsForCookieConsentTest">
+        <annotations>
+            <features value="Ordo Automation"/>
+            <stories value="On-site behavior tracking"/>
+            <title value="No visitor cookie before the visitor accepts Magento's cookie notice"/>
+            <description value="With the consent setting on, a page view leaves no ordo_visitor_id cookie. Clicking Allow Cookies in Magento's own notice sets it without a reload, and it stays on the next page."/>
+            <severity value="MAJOR"/>
+            <group value="ordo_automation"/>
+            <group value="tracking"/>
+        </annotations>
+        <before>
+            <magentoCLI command="config:set web/cookie/cookie_restriction 1" stepKey="turnOnCookieNotice"/>
+            <magentoCLI command="config:set ordo_tracking/tracking/cookie_consent magento" stepKey="waitForConsentSetting"/>
+            <magentoCLI command="cache:clean config full_page block_html" stepKey="cleanCache"/>
+        </before>
+        <after>
+            <magentoCLI command="config:set web/cookie/cookie_restriction 0" stepKey="turnOffCookieNotice"/>
+            <magentoCLI command="config:set ordo_tracking/tracking/cookie_consent 0" stepKey="resetConsentSetting"/>
+            <magentoCLI command="cache:clean config full_page block_html" stepKey="cleanCacheAfter"/>
+        </after>
+
+        <amOnPage url="/" stepKey="openHome"/>
+        <waitForPageLoad stepKey="waitForHome"/>
+        <waitForElementVisible selector="#btn-cookie-allow" stepKey="waitForNotice"/>
+        <wait time="2" stepKey="giveTrackerTime"/>
+        <dontSeeCookie userInput="ordo_visitor_id" stepKey="noVisitorCookieYet"/>
+
+        <click selector="#btn-cookie-allow" stepKey="acceptCookies"/>
+        <wait time="3" stepKey="waitForTracker"/>
+        <seeCookie userInput="ordo_visitor_id" stepKey="visitorCookieAfterYes"/>
+
+        <reloadPage stepKey="reload"/>
+        <waitForPageLoad stepKey="waitForReload"/>
+        <seeCookie userInput="ordo_visitor_id" stepKey="visitorCookieStays"/>
+    </test>
+</tests>

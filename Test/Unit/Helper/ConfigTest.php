@@ -936,6 +936,22 @@ class ConfigTest extends TestCase
         self::assertFalse($this->config->isNewsletterConsentEnabled());
     }
 
+    public function testCookieConsentSettings(): void
+    {
+        $this->scopeConfig->method('getValue')->willReturnMap([
+            ['ordo_tracking/tracking/cookie_consent', 'store', 3, 'other'],
+            ['ordo_tracking/tracking/cookie_consent_name', 'store', 3, ' cookie-answer '],
+            ['ordo_tracking/tracking/cookie_consent_text', 'store', 3, "marketing:true\n"],
+        ]);
+
+        self::assertSame('other', $this->config->getCookieConsentMode(3));
+        self::assertSame('cookie-answer', $this->config->getCookieConsentName(3));
+        self::assertSame('marketing:true', $this->config->getCookieConsentText(3));
+        self::assertSame('0', $this->config->getCookieConsentMode());
+        self::assertSame('', $this->config->getCookieConsentName());
+        self::assertSame('', $this->config->getCookieConsentText());
+    }
+
     public function testObscureFieldGettersDecryptTheirConfiguredValue(): void
     {
         $this->scopeConfig->method('getValue')->willReturnMap([

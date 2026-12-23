@@ -8,6 +8,7 @@ use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Store\Model\ScopeInterface;
 use Ordo\Automation\Model\Config\Source\AbandonedCartFallbackChannel;
 use Ordo\Automation\Model\Config\Source\AbTestDecisionMetric;
+use Ordo\Automation\Model\Config\Source\CookieConsentMode;
 
 class Config
 {
@@ -128,6 +129,9 @@ class Config
     private const string XML_PATH_SALES_REP_DIGEST_ENABLED = 'ordo_b2b/sales_rep/digest_enabled';
 
     private const string XML_PATH_TRACKING_ENABLED = 'ordo_tracking/tracking/enabled';
+    private const string XML_PATH_TRACKING_COOKIE_CONSENT = 'ordo_tracking/tracking/cookie_consent';
+    private const string XML_PATH_TRACKING_COOKIE_CONSENT_NAME = 'ordo_tracking/tracking/cookie_consent_name';
+    private const string XML_PATH_TRACKING_COOKIE_CONSENT_TEXT = 'ordo_tracking/tracking/cookie_consent_text';
     private const string XML_PATH_TRACKING_RETENTION_DAYS = 'ordo_tracking/tracking/retention_days';
     private const string XML_PATH_VISITOR_TAG_RETENTION_DAYS = 'ordo_tracking/tracking/visitor_tag_retention_days';
     private const string XML_PATH_CAMPAIGN_OUTCOME_RETENTION_DAYS
@@ -318,6 +322,13 @@ class Config
         $value = (string) $this->scopeConfig->getValue($path, ScopeInterface::SCOPE_STORE, $storeId);
 
         return $value === '' ? '' : $this->encryptor->decrypt($value);
+    }
+
+    private function trimmedConfig(string $path, ?int $storeId): string
+    {
+        $value = $this->scopeConfig->getValue($path, ScopeInterface::SCOPE_STORE, $storeId);
+
+        return is_string($value) ? trim($value) : '';
     }
 
     /**
@@ -971,6 +982,24 @@ class Config
             ScopeInterface::SCOPE_STORE,
             $storeId
         );
+    }
+
+    /**
+     * @return string one of Model\Config\Source\CookieConsentMode
+     */
+    public function getCookieConsentMode(?int $storeId = null): string
+    {
+        return $this->trimmedConfig(self::XML_PATH_TRACKING_COOKIE_CONSENT, $storeId) ?: CookieConsentMode::NONE;
+    }
+
+    public function getCookieConsentName(?int $storeId = null): string
+    {
+        return $this->trimmedConfig(self::XML_PATH_TRACKING_COOKIE_CONSENT_NAME, $storeId);
+    }
+
+    public function getCookieConsentText(?int $storeId = null): string
+    {
+        return $this->trimmedConfig(self::XML_PATH_TRACKING_COOKIE_CONSENT_TEXT, $storeId);
     }
 
     public function getTrackingRetentionDays(?int $storeId = null): int

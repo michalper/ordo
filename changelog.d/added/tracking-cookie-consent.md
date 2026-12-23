@@ -1,0 +1,1 @@
+- On-site tracking can wait until the visitor accepts cookies, in Magento's own cookie notice or another cookie tool. Off by default: Stores > Configuration > Ordo Automation > On-Site Behavior Tracking.
