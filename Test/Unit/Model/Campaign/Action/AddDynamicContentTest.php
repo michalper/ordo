@@ -7,6 +7,7 @@ use Magento\Framework\Model\Context;
 use Magento\Framework\Model\ResourceModel\Db\AbstractDb;
 use Magento\Framework\Registry;
 use Ordo\Automation\Model\Campaign\Action\AddDynamicContent;
+use Ordo\Automation\Model\Campaign\CustomerStoreRunner;
 use Ordo\Automation\Model\ContentBlock;
 use Ordo\Automation\Model\ContentBlock\Producer\ProducerInterface;
 use Ordo\Automation\Model\ContentBlock\ProducerPool;
@@ -22,6 +23,8 @@ class AddDynamicContentTest extends TestCase
     private ProducerPool&\PHPUnit\Framework\MockObject\MockObject $producerPool;
     private ContentBlockCollectionFactory $contentBlockCollectionFactory;
     private AddDynamicContent $action;
+    /** @var int[] customers whose store the block was rendered in */
+    private array $ranFor = [];
 
     protected function setUp(): void
     {
@@ -32,10 +35,15 @@ class AddDynamicContentTest extends TestCase
         $collection->method('getIterator')->willReturn(new \ArrayIterator([]));
         $this->contentBlockCollectionFactory = $this->createStub(ContentBlockCollectionFactory::class);
         $this->contentBlockCollectionFactory->method('create')->willReturn($collection);
+        $customerStoreRunner = $this->createStub(CustomerStoreRunner::class);
+        $customerStoreRunner->method('run')->willReturnCallback(
+            fn (int $customerId, callable $callback): mixed => $callback($this->ranFor[] = $customerId)
+        );
         $this->action = new AddDynamicContent(
             $this->contentBlockRepository,
             $this->producerPool,
-            $this->contentBlockCollectionFactory
+            $this->contentBlockCollectionFactory,
+            $customerStoreRunner
         );
     }
 
@@ -111,6 +119,7 @@ class AddDynamicContentTest extends TestCase
         $context = [];
         $this->action->execute($context, ['content_block_id' => 5]);
 
+        self::assertSame([0], $this->ranFor);
         self::assertSame('<p>Hello</p>', $context['dynamic_content_html']);
     }
 
@@ -120,12 +129,13 @@ class AddDynamicContentTest extends TestCase
         $this->contentBlockRepository->expects(self::once())->method('getById')->with(5)->willReturn($block);
 
         $producer = $this->createMock(ProducerInterface::class);
-        $producer->expects(self::once())->method('render')->with($block, ['customer_id' => 42])
+        $producer->expects(self::once())->method('render')->with($block, ['customer_id' => '42'])
             ->willReturn('<p>Recommended</p>');
         $this->producerPool->expects(self::once())->method('get')->with('recommendations')->willReturn($producer);
 
-        $context = ['customer_id' => 42];
+        $context = ['customer_id' => '42'];
         $this->action->execute($context, ['content_block_id' => 5]);
+        self::assertSame([42], $this->ranFor);
 
         self::assertSame('<p>Recommended</p>', $context['dynamic_content_html']);
     }
@@ -191,7 +201,7 @@ class AddDynamicContentTest extends TestCase
         $contentBlockCollectionFactory = $this->createStub(ContentBlockCollectionFactory::class);
         $contentBlockCollectionFactory->method('create')->willReturn($collection);
 
-        $action = new AddDynamicContent($this->contentBlockRepository, $this->producerPool, $contentBlockCollectionFactory);
+        $action = new AddDynamicContent($this->contentBlockRepository, $this->producerPool, $contentBlockCollectionFactory, $this->createStub(CustomerStoreRunner::class));
 
         $options = $action->getParamFields()[0]['options'];
         self::assertSame([3 => 'Homepage Banner (banner)'], $options);

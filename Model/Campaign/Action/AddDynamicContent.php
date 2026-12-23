@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\Campaign\Action;
 
 use Ordo\Automation\Api\Campaign\ActionInterface;
+use Ordo\Automation\Model\Campaign\CustomerStoreRunner;
 use Ordo\Automation\Model\ContentBlock;
 use Ordo\Automation\Model\ContentBlock\Producer\ProducerInterface;
 use Ordo\Automation\Model\ContentBlock\ProducerPool;
@@ -25,7 +26,8 @@ class AddDynamicContent implements ActionInterface
     public function __construct(
         private readonly ContentBlockRepository $contentBlockRepository,
         private readonly ProducerPool $producerPool,
-        private readonly ContentBlockCollectionFactory $contentBlockCollectionFactory
+        private readonly ContentBlockCollectionFactory $contentBlockCollectionFactory,
+        private readonly CustomerStoreRunner $customerStoreRunner
     ) {
     }
 
@@ -45,7 +47,13 @@ class AddDynamicContent implements ActionInterface
         }
 
         $producer = $this->producerPool->get($block->getType());
-        $context[$outputKey] = $producer instanceof ProducerInterface ? $producer->render($block, $context) : '';
+        $customerId = $context['customer_id'] ?? 0;
+        $context[$outputKey] = $producer instanceof ProducerInterface
+            ? $this->customerStoreRunner->run(
+                is_numeric($customerId) ? (int) $customerId : 0,
+                static fn (): string => $producer->render($block, $context)
+            )
+            : '';
     }
 
     public function getParamFields(): array
