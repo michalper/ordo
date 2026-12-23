@@ -38,6 +38,7 @@ class ConditionSentences
             'monetary_percentile_at_least' => (string) __('Spends more than %1% of customers'),
             'in_segment' => (string) __('Is in the segment %1'),
             'not_in_segment' => (string) __('Is not in the segment %1'),
+            'on_segment_list' => (string) __('Is on the last counted list of the segment %1'),
             'loyalty_tier_at_least' => (string) __('Has the loyalty tier %1 or higher'),
             'nps_score_at_least' => (string) __('Gave at least %1 in the NPS survey'),
             'nps_score_at_most' => (string) __('Gave at most %1 in the NPS survey'),

@@ -58,10 +58,15 @@ class TypeMenuTest extends TestCase
                 ['value' => 'refund_total_gte', 'label' => 'Refund value'],
                 ['value' => 'visitor_tag', 'label' => 'Tag of a visitor without an account'],
             ]],
-            ['label' => 'About the customer', 'items' => [['value' => 'tag', 'label' => 'Tag']]],
+            ['label' => 'About the customer', 'items' => [
+                ['value' => 'tag', 'label' => 'Tag'],
+                ['value' => 'in_segment', 'label' => 'Is in a segment'],
+                ['value' => 'not_in_segment', 'label' => 'Is not in a segment'],
+                ['value' => 'on_segment_list', 'label' => 'Is in a counted segment'],
+            ]],
             ['label' => 'Several conditions', 'items' => [['value' => 'group', 'label' => 'Group of conditions']]],
         ], $this->makeMenu(
-            ['tag', 'visitor_tag', 'refund_total_gte', 'cart_subtotal_gte', 'order_total_gte'],
+            ['on_segment_list', 'not_in_segment', 'in_segment', 'tag', 'visitor_tag', 'refund_total_gte', 'cart_subtotal_gte', 'order_total_gte'],
             []
         )->getConditions());
     }

@@ -97,6 +97,29 @@ class SegmentMemberStore
     }
 
     /**
+     * Whether the customer was in the segment at its last count. Nobody is while the segment is switched
+     * off or has no list for its current definition.
+     */
+    public function isOnList(int $segmentId, int $customerId): bool
+    {
+        $connection = $this->resourceConnection->getConnection();
+
+        return (bool) $connection->fetchOne(
+            $connection->select()
+                ->from(['m' => $this->resourceConnection->getTableName(self::MEMBER_TABLE)], ['segment_id'])
+                ->join(
+                    ['s' => $this->resourceConnection->getTableName(self::SEGMENT_TABLE)],
+                    's.entity_id = m.segment_id',
+                    []
+                )
+                ->where('m.segment_id = ?', $segmentId)
+                ->where('m.customer_id = ?', $customerId)
+                ->where('s.enabled = ?', 1)
+                ->where('s.members_computed_at IS NOT NULL')
+        );
+    }
+
+    /**
      * Every stored member, ascending (primary key range scan).
      *
      * @return int[]
