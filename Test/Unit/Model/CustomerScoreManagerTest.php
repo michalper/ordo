@@ -12,18 +12,42 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 
 class CustomerScoreManagerTest extends TestCase
 {
-    public function testAddPointsUpsertsWithTheCustomerIdAndPoints(): void
+    public function testAddPointsUpsertsInATransactionAndReturnsTheScoreBefore(): void
     {
+        $select = $this->createStub(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('where')->willReturnSelf();
+
         $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->expects(self::once())->method('beginTransaction');
         $connection->expects(self::once())->method('query')
             ->with(self::stringContains('ON DUPLICATE KEY UPDATE'), [42, 10]);
+        $connection->expects(self::once())->method('fetchOne')->willReturn('45');
+        $connection->expects(self::once())->method('commit');
+        $connection->expects(self::never())->method('rollBack');
 
         $resourceConnection = $this->createStub(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
         $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
 
         $manager = new CustomerScoreManager($resourceConnection);
-        $manager->addPoints(42, 10);
+        self::assertSame(35, $manager->addPoints(42, 10));
+    }
+
+    public function testAddPointsRollsBackWhenTheWriteFails(): void
+    {
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->expects(self::once())->method('query')->willThrowException(new \RuntimeException('deadlock'));
+        $connection->expects(self::never())->method('commit');
+        $connection->expects(self::once())->method('rollBack');
+
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
+
+        $this->expectExceptionMessage('deadlock');
+        (new CustomerScoreManager($resourceConnection))->addPoints(42, 10);
     }
 
     #[AllowMockObjectsWithoutExpectations]
