@@ -53,11 +53,12 @@
         <waitForPageLoad stepKey="waitForConsentLeft"/>
         <see selector="//h3[normalize-space()='Email']/following-sibling::div[1]/div[contains(., 'Promotional')]//span[contains(@class, 'ordo-badge')]" userInput="Opted out" stepKey="seeStopped"/>
 
-        <!-- Nothing is queued before the question is answered. -->
+        <!-- Nothing is queued before the question is answered. A script writes the status after the page loads. -->
+        <waitForText selector=".ordo-background-job-status" userInput="Not run from this page yet." time="30" stepKey="waitForNotStarted"/>
         <click selector=".ordo-background-job button[type='submit']" stepKey="clickAllowForCurrent"/>
         <waitForElementVisible selector=".modal-popup.confirm .action-primary" stepKey="waitForQuestion"/>
         <see selector=".modal-popup.confirm" userInput="Allow promotional emails for all customers who are newsletter subscribers now?" stepKey="seeQuestion"/>
-        <see selector=".ordo-background-job-status" userInput="Not run from this page yet." stepKey="seeNotStarted"/>
+        <see selector=".ordo-background-job-status" userInput="Not run from this page yet." stepKey="seeStillNotStarted"/>
         <click selector=".modal-popup.confirm .action-primary" stepKey="confirmAllow"/>
         <waitForPageLoad stepKey="waitForStarted"/>
         <see selector=".message-success" userInput="Started. It runs in the background" stepKey="seeStarted"/>
