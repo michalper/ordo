@@ -116,6 +116,10 @@ strukturalnie nie widzą.
   do każdego klienta aktualnie pasującego do wybranego segmentu, opcjonalnie z opóźnieniem do
   wskazanej daty/godziny, wysyłany co najwyżej raz na zawsze dla każdego klienta niezależnie od
   liczby skanów potrzebnych do pokrycia dużego segmentu.
+- Triggery kampanii "Klient wszedł do segmentu" / "Klient wypadł z segmentu" — kampania rusza dla każdego klienta,
+  którego przynależność zmieniła się od poprzedniego przeliczenia segmentu.
+- Formularz segmentu pisany zwykłymi zdaniami, z przyciskiem "Policz klientów", który działa też na
+  niezapisanych warunkach (liczenie w tle), i z przejściem do listy pasujących klientów.
 - Rabaty dla segmentu — warunek "Klient jest w segmencie Ordo" (jest / nie jest) we własnych regułach koszyka
   Magento, więc rabat może trafić do jednego segmentu bez generowania kuponów.
 - Dwustronne konwersacje — administrator może odpowiedzieć wprost na przychodzącą wiadomość SMS/WhatsApp z

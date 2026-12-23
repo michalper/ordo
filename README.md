@@ -118,6 +118,10 @@ access to that data.
   per customer currently matching a chosen segment, optionally delayed to a future date/time,
   dispatched at most once ever per customer regardless of how many scans it takes to cover a large
   segment.
+- "Joined a Segment" / "Left a Segment" campaign triggers — a campaign starts for each customer whose
+  membership changed since the previous count of the segment.
+- Segment form in plain sentences, with a "Count customers" button that also works on unsaved conditions
+  (counted in the background) and a link to the list of matching customers.
 - Segment discounts — a "Customer is in Ordo segment" condition (is / is not) in Magento's own cart price
   rules, so a discount can go to one segment without generating coupons.
 - Two-way conversations — an admin can reply directly to an inbound SMS/WhatsApp message from the
