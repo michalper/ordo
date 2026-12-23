@@ -512,6 +512,12 @@ class FlowTest extends TestCase
         self::assertSame('segment_id', $config['trigger']['segment_blast'][0]['name']);
         self::assertSame([3 => 'VIP customers'], $config['trigger']['segment_blast'][0]['options']);
         self::assertSame('scheduled_at', $config['trigger']['segment_blast'][1]['name']);
+        self::assertSame(
+            'Leave blank to start at the next check (every 5 minutes). Format: YYYY-MM-DD HH:MM:SS, e.g. '
+            . '2026-11-28 09:00:00. Each customer in the segment gets the campaign once, also those who join later.',
+            $config['trigger']['segment_blast'][1]['notice']
+        );
+        self::assertArrayHasKey('segment_joined', $config['trigger']);
     }
 
     #[AllowMockObjectsWithoutExpectations]
