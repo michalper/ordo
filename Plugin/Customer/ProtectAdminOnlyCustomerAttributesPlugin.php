@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Plugin\Customer;
 
-use Magento\Backend\Model\Auth\Session as BackendAuthSession;
+use Magento\Authorization\Model\UserContextInterface;
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\CustomerInterface;
 
@@ -19,11 +19,9 @@ use Magento\Customer\Api\Data\CustomerInterface;
  * `ordo_approval_admin_email` to '' - both checkout gates treat an empty/zero value as "no
  * limit configured", so either call defeats its own control entirely, with no admin involved.
  *
- * Strips these 3 attribute codes from the incoming save whenever the request isn't coming from
- * a logged-in admin session - Magento's own EAV save only writes attributes actually present on
- * the model, so omitting one here leaves whatever is already persisted untouched, the same way
- * a self-service account-edit form (which never renders these admin-only fields at all) already
- * safely coexists with them.
+ * When a customer or a guest makes the call, these 3 attributes keep their stored values. Unsetting
+ * them is not possible (CustomerInterface::setCustomAttributes() only adds and replaces). Everyone
+ * else may change them: an admin, an integration such as an ERP, a cron job or a CLI import.
  */
 class ProtectAdminOnlyCustomerAttributesPlugin
 {
@@ -34,7 +32,7 @@ class ProtectAdminOnlyCustomerAttributesPlugin
     ];
 
     public function __construct(
-        private readonly BackendAuthSession $authSession
+        private readonly UserContextInterface $userContext
     ) {
     }
 
@@ -46,18 +44,19 @@ class ProtectAdminOnlyCustomerAttributesPlugin
         CustomerInterface $customer,
         ?string $passwordHash = null
     ): array {
-        if ($this->authSession->getUser() !== null) {
+        $selfService = [UserContextInterface::USER_TYPE_CUSTOMER, UserContextInterface::USER_TYPE_GUEST];
+        $posted = array_filter(
+            self::PROTECTED_ATTRIBUTE_CODES,
+            static fn (string $code): bool => $customer->getCustomAttribute($code) !== null
+        );
+        if ($posted === [] || !in_array((int) $this->userContext->getUserType(), $selfService, true)) {
             return [$customer, $passwordHash];
         }
 
-        $customer->setCustomAttributes(array_values(array_filter(
-            $customer->getCustomAttributes() ?? [],
-            static fn ($attribute): bool => !in_array(
-                $attribute->getAttributeCode(),
-                self::PROTECTED_ATTRIBUTE_CODES,
-                true
-            )
-        )));
+        $stored = $customer->getId() ? $subject->getById((int) $customer->getId()) : null;
+        foreach ($posted as $code) {
+            $customer->setCustomAttribute($code, $stored?->getCustomAttribute($code)?->getValue());
+        }
 
         return [$customer, $passwordHash];
     }
