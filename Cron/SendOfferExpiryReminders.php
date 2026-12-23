@@ -30,6 +30,9 @@ class SendOfferExpiryReminders extends AbstractBatchClaimedReminderCron
     private const string REMINDER_TYPE_EXPIRING_SOON = 'expiring_soon';
     private const string REMINDER_LOG_TABLE = 'ordo_offer_reminder_log';
 
+    /** @var array<int, string> offer id => expiry date of this run's due offers */
+    private array $expiryDates = [];
+
     public function __construct(
         Config $config,
         private readonly OfferCollectionFactory $offerCollectionFactory,
@@ -113,8 +116,10 @@ class SendOfferExpiryReminders extends AbstractBatchClaimedReminderCron
         $collection->addExpiringOnFilter($targetDate);
 
         $rows = [];
+        $this->expiryDates = [];
         foreach ($collection as $offer) {
             /** @var Offer $offer */
+            $this->expiryDates[(int) $offer->getEntityId()] = $offer->getExpiresAt();
             $rows[] = [
                 'id' => (int) $offer->getEntityId(),
                 'customerId' => (int) $offer->getCustomerId(),
@@ -125,10 +130,34 @@ class SendOfferExpiryReminders extends AbstractBatchClaimedReminderCron
         return $rows;
     }
 
+    /**
+     * One reminder per expiry date, not per offer: an extended offer is reminded about again.
+     */
+    protected function fetchAlreadySent(array $rowIds): array
+    {
+        $sent = $this->reminderLogStore->fetchExistingIdGroupPairs(
+            $this->reminderLogTable(),
+            $this->logIdColumn(),
+            $rowIds,
+            'expires_at',
+            $this->logStaticConditions()
+        );
+
+        $alreadySent = [];
+        foreach ($rowIds as $rowId) {
+            if (isset($sent[$rowId . ':' . $this->expiryDates[$rowId]])) {
+                $alreadySent[$rowId] = true;
+            }
+        }
+
+        return $alreadySent;
+    }
+
     protected function reminderLogMatchConditions(int $rowId): array
     {
         return [
             'offer_id = ?' => $rowId,
+            'expires_at = ?' => $this->expiryDates[$rowId],
             'reminder_type = ?' => self::REMINDER_TYPE_EXPIRING_SOON,
         ];
     }
@@ -137,6 +166,7 @@ class SendOfferExpiryReminders extends AbstractBatchClaimedReminderCron
     {
         return [
             'offer_id' => $rowId,
+            'expires_at' => $this->expiryDates[$rowId],
             'reminder_type' => self::REMINDER_TYPE_EXPIRING_SOON,
             'sent_at' => date('Y-m-d H:i:s'),
         ];
