@@ -48,7 +48,7 @@ abstract class AbstractBatchClaimedReminderCron
         protected readonly Config $config,
         private readonly CustomerMapBuilder $customerMapBuilder,
         private readonly ReminderEmailSender $emailSender,
-        private readonly ReminderLogStore $reminderLogStore,
+        protected readonly ReminderLogStore $reminderLogStore,
         protected readonly SalesRepEmailContext $salesRepEmailContext,
         private readonly ConsentManager $consentManager,
         private readonly TriggerOutcomeLogger $triggerOutcomeLogger,
@@ -107,6 +107,20 @@ abstract class AbstractBatchClaimedReminderCron
      */
     abstract protected function buildTemplateVars(object $row, CustomerInterface $customer): array;
 
+    /**
+     * @param int[] $rowIds
+     * @return array<int, true>
+     */
+    protected function fetchAlreadySent(array $rowIds): array
+    {
+        return $this->reminderLogStore->fetchExistingIds(
+            $this->reminderLogTable(),
+            $this->logIdColumn(),
+            $rowIds,
+            $this->logStaticConditions()
+        );
+    }
+
     public function execute(): void
     {
         if (!$this->isEnabled()) {
@@ -147,12 +161,7 @@ abstract class AbstractBatchClaimedReminderCron
                     );
                     // Same batching as the consent check above, for the "already sent"
                     // pre-filter - found via a performance audit.
-                    $alreadySent = $this->reminderLogStore->fetchExistingIds(
-                        $this->reminderLogTable(),
-                        $this->logIdColumn(),
-                        $rowIds,
-                        $this->logStaticConditions()
-                    );
+                    $alreadySent = $this->fetchAlreadySent($rowIds);
                 }
 
                 if (isset($alreadySent[$due['id']])) {

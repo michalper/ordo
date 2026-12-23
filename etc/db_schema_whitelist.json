@@ -216,6 +216,7 @@
             "entity_id": true,
             "offer_id": true,
             "reminder_type": true,
+            "expires_at": true,
             "sent_at": true
         },
         "constraint": {
