@@ -50,13 +50,12 @@ class ProductRecommender
         $recommended = [];
         if ($ownSkus !== []) {
             $related = $this->coPurchaseIndex->relatedSkus($ownSkus, $limit + CoPurchaseIndex::RELATED_PER_SKU);
-            $recommended = array_slice($this->sellableProductFilter->filter($related), 0, $limit);
+            $recommended = $this->sellableProductFilter->filter($related);
         }
 
         if (count($recommended) < $limit) {
             $exclude = array_merge($ownSkus, $recommended);
-            $needed = $limit - count($recommended);
-            $recommended = array_merge($recommended, $this->bestSellerSkus($exclude, $needed));
+            $recommended = array_merge($recommended, $this->bestSellerSkus($exclude));
         }
 
         return array_slice(array_values(array_unique($recommended)), 0, $limit);
@@ -90,17 +89,14 @@ class ProductRecommender
      * @param string[] $exclude
      * @return string[]
      */
-    private function bestSellerSkus(array $exclude, int $limit): array
+    private function bestSellerSkus(array $exclude): array
     {
-        // No guard for $limit<=0 here — the only caller (getRecommendedSkus()) computes
-        // $limit as `$limit - count($recommended)` inside an `if (count($recommended) < $limit)`
-        // block, so it's always positive by the time it gets here.
         $excludeSet = array_flip($exclude);
         $ranked = array_filter(
             $this->bestSellerRanking->getRankedSkus(),
             static fn (string $sku): bool => !isset($excludeSet[$sku])
         );
 
-        return array_slice($this->sellableProductFilter->filter(array_values($ranked)), 0, $limit);
+        return $this->sellableProductFilter->filter($ranked);
     }
 }

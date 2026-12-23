@@ -38,9 +38,9 @@ class SellableProductFilterTest extends TestCase
 
         $filter = $this->filter($collection, $store, $stockStatus);
 
-        self::assertSame(['shirt', '100'], $filter->filter(['off', 'shirt', '100']));
+        self::assertSame(['SHIRT', '100'], $filter->filter(['off', 'SHIRT', '100']));
         self::assertSame(
-            ['sku' => ['in' => ['off', 'shirt', '100']], 'status' => ['eq' => ProductStatus::STATUS_ENABLED]],
+            ['sku' => ['in' => ['off', 'SHIRT', '100']], 'status' => ['eq' => ProductStatus::STATUS_ENABLED]],
             $filters
         );
     }

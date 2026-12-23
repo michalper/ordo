@@ -129,6 +129,9 @@ class RuleProductListerTest extends TestCase
         }
 
         $collection = $this->createMock(ProductCollection::class);
+        $this->sellableProductFilter = $this->createMock(SellableProductFilter::class);
+        $this->sellableProductFilter->expects(self::once())->method('apply')->with($collection);
+        $this->lister = $this->makeLister();
         $collection->expects(self::once())->method('getItems')->willReturn($products);
 
         $this->productCollectionFactory->expects(self::once())->method('create')->willReturn($collection);
