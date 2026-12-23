@@ -50,10 +50,10 @@ class Save extends AbstractCampaignAction implements HttpPostActionInterface
             );
             if ($unconfiguredChannels !== []) {
                 $this->messageManager->addWarningMessage(__(
-                    'This campaign uses %1, which %2 not fully configured yet (Stores > Configuration > '
-                    . 'Ordo Automation > Channels) — it will send nothing on that channel until configured.',
-                    implode(', ', $unconfiguredChannels),
-                    count($unconfiguredChannels) > 1 ? 'are' : 'is'
+                    'Not fully set up yet: %1. The campaign will send nothing this way until '
+                    . 'you finish the settings in Stores → Configuration → Ordo Automation → '
+                    . 'Messaging Channels.',
+                    implode(', ', $unconfiguredChannels)
                 ));
             }
 

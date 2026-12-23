@@ -8,14 +8,10 @@ $steps = $viewModel->getSteps();
 ?>
 <div class="ordo-dashboard">
     <div class="ordo-dashboard-triggers">
-        <div class="ordo-section-head">
-            <h2><?= $escaper->escapeHtml(__('Setup Guide')) ?></h2>
-        </div>
         <p>
             <?= $escaper->escapeHtml(__(
-                'The real dependency order for a working campaign: configure a channel first, '
-                . 'then build a segment, then a campaign that uses it. Each step below reflects '
-                . 'whether it\'s actually been done, not just clicked through.'
+                'Three steps to your first campaign. A step is marked as done only when it '
+                . 'really is.'
             )) ?>
         </p>
         <ol class="ordo-setup-wizard-steps">

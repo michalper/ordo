@@ -87,7 +87,7 @@
                 <label translate="true">Websites</label>
                 <dataScope>website_ids</dataScope>
                 <tooltip>
-                    <description>Leave empty to apply to every website.</description>
+                    <description translate="true">Leave empty to apply to every website.</description>
                 </tooltip>
             </settings>
             <formElements>
@@ -106,12 +106,7 @@
             <settings>
                 <dataType>text</dataType>
                 <label translate="true">Holdout Percent (0-100)</label>
-                <notice translate="true">
-                    Leave at 0 to send to every matching customer as usual. A value above 0
-                    randomly, consistently withholds that percent of matching customers from
-                    every action in this campaign, so their organic conversion rate can be
-                    compared against the sent group's (see the campaign funnel report).
-                </notice>
+                <notice translate="true">Percent of matching customers who get nothing from this campaign, so you can compare how many of them order without it. 0 sends to everybody.</notice>
                 <validation>
                     <rule name="validate-digits" xsi:type="boolean">true</rule>
                 </validation>
@@ -128,12 +123,7 @@
                 <dataType>text</dataType>
                 <label translate="true">Exit Conditions (JSON, advanced)</label>
                 <dataScope>exit_conditions</dataScope>
-                <notice translate="true">
-                    Optional. A JSON array of {"type": "...", "params": {...}} objects (same shape
-                    as a condition). Checked every time a delayed action chain resumes; if ALL are
-                    true, the rest of the chain is skipped instead of run. Leave empty to disable
-                    (default - matches every existing campaign's behavior).
-                </notice>
+                <notice translate="true">Optional. Conditions in JSON, e.g. [{"type": "...", "params": {...}}]. They are checked before each delayed action; when all are met, the rest of the campaign is skipped for that customer.</notice>
             </settings>
             <formElements>
                 <textarea>

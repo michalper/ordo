@@ -7,7 +7,7 @@
                 <arguments>
                     <argument name="import_url_path" xsi:type="string">ordo/segment/import</argument>
                     <argument name="back_url_path" xsi:type="string">ordo/segment/index</argument>
-                    <argument name="entity_label" xsi:type="string" translate="true">Segment</argument>
+                    <argument name="entity_label" xsi:type="string">Segment</argument>
                 </arguments>
             </block>
         </referenceContainer>

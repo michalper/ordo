@@ -36,8 +36,8 @@ class SetupWizardViewModel implements ArgumentInterface
             [
                 'title' => (string) __('Configure a messaging channel'),
                 'desc' => (string) __(
-                    'SMS (Twilio) or WhatsApp (Meta) — a campaign\'s send_sms/send_whatsapp action '
-                    . 'silently fails at dispatch time until credentials are set here.'
+                    'Connect SMS (Twilio) or WhatsApp (Meta). Without it, campaigns can\'t send '
+                    . 'these messages.'
                 ),
                 'done' => $this->isChannelConfigured(),
                 'url' => $this->urlBuilder->getUrl('adminhtml/system_config/edit', ['section' => 'ordo_channels']),
@@ -45,8 +45,7 @@ class SetupWizardViewModel implements ArgumentInterface
             [
                 'title' => (string) __('Build a segment'),
                 'desc' => (string) __(
-                    'A saved, reusable set of customer conditions — reference it from any campaign '
-                    . 'via the "In Segment" condition instead of repeating the same conditions everywhere.'
+                    'A group of customers you can use in many campaigns.'
                 ),
                 'done' => $this->hasAnySegment(),
                 'url' => $this->urlBuilder->getUrl('ordo/segment/index'),
@@ -54,8 +53,7 @@ class SetupWizardViewModel implements ArgumentInterface
             [
                 'title' => (string) __('Build a campaign'),
                 'desc' => (string) __(
-                    'A trigger, plus whatever conditions/actions should run when it fires — the Flow '
-                    . 'canvas is the fastest way to build one.'
+                    'Choose what starts the campaign and what it should do.'
                 ),
                 'done' => $this->hasAnyCampaign(),
                 'url' => $this->urlBuilder->getUrl('ordo/campaign/index'),

@@ -43,7 +43,8 @@ class Status extends Template
 
     public function getButtonLabel(): string
     {
-        return $this->stringData('button_label');
+        // Not translate="true" in the layout: Magento caches the layout for all languages together.
+        return (string) __($this->stringData('button_label'));
     }
 
     /**

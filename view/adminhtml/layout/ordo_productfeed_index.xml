@@ -18,7 +18,7 @@
                     <argument name="job_code" xsi:type="string">product_feed_refresh</argument>
                     <argument name="run_route" xsi:type="string">ordo/productfeed/refreshnow</argument>
                     <argument name="status_route" xsi:type="string">ordo/productfeed/refreshstatus</argument>
-                    <argument name="button_label" xsi:type="string" translate="true">Refresh Now</argument>
+                    <argument name="button_label" xsi:type="string">Refresh Now</argument>
                 </arguments>
             </block>
             <uiComponent name="ordo_productfeedrunlog_listing"/>
