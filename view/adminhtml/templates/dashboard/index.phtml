@@ -418,6 +418,12 @@ $segmentNavDesc = __(
                     'desc' => __('Send a real test email/SMS/WhatsApp message to catch a typo before a customer does'),
                     'icon' => 'inbox',
                 ],
+                [
+                    'url' => $block->getUrl('ordo/senderhealth/index'),
+                    'title' => __('Sender Health'),
+                    'desc' => __('Check whether your emails may land in spam'),
+                    'icon' => 'shield',
+                ],
             ],
         ],
         [

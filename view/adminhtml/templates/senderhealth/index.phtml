@@ -1,0 +1,63 @@
+<?php
+/** @var \Magento\Framework\View\Element\Template $block */
+/** @var \Magento\Framework\Escaper $escaper */
+
+/** @var \Ordo\Automation\Block\Adminhtml\SenderHealth\SenderHealthViewModel $viewModel */
+$viewModel = $block->getData('view_model');
+$returned = $viewModel->getReturnedEmails();
+?>
+<div class="ordo-dashboard">
+    <div class="ordo-page-toolbar">
+        <a class="ordo-toolbar-back-link" href="<?= $escaper->escapeUrl($block->getUrl('ordo/dashboard/index')) ?>">
+            <?= $escaper->escapeHtml(__('← Back to Dashboard')) ?>
+        </a>
+    </div>
+    <p class="ordo-listing-intro">
+        <?= $escaper->escapeHtml(__(
+            'Shows whether mailbox providers such as Gmail can trust your emails. If something is missing here,'
+            . ' your messages may land in spam.'
+        )) ?>
+    </p>
+    <div class="ordo-gdpr-card">
+        <?= $block->getChildHtml('check_now') ?>
+    </div>
+    <?php if ($viewModel->isChecked()): ?>
+        <?php foreach ($viewModel->getDomains() as $domain => $rows): ?>
+            <div class="ordo-gdpr-card">
+                <div class="ordo-section-head">
+                    <h2><?= $escaper->escapeHtml($domain) ?></h2>
+                </div>
+                <?php foreach ($rows as $row): ?>
+                    <div class="ordo-gdpr-consent-row">
+                        <div>
+                            <span class="ordo-gdpr-consent-label"><?= $escaper->escapeHtml($row['label']) ?></span>
+                            <?php if ($row['help'] !== ''): ?>
+                                <p class="ordo-listing-intro"><?= $escaper->escapeHtml($row['help']) ?></p>
+                            <?php endif; ?>
+                        </div>
+                        <span class="ordo-badge ordo-badge-<?= $escaper->escapeHtmlAttr($row['state']) ?>">
+                            <?= $escaper->escapeHtml($row['badge']) ?>
+                        </span>
+                    </div>
+                <?php endforeach; ?>
+                <p class="ordo-listing-intro">
+                    <?= $escaper->escapeHtml(__(
+                        'There is a third record, DKIM. It can only be checked by your mail provider, so make sure'
+                        . ' it is turned on there.'
+                    )) ?>
+                </p>
+            </div>
+        <?php endforeach; ?>
+        <div class="ordo-gdpr-card">
+            <div class="ordo-section-head">
+                <h2><?= $escaper->escapeHtml(__('Returned emails, last 30 days')) ?></h2>
+            </div>
+            <div class="ordo-gdpr-consent-row">
+                <span><?= $escaper->escapeHtml($returned['text']) ?></span>
+                <span class="ordo-badge ordo-badge-<?= $escaper->escapeHtmlAttr($returned['state']) ?>">
+                    <?= $escaper->escapeHtml($returned['badge']) ?>
+                </span>
+            </div>
+        </div>
+    <?php endif; ?>
+</div>
