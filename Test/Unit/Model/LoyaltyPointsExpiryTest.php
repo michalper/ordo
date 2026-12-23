@@ -8,6 +8,7 @@ use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CouponGenerator;
+use Ordo\Automation\Model\Cron\CustomerStoreFilter;
 use Ordo\Automation\Model\LoyaltyPointsManager;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -231,7 +232,8 @@ class LoyaltyPointsExpiryTest extends TestCase
             $resourceConnection,
             $this->createStub(Config::class),
             $this->createStub(CouponGenerator::class),
-            $logger
+            $logger,
+            $this->createStub(CustomerStoreFilter::class)
         );
     }
 
