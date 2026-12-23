@@ -53,7 +53,11 @@ class ConditionMenu
     public function getCampaignGroups(array $types): array
     {
         $groups = $this->groups();
-        $groups[(string) __('About the customer')]['on_segment_list'] = (string) __('Is in a counted segment');
+        $aboutTheCustomer = (string) __('About the customer');
+        // On the segment form these say "another segment".
+        $groups[$aboutTheCustomer]['in_segment'] = (string) __('Is in a segment');
+        $groups[$aboutTheCustomer]['not_in_segment'] = (string) __('Is not in a segment');
+        $groups[$aboutTheCustomer]['on_segment_list'] = (string) __('Is in a counted segment');
 
         return $this->menuGroups->arrange([
             (string) __('What started the campaign') => [
