@@ -23,6 +23,9 @@ define(['mage/translate'], function ($t) {
                     .show();
             }
 
+            // Without it Magento answers with a redirect to the dashboard, which looks here just
+            // like a failed send.
+            params.set('form_key', window.FORM_KEY || '');
             $button.prop('disabled', true);
             $result.hide();
 

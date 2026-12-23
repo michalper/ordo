@@ -1173,6 +1173,7 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor initCampaignFlowEditor()',
         global.window.ordoFlowTestHook.buildChain([{ kind: 'action', type: 'send_email', fields: { message: 'Hi' } }]);
         const calls = stubFetch({ ok: true, json: () => Promise.resolve({ success: true, message: 'Sent!' }) });
         global.window.prompt = function () { return 'jan@example.com'; };
+        global.window.FORM_KEY = 'test-form-key';
 
         global.$('.ordo-flow-test-send').trigger('click');
         await flushPromises();
@@ -1182,6 +1183,7 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor initCampaignFlowEditor()',
         const body = new URLSearchParams(calls[0][1].body);
         assert.strictEqual(body.get('channel'), 'email');
         assert.strictEqual(body.get('to'), 'jan@example.com');
+        assert.strictEqual(body.get('form_key'), 'test-form-key', 'Magento refuses the request without it');
         assert.strictEqual(global.$('.ordo-flow-test-send-result').text(), 'Sent!');
         assert.true(global.$('.ordo-flow-test-send-result').hasClass('ordo-flow-test-send-result-success'));
         assert.strictEqual(global.$('.ordo-flow-test-send').prop('disabled'), false);
