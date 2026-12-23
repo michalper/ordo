@@ -37,7 +37,7 @@ class Offer extends AbstractDb
             $this->getMainTable(),
             ['expires_at' => $newExpiresAt, 'extension_count' => $newExtensionCount],
             [
-                'entity_id = ?' => (int) $model->getEntityId(),
+                'entity_id = ?' => $model->getEntityId(),
                 'extension_count = ?' => $expectedExtensionCount,
                 'status = ?' => OfferInterface::STATUS_SENT,
             ]

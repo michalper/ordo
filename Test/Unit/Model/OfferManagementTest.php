@@ -100,6 +100,7 @@ class OfferManagementTest extends TestCase
         $this->config->method('getOfferMaxSelfExtensions')->willReturn(1);
 
         $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('This offer has already been extended the maximum of 1 time(s).');
         $this->management->selfExtend(10);
     }
 
@@ -150,6 +151,7 @@ class OfferManagementTest extends TestCase
         $this->config->method('getOfferSelfExtensionDays')->willReturn(7);
 
         $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('This offer has already been extended the maximum of 2 time(s).');
         $this->management->selfExtend(10);
     }
 
