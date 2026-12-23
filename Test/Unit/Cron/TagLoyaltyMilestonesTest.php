@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Cron;
 
+use Magento\Framework\FlagManager;
 use Ordo\Automation\Cron\TagLoyaltyMilestones;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CustomerScoreManager;
@@ -11,6 +12,7 @@ use Ordo\Automation\Model\LoyaltyTierCalculator;
 use Ordo\Automation\Model\Rfm\RfmCalculator;
 use Ordo\Automation\Test\Unit\Cron\MakesCronRunLoggerTrait;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -39,7 +41,8 @@ class TagLoyaltyMilestonesTest extends TestCase
             $this->createMock(CustomerTagManager::class),
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
             $this->makeStoreSettingGroups(),
-            $this->makeCustomerStoreFilter()
+            $this->makeCustomerStoreFilter(),
+            $this->createStub(FlagManager::class)
         ))->execute();
     }
 
@@ -131,6 +134,86 @@ class TagLoyaltyMilestonesTest extends TestCase
         $this->runCron($rfmCalculator, $scoreManager, $this->tiers(100, 200), $calls, $logger, 2, 1, 3, 1);
     }
 
+    /**
+     * @param string[] $existingTags
+     * @param list<string> $savedStates
+     */
+    #[DataProvider('runs')]
+    public function testOnlyTheFirstRunIsSilent(?string $state, array $existingTags, bool $announce, array $savedStates): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isLoyaltyMilestonesEnabled')->willReturn(true);
+        $rfmCalculator = $this->createStub(RfmCalculator::class);
+        $rfmCalculator->method('getAggregatesForAllCustomers')->willReturn([
+            3 => ['frequency' => 1, 'monetary' => 0.0, 'recency_days' => 1],
+        ]);
+        $scoreManager = $this->createStub(CustomerScoreManager::class);
+        $scoreManager->method('getCustomerIdsWithScoreAtLeast')->willReturn([3]);
+
+        $log = [];
+        $flagManager = $this->createStub(FlagManager::class);
+        $flagManager->method('getFlagData')->willReturnMap([['ordo_loyalty_milestones_first_run', $state]]);
+        $flagManager->method('saveFlag')->willReturnCallback(
+            static function (string $code, mixed $value) use (&$log): bool {
+                $log[] = "{$code}={$value}";
+
+                return true;
+            }
+        );
+        $tagManager = $this->createStub(CustomerTagManager::class);
+        $tagManager->method('searchTags')->willReturnCallback(
+            static fn (string $term, int $limit): array => array_slice(
+                array_values(array_filter($existingTags, static fn (string $tag): bool => str_contains($tag, $term))),
+                0,
+                $limit
+            )
+        );
+        $tagManager->method('addTagToCustomers')->willReturnCallback(
+            static function (array $customerIds, string $tag, bool $announce) use (&$log): int {
+                $log[] = $tag . ($announce ? ' announced' : ' silent');
+
+                return 1;
+            }
+        );
+
+        (new TagLoyaltyMilestones(
+            $config,
+            $rfmCalculator,
+            $scoreManager,
+            $this->tiers(100, 200),
+            $tagManager,
+            $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter(),
+            $flagManager
+        ))->execute();
+
+        $how = $announce ? ' announced' : ' silent';
+        $tags = ["milestone_order_1{$how}", "milestone_tier_silver{$how}", "milestone_tier_gold{$how}"];
+        self::assertSame(
+            $savedStates === [] ? $tags : [
+                "ordo_loyalty_milestones_first_run={$savedStates[0]}",
+                ...$tags,
+                "ordo_loyalty_milestones_first_run={$savedStates[1]}",
+            ],
+            $log
+        );
+    }
+
+    /**
+     * @return array<string, array{?string, string[], bool, list<string>}>
+     */
+    public static function runs(): array
+    {
+        return [
+            'just switched on' => [null, [], false, ['started', 'done']],
+            'the first run broke off' => ['started', ['milestone_order_1'], false, ['started', 'done']],
+            'every later run' => ['done', [], true, []],
+            'order tags from before the flag' => [null, ['milestone_order_1'], true, []],
+            'tier tags from before the flag' => [null, ['milestone_tier_gold'], true, []],
+        ];
+    }
+
     private function tiers(?int $silver, ?int $gold): LoyaltyTierCalculator
     {
         $loyaltyTierCalculator = $this->createStub(LoyaltyTierCalculator::class);
@@ -157,6 +240,8 @@ class TagLoyaltyMilestonesTest extends TestCase
         $config = $this->createStub(Config::class);
         $config->method('isLoyaltyMilestonesEnabled')->willReturn(true);
 
+        $flagManager = $this->createStub(FlagManager::class);
+        $flagManager->method('getFlagData')->willReturn('done');
         $tagManager = $this->createStub(CustomerTagManager::class);
         $tagManager->method('addTagToCustomers')->willReturnCallback(
             static function (array $customerIds, string $tag) use (&$calls, &$addedPerCall): int {
@@ -174,7 +259,8 @@ class TagLoyaltyMilestonesTest extends TestCase
             $tagManager,
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
             $this->makeStoreSettingGroups(),
-            $this->makeCustomerStoreFilter()
+            $this->makeCustomerStoreFilter(),
+            $flagManager
         ))->execute();
     }
 }

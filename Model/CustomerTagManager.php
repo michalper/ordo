@@ -259,9 +259,10 @@ class CustomerTagManager implements CustomerTagManagementInterface
      * syncTagForSet(), for tags that are never taken away (TagLoyaltyMilestones).
      *
      * @param int[] $customerIds
+     * @param bool $announce false tags them without the events, so no campaign starts
      * @return int how many customers were tagged by this call
      */
-    public function addTagToCustomers(array $customerIds, string $tag): int
+    public function addTagToCustomers(array $customerIds, string $tag, bool $announce = true): int
     {
         // One query for the whole batch instead of one hasTag() call per candidate.
         $alreadyTagged = array_flip($this->getCustomerIdsWithTagFromSet($customerIds, $tag));
@@ -272,7 +273,7 @@ class CustomerTagManager implements CustomerTagManagementInterface
 
         $tagged = 0;
         foreach (array_chunk($toTag, self::SYNC_CHUNK_SIZE) as $chunk) {
-            $tagged += $this->addTagToChunk($chunk, $tag);
+            $tagged += $this->addTagToChunk($chunk, $tag, $announce);
         }
 
         return $tagged;
@@ -303,7 +304,7 @@ class CustomerTagManager implements CustomerTagManagementInterface
      * @param int[] $chunk customers that did not carry $tag at the pre-check
      * @return int how many customers this call tagged
      */
-    private function addTagToChunk(array $chunk, string $tag): int
+    private function addTagToChunk(array $chunk, string $tag, bool $announce): int
     {
         $addedAt = date('Y-m-d H:i:s');
         try {
@@ -321,6 +322,10 @@ class CustomerTagManager implements CustomerTagManagementInterface
             }
 
             return $tagged;
+        }
+
+        if (!$announce) {
+            return count($chunk);
         }
 
         // One event for the whole chunk, not ordo_customer_tag_added per customer: its observer

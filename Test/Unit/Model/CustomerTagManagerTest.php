@@ -578,6 +578,25 @@ class CustomerTagManagerTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testAddTagToCustomersCanTagWithoutStartingCampaigns(): void
+    {
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->expects(self::once())->method('insertArray');
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnArgument(0);
+        $eventManager = $this->createMock(EventManagerInterface::class);
+        $eventManager->expects(self::never())->method('dispatch');
+        $manager = $this->getMockBuilder(CustomerTagManager::class)
+            ->onlyMethods(['getCustomerIdsWithTagFromSet'])
+            ->setConstructorArgs([$resourceConnection, $eventManager])
+            ->getMock();
+        $manager->method('getCustomerIdsWithTagFromSet')->willReturn([]);
+
+        self::assertSame(2, $manager->addTagToCustomers([4, 9], 'milestone_order_1', false));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testSyncTagForSetWritesNothingWhenEveryoneIsAlreadyTaggedAndStillQualifies(): void
     {
         $connection = $this->createMock(AdapterInterface::class);

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Cron;
 
+use Magento\Framework\FlagManager;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\CustomerStoreFilter;
@@ -30,6 +31,10 @@ use Ordo\Automation\Model\Rfm\RfmCalculator;
  */
 class TagLoyaltyMilestones
 {
+    private const string FLAG_STATE = 'ordo_loyalty_milestones_first_run';
+    private const string STATE_STARTED = 'started';
+    private const string STATE_DONE = 'done';
+
     /**
      * Fixed v1 milestone list, not admin-configurable - same "documented v1 gap, not an
      * oversight" choice ADR 0044 already made for loyalty points' redemption tiers. A store
@@ -48,7 +53,8 @@ class TagLoyaltyMilestones
         private readonly CustomerTagManager $customerTagManager,
         private readonly CronRunLogger $cronRunLogger,
         private readonly StoreSettingGroups $storeSettingGroups,
-        private readonly CustomerStoreFilter $customerStoreFilter
+        private readonly CustomerStoreFilter $customerStoreFilter,
+        private readonly FlagManager $flagManager
     ) {
     }
 
@@ -63,9 +69,36 @@ class TagLoyaltyMilestones
         }
 
         $storeIds = $groups[0]['storeIds'];
-        $tagged = $this->tagOrderCountMilestones($storeIds) + $this->tagTierMilestones($storeIds);
+        $firstRun = $this->isFirstRun();
+        if ($firstRun) {
+            // Before the work, so a run that breaks off is finished in silence too.
+            $this->flagManager->saveFlag(self::FLAG_STATE, self::STATE_STARTED);
+        }
+
+        $tagged = $this->tagOrderCountMilestones($storeIds, !$firstRun)
+            + $this->tagTierMilestones($storeIds, !$firstRun);
+
+        if ($firstRun) {
+            $this->flagManager->saveFlag(self::FLAG_STATE, self::STATE_DONE);
+        }
 
         $this->cronRunLogger->logSummary(sprintf('tagged %d new loyalty milestone(s)', $tagged));
+    }
+
+    /**
+     * The first run finds milestones customers reached long ago. They get the tags, but no campaign
+     * may congratulate the whole customer base at once - see docs/adr/0153. A shop that already
+     * has these tags from before the flag existed had its first run then.
+     */
+    private function isFirstRun(): bool
+    {
+        $state = $this->flagManager->getFlagData(self::FLAG_STATE);
+        if ($state !== null) {
+            return $state === self::STATE_STARTED;
+        }
+
+        return $this->customerTagManager->searchTags('milestone_order_', 1) === []
+            && $this->customerTagManager->searchTags('milestone_tier_', 1) === [];
     }
 
     /**
@@ -78,7 +111,7 @@ class TagLoyaltyMilestones
      *
      * @param list<int>|null $storeIds
      */
-    private function tagOrderCountMilestones(?array $storeIds): int
+    private function tagOrderCountMilestones(?array $storeIds, bool $announce): int
     {
         $aggregates = $this->rfmCalculator->getAggregatesForAllCustomers();
         $tagged = 0;
@@ -97,7 +130,8 @@ class TagLoyaltyMilestones
 
             $tagged += $this->customerTagManager->addTagToCustomers(
                 $this->customerStoreFilter->keep($qualifyingIds, $storeIds),
-                $this->orderCountTag($milestone)
+                $this->orderCountTag($milestone),
+                $announce
             );
         }
 
@@ -112,7 +146,7 @@ class TagLoyaltyMilestones
      *
      * @param list<int>|null $storeIds
      */
-    private function tagTierMilestones(?array $storeIds): int
+    private function tagTierMilestones(?array $storeIds, bool $announce): int
     {
         $tagged = 0;
 
@@ -127,7 +161,8 @@ class TagLoyaltyMilestones
                     $this->customerScoreManager->getCustomerIdsWithScoreAtLeast($threshold),
                     $storeIds
                 ),
-                $this->tierTag($tier)
+                $this->tierTag($tier),
+                $announce
             );
         }
 
