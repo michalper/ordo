@@ -208,10 +208,9 @@ class DispatchCustomerAnniversaryCampaigns extends AbstractTriggerRowClaimedDisp
 
     /**
      * The shop's own day, not the UTC one: in America the UTC day changes in the evening, while
-     * this cron still runs, so the message went out the evening before. Overridable so a test can
-     * run the cron as of a fixed date (e.g. Feb 28 of a non-leap year).
+     * this cron still runs, so the message went out the evening before.
      */
-    protected function today(): \DateTimeImmutable
+    private function today(): \DateTimeImmutable
     {
         return \DateTimeImmutable::createFromInterface($this->timezone->date());
     }
