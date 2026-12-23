@@ -14,6 +14,8 @@ use Ordo\Automation\Model\Clv\ClvCalculator;
  */
 class ClvAtLeast implements ConditionInterface, BulkResolvableConditionInterface
 {
+    use ReadsAmountTrait;
+
     public function __construct(
         private readonly ClvCalculator $clvCalculator
     ) {
@@ -22,30 +24,29 @@ class ClvAtLeast implements ConditionInterface, BulkResolvableConditionInterface
     public function isSatisfied(array $context, array $params): bool
     {
         $customerId = (int) ($context['customer_id'] ?? 0);
-        $amount = $params['amount'] ?? null;
+        $amount = $this->readAmount($params['amount'] ?? null);
 
-        if ($customerId <= 0 || $amount === null || !is_numeric($amount)) {
+        if ($customerId <= 0 || $amount === null) {
             return false;
         }
 
-        return $this->clvCalculator->getProjectedClv($customerId) >= (float) $amount;
+        return $this->clvCalculator->getProjectedClv($customerId) >= $amount;
     }
 
     public function resolveCustomerIds(array $params): array
     {
-        $amount = $params['amount'] ?? null;
+        $amount = $this->readAmount($params['amount'] ?? null);
 
-        if ($amount === null || !is_numeric($amount)) {
+        if ($amount === null) {
             return [];
         }
 
-        $threshold = (float) $amount;
         $matching = [];
 
         // getClvScores() serves Cron\RecomputeClvScores's precomputed table when populated and
         // computes live otherwise, so this never runs one projection query per customer.
         foreach ($this->clvCalculator->getClvScores() as $customerId => $clv) {
-            if ($clv >= $threshold) {
+            if ($clv >= $amount) {
                 $matching[] = $customerId;
             }
         }
