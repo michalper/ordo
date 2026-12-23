@@ -171,12 +171,31 @@ class SendCheckoutAbandonmentRemindersTest extends TestCase
         $this->assertCheckoutAbandonedCampaignRuns('100', false);
     }
 
-    private function assertCheckoutAbandonedCampaignRuns(string $minCartSubtotal, bool $expected): void
+    /**
+     * The shopper sees 300.00 in a weaker currency; the cart is still worth 75.00 in the store's own.
+     */
+    public function testTheCartIsComparedInTheBaseCurrency(): void
     {
+        $this->assertCheckoutAbandonedCampaignRuns('100', false, 300.0);
+    }
+
+    private function assertCheckoutAbandonedCampaignRuns(
+        string $minCartSubtotal,
+        bool $expected,
+        ?float $shopperSubtotal = null
+    ): void {
         $this->createCampaignWithCheckoutAbandonedTrigger($minCartSubtotal);
         $this->createCustomer();
         $this->createCartForCustomer();
         $this->insertCheckoutStartEvent();
+        if ($shopperSubtotal !== null) {
+            $resource = self::$objectManager->get(ResourceConnection::class);
+            $resource->getConnection()->update(
+                $resource->getTableName('quote'),
+                ['subtotal' => $shopperSubtotal],
+                ['customer_id = ?' => $this->customerId]
+            );
+        }
         $this->backdateQuoteUpdatedAt(90);
 
         $this->runCron();

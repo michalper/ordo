@@ -183,8 +183,15 @@ class SendAbandonedCartRemindersTest extends TestCase
         $config->expects(self::once())->method('getAbandonedCartMaxReminders')->with(2)->willReturn(1);
 
         $whereCalls = [];
+        $fromCalls = [];
         $select = $this->createStub(Select::class);
-        $select->method('from')->willReturnSelf();
+        $select->method('from')->willReturnCallback(
+            static function (mixed $table, mixed $columns) use ($select, &$fromCalls): Select {
+                $fromCalls[] = [$table, $columns];
+
+                return $select;
+            }
+        );
         $select->method('joinLeft')->willReturnSelf();
         $select->method('group')->willReturnSelf();
         $select->method('having')->willReturnSelf();
@@ -236,7 +243,17 @@ class SendAbandonedCartRemindersTest extends TestCase
         ))->execute();
 
         self::assertContains(['q.store_id = ?', 2], $whereCalls);
-        self::assertContains(['q.subtotal >= ?', 50.0], $whereCalls);
+        self::assertContains(['q.base_subtotal >= ?', 50.0], $whereCalls);
+        self::assertContains([['q' => 'quote'], [
+            'entity_id',
+            'customer_id',
+            'customer_email',
+            'customer_firstname',
+            'subtotal',
+            'base_subtotal',
+            'quote_currency_code',
+            'store_id',
+        ]], $fromCalls);
     }
 
     #[AllowMockObjectsWithoutExpectations]
@@ -258,6 +275,7 @@ class SendAbandonedCartRemindersTest extends TestCase
                     'customer_email' => 'jan@example.com',
                     'customer_firstname' => 'Jan',
                     'subtotal' => 150.0,
+                    'base_subtotal' => '37.5000',
                     'quote_currency_code' => 'PLN',
                     'store_id' => 1,
                 ],
@@ -272,10 +290,10 @@ class SendAbandonedCartRemindersTest extends TestCase
         $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
 
         $dispatcher = $this->createMock(CampaignDispatcher::class);
-        $dispatcher->expects(self::once())->method('dispatch')->with('cart_abandoned', [
+        $dispatcher->expects(self::once())->method('dispatch')->with('cart_abandoned', self::identicalTo([
             'customer_id' => 5,
-            'cart_subtotal' => 150.0,
-        ]);
+            'cart_subtotal' => 37.5,
+        ]));
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')->with(self::stringContains('1 abandoned cart reminders'));
@@ -307,6 +325,7 @@ class SendAbandonedCartRemindersTest extends TestCase
                     'customer_email' => 'jan@example.com',
                     'customer_firstname' => 'Jan',
                     'subtotal' => 150.0,
+                    'base_subtotal' => 37.5,
                     'quote_currency_code' => 'PLN',
                     'store_id' => 1,
                 ],
@@ -395,6 +414,7 @@ class SendAbandonedCartRemindersTest extends TestCase
                     'customer_email' => 'jan@example.com',
                     'customer_firstname' => 'Jan',
                     'subtotal' => 150.0,
+                    'base_subtotal' => 37.5,
                     'quote_currency_code' => 'PLN',
                     'store_id' => 1,
                 ],
@@ -479,6 +499,7 @@ class SendAbandonedCartRemindersTest extends TestCase
                     'customer_email' => 'jan@example.com',
                     'customer_firstname' => 'Jan',
                     'subtotal' => 150.0,
+                    'base_subtotal' => 37.5,
                     'quote_currency_code' => 'PLN',
                     'store_id' => 1,
                 ],
@@ -497,7 +518,7 @@ class SendAbandonedCartRemindersTest extends TestCase
         $dispatcher = $this->createMock(CampaignDispatcher::class);
         $dispatcher->expects(self::once())->method('dispatch')->with('cart_abandoned', [
             'customer_id' => 5,
-            'cart_subtotal' => 150.0,
+            'cart_subtotal' => 37.5,
         ]);
 
         $consentManager = $this->createMock(ConsentManager::class);
@@ -551,6 +572,7 @@ class SendAbandonedCartRemindersTest extends TestCase
                     'customer_email' => 'guest@example.com',
                     'customer_firstname' => null,
                     'subtotal' => 60.0,
+                    'base_subtotal' => 37.5,
                     'quote_currency_code' => 'PLN',
                     'store_id' => 1,
                 ],
@@ -594,6 +616,7 @@ class SendAbandonedCartRemindersTest extends TestCase
                     'customer_email' => 'jan@example.com',
                     'customer_firstname' => 'Jan',
                     'subtotal' => 150.0,
+                    'base_subtotal' => 37.5,
                     'quote_currency_code' => 'PLN',
                     'store_id' => 1,
                 ],
@@ -667,6 +690,7 @@ class SendAbandonedCartRemindersTest extends TestCase
                     'customer_email' => 'jan@example.com',
                     'customer_firstname' => 'Jan',
                     'subtotal' => 150.0,
+                    'base_subtotal' => 37.5,
                     'quote_currency_code' => 'PLN',
                     'store_id' => 1,
                 ],
@@ -770,6 +794,7 @@ class SendAbandonedCartRemindersTest extends TestCase
             'customer_email' => 'jan@example.com',
             'customer_firstname' => 'Jan',
             'subtotal' => 150.0,
+            'base_subtotal' => 37.5,
             'quote_currency_code' => 'PLN',
             'store_id' => 1,
         ];
@@ -813,6 +838,7 @@ class SendAbandonedCartRemindersTest extends TestCase
             'customer_email' => 'jan@example.com',
             'customer_firstname' => 'Jan',
             'subtotal' => 150.0,
+            'base_subtotal' => 37.5,
             'quote_currency_code' => 'PLN',
             'store_id' => 1,
         ];

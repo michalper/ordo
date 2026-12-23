@@ -91,6 +91,7 @@ class EmailAmountsHaveCurrencyTest extends TestCase
             'is_active' => 1,
             'items_count' => 1,
             'subtotal' => self::CART_SUBTOTAL,
+            'base_subtotal' => self::CART_SUBTOTAL,
             'quote_currency_code' => $currency,
             'updated_at' => date('Y-m-d H:i:s', time() - 7200),
         ]);
