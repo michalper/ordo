@@ -5,6 +5,7 @@ namespace Ordo\Automation\Observer;
 
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\CustomerInterface;
+use Magento\Customer\Model\CustomerRegistry;
 use Magento\Framework\Event\ManagerInterface as EventManagerInterface;
 use Magento\Framework\Event\Observer as EventObserver;
 use Magento\Framework\Event\ObserverInterface;
@@ -32,6 +33,11 @@ use Psr\Log\LoggerInterface;
  * that object throws a TypeError before any of our code even runs. Re-fetching a real
  * CustomerInterface via CustomerRepositoryInterface::getById() (same id) sidesteps that
  * entirely instead of trusting the event payload's concrete type.
+ *
+ * The customer is dropped from Magento's per-request registry first: while an existing customer is
+ * being saved, the registry still holds the copy loaded before the change, so the rules would be
+ * scored against the old group and attributes until the next save. The row and attributes are
+ * already written at this point (same transaction), so the re-read sees the new values.
  */
 class EvaluateCustomerScoreRules implements ObserverInterface
 {
@@ -43,6 +49,7 @@ class EvaluateCustomerScoreRules implements ObserverInterface
         private readonly CustomerScoreManager $customerScoreManager,
         private readonly EventManagerInterface $eventManager,
         private readonly CustomerRepositoryInterface $customerRepository,
+        private readonly CustomerRegistry $customerRegistry,
         private readonly LoggerInterface $logger
     ) {
     }
@@ -59,6 +66,7 @@ class EvaluateCustomerScoreRules implements ObserverInterface
         }
 
         try {
+            $this->customerRegistry->remove($customerId);
             $this->evaluate($customerId, $this->customerRepository->getById($customerId));
         } catch (\Throwable $e) {
             $this->logger->error(sprintf(

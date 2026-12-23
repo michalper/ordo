@@ -5,6 +5,7 @@ namespace Ordo\Automation\Test\Unit\Observer;
 
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\CustomerInterface;
+use Magento\Customer\Model\CustomerRegistry;
 use Magento\Framework\Event;
 use Magento\Framework\Event\ManagerInterface as EventManagerInterface;
 use Magento\Framework\Event\Observer as EventObserver;
@@ -23,6 +24,7 @@ class EvaluateCustomerScoreRulesTest extends TestCase
     private CustomerScoreManager $customerScoreManager;
     private EventManagerInterface $eventManager;
     private CustomerRepositoryInterface $customerRepository;
+    private CustomerRegistry $customerRegistry;
     private LoggerInterface $logger;
 
     protected function setUp(): void
@@ -32,6 +34,7 @@ class EvaluateCustomerScoreRulesTest extends TestCase
         $this->customerScoreManager = $this->createMock(CustomerScoreManager::class);
         $this->eventManager = $this->createMock(EventManagerInterface::class);
         $this->customerRepository = $this->createStub(CustomerRepositoryInterface::class);
+        $this->customerRegistry = $this->createStub(CustomerRegistry::class);
         $this->logger = $this->createStub(LoggerInterface::class);
     }
 
@@ -67,6 +70,7 @@ class EvaluateCustomerScoreRulesTest extends TestCase
             $this->customerScoreManager,
             $this->eventManager,
             $this->customerRepository,
+            $this->customerRegistry,
             $this->logger
         );
     }
@@ -81,6 +85,38 @@ class EvaluateCustomerScoreRulesTest extends TestCase
         $observer = $this->makeObserver($this->makeCustomer(42));
 
         $this->makeObserverInstance()->execute($observer);
+    }
+
+    /**
+     * The registry still holds the customer as loaded before the save, so it has to be dropped
+     * before the customer is read again.
+     */
+    public function testExecuteReadsTheCustomerAgainAfterDroppingTheStaleCopy(): void
+    {
+        $this->config->method('isLeadScoringEnabled')->willReturn(true);
+        $before = $this->createStub(CustomerInterface::class);
+        $before->method('getId')->willReturn(42);
+        $after = $this->createStub(CustomerInterface::class);
+
+        $dropped = false;
+        $this->customerRegistry = $this->createMock(CustomerRegistry::class);
+        $this->customerRegistry->expects(self::once())->method('remove')->with(42)
+            ->willReturnCallback(static function () use (&$dropped): void {
+                $dropped = true;
+            });
+        $this->customerRepository->method('getById')->willReturnCallback(
+            static function () use (&$dropped, $before, $after): CustomerInterface {
+                return $dropped ? $after : $before;
+            }
+        );
+        $this->scoreRuleEvaluator->method('getMatchingRulePoints')->willReturnCallback(
+            static fn (CustomerInterface $customer): int => $customer === $after ? 10 : 0
+        );
+        $this->customerScoreManager->expects(self::once())->method('applyDemographicScore')->with(42, 10)
+            ->willReturn(['delta' => 0, 'scoreBefore' => 10, 'scoreAfter' => 10]);
+        $this->eventManager->expects(self::never())->method('dispatch');
+
+        $this->makeObserverInstance()->execute($this->makeObserver($before));
     }
 
     public function testExecuteDoesNothingWhenDeltaIsZero(): void
