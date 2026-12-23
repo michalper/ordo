@@ -17,10 +17,10 @@ function syncVisibleFields($panel) {
 
 /**
  * @param {jQuery} $panel the .ordo-template-test-send wrapper
- * @param {Function} $t mage/translate
+ * @param {{send: Function}} testSendClient
  * @return {Promise}
  */
-function submit($panel, $t) {
+function submit($panel, testSendClient) {
     var url = $panel.data('testSendUrl'),
         channel = $panel.find('[data-test-send-channel]').val(),
         $result = $panel.find('[data-test-send-result]'),
@@ -39,43 +39,14 @@ function submit($panel, $t) {
             form_key: window.FORM_KEY || ''
         });
 
-    $button.prop('disabled', true);
-    $result.hide();
-
-    return fetch(url, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: params.toString()
-    })
-        .then(function (response) {
-            return response.ok ? response.json() : null;
-        })
-        .then(function (data) {
-            var success = Boolean(data?.success),
-                message = data?.message ? data.message : $t('The test send failed.');
-
-            $result.text(message)
-                .toggleClass('ordo-template-test-send-result-success', success)
-                .toggleClass('ordo-template-test-send-result-error', !success)
-                .show();
-        })
-        .catch(function () {
-            $result.text($t('The test send failed.'))
-                .removeClass('ordo-template-test-send-result-success')
-                .addClass('ordo-template-test-send-result-error')
-                .show();
-        })
-        .finally(function () {
-            $button.prop('disabled', false);
-        });
+    return testSendClient.send(url, params, $button, $result, 'ordo-template-test-send-result');
 }
 
 define([
     'jquery',
-    'mage/translate',
+    'Ordo_Automation/js/test-send-client',
     'domReady!'
-], function ($, $t) {
+], function ($, testSendClient) {
     'use strict';
 
     $('[data-test-send-channel]').on('change', function () {
@@ -86,7 +57,7 @@ define([
         // `void`: submit()'s own chain ends in .catch().finally(), so the promise it hands back
         // can't reject and there's nothing left for a click handler to do with it. Returned only
         // so the tests can await the render it drives.
-        void submit($(this).closest('.ordo-template-test-send'), $t);
+        void submit($(this).closest('.ordo-template-test-send'), testSendClient);
     });
 
     $('.ordo-template-test-send').each(function () {
@@ -99,7 +70,7 @@ define([
     return {
         syncVisibleFields: syncVisibleFields,
         submit: function ($panel) {
-            return submit($panel, $t);
+            return submit($panel, testSendClient);
         }
     };
 });

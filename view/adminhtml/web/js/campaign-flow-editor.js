@@ -630,9 +630,10 @@ define([
     'drawflow',
     'Ordo_Automation/js/tag-chip-editor',
     'Ordo_Automation/js/choice-select',
+    'Ordo_Automation/js/test-send-client',
     'mage/translate',
     'domReady!'
-], function ($, registry, Drawflow, tagChipEditor, choiceSelect) {
+], function ($, registry, Drawflow, tagChipEditor, choiceSelect, testSendClient) {
     'use strict';
 
     var $t = $.mage.__,
@@ -1645,10 +1646,8 @@ define([
 
             /**
              * Posts one inline test-send to Controller\Adminhtml\TemplateTestSend\Send.php (the
-             * same endpoint/contract the standalone Template Test Send page already uses - see
-             * template-test-send.js's own submit()) and renders the {success, message} result
-             * just under the node that triggered it. Plain fetch(), same idiom as
-             * template-test-send.js/segment-overlap.js elsewhere in this module.
+             * same endpoint/contract the standalone Template Test Send page already uses) and renders
+             * the {success, message} result just under the node that triggered it.
              *
              * @param {jQuery} $button
              * @param {Object<String, String>} payload
@@ -1663,36 +1662,13 @@ define([
                         .insertAfter($node.find('.ordo-flow-node-head'));
                 }
 
-                $button.prop('disabled', true);
-                $result.hide();
-
-                fetch(testSendUrl, {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: new URLSearchParams(payload).toString()
-                })
-                    .then(function (response) {
-                        return response.ok ? response.json() : null;
-                    })
-                    .then(function (data) {
-                        var success = Boolean(data?.success),
-                            message = data?.message ? data.message : $t('The test send failed.');
-
-                        $result.text(message)
-                            .toggleClass('ordo-flow-test-send-result-success', success)
-                            .toggleClass('ordo-flow-test-send-result-error', !success)
-                            .show();
-                    })
-                    .catch(function () {
-                        $result.text($t('The test send failed.'))
-                            .removeClass('ordo-flow-test-send-result-success')
-                            .addClass('ordo-flow-test-send-result-error')
-                            .show();
-                    })
-                    .finally(function () {
-                        $button.prop('disabled', false);
-                    });
+                void testSendClient.send(
+                    testSendUrl,
+                    new URLSearchParams(payload),
+                    $button,
+                    $result,
+                    'ordo-flow-test-send-result'
+                );
             }
 
             /**
