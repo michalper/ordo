@@ -371,6 +371,62 @@ class SendOfferExpiryRemindersTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testExecuteSkipsEveryOfferAlreadyRemindedForItsDateAndSendsTheRest(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isOfferReminderEnabled')->willReturn(true);
+        $config->method('getOfferLeadDays')->willReturn(2);
+
+        $offers = [];
+        foreach ([4, 6, 8] as $offerId) {
+            $offer = $this->createStub(Offer::class);
+            $offer->method('getEntityId')->willReturn($offerId);
+            $offer->method('getCustomerId')->willReturn(5);
+            $offer->method('getExpiresAt')->willReturn('2026-03-08');
+            $offers[] = $offer;
+        }
+        $collection = $this->createStub(Collection::class);
+        $collection->method('getIterator')->willReturn(new \ArrayIterator($offers));
+        $collectionFactory = $this->createStub(CollectionFactory::class);
+        $collectionFactory->method('create')->willReturn($collection);
+
+        $claimedOfferIds = [];
+        $select = $this->createStub(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('where')->willReturnCallback(
+            function (string $condition, mixed $value) use (&$claimedOfferIds, $select): Select {
+                if ($condition === 'offer_id = ?') {
+                    $claimedOfferIds[] = $value;
+                }
+
+                return $select;
+            }
+        );
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchAll')->willReturn([
+            ['offer_id' => '4', 'expires_at' => '2026-03-08'],
+            ['offer_id' => '6', 'expires_at' => '2026-03-08'],
+            ['offer_id' => '8', 'expires_at' => '2026-03-01'],
+        ]);
+        $connection->method('fetchOne')->willReturnCallback(
+            fn ($query) => is_string($query) && str_contains($query, 'GET_LOCK') ? 1 : 0
+        );
+        $connection->expects(self::once())->method('insert')->with(
+            'ordo_offer_reminder_log',
+            self::callback(fn (array $row): bool => $row['offer_id'] === 8)
+        );
+
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
+
+        $this->makeCron($config, $collectionFactory, $resourceConnection)->execute();
+
+        self::assertSame([8], $claimedOfferIds);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testExecuteLogsErrorWhenSendingReminderThrows(): void
     {
         $config = $this->createStub(Config::class);
