@@ -57,8 +57,6 @@ class ScoreUsesSavedCustomerTest extends TestCase
 
     public function testAGroupChangeIsScoredOnTheSameSave(): void
     {
-        $store = self::$objectManager->get(StoreManagerInterface::class)->getDefaultStoreView();
-        self::assertNotNull($store);
         $repository = self::$objectManager->get(CustomerRepositoryInterface::class);
         $resource = self::$objectManager->get(ResourceConnection::class);
         $connection = $resource->getConnection();
@@ -73,14 +71,7 @@ class ScoreUsesSavedCustomerTest extends TestCase
                 'points' => 10,
                 'enabled' => 1,
             ]);
-            $customer = self::$objectManager->get(CustomerInterfaceFactory::class)->create();
-            $customer->setEmail(uniqid('ordo-score-', true) . '@example.com')
-                ->setFirstname('Score')
-                ->setLastname('Test')
-                ->setGroupId(1)
-                ->setStoreId((int) $store->getId())
-                ->setWebsiteId((int) $store->getWebsiteId());
-            $customerId = (int) $repository->save($customer)->getId();
+            $customerId = $this->createCustomer();
             self::assertSame(0, $this->score($resource, $customerId));
 
             $repository->save($repository->getById($customerId)->setGroupId(2));
@@ -91,6 +82,49 @@ class ScoreUsesSavedCustomerTest extends TestCase
         } finally {
             $connection->rollBack();
         }
+    }
+
+    public function testABuiltInFieldLikeTheVatNumberIsScored(): void
+    {
+        $repository = self::$objectManager->get(CustomerRepositoryInterface::class);
+        $resource = self::$objectManager->get(ResourceConnection::class);
+        $connection = $resource->getConnection();
+
+        $connection->beginTransaction();
+        try {
+            $connection->update($resource->getTableName('ordo_score_rule'), ['enabled' => 0]);
+            foreach (['equals' => 10, 'not_equals' => 1] as $operator => $points) {
+                $connection->insert($resource->getTableName('ordo_score_rule'), [
+                    'attribute_code' => 'taxvat',
+                    'operator' => $operator,
+                    'value' => 'PL123',
+                    'points' => $points,
+                    'enabled' => 1,
+                ]);
+            }
+            $customerId = $this->createCustomer();
+            self::assertSame(1, $this->score($resource, $customerId));
+
+            $repository->save($repository->getById($customerId)->setTaxvat('PL123'));
+            self::assertSame(10, $this->score($resource, $customerId));
+        } finally {
+            $connection->rollBack();
+        }
+    }
+
+    private function createCustomer(): int
+    {
+        $store = self::$objectManager->get(StoreManagerInterface::class)->getDefaultStoreView();
+        self::assertNotNull($store);
+        $customer = self::$objectManager->get(CustomerInterfaceFactory::class)->create();
+        $customer->setEmail(uniqid('ordo-score-', true) . '@example.com')
+            ->setFirstname('Score')
+            ->setLastname('Test')
+            ->setGroupId(1)
+            ->setStoreId((int) $store->getId())
+            ->setWebsiteId((int) $store->getWebsiteId());
+
+        return (int) self::$objectManager->get(CustomerRepositoryInterface::class)->save($customer)->getId();
     }
 
     private function reloadConfig(): void

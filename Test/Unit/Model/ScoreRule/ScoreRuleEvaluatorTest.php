@@ -11,6 +11,7 @@ use Ordo\Automation\Model\ResourceModel\ScoreRule\CollectionFactory as ScoreRule
 use Ordo\Automation\Model\ResourceModel\ScoreRule\Website\Collection as ScoreRuleWebsiteCollection;
 use Ordo\Automation\Model\ResourceModel\ScoreRule\Website\CollectionFactory as ScoreRuleWebsiteCollectionFactory;
 use Ordo\Automation\Model\ScoreRule;
+use Ordo\Automation\Model\ScoreRule\CustomerFieldReader;
 use Ordo\Automation\Model\ScoreRule\ScoreRuleEvaluator;
 use Ordo\Automation\Model\ScoreRuleWebsite;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -76,7 +77,8 @@ class ScoreRuleEvaluatorTest extends TestCase
         return new ScoreRuleEvaluator(
             $this->collectionFactory,
             $this->scoreRuleWebsiteCollectionFactory,
-            $this->customerStoreResolver
+            $this->customerStoreResolver,
+            new CustomerFieldReader()
         );
     }
 
@@ -206,7 +208,8 @@ class ScoreRuleEvaluatorTest extends TestCase
         $evaluator = new ScoreRuleEvaluator(
             $this->collectionFactory,
             $this->scoreRuleWebsiteCollectionFactory,
-            $this->customerStoreResolver
+            $this->customerStoreResolver,
+            new CustomerFieldReader()
         );
 
         self::assertSame(10, $evaluator->getMatchingRulePoints($customer));
