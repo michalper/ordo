@@ -17,7 +17,7 @@
                  value anywhere, and it's off on a fresh install - self-contained here rather than
                  relying on another test in the same CI job leaving it on. -->
             <magentoCLI command="config:set ordo_scoring/lead_scoring/enabled 1" stepKey="enableLeadScoring"/>
-            <createData entity="ApiSalesRule" stepKey="createRule"/>
+            <createData entity="OrdoCouponRule" stepKey="createRule"/>
             <actionGroup ref="AdminLoginActionGroup" stepKey="loginAsAdmin"/>
         </before>
         <after>

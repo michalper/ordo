@@ -25,7 +25,7 @@
                  because an earlier test in the same CI job left this config enabled — not
                  something this test can depend on in isolation). -->
             <magentoCLI command="config:set ordo_scoring/lead_scoring/enabled 1" stepKey="enableLeadScoring"/>
-            <createData entity="ApiSalesRule" stepKey="createRule"/>
+            <createData entity="OrdoCouponRule" stepKey="createRule"/>
             <actionGroup ref="AdminLoginActionGroup" stepKey="loginAsAdmin"/>
         </before>
         <after>

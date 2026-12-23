@@ -12,7 +12,7 @@
             <group value="campaign3"/>
         </annotations>
         <before>
-            <createData entity="ApiSalesRule" stepKey="createRule"/>
+            <createData entity="OrdoCouponRule" stepKey="createRule"/>
             <actionGroup ref="AdminLoginActionGroup" stepKey="loginAsAdmin"/>
         </before>
         <after>

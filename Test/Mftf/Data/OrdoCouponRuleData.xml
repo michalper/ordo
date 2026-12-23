@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entities xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="urn:magento:mftf:DataGenerator/etc/dataProfileSchema.xsd">
+    <!-- A rule made for generated codes. Codes added to a rule without auto generation work in the
+         cart too, but Magento leaves them out of the rule's "Manage Coupon Codes" grid, which is
+         where the tests look for them. -->
+    <entity name="OrdoCouponRule" type="SalesRule" extends="ApiSalesRule">
+        <data key="use_auto_generation">true</data>
+    </entity>
+</entities>

@@ -18,7 +18,7 @@
                  relying on another test in the same CI job leaving it on. -->
             <magentoCLI command="config:set ordo_scoring/lead_scoring/enabled 1" stepKey="enableLeadScoring"/>
             <createData entity="SimpleProduct2" stepKey="createProduct"/>
-            <createData entity="ApiSalesRule" stepKey="createRule"/>
+            <createData entity="OrdoCouponRule" stepKey="createRule"/>
             <!-- Requires cataloginventory_stock/catalog_product_price/catalog_product_attribute/
                  catalog_category_product/catalog_product_category set to "Update on Save" mode
                  (bin/magento indexer:set-mode realtime ...) in this environment — see

@@ -14,7 +14,7 @@
         <before>
             <createData entity="Simple_US_Customer" stepKey="createCustomer"/>
             <createData entity="SimpleProduct2" stepKey="createProduct"/>
-            <createData entity="ApiSalesRule" stepKey="createRule"/>
+            <createData entity="OrdoCouponRule" stepKey="createRule"/>
             <!-- Same indexer-mode requirement as AdminCampaignScenarioEndToEndTest.xml: this
                  environment must have cataloginventory_stock/catalog_product_price/
                  catalog_product_attribute/catalog_category_product/catalog_product_category set
