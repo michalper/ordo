@@ -599,6 +599,31 @@ function findEmptyConditionGroupNodeIds($, container) {
     return ids;
 }
 
+/**
+ * Ids of the nodes with a start date the server can't read (Model\Campaign\TriggerStartDate). An
+ * empty date is fine here.
+ *
+ * @param {jQuery} $ jQuery (passed in: this helper sits outside the AMD factory)
+ * @param {HTMLElement} container the Drawflow canvas
+ * @return {String[]} Drawflow node ids, without the "node-" prefix
+ */
+function findBadStartDateNodeIds($, container) {
+    var ids = [];
+
+    $(container).find('[data-field="scheduled_at"]').each(function () {
+        var typed = $(this).val().trim(),
+            readable = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?$/.exec(typed),
+            date = readable && new Date(readable[1] + 'T' + (readable[2] || '00:00') + 'Z');
+
+        // The last check catches days that don't exist: February 30 becomes March 2.
+        if (typed && (!date || isNaN(date) || date.toISOString().slice(0, 10) !== readable[1])) {
+            ids.push($(this).closest('.drawflow-node').attr('id').replace(/^node-/, ''));
+        }
+    });
+
+    return ids;
+}
+
 define([
     'jquery',
     'uiRegistry',
@@ -2284,6 +2309,13 @@ define([
                         'never matches, so the campaign would never run - add a condition or remove the group.'
                     ));
                     badNodeIds = badNodeIds.concat(emptyGroupIds);
+                }
+
+                var badStartDateIds = findBadStartDateNodeIds($, container);
+
+                if (badStartDateIds.length) {
+                    errors.push($t('The start date must look like this: 2026-11-28 09:00:00.'));
+                    badNodeIds = badNodeIds.concat(badStartDateIds);
                 }
 
                 if (!triggerIds.length) {

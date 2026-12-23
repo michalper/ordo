@@ -224,7 +224,7 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
     /**
      * The start time is labeled "store timezone". Ten minutes ago in a store far east of UTC
      * (UTC+14) is many hours in the future when read as UTC - it used to be held back that long.
-     * Text that isn't a date doesn't hold the blast back, same as before.
+     * Text that isn't a date must not send the blast to everybody at once.
      */
     #[AllowMockObjectsWithoutExpectations]
     #[DataProvider('storeLocalStartProvider')]
@@ -262,7 +262,7 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
         return [
             'ten minutes ago, store time' => [$storeNow->modify('-10 minutes')->format('Y-m-d H:i:s'), true],
             'in ten minutes, store time' => [$storeNow->modify('+10 minutes')->format('Y-m-d H:i:s'), false],
-            'not a date' => ['soon-ish', true],
+            'not a date' => ['28/11/2026 at 9', false],
         ];
     }
 

@@ -1270,6 +1270,7 @@
 "The score rule has been saved.","Правило нарахування балів збережено."
 "The segment has been deleted.","Сегмент видалено."
 "The segment has been saved.","Сегмент збережено."
+"The start date must look like this: 2026-11-28 09:00:00.","Дата початку має виглядати так: 2026-11-28 09:00:00."
 "The template has been submitted to Meta for approval.","Шаблон надіслано до Meta на затвердження."
 "The test failed.","Тест не пройдено."
 "The test send failed.","Не вдалося надіслати тестове повідомлення."

@@ -1270,6 +1270,7 @@
 "The score rule has been saved.","Pravilo rezultatov je bilo shranjeno."
 "The segment has been deleted.","Segment je bil izbrisan."
 "The segment has been saved.","Segment je shranjen."
+"The start date must look like this: 2026-11-28 09:00:00.","Datum začetka mora biti v tej obliki: 2026-11-28 09:00:00."
 "The template has been submitted to Meta for approval.","Predloga je bila predložena Meti v odobritev."
 "The test failed.","Test ni uspel."
 "The test send failed.","Testno pošiljanje ni uspelo."

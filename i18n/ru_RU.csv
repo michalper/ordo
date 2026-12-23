@@ -1270,6 +1270,7 @@
 "The score rule has been saved.","Правило начисления баллов сохранено."
 "The segment has been deleted.","Сегмент удалён."
 "The segment has been saved.","Сегмент сохранён."
+"The start date must look like this: 2026-11-28 09:00:00.","Дата начала должна выглядеть так: 2026-11-28 09:00:00."
 "The template has been submitted to Meta for approval.","Шаблон отправлен в Meta на согласование."
 "The test failed.","Тест завершился неудачей."
 "The test send failed.","Не удалось отправить тестовое сообщение."

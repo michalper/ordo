@@ -27,6 +27,18 @@
              up to 14 hours away from UTC - a day ago is in the past whatever the store's offset. -->
         <generateDate date="-1 day" format="Y-m-d H:i:s" timezone="UTC" stepKey="generatePastScheduledAt"/>
 
+        <!-- Step 0: a date the scanner can't read is refused before saving. It used to be saved, and
+             the campaign then never started. -->
+        <amOnPage url="admin/ordo/campaign/new" stepKey="goToNewCampaignPageForBadDate"/>
+        <waitForPageLoad stepKey="waitForNewCampaignPageForBadDate"/>
+        <waitForElementVisible selector="#ordo-campaign-flow" stepKey="waitForFlowCanvasForBadDate"/>
+        <executeJS function="window.ordoFlowTestHook.buildChain([
+            {kind: 'trigger', type: 'scheduled_at', fields: {scheduled_at: '28.11.2026 09:00'}},
+            {kind: 'action', type: 'generate_coupon', fields: {rule_id: '$createRule.rule_id$', prefix: 'BADDATE', delay_minutes: '0'}}
+        ]);" stepKey="buildFlowGraphWithBadDate"/>
+        <executeJS function="document.querySelector(&quot;[data-flow-action='apply']&quot;).click();" stepKey="clickApplyWithBadDate"/>
+        <waitForText selector=".ordo-flow-error" userInput="The start date must look like this" stepKey="seeBadDateError"/>
+
         <!-- Step 1: the campaign - trigger=scheduled_at (already due), no condition (vacuously
              satisfied), action=generate_coupon against the real rule created above. -->
         <amOnPage url="admin/ordo/campaign/new" stepKey="goToNewCampaignPage"/>
