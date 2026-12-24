@@ -1,0 +1,1 @@
+- "Send test" and "Duplicate" are now on the steps of a saved campaign too. They used to appear only on steps added since the page was opened. A duplicated step now also keeps its split variants and condition groups.

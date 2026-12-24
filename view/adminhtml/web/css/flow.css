@@ -406,6 +406,11 @@
     color: var(--ordo-color-ink);
 }
 
+/* The buttons stay together on the right, whichever of them a step has. */
+.ordo-flow-node-head > span {
+    margin-right: auto;
+}
+
 .ordo-flow-duplicate {
     /* Same reset/shape reasoning as .ordo-flow-delete above, just not circular - "⧉" reads
        better in a slightly wider pill than squeezed into a 20px circle. */

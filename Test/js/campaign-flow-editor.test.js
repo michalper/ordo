@@ -1084,6 +1084,42 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor initCampaignFlowEditor()',
         assert.strictEqual(global.$('.ordo-flow-fields input[data-field="tag"]').eq(1).val(), 'edited-live');
     });
 
+    QUnit.test('"Duplicate" keeps the variants of a split, and the copy can be changed on its own', function (assert) {
+        initEditor();
+        global.window.ordoFlowTestHook.buildChain([{ kind: 'action', type: 'split' }]);
+        global.$('.ordo-flow-variant-add').trigger('click');
+        global.$('.ordo-flow-variant-key').val('a').trigger('input');
+
+        global.$('.ordo-flow-duplicate').trigger('click');
+
+        assert.strictEqual(global.$('.ordo-flow-variant-key').length, 2);
+        assert.strictEqual(global.$('.ordo-flow-variant-key').eq(1).val(), 'a');
+
+        global.$('.ordo-flow-variant-key').eq(1).val('b').trigger('input');
+        assert.strictEqual(global.$('.ordo-flow-variant-key').eq(0).val(), 'a');
+    });
+
+    QUnit.test('"Duplicate" of a saved action keeps its delay but not its id', function (assert) {
+        initEditor(null, {
+            drawflow: { Home: { data: { 1: {
+                id: 1, name: 'ordo-flow-action', data: {}, class: 'ordo-flow-action', typenode: false,
+                inputs: { input_1: { connections: [] } }, outputs: { output_1: { connections: [] } }, pos_x: 0, pos_y: 0,
+                html: '<div class="ordo-flow-node" data-kind="action" data-params="{&quot;tag&quot;:&quot;vip&quot;}">'
+                    + '<button type="button" class="ordo-flow-duplicate"></button>'
+                    + '<select class="ordo-flow-type-select"><option value="add_tag" selected>Add tag</option></select>'
+                    + '<input data-field="delay_minutes" value="30"><input type="hidden" data-field="action_id" value="7">'
+                    + '<div class="ordo-flow-fields"></div></div>'
+            } } } }
+        });
+
+        global.$('.ordo-flow-duplicate').trigger('click');
+
+        assert.strictEqual(global.$('.drawflow-node').length, 2);
+        assert.strictEqual(global.$('[data-field="tag"]').eq(1).val(), 'vip');
+        assert.strictEqual(global.$('[data-field="delay_minutes"]').eq(1).val(), '30');
+        assert.strictEqual(global.$('[data-field="action_id"]').length, 1, 'a save must not update one action twice');
+    });
+
     QUnit.test('"Duplicate" is a no-op when the node has no recognizable kind/type', function (assert) {
         initEditor();
 
@@ -2364,6 +2400,15 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor initCampaignFlowEditor()',
                 { type: 'tag', params: {} },
                 { type: 'group', group_logic: 'all', group_conditions_json: '[]' }
             ])));
+        });
+
+        QUnit.test('buildFieldSelectOptionsHtml() adds no placeholder to a field with its own empty option', function (assert) {
+            const initCampaignFlowEditor = loadModule(MODULE_PATH, '');
+
+            assert.strictEqual(
+                initCampaignFlowEditor.buildFieldSelectOptionsHtml({ options: { '': 'No', 'true': 'Yes' } }, undefined, 'Pick'),
+                '<option value="">No</option><option value="true">Yes</option>'
+            );
         });
 
         QUnit.test('buildFieldSelectOptionsHtml() escapes labels and marks the selected value', function (assert) {

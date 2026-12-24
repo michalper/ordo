@@ -309,13 +309,31 @@ class Flow extends Template
 
         return '<div class="ordo-flow-node" data-kind="trigger" data-params="'
             . $this->escapeHtmlAttr((string) $paramsAttr) . '">'
-            . '<div class="ordo-flow-node-head">'
-            . '<span>' . $this->escapeHtml((string) __('Trigger')) . '</span>'
-            . '<button type="button" class="ordo-flow-delete" title="'
-            . $this->escapeHtmlAttr((string) __('Remove')) . '">&times;</button>'
-            . '</div>'
+            . $this->nodeHeadHtml((string) __('Trigger'))
             . '<select class="ordo-flow-type-select">' . $optionsHtml . '</select>'
             . '<div class="ordo-flow-fields"></div>'
+            . '</div>';
+    }
+
+    /**
+     * The same buttons buildNodeHtml() in campaign-flow-editor.js gives a node added on the canvas,
+     * which also decides which action types can really be test-sent.
+     */
+    private function nodeHeadHtml(string $label, bool $canTestSend = false): string
+    {
+        $button = fn (string $class, string $title, string $icon): string => '<button type="button" class="'
+            . $class . '" title="' . $this->escapeHtmlAttr($title) . '" aria-label="'
+            . $this->escapeHtmlAttr($title) . '">' . $icon . '</button>';
+        $testSend = $canTestSend
+            ? '<button type="button" class="ordo-flow-test-send" title="'
+                . $this->escapeHtmlAttr((string) __('Send a test message using this node’s current fields'))
+                . '">' . $this->escapeHtml((string) __('Send test')) . '</button>'
+            : '';
+
+        return '<div class="ordo-flow-node-head"><span>' . $this->escapeHtml($label) . '</span>'
+            . $testSend
+            . $button('ordo-flow-duplicate', (string) __('Duplicate'), '&#10697;')
+            . $button('ordo-flow-delete', (string) __('Remove'), '&times;')
             . '</div>';
     }
 
@@ -360,11 +378,7 @@ class Flow extends Template
 
         return '<div class="ordo-flow-node" data-kind="' . $this->escapeHtmlAttr($kind)
             . '" data-params="' . $this->escapeHtmlAttr((string) $paramsAttr) . '">'
-            . '<div class="ordo-flow-node-head">'
-            . '<span>' . $this->escapeHtml($label) . '</span>'
-            . '<button type="button" class="ordo-flow-delete" title="'
-            . $this->escapeHtmlAttr((string) __('Remove')) . '">&times;</button>'
-            . '</div>'
+            . $this->nodeHeadHtml($label, $action instanceof CampaignAction)
             . '<select class="ordo-flow-type-select">' . $optionsHtml . '</select>'
             . $delayHtml
             . '<div class="ordo-flow-fields"></div>'

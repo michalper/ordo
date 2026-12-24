@@ -519,7 +519,7 @@ function postedGroupHasEmptyList(json) {
 
 /**
  * <option> markup for a field descriptor carrying an "options" map, with a leading empty
- * placeholder option. Shared by renderFields() (top-level nodes) and the condition group editor.
+ * placeholder option unless the field has its own option for "nothing chosen". Shared by renderFields() (top-level nodes) and the condition group editor.
  *
  * @param {Object} field
  * @param {*} value
@@ -527,7 +527,7 @@ function postedGroupHasEmptyList(json) {
  * @return {String}
  */
 function buildFieldSelectOptionsHtml(field, value, placeholder) {
-    var html = '<option value="">' + escapeHtml(placeholder) + '</option>';
+    var html = '' in field.options ? '' : '<option value="">' + escapeHtml(placeholder) + '</option>';
 
     Object.keys(field.options).forEach(function (optionValue) {
         var selectedAttr = String(value) === String(optionValue) ? ' selected="selected"' : '';
@@ -1582,8 +1582,9 @@ define([
              *   produce a condition node already set to that type, not a generic blank one)
              * @param {Number} posX canvas-relative position
              * @param {Number} posY
+             * @param {Object} [data] state for bindNode() to fill the node from
              */
-            function addNode(kind, presetType, posX, posY) {
+            function addNode(kind, presetType, posX, posY, data) {
                 var label = KIND_LABELS[kind],
                     typeOptions = typesConfig[KIND_TYPE_LISTS[kind]],
                     html = buildNodeHtml(kind, label, typeOptions, presetType),
@@ -1597,7 +1598,7 @@ define([
                     posX,
                     posY,
                     'ordo-flow-' + kind,
-                    {},
+                    data || {},
                     html
                 );
 
@@ -1607,20 +1608,11 @@ define([
             }
 
             /**
-             * Duplicates one node: reads its current kind/type plus every one of its own
-             * data-field values (whatever the merchant has typed so far, not just what was last
-             * saved), then adds a brand-new node of the same kind/type slightly offset from the
-             * original and applies those same field values onto it - the same
-             * applyBuildChainNodeFields() helper window.ordoFlowTestHook.buildChain() already
-             * uses to seed a fresh node's fields. Deliberately does not copy the original's
-             * connections - a duplicate starts unwired, same as any node dragged fresh from the
-             * palette, since guessing which of the original's wires the merchant wants repeated
-             * would be as likely to surprise as to help.
-             *
-             * Known limitation: a `variant_list`-typed field (currently only split's own
-             * "variants") owns its own hidden input and never re-reads external programmatic
-             * changes to it (see renderVariantEditor()'s own docblock) - duplicating a split
-             * action carries over every field except its variants, which start empty on the copy.
+             * Adds a copy of one node, slightly offset, with everything the merchant has set in it so
+             * far - carried in the same state undo/redo restores a node from, so split variants and
+             * condition groups come along. It gets no connections: guessing which of the original's
+             * wires to repeat would be as likely to surprise as to help. The copy of a saved action
+             * has no action_id, so a save adds it as a new action.
              *
              * @param {String} nodeElId the DOM id, e.g. "node-3"
              */
@@ -1633,19 +1625,15 @@ define([
                     exportedNode = editor.export().drawflow.Home.data[bareId],
                     posX = (exportedNode ? exportedNode.pos_x : 0) + 40,
                     posY = (exportedNode ? exportedNode.pos_y : 0) + 40,
-                    fields = {},
-                    newNodeId;
+                    state;
 
                 if (!kind || !type) {
                     return;
                 }
 
-                $originalInner.find('[data-field]').each(function () {
-                    fields[$(this).attr('data-field')] = $(this).val();
-                });
-
-                newNodeId = addNode(kind, type, posX, posY);
-                applyBuildChainNodeFields($(container).find('#node-' + newNodeId), fields);
+                captureNodeStates();
+                state = editor.drawflow.drawflow[editor.module].data[bareId].data.ordoState;
+                addNode(kind, type, posX, posY, { ordoState: JSON.parse(JSON.stringify(state)) });
             }
 
             /**
