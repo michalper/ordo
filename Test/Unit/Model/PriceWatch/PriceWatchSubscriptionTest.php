@@ -79,6 +79,11 @@ class PriceWatchSubscriptionTest extends AbstractModelTestCase
         self::assertNull($model->getGuestEmail());
     }
 
+    public function testTheStoreViewIsKept(): void
+    {
+        self::assertSame(7, $this->makeModel()->setStoreId(7)->getData('store_id'));
+    }
+
     public function testProductIdRoundTrip(): void
     {
         $model = $this->makeModel();
