@@ -1,1 +1,0 @@
-- New Sender Health page: checks whether the domain you send from has the SPF and DMARC records that Gmail and others look for, and how many emails came back in the last 30 days.

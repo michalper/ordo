@@ -1,1 +1,0 @@
-- Ordo stops writing to an email address that does not exist, once the mail provider reports it (SendGrid). Emails start again when the customer changes the address. Repeated mail to dead addresses made other messages more likely to land in spam.

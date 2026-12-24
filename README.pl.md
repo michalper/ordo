@@ -127,6 +127,9 @@ strukturalnie nie widzą.
 - Przewidywana najlepsza pora wysyłki — opcja do włączenia per akcja `send_email`, wysyła w
   historycznie najlepszej godzinie otwarcia/kliknięcia dla danego klienta (tylko e-mail — jedyny
   kanał z danymi o otwarciach/kliknięciach).
+  Otwarcia i kliknięcia pochodzą z raportów SendGrid albo liczy je sam sklep.
+- Zgoda na cookies przy śledzeniu — śledzenie na stronie może poczekać, aż odwiedzający zaakceptuje cookies, w
+  komunikacie Magento albo w innym narzędziu do cookies.
 - Śledzenie zachowań na stronie — bezzależnościowy snippet JS zamieniający odsłony stron/produktów/kategorii w
   tagi silnika kampanii, z opcjonalnym mostem wysyłającym śledzone zdarzenia do `dataLayer` istniejącego
   Google Tag Managera sklepu, triggerem exit-intent do popupów "ostatnia szansa" oraz triggerem/warunkiem
@@ -147,6 +150,12 @@ strukturalnie nie widzą.
   też headless) — w tym własny limit częstotliwości wiadomości, zawsze ściślejszy z dwóch: swojego i
   ogólnosklepowego — oraz wypisanie się jednym kliknięciem bez logowania (RFC 8058) przy każdej wysyłce
   `send_email`.
+- Newsletter jako zgoda — zapis do newslettera Magento liczy się jako zgoda na promocyjne e-maile, a wypisanie się
+  ją cofa.
+- Kondycja nadawcy — sprawdza wpisy SPF i DMARC domeny, z której wychodzą e-maile, i pokazuje, ile e-maili wróciło
+  w ostatnich 30 dniach.
+- Stop dla nieistniejących adresów — gdy dostawca poczty (SendGrid) zgłosi, że adres nie istnieje, Ordo przestaje na
+  niego pisać, dopóki klient go nie zmieni.
 - Ostrzeżenie o stanie systemu — komunikat na górze panelu admina, gdy zadania cron Ordo przestają działać albo
   kolejka kampanii stoi, żeby zatrzymany cron nie przeszedł niezauważony.
 - Tryb testowej wysyłki — dla kopii stagingowej lub testowej sklepu: każdy e-mail trafia na jeden adres testowy,

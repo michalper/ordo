@@ -13,6 +13,34 @@ release time. `## [Unreleased]` below stays empty.
 
 ## [Unreleased]
 
+## [1.25.0] - 2026-12-24
+
+### Added
+
+- Joining Magento's newsletter now also allows promotional emails from Ordo, and leaving it stops them. Customers who joined earlier can be included with a button on the GDPR / Consent page. It can be turned off in the Email settings.
+- Email opens and clicks can now be counted by the store itself, without SendGrid. Off by default: Stores > Configuration > Ordo Automation > Messaging Channels > Email.
+- New Sender Health page: checks whether the domain you send from has the SPF and DMARC records that Gmail and others look for, and how many emails came back in the last 30 days.
+- Ordo stops writing to an email address that does not exist, once the mail provider reports it (SendGrid). Emails start again when the customer changes the address. Repeated mail to dead addresses made other messages more likely to land in spam.
+- On-site tracking can wait until the visitor accepts cookies, in Magento's own cookie notice or another cookie tool. Off by default: Stores > Configuration > Ordo Automation > Tracking & AI Content > On-Site Behavior Tracking.
+
+### Fixed
+
+- Approvers are no longer reminded about orders that stopped waiting for approval, for example because
+  they were canceled in the admin. The dashboard doesn't count them as waiting either.
+- In stores with more than one currency, the minimum cart value for abandoned cart and checkout
+  reminders and the "Cart Subtotal" condition compare the cart in the store's base currency. They used
+  the shopper's currency, so 100 in a weaker currency passed a limit of 100.
+- "Erase all data" on the GDPR page asks for confirmation again. The question never showed, so one click
+  erased the customer's data for good.
+- Erasing a customer's data no longer signs them up again. What the customer opted out of is kept, so
+  they stay unsubscribed and their email address isn't sent to ad platforms.
+- Messages that failed or never arrived no longer count towards a customer's message limit. A wrong
+  phone number could use up the limit and hold back emails that would have arrived.
+- Orders placed before the loyalty programme was switched on no longer earn points when they are
+  changed later. Shipping, invoicing or even canceling such an order used to give the customer points.
+- "Send test" on an email step sends the template picked in that step. It always sent the general
+  campaign template, so the test showed a different email than the one customers got.
+
 ## [1.24.0] - 2026-12-23
 
 ### Added
