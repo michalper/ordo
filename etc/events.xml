@@ -92,6 +92,12 @@
     <event name="customer_logout">
         <observer name="ordo_automation_delete_personalization_cookie" instance="Ordo\Automation\Observer\DeletePersonalizationCookie"/>
     </event>
+    <event name="sales_quote_merge_before">
+        <observer name="ordo_automation_remember_free_gifts_of_merged_cart" instance="Ordo\Automation\Observer\RememberFreeGiftsOfMergedCart"/>
+    </event>
+    <event name="sales_quote_item_save_after">
+        <observer name="ordo_automation_save_free_gift_marker_of_merged_cart" instance="Ordo\Automation\Observer\SaveFreeGiftMarkerOfMergedCart"/>
+    </event>
     <event name="sales_quote_collect_totals_before">
         <observer name="ordo_automation_keep_free_gift_quantity" instance="Ordo\Automation\Observer\KeepFreeGiftQuantity"/>
     </event>

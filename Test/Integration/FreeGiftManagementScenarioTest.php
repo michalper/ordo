@@ -57,6 +57,7 @@ class FreeGiftManagementScenarioTest extends TestCase
     private ?string $giftSku = null;
     private ?string $paidSku = null;
     private ?int $cartId = null;
+    private ?int $accountCartId = null;
 
     public static function setUpBeforeClass(): void
     {
@@ -87,9 +88,9 @@ class FreeGiftManagementScenarioTest extends TestCase
 
     protected function tearDown(): void
     {
-        if ($this->cartId !== null) {
+        foreach (array_filter([$this->cartId, $this->accountCartId]) as $cartId) {
             try {
-                self::$objectManager->get(CartRepositoryInterface::class)->deleteById($this->cartId);
+                self::$objectManager->get(CartRepositoryInterface::class)->deleteById($cartId);
             } catch (\Throwable $e) {
                 // Best-effort cleanup only.
             }
@@ -308,6 +309,52 @@ class FreeGiftManagementScenarioTest extends TestCase
         $cartRepository->save($quote);
 
         self::assertSame([[1.0, 0.0], [7.0, 420.0]], $this->cartLines());
+    }
+
+    /**
+     * A guest with a gift logs in to an account that already has a cart, then takes the paid
+     * product out: the gift has to go with it.
+     */
+    public function testAGiftIsStillAGiftAfterTheCartsAreMerged(): void
+    {
+        $this->paidSku = 'ordo-freegift-paid-' . uniqid('', true);
+        $this->giftSku = 'ordo-freegift-gift-' . uniqid('', true);
+        $paidProduct = $this->createSimpleProduct($this->paidSku, 60.00);
+        $this->createSimpleProduct($this->giftSku, 25.00);
+        $this->offerId = $this->createOffer('Integration Test Merged Cart Offer', 100.00, 1, [$this->giftSku]);
+        $this->accountCartId = $this->createGuestCartWithProduct($paidProduct);
+        $guestCartId = $this->cartId = $this->createGuestCartWithProduct($paidProduct);
+        $repository = self::$objectManager->create(CartRepositoryInterface::class);
+        $guestCart = $repository->get($guestCartId);
+        $guestCart->getAllVisibleItems()[0]->setQty(2);
+        $guestCart->setTotalsCollectedFlag(false);
+        $guestCart->collectTotals();
+        $repository->save($guestCart);
+        $selection = self::$objectManager->get(FreeGiftSelectionInterfaceFactory::class)->create();
+        self::$objectManager->create(FreeGiftManagementInterface::class, ['cartRepository' => $repository])
+            ->selectGifts($guestCartId, $selection->setSkus([$this->giftSku]));
+
+        // What Magento\Checkout\Model\Session::loadCustomerQuote() does.
+        $repository = self::$objectManager->create(CartRepositoryInterface::class);
+        $accountCart = $repository->get($this->accountCartId);
+        $guestCart = $repository->get($guestCartId);
+        $repository->save($accountCart->merge($guestCart)->collectTotals());
+        $repository->delete($guestCart);
+
+        $this->cartId = $this->accountCartId;
+        self::assertSame([[1.0, 0.0], [3.0, 180.0]], $this->cartLines());
+        $markers = self::$objectManager->get(QuoteGiftItemCollectionFactory::class)->create()
+            ->addQuoteFilter($this->accountCartId);
+        self::assertSame([$this->giftSku], $markers->getColumnValues('sku'));
+
+        $repository = self::$objectManager->create(CartRepositoryInterface::class);
+        $cart = $repository->get($this->accountCartId);
+        $this->findItemBySku($cart, $this->paidSku)?->setQty(1);
+        $cart->setTotalsCollectedFlag(false);
+        $cart->collectTotals();
+        $repository->save($cart);
+
+        self::assertSame([[1.0, 60.0]], $this->cartLines());
     }
 
     /**
