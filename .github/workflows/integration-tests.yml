@@ -217,6 +217,11 @@ jobs:
           # workflow: the aggregation silently did nothing without this).
           bin/magento config:set ordo_tracking/tracking/enabled 1
 
+          # Every test class opens its own database connection and keeps it until the whole run
+          # ends. MySQL allows 151 by default, so the 151st class failed with "Too many
+          # connections", whichever it was.
+          mysql -h 127.0.0.1 -u root -e "SET GLOBAL max_connections = 1000"
+
       - name: Run Test/Integration
         working-directory: magento
         run: vendor/bin/phpunit --bootstrap app/bootstrap.php vendor/michalper/ordo/Test/Integration
