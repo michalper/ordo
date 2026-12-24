@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Cron;
 
+use Magento\Framework\DB\Select;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Model\Cron\CustomerStoreFilter;
@@ -25,12 +26,19 @@ trait MakesStoreSettingGroupsTrait
     }
 
     /**
-     * Knows no customers: every list and query stays as it is.
+     * Knows no customers: every list stays as it is, a query gets a condition a test can look for.
      */
     private function makeCustomerStoreFilter(): CustomerStoreFilter
     {
         $filter = $this->createStub(CustomerStoreFilter::class);
         $filter->method('keep')->willReturnArgument(0);
+        $filter->method('apply')->willReturnCallback(
+            static function (Select $select, string $column, ?array $storeIds): void {
+                if ($storeIds !== null) {
+                    $select->where($column . ' of a customer of store', $storeIds);
+                }
+            }
+        );
 
         return $filter;
     }

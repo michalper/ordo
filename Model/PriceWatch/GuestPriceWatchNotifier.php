@@ -7,6 +7,7 @@ use Magento\Catalog\Model\Product;
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Store\Model\Store;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
+use Ordo\Automation\Model\CustomerStoreResolver;
 
 /**
  * Sends a price-drop/back-in-stock alert directly to a guest's own address, bypassing
@@ -27,7 +28,8 @@ class GuestPriceWatchNotifier
 
     public function __construct(
         private readonly ReminderEmailSender $reminderEmailSender,
-        private readonly CustomerRepositoryInterface $customerRepository
+        private readonly CustomerRepositoryInterface $customerRepository,
+        private readonly CustomerStoreResolver $customerStoreResolver
     ) {
     }
 
@@ -39,7 +41,8 @@ class GuestPriceWatchNotifier
     public function notifyCustomer(int $customerId, Product $product, string $watchType, array $payload): void
     {
         $customer = $this->customerRepository->getById($customerId);
-        $this->notify((string) $customer->getEmail(), $product, $watchType, $payload, (int) $customer->getStoreId());
+        $storeId = $this->customerStoreResolver->resolveStoreId($customer);
+        $this->notify((string) $customer->getEmail(), $product, $watchType, $payload, $storeId);
     }
 
     /**

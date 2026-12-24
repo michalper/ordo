@@ -5,6 +5,8 @@ namespace Ordo\Automation\Test\Unit\Model;
 
 use Magento\Customer\Api\Data\CustomerInterface;
 use Ordo\Automation\Model\CustomerStoreResolver;
+use Ordo\Automation\Model\WebsiteDefaultStores;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class CustomerStoreResolverTest extends TestCase
@@ -17,7 +19,7 @@ class CustomerStoreResolverTest extends TestCase
         $customer = $this->createStub(CustomerInterface::class);
         $customer->method('getStoreId')->willReturn('7');
 
-        self::assertSame(7, (new CustomerStoreResolver())->resolveStoreId($customer));
+        self::assertSame(7, (new CustomerStoreResolver($this->createStub(WebsiteDefaultStores::class)))->resolveStoreId($customer));
     }
 
     public function testResolveStoreIdPassesThroughARealInt(): void
@@ -25,7 +27,7 @@ class CustomerStoreResolverTest extends TestCase
         $customer = $this->createStub(CustomerInterface::class);
         $customer->method('getStoreId')->willReturn(7);
 
-        self::assertSame(7, (new CustomerStoreResolver())->resolveStoreId($customer));
+        self::assertSame(7, (new CustomerStoreResolver($this->createStub(WebsiteDefaultStores::class)))->resolveStoreId($customer));
     }
 
     public function testResolveStoreIdKeepsNullAsNullNotZero(): void
@@ -35,7 +37,31 @@ class CustomerStoreResolverTest extends TestCase
         $customer = $this->createStub(CustomerInterface::class);
         $customer->method('getStoreId')->willReturn(null);
 
-        self::assertNull((new CustomerStoreResolver())->resolveStoreId($customer));
+        self::assertNull((new CustomerStoreResolver($this->createStub(WebsiteDefaultStores::class)))->resolveStoreId($customer));
+    }
+
+    /**
+     * @return array<string, array{string|null, int|null}>
+     */
+    public static function importedCustomers(): array
+    {
+        return [
+            'the default store view of the website' => ['7', 4],
+            'a website without store views' => ['8', null],
+            'no website' => [null, null],
+        ];
+    }
+
+    #[DataProvider('importedCustomers')]
+    public function testACustomerImportedWithoutAStoreGetsTheOneOfTheWebsite(?string $websiteId, ?int $expected): void
+    {
+        $customer = $this->createStub(CustomerInterface::class);
+        $customer->method('getStoreId')->willReturn('0');
+        $customer->method('getWebsiteId')->willReturn($websiteId);
+        $defaultStores = $this->createStub(WebsiteDefaultStores::class);
+        $defaultStores->method('getStoreIds')->willReturn([1 => 1, 7 => 4]);
+
+        self::assertSame($expected, (new CustomerStoreResolver($defaultStores))->resolveStoreId($customer));
     }
 
     public function testResolveWebsiteIdCastsANumericStringToInt(): void
@@ -43,7 +69,7 @@ class CustomerStoreResolverTest extends TestCase
         $customer = $this->createStub(CustomerInterface::class);
         $customer->method('getWebsiteId')->willReturn('3');
 
-        self::assertSame(3, (new CustomerStoreResolver())->resolveWebsiteId($customer));
+        self::assertSame(3, (new CustomerStoreResolver($this->createStub(WebsiteDefaultStores::class)))->resolveWebsiteId($customer));
     }
 
     public function testResolveWebsiteIdPassesThroughARealInt(): void
@@ -51,7 +77,7 @@ class CustomerStoreResolverTest extends TestCase
         $customer = $this->createStub(CustomerInterface::class);
         $customer->method('getWebsiteId')->willReturn(3);
 
-        self::assertSame(3, (new CustomerStoreResolver())->resolveWebsiteId($customer));
+        self::assertSame(3, (new CustomerStoreResolver($this->createStub(WebsiteDefaultStores::class)))->resolveWebsiteId($customer));
     }
 
     public function testResolveWebsiteIdKeepsNullAsNullNotZero(): void
@@ -59,6 +85,6 @@ class CustomerStoreResolverTest extends TestCase
         $customer = $this->createStub(CustomerInterface::class);
         $customer->method('getWebsiteId')->willReturn(null);
 
-        self::assertNull((new CustomerStoreResolver())->resolveWebsiteId($customer));
+        self::assertNull((new CustomerStoreResolver($this->createStub(WebsiteDefaultStores::class)))->resolveWebsiteId($customer));
     }
 }

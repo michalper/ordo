@@ -19,6 +19,7 @@ use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\Cron\StoreTagSync;
 use Ordo\Automation\Model\CustomerMapBuilder;
 use Ordo\Automation\Model\CustomerStoreResolver;
+use Ordo\Automation\Model\WebsiteDefaultStores;
 use Ordo\Automation\Model\CustomerTagManager;
 use Ordo\Automation\Model\Offer;
 use Ordo\Automation\Model\ReorderCycle;
@@ -214,7 +215,7 @@ class ReminderSettingsPerStoreTest extends TestCase
             'customerMapBuilder' => $customerMapBuilder,
             'emailSender' => $emailSender,
             'reminderLogStore' => $logStore,
-            'customerStoreResolver' => new CustomerStoreResolver(),
+            'customerStoreResolver' => new CustomerStoreResolver($this->createStub(WebsiteDefaultStores::class)),
         ], array_flip($names));
         $this->buildWithStubs($class, $arguments)->execute();
     }

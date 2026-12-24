@@ -4,11 +4,13 @@ declare(strict_types=1);
 namespace Ordo\Automation\Cron;
 
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\DB\Select;
 use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\CampaignTrigger;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\CustomerStoreFilter;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\Cron\StoreSettingGroups;
@@ -50,7 +52,8 @@ class DispatchCustomerInactiveCampaigns extends AbstractTriggerRowClaimedDispatc
         ReminderLogStore $reminderLogStore,
         CronRunLogger $cronRunLogger,
         RunTimeBudget $runTimeBudget,
-        private readonly StoreSettingGroups $storeSettingGroups
+        private readonly StoreSettingGroups $storeSettingGroups,
+        private readonly CustomerStoreFilter $customerStoreFilter
     ) {
         parent::__construct(
             $campaignTriggerCollectionFactory,
@@ -163,6 +166,7 @@ class DispatchCustomerInactiveCampaigns extends AbstractTriggerRowClaimedDispatc
         $orderTable = $this->resourceConnection->getTableName('sales_order');
         $claimTable = $this->resourceConnection->getTableName(self::CLAIM_TABLE);
 
+        /** @var Select $select joinLeft() is documented to return the parent class */
         $select = $connection->select()
             ->from(['c' => $customerTable], ['entity_id', 'registered_at' => 'created_at'])
             ->joinLeft(
@@ -183,9 +187,7 @@ class DispatchCustomerInactiveCampaigns extends AbstractTriggerRowClaimedDispatc
                 'last_fired_at IS NULL OR last_fired_at < ?',
                 date('Y-m-d H:i:s', (int) strtotime("-{$cooldownDays} days"))
             );
-        if ($storeIds !== null) {
-            $select->where('c.store_id IN (?)', $storeIds);
-        }
+        $this->customerStoreFilter->apply($select, 'c.entity_id', $storeIds);
 
         /** @var array<int, int|string> $customerIds */
         $customerIds = $connection->fetchCol($select);

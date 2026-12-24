@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model;
 
 use Magento\Customer\Api\Data\CustomerInterface;
+use Magento\Store\Model\Store;
 
 /**
  * CustomerInterface::getStoreId()/getWebsiteId() have no return type on the interface itself
@@ -15,14 +16,27 @@ use Magento\Customer\Api\Data\CustomerInterface;
  * assumed int|null directly (see ADR 0013). A null value (no store/website on record) must stay
  * null, not become (int) null = 0 - 0 is a real, different id, not "unscoped"/"use the ambient
  * default" like every caller of either resolver method here expects null to mean.
+ *
+ * A customer with store 0 gets the default store view of their website, see WebsiteDefaultStores.
  */
 class CustomerStoreResolver
 {
+    public function __construct(
+        private readonly WebsiteDefaultStores $websiteDefaultStores
+    ) {
+    }
+
     public function resolveStoreId(CustomerInterface $customer): ?int
     {
         $storeId = $customer->getStoreId();
 
-        return $storeId !== null ? (int) $storeId : null;
+        if ($storeId === null) {
+            return null;
+        }
+
+        return (int) $storeId === Store::DEFAULT_STORE_ID
+            ? $this->websiteDefaultStores->getStoreIds()[$this->resolveWebsiteId($customer) ?? 0] ?? null
+            : (int) $storeId;
     }
 
     public function resolveWebsiteId(CustomerInterface $customer): ?int

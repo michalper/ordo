@@ -140,7 +140,8 @@ class DispatchCustomerInactiveCampaignsTest extends TestCase
             new ReminderLogStore($resourceConnection),
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
             new RunTimeBudget($this->createStub(DateTime::class)),
-            $this->makeStoreSettingGroups()
+            $this->makeStoreSettingGroups(),
+            $this->makeCustomerStoreFilter()
         );
     }
 

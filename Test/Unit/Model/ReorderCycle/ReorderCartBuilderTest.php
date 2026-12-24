@@ -10,8 +10,10 @@ use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Sales\Model\AdminOrder\Create as OrderCreate;
+use Ordo\Automation\Model\CustomerStoreResolver;
 use Ordo\Automation\Model\ReorderCycle;
 use Ordo\Automation\Model\ReorderCycle\ReorderCartBuilder;
+use Ordo\Automation\Model\WebsiteDefaultStores;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 
@@ -51,7 +53,8 @@ class ReorderCartBuilderTest extends TestCase
         $this->builder = new ReorderCartBuilder(
             $this->productRepository,
             $this->quoteSession,
-            $this->orderCreate
+            $this->orderCreate,
+            new CustomerStoreResolver($this->createStub(WebsiteDefaultStores::class))
         );
     }
 

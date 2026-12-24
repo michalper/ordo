@@ -20,7 +20,8 @@ use Ordo\Automation\Model\Cron\StoreSettingGroups;
 
 /**
  * A feature that is on for the default store view and off for a second one. A test installation has
- * only one store view, so the admin store (ID 0) stands in for the second. Everything lives in one
+ * only one store view, so the admin store (ID 0) stands in for the second, together with the admin
+ * website: store 0 on a real website means its default store view. Everything lives in one
  * transaction that is rolled back.
  */
 trait MakesStoreScopedCronTrait
@@ -79,7 +80,11 @@ trait MakesStoreScopedCronTrait
         $storeToday = self::$objectManager->get(TimezoneInterface::class)->date();
         $this->connection->update(
             $this->resource->getTableName('customer_entity'),
-            ['store_id' => $storeId, 'created_at' => '2000-01-01 12:00:00', 'dob' => $storeToday->format('2000-m-d')],
+            [
+                'store_id' => $storeId,
+                'created_at' => '2000-01-01 12:00:00',
+                'dob' => $storeToday->format('2000-m-d'),
+            ] + ($storeId === 0 ? ['website_id' => 0] : []),
             ['entity_id = ?' => $customerId]
         );
 
