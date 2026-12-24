@@ -19,6 +19,19 @@ class CollectionTest extends AbstractCollectionTestCase
         self::assertSame($collection, $collection->addDueTodayFilter('2026-01-01'));
     }
 
+    public function testAddExpectedSinceFilterKeepsTheGivenDayAndLater(): void
+    {
+        [$entityFactory, $logger, $fetchStrategy, $eventManager] = $this->makeCollectionDeps();
+        $collection = $this->getMockBuilder(Collection::class)
+            ->setConstructorArgs([$entityFactory, $logger, $fetchStrategy, $eventManager, null, $this->makeResource()])
+            ->onlyMethods(['addFieldToFilter'])
+            ->getMock();
+        $collection->expects(self::once())->method('addFieldToFilter')
+            ->with('next_expected_date', ['gteq' => '2026-01-01'])->willReturnSelf();
+
+        self::assertSame($collection, $collection->addExpectedSinceFilter('2026-01-01'));
+    }
+
     public function testAddNotRemindedSinceLastOrderFilterIsFluent(): void
     {
         [$entityFactory, $logger, $fetchStrategy, $eventManager] = $this->makeCollectionDeps();

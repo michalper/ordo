@@ -505,6 +505,18 @@ class ConfigTest extends TestCase
         self::assertSame(0, $this->config->getReviewRequestMaxAgeDays());
     }
 
+    public function testReorderMaxAgeDaysReadsTheStoreValueAndTreatsANegativeOneAsNoLimit(): void
+    {
+        $this->scopeConfig->method('getValue')->willReturnCallback(
+            static fn (string $path, string $scope, ?int $storeId): ?string
+                => $path === 'ordo_automation/reorder/max_age_days' ? [2 => '7', 3 => '-5'][$storeId ?? 0] ?? null : null
+        );
+
+        self::assertSame(7, $this->config->getReorderMaxAgeDays(2));
+        self::assertSame(0, $this->config->getReorderMaxAgeDays(3));
+        self::assertSame(30, $this->config->getReorderMaxAgeDays());
+    }
+
     public function testStalledPaymentMaxAgeDaysTreatsANegativeValueAsNoLimit(): void
     {
         $this->scopeConfig->method('getValue')->willReturn('-5');

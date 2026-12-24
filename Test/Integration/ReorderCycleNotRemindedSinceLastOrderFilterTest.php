@@ -72,20 +72,32 @@ class ReorderCycleNotRemindedSinceLastOrderFilterTest extends TestCase
         self::assertContains($cycleId, $this->dueCycleIds());
     }
 
+    public function testACycleExpectedLongAgoIsLeftOut(): void
+    {
+        $recent = $this->createCycle('ORDO-IT-RECENT', '-60 days', '-30 days');
+        $old = $this->createCycle('ORDO-IT-OLD', '-61 days', '-31 days');
+
+        self::assertSame([$recent], $this->dueCycleIds(date('Y-m-d', (int) strtotime('-30 days'))));
+        self::assertEqualsCanonicalizing([$recent, $old], $this->dueCycleIds());
+    }
+
     /**
      * @return int[]
      */
-    private function dueCycleIds(): array
+    private function dueCycleIds(?string $oldest = null): array
     {
         $collection = self::$objectManager->get(CollectionFactory::class)->create();
         $collection->addDueTodayFilter(date('Y-m-d'));
+        if ($oldest !== null) {
+            $collection->addExpectedSinceFilter($oldest);
+        }
         $collection->addNotRemindedSinceLastOrderFilter();
         $collection->addFieldToFilter('customer_id', self::CUSTOMER_ID);
 
         return array_map('intval', $collection->getAllIds());
     }
 
-    private function createCycle(string $sku, string $lastOrderOffset): int
+    private function createCycle(string $sku, string $lastOrderOffset, string $expectedOffset = '-1 day'): int
     {
         $resource = self::$objectManager->get(ResourceConnection::class);
         $connection = $resource->getConnection();
@@ -94,7 +106,7 @@ class ReorderCycleNotRemindedSinceLastOrderFilterTest extends TestCase
             'sku' => $sku,
             'avg_interval_days' => 30,
             'last_order_date' => date('Y-m-d', (int) strtotime($lastOrderOffset)),
-            'next_expected_date' => date('Y-m-d', (int) strtotime('-1 day')),
+            'next_expected_date' => date('Y-m-d', (int) strtotime($expectedOffset)),
             'orders_considered' => 3,
         ]);
 
