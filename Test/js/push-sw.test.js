@@ -187,7 +187,7 @@ QUnit.module('Ordo_Automation/js/push-sw', function () {
         await waited;
 
         assert.strictEqual(calls.length, 1);
-        assert.strictEqual(calls[0][0], '/ordo/track/registerpushsubscription');
+        assert.strictEqual(calls[0][0], 'registerpushsubscription');
         assert.strictEqual(calls[0][1].method, 'POST');
 
         const body = new URLSearchParams(calls[0][1].body);
@@ -221,6 +221,8 @@ QUnit.module('Ordo_Automation/js/push-sw', function () {
 
         assert.deepEqual(capturedOptions, { userVisibleOnly: true });
         assert.strictEqual(calls.length, 1);
+        // Relative: next to the worker script, whatever the address of the store.
+        assert.strictEqual(calls[0][0], 'registerpushsubscription');
         const body = new URLSearchParams(calls[0][1].body);
         assert.strictEqual(body.get('endpoint'), 'https://push.example.com/subscription/resubscribed');
     });

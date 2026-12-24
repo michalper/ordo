@@ -66,7 +66,8 @@ self.addEventListener('pushsubscriptionchange', function (event) {
     event.waitUntil(
         subscriptionPromise
             .then(function (subscription) {
-                return fetch('/ordo/track/registerpushsubscription', {
+                // Relative to this script's own address, which belongs to the store (see tracker.js).
+                return fetch('registerpushsubscription', {
                     method: 'POST',
                     body: new URLSearchParams({
                         endpoint: subscription.endpoint,

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Block\Frontend;
 
+use Magento\Framework\UrlInterface;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Track\TrackingConsent;
@@ -11,8 +12,17 @@ class TrackerViewModel implements ArgumentInterface
 {
     public function __construct(
         private readonly Config $config,
-        private readonly TrackingConsent $trackingConsent
+        private readonly TrackingConsent $trackingConsent,
+        private readonly UrlInterface $urlBuilder
     ) {
+    }
+
+    /**
+     * Without the host: the page may be open on another one than the store's base URL names.
+     */
+    public function getTrackPath(): string
+    {
+        return (string) preg_replace('~^https?://[^/]+~', '', $this->urlBuilder->getUrl('ordo/track'));
     }
 
     /**

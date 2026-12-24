@@ -82,24 +82,32 @@
 (function () {
     'use strict';
 
+    // Captured synchronously, at the top of this script's own execution — document.currentScript
+    // is only reliable for a plain, synchronously-executing <script src> tag like this one; it
+    // would already be null by the time an async callback ran.
+    var currentScript = document.currentScript;
+    // Part of the store's own address: a shop can live in a subfolder, and a store view can have its code
+    // in the address. A fixed path answered with "not found" or with the default store view.
+    var TRACK_PATH = currentScript?.dataset.trackPath || '/ordo/track/';
+
     var COOKIE_NAME = 'ordo_visitor_id';
     var COOKIE_DAYS = 365;
-    var ENDPOINT = '/ordo/track/event';
-    var POLL_ENDPOINT = '/ordo/track/poll';
+    var ENDPOINT = TRACK_PATH + 'event';
+    var POLL_ENDPOINT = TRACK_PATH + 'poll';
     // Longest gap between polls while responses stay empty, as a multiple of the configured interval.
     var POLL_MAX_BACKOFF = 8;
     // Where the poll back-off survives a navigation within the same tab (sessionStorage).
     var POLL_STATE_KEY = 'ordo_poll_backoff';
     var POPUP_BANNER_ID = 'ordo-popup-banner';
-    var DISMISS_NOTIFICATION_ENDPOINT = '/ordo/track/dismissnotification';
+    var DISMISS_NOTIFICATION_ENDPOINT = TRACK_PATH + 'dismissnotification';
     var NOTIFICATION_LIST_ID = 'ordo-notification-list';
-    var SUBMIT_SURVEY_ENDPOINT = '/ordo/track/submitsurveyresponse';
+    var SUBMIT_SURVEY_ENDPOINT = TRACK_PATH + 'submitsurveyresponse';
     var SURVEY_PROMPT_ID = 'ordo-survey-prompt';
-    var SOCIAL_PROOF_ENDPOINT = '/ordo/track/socialproof';
-    var LOW_STOCK_ENDPOINT = '/ordo/track/lowstock';
-    var EMAIL_CAPTURE_ENDPOINT = '/ordo/track/emailcapture';
-    var CROSS_SELL_ENDPOINT = '/ordo/track/crosssell';
-    var CAPTURE_CHANNEL_CONSENT_ENDPOINT = '/ordo/track/capturechannelconsent';
+    var SOCIAL_PROOF_ENDPOINT = TRACK_PATH + 'socialproof';
+    var LOW_STOCK_ENDPOINT = TRACK_PATH + 'lowstock';
+    var EMAIL_CAPTURE_ENDPOINT = TRACK_PATH + 'emailcapture';
+    var CROSS_SELL_ENDPOINT = TRACK_PATH + 'crosssell';
+    var CAPTURE_CHANNEL_CONSENT_ENDPOINT = TRACK_PATH + 'capturechannelconsent';
     var EMAIL_CAPTURE_DISMISSED_COOKIE = 'ordo_email_capture_dismissed';
     var EMAIL_CAPTURE_BANNER_ID = 'ordo-email-capture-banner';
     var REWARD_SPIN_DURATION_MS = 1200;
@@ -114,11 +122,6 @@
     var CONSENT_CHECK_MS = 1000;
     // Events of this page that wait for that answer: [eventType, eventKey].
     var waitingEvents = [];
-
-    // Captured synchronously, at the top of this script's own execution — document.currentScript
-    // is only reliable for a plain, synchronously-executing <script src> tag like this one; it
-    // would already be null by the time an async callback ran.
-    var currentScript = document.currentScript;
 
     function readCookie(name) {
         var match = new RegExp('(?:^|; )' + name + '=([^;]*)').exec(document.cookie);
@@ -894,7 +897,7 @@
             auth: arrayBufferToBase64Url(subscription.getKey('auth'))
         });
 
-        fetch('/ordo/track/registerpushsubscription', {
+        fetch(TRACK_PATH + 'registerpushsubscription', {
             method: 'POST',
             credentials: 'same-origin',
             body: body,
@@ -919,7 +922,7 @@
 
         var vapidPublicKey = currentScript.dataset.pushVapidPublicKey;
 
-        return navigator.serviceWorker.register('/ordo/track/pushserviceworker', { scope: '/' })
+        return navigator.serviceWorker.register(TRACK_PATH + 'pushserviceworker', { scope: '/' })
             .then(function () {
                 // pushManager.subscribe() requires an ACTIVE worker, not just a registered one -
                 // register()'s own returned registration can still be "installing" at this point
@@ -962,7 +965,7 @@
         }
         var body = new URLSearchParams(params);
 
-        return fetch('/ordo/track/registerpricewatch', {
+        return fetch(TRACK_PATH + 'registerpricewatch', {
             method: 'POST',
             credentials: 'same-origin',
             body: body,
