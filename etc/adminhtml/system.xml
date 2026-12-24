@@ -118,7 +118,7 @@
                 </field>
                 <field id="fallback_whatsapp_template_id" translate="label comment" type="select" sortOrder="80" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>WhatsApp template</label>
-                    <comment>Only used when the fallback channel above is WhatsApp - send_whatsapp always sends an approved template message, never free text, so only APPROVED templates are offered here.</comment>
+                    <comment>Used only when the fallback channel above is WhatsApp. WhatsApp allows only approved templates for such messages.</comment>
                     <source_model>Ordo\Automation\Model\Config\Source\WhatsAppTemplateOptions</source_model>
                     <depends><field id="fallback_enabled">1</field></depends>
                 </field>
@@ -238,7 +238,7 @@
                 <label>Coupon Expiry</label>
                 <field id="reminder_days_before" translate="label comment" type="text" sortOrder="10" showInDefault="1">
                     <label>Remind this many days before a coupon expires (0 = no reminder)</label>
-                    <comment>For coupons a campaign's "Generate coupon" action created with "Valid for (days)" set. Dispatches the "Coupon Expiring Soon" campaign trigger once per unused coupon - add a send_email action to that trigger to actually notify the customer.</comment>
+                    <comment>For coupons that a campaign created with a validity period. Starts the campaigns with the "Coupon Expiring Soon" trigger, once for each unused coupon. Add a message to such a campaign to remind the customer.</comment>
                     <validate>validate-digits</validate>
                 </field>
             </group>
@@ -247,7 +247,7 @@
                 <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Tags a customer the moment they cross a fixed order-count milestone (1st, 5th, 10th, 25th, 50th order) or reach a Silver/Gold loyalty tier, so a campaign can react to that moment with the existing "Has Tag" condition and "tag_added" trigger - no new trigger type, no new table.</comment>
+                    <comment>Tags customers when they place their 1st, 5th, 10th, 25th or 50th order or reach the Silver or Gold loyalty tier, so that a campaign can react to the tag.</comment>
                 </field>
             </group>
             <group id="loyalty_wallet_pass" translate="label" type="text" sortOrder="465" showInDefault="1" showInWebsite="1" showInStore="1">
@@ -555,7 +555,7 @@
                 <field id="digest_enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Tag at-risk customers for the sales rep digest</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>The "churn_risk_at_least" segment condition always works regardless of this setting - this only controls whether Cron\TagChurnRiskCustomers tags customers so Ordo B2B &gt; Sales Rep Signature &amp; Digest's weekly email includes a churn-risk section.</comment>
+                    <comment>Tags customers at risk of leaving, so that the weekly email to sales reps lists them. Segments can find such customers even when this is off.</comment>
                 </field>
                 <field id="at_risk_ratio" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>"At risk" churn ratio</label>
@@ -801,7 +801,7 @@
                 <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Off by default. When on, a send_email/send_sms/send_whatsapp/send_push campaign action due during the customer's local quiet hours is deferred until quiet hours end instead of sending immediately, using the customer's Timezone attribute (falls back to this store's General &gt; Locale Options &gt; Timezone when unset).</comment>
+                    <comment>When on, campaign messages due during the customer's quiet hours wait until these hours end. The customer's own time zone is used, or the store's time zone when it is not known.</comment>
                 </field>
                 <field id="start_hour" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Quiet hours start (0-23)</label>
@@ -821,7 +821,7 @@
                 <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Off by default. When on, every send_email/send_sms/send_whatsapp/send_push campaign action counts toward one shared cap per customer, across all channels combined, before sending - not a per-channel limit.</comment>
+                    <comment>When on, all campaign messages to a customer (email, SMS, WhatsApp, push) count towards one shared limit.</comment>
                 </field>
                 <field id="max_messages" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Max messages per customer, per window</label>
@@ -838,7 +838,7 @@
                 <label>Message Log Retention</label>
                 <field id="retention_days" translate="label comment" type="text" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Delete sent messages older than this many days</label>
-                    <comment>Applies to ordo_message_log (every sms/email/whatsapp send this module made) and its open/click event rows — both channel-generic, shared across sms/email/whatsapp. Keep this at or above any "within days" window used by a message_engaged segment/campaign condition, or that condition will silently stop being able to see older engagement.</comment>
+                    <comment>Applies to all sent messages, with their opens and clicks. Conditions about opened or clicked messages cannot see anything older than this.</comment>
                     <validate>validate-digits validate-greater-than-zero</validate>
                 </field>
             </group>
@@ -1076,7 +1076,7 @@
                 <label>Ad Audience Sync (Google Ads / Meta)</label>
                 <field id="data_manager_client_id" translate="label comment" type="text" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Data Manager API OAuth Client ID</label>
-                    <comment>Google Ads Customer Match sync now goes through the Data Manager API (OfflineUserDataJobService was retired for new integrations) - see ADR 0035.</comment>
+                    <comment>Customers are sent to Google Ads through the Data Manager API.</comment>
                 </field>
                 <field id="data_manager_client_secret" translate="label" type="obscure" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Data Manager API OAuth Client Secret</label>

@@ -273,10 +273,7 @@ class SendEmail implements ActionInterface
                 'label' => (string) __('Send at customer\'s optimal time'),
                 'options' => [
                     '' => (string) __('No - send immediately'),
-                    'true' => (string) __(
-                        'Yes - defer to this customer\'s own historically-best open/click hour'
-                        . ' (Model\Campaign\SendTimeOptimizer), when enough history exists'
-                    ),
+                    'true' => (string) __('Yes - at the hour this customer usually opens messages'),
                 ],
             ],
             ConsentTopicOptions::field(),

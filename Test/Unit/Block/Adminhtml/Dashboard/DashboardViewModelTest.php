@@ -341,8 +341,14 @@ class DashboardViewModelTest extends TestCase
         $viewModel = $this->makeViewModel();
 
         self::assertSame(
-            'Win-Back',
-            $viewModel->getTriggerOutcomeLabel(TriggerOutcomeLogger::TRIGGER_WIN_BACK)
+            ['Reorder Reminder', 'Offer Expiry', 'Credit Limit Alert', 'Order Approval', 'Win-Back'],
+            array_map($viewModel->getTriggerOutcomeLabel(...), [
+                TriggerOutcomeLogger::TRIGGER_REORDER_REMINDER,
+                TriggerOutcomeLogger::TRIGGER_OFFER_EXPIRY,
+                TriggerOutcomeLogger::TRIGGER_CREDIT_LIMIT_ALERT,
+                TriggerOutcomeLogger::TRIGGER_ORDER_APPROVAL,
+                TriggerOutcomeLogger::TRIGGER_WIN_BACK,
+            ])
         );
     }
 

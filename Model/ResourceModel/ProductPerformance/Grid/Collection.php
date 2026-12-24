@@ -77,7 +77,8 @@ class Collection extends SearchResult
                 'ordo_pp.sku = main_table.sku',
                 [
                     'view_count' => new \Zend_Db_Expr('COALESCE(ordo_pp.view_count, 0)'),
-                    'purchase_count' => new \Zend_Db_Expr('COALESCE(ordo_pp.purchase_count, 0)'),
+                    // A decimal column; as a double it reads "12" or "2.5", not "12.0000".
+                    'purchase_count' => new \Zend_Db_Expr('COALESCE(ordo_pp.purchase_count, 0) + 0e0'),
                     // Not worked out from the two totals above, which cover different periods.
                     'abandon_rate' => 'ordo_pp.abandon_rate',
                 ]

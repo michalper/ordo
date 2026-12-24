@@ -25,10 +25,9 @@ $campaigns = $viewModel->getCampaigns();
     </div>
     <p class="ordo-calendar-intro">
         <?= $escaper->escapeHtml(__(
-            'Every campaign\'s trigger(s) and its action chain\'s timing in one place — '
-            . '"offset" is the cumulative wait since the trigger fires, not just that step\'s '
-            . 'own delay, since each action\'s delay_minutes counts from the PREVIOUS action, '
-            . 'not from the start.'
+            'When each campaign starts and when each of its steps runs. The time shown is the '
+            . 'total wait since the start, because the delay of a step counts from the step '
+            . 'before it.'
         )) ?>
     </p>
 

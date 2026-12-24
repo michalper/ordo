@@ -48,7 +48,7 @@ class EmailTemplateDraftActions extends AbstractEntityActionsColumn
                 'confirm' => [
                     'title' => __('Publish'),
                     'message' => __(
-                        'Publish this draft onto the live template? This immediately changes what send_email sends.'
+                        'Publish this draft? Campaign emails will use it right away.'
                     ),
                 ],
             ],

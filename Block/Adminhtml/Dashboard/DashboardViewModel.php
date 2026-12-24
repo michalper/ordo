@@ -48,20 +48,6 @@ class DashboardViewModel implements ArgumentInterface
      * already keeps.
      */
     private const int FAILED_CRON_LOOKBACK_HOURS = 24;
-
-    /**
-     * Labels for the 5 cron-driven triggers tracked by TriggerOutcomeLogger — a separate set
-     * from the campaign triggers (getTriggerLabel()), which are *events*
-     * (order_placed, tag_added, ...), not these standalone scheduled sends.
-     */
-    private const array TRIGGER_OUTCOME_LABELS = [
-        TriggerOutcomeLogger::TRIGGER_REORDER_REMINDER => 'Reorder Reminder',
-        TriggerOutcomeLogger::TRIGGER_OFFER_EXPIRY => 'Offer Expiry',
-        TriggerOutcomeLogger::TRIGGER_CREDIT_LIMIT_ALERT => 'Credit Limit Alert',
-        TriggerOutcomeLogger::TRIGGER_ORDER_APPROVAL => 'Order Approval',
-        TriggerOutcomeLogger::TRIGGER_WIN_BACK => 'Win-Back',
-    ];
-
     /**
      * @var array<int, string>|null Trigger labels per campaign_id, keyed like
      * getTriggerLabelsForCampaign()'s return value — built in one query by getCampaigns()
@@ -414,9 +400,19 @@ class DashboardViewModel implements ArgumentInterface
         return $rows;
     }
 
+    /**
+     * The scheduled sends tracked by TriggerOutcomeLogger, not campaign triggers (getTriggerLabel()).
+     */
     public function getTriggerOutcomeLabel(string $triggerType): string
     {
-        return self::TRIGGER_OUTCOME_LABELS[$triggerType] ?? $triggerType;
+        return match ($triggerType) {
+            TriggerOutcomeLogger::TRIGGER_REORDER_REMINDER => (string) __('Reorder Reminder'),
+            TriggerOutcomeLogger::TRIGGER_OFFER_EXPIRY => (string) __('Offer Expiry'),
+            TriggerOutcomeLogger::TRIGGER_CREDIT_LIMIT_ALERT => (string) __('Credit Limit Alert'),
+            TriggerOutcomeLogger::TRIGGER_ORDER_APPROVAL => (string) __('Order Approval'),
+            TriggerOutcomeLogger::TRIGGER_WIN_BACK => (string) __('Win-Back'),
+            default => $triggerType,
+        };
     }
 
     /**
