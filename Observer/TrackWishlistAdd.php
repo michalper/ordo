@@ -7,6 +7,7 @@ use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Framework\Event\Observer as EventObserver;
 use Magento\Framework\Event\ObserverInterface;
 use Magento\Wishlist\Model\Item as WishlistItem;
+use Ordo\Automation\Model\Track\TrackingConsent;
 use Ordo\Automation\Model\VisitorEventLogger;
 
 /**
@@ -27,13 +28,14 @@ class TrackWishlistAdd implements ObserverInterface
 
     public function __construct(
         private readonly CustomerSession $customerSession,
-        private readonly VisitorEventLogger $visitorEventLogger
+        private readonly VisitorEventLogger $visitorEventLogger,
+        private readonly TrackingConsent $trackingConsent
     ) {
     }
 
     public function execute(EventObserver $observer): void
     {
-        if (!$this->customerSession->isLoggedIn()) {
+        if (!$this->customerSession->isLoggedIn() || !$this->trackingConsent->isGiven()) {
             return;
         }
 

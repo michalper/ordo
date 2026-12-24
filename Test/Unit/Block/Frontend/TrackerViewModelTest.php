@@ -5,6 +5,7 @@ namespace Ordo\Automation\Test\Unit\Block\Frontend;
 
 use Ordo\Automation\Block\Frontend\TrackerViewModel;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Track\TrackingConsent;
 use PHPUnit\Framework\TestCase;
 
 class TrackerViewModelTest extends TestCase
@@ -14,7 +15,7 @@ class TrackerViewModelTest extends TestCase
         $config = $this->createStub(Config::class);
         $config->method('isTrackingEnabled')->willReturn(true);
 
-        self::assertTrue((new TrackerViewModel($config))->isTrackingEnabled());
+        self::assertTrue((new TrackerViewModel($config, $this->createStub(TrackingConsent::class)))->isTrackingEnabled());
     }
 
     public function testIsTrackingEnabledReturnsFalseWhenDisabled(): void
@@ -22,7 +23,7 @@ class TrackerViewModelTest extends TestCase
         $config = $this->createStub(Config::class);
         $config->method('isTrackingEnabled')->willReturn(false);
 
-        self::assertFalse((new TrackerViewModel($config))->isTrackingEnabled());
+        self::assertFalse((new TrackerViewModel($config, $this->createStub(TrackingConsent::class)))->isTrackingEnabled());
     }
 
     public function testIsPollEnabledReturnsFalseWhenAllThreeConcernsAreDisabled(): void
@@ -32,7 +33,7 @@ class TrackerViewModelTest extends TestCase
         $config->method('isNotificationEnabled')->willReturn(false);
         $config->method('isNpsSurveyEnabled')->willReturn(false);
 
-        self::assertFalse((new TrackerViewModel($config))->isPollEnabled());
+        self::assertFalse((new TrackerViewModel($config, $this->createStub(TrackingConsent::class)))->isPollEnabled());
     }
 
     public function testIsPollEnabledReturnsTrueWhenOnlyOneConcernIsEnabled(): void
@@ -42,7 +43,7 @@ class TrackerViewModelTest extends TestCase
         $config->method('isNotificationEnabled')->willReturn(true);
         $config->method('isNpsSurveyEnabled')->willReturn(false);
 
-        self::assertTrue((new TrackerViewModel($config))->isPollEnabled());
+        self::assertTrue((new TrackerViewModel($config, $this->createStub(TrackingConsent::class)))->isPollEnabled());
     }
 
     public function testGetPollIntervalSecondsReturnsTheFastestEnabledConcernsInterval(): void
@@ -55,7 +56,7 @@ class TrackerViewModelTest extends TestCase
         $config->method('isNpsSurveyEnabled')->willReturn(true);
         $config->method('getNpsSurveyPollIntervalSeconds')->willReturn(25);
 
-        self::assertSame(5, (new TrackerViewModel($config))->getPollIntervalSeconds());
+        self::assertSame(5, (new TrackerViewModel($config, $this->createStub(TrackingConsent::class)))->getPollIntervalSeconds());
     }
 
     public function testGetPollIntervalSecondsIgnoresDisabledConcernsOwnInterval(): void
@@ -67,7 +68,7 @@ class TrackerViewModelTest extends TestCase
         $config->method('getNotificationPollIntervalSeconds')->willReturn(1);
         $config->method('isNpsSurveyEnabled')->willReturn(false);
 
-        self::assertSame(15, (new TrackerViewModel($config))->getPollIntervalSeconds());
+        self::assertSame(15, (new TrackerViewModel($config, $this->createStub(TrackingConsent::class)))->getPollIntervalSeconds());
     }
 
     public function testIsPushEnabledReflectsConfig(): void
@@ -75,7 +76,7 @@ class TrackerViewModelTest extends TestCase
         $config = $this->createStub(Config::class);
         $config->method('isPushEnabled')->willReturn(true);
 
-        self::assertTrue((new TrackerViewModel($config))->isPushEnabled());
+        self::assertTrue((new TrackerViewModel($config, $this->createStub(TrackingConsent::class)))->isPushEnabled());
     }
 
     public function testGetVapidPublicKeyReflectsConfig(): void
@@ -83,7 +84,7 @@ class TrackerViewModelTest extends TestCase
         $config = $this->createStub(Config::class);
         $config->method('getVapidPublicKey')->willReturn('public-key-b64url');
 
-        self::assertSame('public-key-b64url', (new TrackerViewModel($config))->getVapidPublicKey());
+        self::assertSame('public-key-b64url', (new TrackerViewModel($config, $this->createStub(TrackingConsent::class)))->getVapidPublicKey());
     }
 
     public function testIsGtmBridgeEnabledReflectsConfig(): void
@@ -91,7 +92,7 @@ class TrackerViewModelTest extends TestCase
         $config = $this->createStub(Config::class);
         $config->method('isGtmBridgeEnabled')->willReturn(true);
 
-        self::assertTrue((new TrackerViewModel($config))->isGtmBridgeEnabled());
+        self::assertTrue((new TrackerViewModel($config, $this->createStub(TrackingConsent::class)))->isGtmBridgeEnabled());
     }
 
     public function testIsExitIntentEnabledReflectsConfig(): void
@@ -99,7 +100,7 @@ class TrackerViewModelTest extends TestCase
         $config = $this->createStub(Config::class);
         $config->method('isExitIntentEnabled')->willReturn(true);
 
-        self::assertTrue((new TrackerViewModel($config))->isExitIntentEnabled());
+        self::assertTrue((new TrackerViewModel($config, $this->createStub(TrackingConsent::class)))->isExitIntentEnabled());
     }
 
     public function testIsSocialProofEnabledReflectsConfig(): void
@@ -107,7 +108,7 @@ class TrackerViewModelTest extends TestCase
         $config = $this->createStub(Config::class);
         $config->method('isSocialProofEnabled')->willReturn(true);
 
-        self::assertTrue((new TrackerViewModel($config))->isSocialProofEnabled());
+        self::assertTrue((new TrackerViewModel($config, $this->createStub(TrackingConsent::class)))->isSocialProofEnabled());
     }
 
     public function testIsLowStockWidgetEnabledReflectsConfig(): void
@@ -115,7 +116,7 @@ class TrackerViewModelTest extends TestCase
         $config = $this->createStub(Config::class);
         $config->method('isLowStockWidgetEnabled')->willReturn(true);
 
-        self::assertTrue((new TrackerViewModel($config))->isLowStockWidgetEnabled());
+        self::assertTrue((new TrackerViewModel($config, $this->createStub(TrackingConsent::class)))->isLowStockWidgetEnabled());
     }
 
     public function testIsCrossSellWidgetEnabledReflectsConfig(): void
@@ -123,7 +124,7 @@ class TrackerViewModelTest extends TestCase
         $config = $this->createStub(Config::class);
         $config->method('isCrossSellWidgetEnabled')->willReturn(true);
 
-        self::assertTrue((new TrackerViewModel($config))->isCrossSellWidgetEnabled());
+        self::assertTrue((new TrackerViewModel($config, $this->createStub(TrackingConsent::class)))->isCrossSellWidgetEnabled());
     }
 
     public function testIsChannelConsentCaptureEnabledReflectsConfig(): void
@@ -131,7 +132,7 @@ class TrackerViewModelTest extends TestCase
         $config = $this->createStub(Config::class);
         $config->method('isChannelConsentCaptureEnabled')->willReturn(true);
 
-        self::assertTrue((new TrackerViewModel($config))->isChannelConsentCaptureEnabled());
+        self::assertTrue((new TrackerViewModel($config, $this->createStub(TrackingConsent::class)))->isChannelConsentCaptureEnabled());
     }
 
     public function testIsEmailCaptureEnabledReflectsConfig(): void
@@ -139,7 +140,7 @@ class TrackerViewModelTest extends TestCase
         $config = $this->createStub(Config::class);
         $config->method('isEmailCaptureEnabled')->willReturn(true);
 
-        self::assertTrue((new TrackerViewModel($config))->isEmailCaptureEnabled());
+        self::assertTrue((new TrackerViewModel($config, $this->createStub(TrackingConsent::class)))->isEmailCaptureEnabled());
     }
 
     public function testEmailCaptureCopyDelegatesToConfig(): void
@@ -150,7 +151,7 @@ class TrackerViewModelTest extends TestCase
         $config->method('getEmailCaptureBody')->willReturn('Body');
         $config->method('getEmailCaptureCtaLabel')->willReturn('Go');
 
-        $viewModel = new TrackerViewModel($config);
+        $viewModel = new TrackerViewModel($config, $this->createStub(TrackingConsent::class));
 
         self::assertSame(12, $viewModel->getEmailCaptureDelaySeconds());
         self::assertSame('Headline', $viewModel->getEmailCaptureHeadline());
@@ -160,11 +161,24 @@ class TrackerViewModelTest extends TestCase
 
     public function testEmailCaptureConfirmTextAsksToCheckTheInbox(): void
     {
-        $viewModel = new TrackerViewModel($this->createStub(Config::class));
+        $viewModel = new TrackerViewModel($this->createStub(Config::class), $this->createStub(TrackingConsent::class));
 
         self::assertSame(
             'Almost done! Check your inbox and click the link in our email to confirm your subscription.',
             $viewModel->getEmailCaptureConfirmText()
         );
+    }
+
+    public function testPassesOnWhichCookieHoldsTheConsent(): void
+    {
+        $consent = $this->createStub(TrackingConsent::class);
+        $consent->method('isRequired')->willReturn(true);
+        $consent->method('getCookieName')->willReturn('cookie-answer');
+        $consent->method('getExpectedText')->willReturn('marketing:true');
+        $viewModel = new TrackerViewModel($this->createStub(Config::class), $consent);
+
+        self::assertTrue($viewModel->isCookieConsentRequired());
+        self::assertSame('cookie-answer', $viewModel->getConsentCookieName());
+        self::assertSame('marketing:true', $viewModel->getConsentCookieText());
     }
 }

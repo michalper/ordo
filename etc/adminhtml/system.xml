@@ -847,6 +847,28 @@
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                 </field>
+                <field id="cookie_consent" translate="label comment" type="select" sortOrder="12" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Wait Until the Visitor Accepts Cookies</label>
+                    <source_model>Ordo\Automation\Model\Config\Source\CookieConsentMode</source_model>
+                    <comment>Until then Ordo sets no visitor cookie, records nothing and shows no popups. For Magento's notice, also turn on Cookie Restriction Mode under Web > Default Cookie Settings.</comment>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="cookie_consent_name" translate="label comment" type="text" sortOrder="13" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Name of the Consent Cookie</label>
+                    <comment>The cookie in which your cookie tool saves the visitor's answer. You will find it in the tool's help. Left empty, nothing is tracked.</comment>
+                    <depends>
+                        <field id="enabled">1</field>
+                        <field id="cookie_consent">other</field>
+                    </depends>
+                </field>
+                <field id="cookie_consent_text" translate="label comment" type="text" sortOrder="14" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Text in the Cookie That Means Yes</label>
+                    <comment>For example "marketing:true". Left empty, any value of the cookie counts as a yes.</comment>
+                    <depends>
+                        <field id="enabled">1</field>
+                        <field id="cookie_consent">other</field>
+                    </depends>
+                </field>
                 <field id="view_threshold" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Tag a customer after this many views of the same item</label>
                     <validate>validate-digits validate-greater-than-zero</validate>

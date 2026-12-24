@@ -7,6 +7,10 @@ $viewModel = $block->getData('view_model');
 <?php if ($viewModel->isTrackingEnabled()): ?>
 <script
     src="<?= $escaper->escapeUrl($block->getViewFileUrl('Ordo_Automation::js/tracker.js')) ?>"
+    <?php if ($viewModel->isCookieConsentRequired()): ?>
+    data-consent-cookie="<?= $escaper->escapeHtmlAttr($viewModel->getConsentCookieName()) ?>"
+    data-consent-text="<?= $escaper->escapeHtmlAttr($viewModel->getConsentCookieText()) ?>"
+    <?php endif; ?>
     data-poll-enabled="<?= $viewModel->isPollEnabled() ? '1' : '0' ?>"
     data-poll-interval="<?= (int) $viewModel->getPollIntervalSeconds() ?>"
     data-push-enabled="<?= $viewModel->isPushEnabled() ? '1' : '0' ?>"

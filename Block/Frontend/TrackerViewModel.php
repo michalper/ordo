@@ -5,12 +5,32 @@ namespace Ordo\Automation\Block\Frontend;
 
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Track\TrackingConsent;
 
 class TrackerViewModel implements ArgumentInterface
 {
     public function __construct(
-        private readonly Config $config
+        private readonly Config $config,
+        private readonly TrackingConsent $trackingConsent
     ) {
+    }
+
+    /**
+     * Only settings, never this visitor's answer: the page around the script is cached for everyone.
+     */
+    public function isCookieConsentRequired(): bool
+    {
+        return $this->trackingConsent->isRequired();
+    }
+
+    public function getConsentCookieName(): string
+    {
+        return $this->trackingConsent->getCookieName();
+    }
+
+    public function getConsentCookieText(): string
+    {
+        return $this->trackingConsent->getExpectedText();
     }
 
     public function isTrackingEnabled(): bool

@@ -1734,3 +1734,116 @@ QUnit.module('Ordo_Automation/js/tracker (email capture)', function () {
         assert.ok(document.cookie.indexOf('ordo_email_capture_dismissed=1') !== -1, 'dismissed cookie set');
     });
 });
+
+QUnit.module('Ordo_Automation/js/tracker (cookie consent)', function () {
+    const ALL_ON = {
+        'data-consent-cookie': 'cookie-answer',
+        'data-consent-text': 'marketing:true',
+        'data-poll-enabled': '1',
+        'data-gtm-bridge-enabled': '1',
+        'data-exit-intent-enabled': '1',
+        'data-email-capture-enabled': '1'
+    };
+
+    function sentEvents(tracker) {
+        return tracker.fetchCalls.map(function (call) {
+            return call.options.body.get('event_type') + '=' + call.options.body.get('event_key');
+        });
+    }
+
+    QUnit.test('before the answer nothing is stored, sent or started', function (assert) {
+        const tracker = loadTracker(ALL_ON, { url: 'https://example.test/?utm_source=ad' });
+        const window = tracker.dom.window;
+        window.ordoTrack('product_view', 'SKU-1');
+        const leave = new window.MouseEvent('mouseout', { clientY: -1, relatedTarget: null, bubbles: true });
+        window.document.dispatchEvent(leave);
+
+        assert.strictEqual(window.document.cookie, '');
+        assert.strictEqual(window.sessionStorage.length, 0);
+        assert.strictEqual(window.dataLayer, undefined);
+        assert.deepEqual(tracker.fetchCalls, []);
+        assert.deepEqual(tracker.timeouts, []);
+        assert.deepEqual(tracker.intervals.map(function (timer) {
+            return timer.ms;
+        }), [1000], 'only the check for the answer');
+    });
+
+    QUnit.test('starts without a reload when the visitor accepts, with the events that waited', function (assert) {
+        const tracker = loadTracker(ALL_ON, { url: 'https://example.test/?utm_source=ad' });
+        const window = tracker.dom.window;
+        window.ordoTrack('product_view', 'SKU-1');
+
+        window.document.cookie = 'cookie-answer=' + encodeURIComponent('{marketing:false}');
+        tracker.intervals[0].fn();
+        assert.deepEqual(tracker.fetchCalls, [], 'a no is not a yes');
+
+        window.document.cookie = 'cookie-answer=' + encodeURIComponent('{marketing:true}');
+        const cleared = [];
+        const realClear = global.clearInterval;
+        const realTimeout = global.setTimeout;
+        const realInterval = global.setInterval;
+        const started = [];
+        global.clearInterval = function (id) {
+            cleared.push(id);
+        };
+        global.setTimeout = global.setInterval = function (fn, ms) {
+            started.push(ms);
+            return 7;
+        };
+        try {
+            tracker.intervals[0].fn();
+        } finally {
+            global.clearInterval = realClear;
+            global.setTimeout = realTimeout;
+            global.setInterval = realInterval;
+        }
+
+        assert.deepEqual(cleared, [0], 'the check stops');
+        assert.deepEqual(sentEvents(tracker), ['utm_source=ad', 'product_view=SKU-1']);
+        assert.deepEqual(started, [2000, 15000, 8000], 'polling and the newsletter popup start');
+        assert.deepEqual(window.dataLayer.map(function (item) {
+            return item.event;
+        }), ['ordo_page_view', 'ordo_utm_source', 'ordo_product_view']);
+        assert.ok(/ordo_visitor_id=/.test(window.document.cookie));
+    });
+
+    QUnit.test('starts at once when the visitor accepted earlier', function (assert) {
+        const tracker = loadTracker(ALL_ON, { preCookie: 'cookie-answer=marketing:true' });
+
+        assert.ok(/ordo_visitor_id=/.test(tracker.dom.window.document.cookie));
+        tracker.dom.window.ordoTrack('product_view', 'SKU-1');
+        assert.deepEqual(sentEvents(tracker), ['product_view=SKU-1']);
+    });
+
+    QUnit.test('removes the visitor cookie of someone who has not accepted', function (assert) {
+        const tracker = loadTracker(ALL_ON, { preCookie: 'ordo_visitor_id=old-visitor' });
+
+        assert.strictEqual(tracker.dom.window.document.cookie, '');
+    });
+
+    QUnit.test('a withdrawn consent stops the next event', function (assert) {
+        const tracker = loadTracker(ALL_ON, { preCookie: 'cookie-answer=marketing:true' });
+        tracker.dom.window.document.cookie = 'cookie-answer=marketing:false';
+        tracker.dom.window.ordoTrack('product_view', 'SKU-1');
+
+        assert.deepEqual(tracker.fetchCalls, []);
+    });
+
+    QUnit.test('reads the answer the way Magento and other tools write it', function (assert) {
+        [
+            ['user_allowed_save_cookie', '"1":1', 'user_allowed_save_cookie=%7B%221%22%3A1%7D', true],
+            ['user_allowed_save_cookie', '"1":1', 'user_allowed_save_cookie=%7B%2211%22%3A1%7D', false],
+            ['answer', '', 'answer=yes', true],
+            ['answer', '', 'answer=', false],
+            ['answer', '', 'other-answer=yes', false],
+            ['answer', 'ok', 'answer=100%ok', true],
+            ['', '', 'answer=yes', false]
+        ].forEach(function (row) {
+            const tracker = loadTracker(
+                { 'data-consent-cookie': row[0], 'data-consent-text': row[1] },
+                { preCookie: row[2] }
+            );
+            assert.strictEqual(/ordo_visitor_id=/.test(tracker.dom.window.document.cookie), row[3], row[2]);
+        });
+    });
+});
