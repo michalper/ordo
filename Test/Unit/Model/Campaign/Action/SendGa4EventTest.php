@@ -15,6 +15,7 @@ use Ordo\Automation\Model\Campaign\MessageSendRetryQueue;
 use Ordo\Automation\Model\Http\JsonApiClient;
 use Ordo\Automation\Model\RateLimit\OutboundRateLimiter;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
@@ -124,6 +125,40 @@ class SendGa4EventTest extends TestCase
 
         $context = ['order_id' => 55, 'customer_id' => 42];
         $this->makeAction()->execute($context, []);
+    }
+
+    /**
+     * @param array<string, int|null> $context
+     */
+    #[DataProvider('guestContexts')]
+    #[AllowMockObjectsWithoutExpectations]
+    public function testEveryGuestOrderIsAPersonOfItsOwn(array $context): void
+    {
+        $this->orderRepository->method('get')->willReturn($this->makeOrder());
+        $this->jsonApiClient->expects(self::once())
+            ->method('postJson')
+            ->with(
+                self::anything(),
+                self::callback(static fn (array $p): bool => $p['client_id'] === 'ordo-order-100000123'),
+                self::anything(),
+                self::anything(),
+                self::anything()
+            )
+            ->willReturn([]);
+
+        $this->makeAction()->execute($context, []);
+    }
+
+    /**
+     * @return array<string, array{array<string, int|null>}>
+     */
+    public static function guestContexts(): array
+    {
+        return [
+            'customer 0' => [['order_id' => 55, 'customer_id' => 0]],
+            'no customer' => [['order_id' => 55]],
+            'null' => [['order_id' => 55, 'customer_id' => null]],
+        ];
     }
 
     #[AllowMockObjectsWithoutExpectations]
