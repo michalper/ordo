@@ -135,7 +135,7 @@
         <helper class="\Ordo\Automation\Test\Mftf\Helper\QueueConsumerHelper" method="drainQueueWithRetry" stepKey="runGroupChange">
             <argument name="topic">ordo.automation.segment.bulk_action</argument>
         </helper>
-        <amOnPage url="admin/customer/index/edit/id/$createCustomer.id$" stepKey="openCustomer"/>
+        <amOnPage url="{{AdminEditCustomerPage.url($createCustomer.id$)}}" stepKey="openCustomer"/>
         <waitForPageLoad stepKey="waitForCustomer"/>
         <waitForText selector=".customer-information" userInput="Wholesale" stepKey="seeNewGroup"/>
     </test>
