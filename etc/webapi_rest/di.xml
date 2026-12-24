@@ -10,4 +10,9 @@
     <type name="Ordo\Automation\Api\AiAgentQuoteManagementInterface">
         <plugin name="ordo_automation_authenticate_ai_agent_quote" type="Ordo\Automation\Plugin\AiAgent\AuthenticateQuoteRequestPlugin"/>
     </type>
+
+    <!-- Customers who sign up in a separate storefront, see the plugin. -->
+    <type name="Magento\Customer\Api\AccountManagementInterface">
+        <plugin name="ordo_automation_announce_api_registration" type="Ordo\Automation\Plugin\Customer\AnnounceApiRegistration"/>
+    </type>
 </config>

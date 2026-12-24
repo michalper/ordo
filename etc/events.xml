@@ -6,6 +6,13 @@
         <observer name="ordo_automation_assign_lead_routing_rule" instance="Ordo\Automation\Observer\AssignLeadRoutingRule"/>
         <observer name="ordo_automation_redeem_referral_code" instance="Ordo\Automation\Observer\RedeemReferralCode"/>
     </event>
+    <!-- Plugin\Customer\AnnounceApiRegistration. No referral here: its code lives in the session of
+         Magento's own storefront. -->
+    <event name="ordo_customer_registered_over_api">
+        <observer name="ordo_automation_send_welcome_email" instance="Ordo\Automation\Observer\SendWelcomeEmail"/>
+        <observer name="ordo_automation_dispatch_customer_registered_campaigns" instance="Ordo\Automation\Observer\DispatchCustomerRegisteredCampaigns"/>
+        <observer name="ordo_automation_assign_lead_routing_rule" instance="Ordo\Automation\Observer\AssignLeadRoutingRule"/>
+    </event>
     <!-- Magento's own hook for extra cart price rule conditions; the list is built in the admin
          (rule editor) and again wherever rules are validated (storefront, REST, GraphQL). -->
     <event name="salesrule_rule_condition_combine">

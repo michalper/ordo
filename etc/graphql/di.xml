@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <!-- Customers who sign up in a separate storefront, see the plugin. -->
+    <type name="Magento\Customer\Api\AccountManagementInterface">
+        <plugin name="ordo_automation_announce_api_registration" type="Ordo\Automation\Plugin\Customer\AnnounceApiRegistration"/>
+    </type>
+</config>
