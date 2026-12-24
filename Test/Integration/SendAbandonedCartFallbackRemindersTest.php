@@ -8,6 +8,7 @@ use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\CustomerInterfaceFactory;
 use Magento\Customer\Model\CustomerRegistry;
+use Magento\Directory\Model\CurrencyFactory;
 use Magento\Framework\App\Bootstrap;
 use Magento\Framework\App\MutableScopeConfig;
 use Magento\Framework\App\ResourceConnection;
@@ -20,6 +21,7 @@ use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Cron\SendAbandonedCartFallbackReminders;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\AbandonedCart\CartRestoreToken;
 use Ordo\Automation\Model\Campaign\Action\SendSms;
 use Ordo\Automation\Model\Campaign\Action\SendWhatsApp;
 use Ordo\Automation\Model\ConsentChannel;
@@ -127,6 +129,19 @@ class SendAbandonedCartFallbackRemindersTest extends TestCase
 
         self::assertCount(1, $recordingSender->calls, 'An unopened reminder past the delay must fall back.');
         self::assertSame('+15551234567', $recordingSender->calls[0]['toPhone']);
+        $quote = self::$objectManager->get(CartRepositoryInterface::class)->get((int) $this->quoteId);
+        $price = self::$objectManager->get(CurrencyFactory::class)->create()
+            ->load((string) $quote->getQuoteCurrencyCode())
+            ->formatTxt((float) $quote->getSubtotal());
+        self::assertMatchesRegularExpression(
+            '~^You left something in your cart \(' . preg_quote($price, '~') . '\)\. Complete your order: http\S+$~',
+            $recordingSender->calls[0]['message']
+        );
+        self::assertSame(1, preg_match('~\?token=(\S+)$~', $recordingSender->calls[0]['message'], $link));
+        self::assertSame(
+            $this->quoteId,
+            self::$objectManager->get(CartRestoreToken::class)->resolve(urldecode($link[1]))
+        );
 
         self::assertNotNull(
             $this->loadFallbackSentAt($reminderLogId),

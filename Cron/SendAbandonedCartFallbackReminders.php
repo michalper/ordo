@@ -5,6 +5,7 @@ namespace Ordo\Automation\Cron;
 
 use Magento\Framework\App\ResourceConnection;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\AbandonedCart\FallbackSmsText;
 use Ordo\Automation\Model\Campaign\Action\SendSms;
 use Ordo\Automation\Model\Campaign\Action\SendWhatsApp;
 use Ordo\Automation\Model\Config\Source\AbandonedCartFallbackChannel;
@@ -34,10 +35,11 @@ use Ordo\Automation\Model\MessageLogEvent;
  *
  * @phpstan-type DueRow array{
  *     log_entity_id: int|string,
+ *     quote_id: int|string,
  *     customer_id: int|string,
- *     customer_email: string,
- *     customer_firstname: string|null,
- *     subtotal: float|string
+ *     store_id: int|string,
+ *     subtotal: float|string,
+ *     quote_currency_code: string
  * }
  */
 class SendAbandonedCartFallbackReminders
@@ -59,7 +61,8 @@ class SendAbandonedCartFallbackReminders
         private readonly SendWhatsApp $sendWhatsApp,
         private readonly CronRunLogger $cronRunLogger,
         private readonly RunTimeBudget $runTimeBudget,
-        private readonly StoreSettingGroups $storeSettingGroups
+        private readonly StoreSettingGroups $storeSettingGroups,
+        private readonly FallbackSmsText $smsText
     ) {
     }
 
@@ -155,7 +158,7 @@ class SendAbandonedCartFallbackReminders
             ->joinInner(
                 ['q' => $quoteTable],
                 'q.entity_id = l.quote_id',
-                ['customer_id', 'customer_email', 'customer_firstname', 'subtotal']
+                ['quote_id' => 'entity_id', 'customer_id', 'store_id', 'subtotal', 'quote_currency_code']
             )
             ->joinLeft(
                 ['mle' => $eventTable],
@@ -213,10 +216,6 @@ class SendAbandonedCartFallbackReminders
     private function sendFallback(string $channel, int $whatsAppTemplateId, array $row): void
     {
         $context = ['customer_id' => (int) $row['customer_id']];
-        $cartText = sprintf(
-            'You left something in your cart! Complete your order of %s.',
-            (string) $row['subtotal']
-        );
 
         if ($channel === AbandonedCartFallbackChannel::WHATSAPP) {
             if ($whatsAppTemplateId <= 0) {
@@ -227,6 +226,11 @@ class SendAbandonedCartFallbackReminders
             return;
         }
 
-        $this->sendSms->execute($context, ['message' => $cartText]);
+        $this->sendSms->execute($context, ['message' => $this->smsText->build(
+            (int) $row['quote_id'],
+            (int) $row['store_id'],
+            (float) $row['subtotal'],
+            $row['quote_currency_code']
+        )]);
     }
 }

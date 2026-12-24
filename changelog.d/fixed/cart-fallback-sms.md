@@ -1,0 +1,1 @@
+- The SMS for a cart whose reminder email was not opened is in the language of the store view, shows the amount with its currency and has a link that brings the cart back. Before, it was always in English, with a bare number such as "150.0000" and no link.
