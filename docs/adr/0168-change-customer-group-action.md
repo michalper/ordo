@@ -28,6 +28,6 @@ customer list.
 ## Consequences
 
 - Every customer is saved one at a time, about 80 ms each: 13 minutes for 10,000 customers.
-  It happens in the background.  Other bulk actions queued later wait for it.
+  It happens in the background. Other bulk actions queued later wait for it.
 - An admin who may edit campaigns but not customers can still change groups with a campaign, just as they
   can already give coupons and points with one.
