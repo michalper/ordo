@@ -19,6 +19,9 @@
         <job name="ordo_automation_calculate_reorder_cycle" instance="Ordo\Automation\Cron\RecalculateReorderCyclesNightly" method="execute">
             <schedule>0 2 * * *</schedule>
         </job>
+        <job name="ordo_automation_clean_up_deleted_customers" instance="Ordo\Automation\Cron\CleanUpDeletedCustomers" method="execute">
+            <schedule>40 * * * *</schedule>
+        </job>
         <job name="ordo_automation_compute_campaign_attribution" instance="Ordo\Automation\Cron\ComputeCampaignAttribution" method="execute">
             <schedule>0 * * * *</schedule>
         </job>

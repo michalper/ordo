@@ -233,6 +233,8 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
   `Model/ConsentChannel.php` — per-channel (email/SMS/WhatsApp/push/RCS) consent tracking, plus a
   second, additive per-topic register (`Model/ConsentTopic.php`, promotional/account-updates)
 - `Controller/Adminhtml/Gdpr/` — admin export/erase/set-consent actions
+- `Observer/RememberDeletedCustomer.php`, `Cron/CleanUpDeletedCustomers.php` — deletes the Ordo data of a
+  customer deleted in Magento, within about an hour (docs/adr/0166)
 - `Controller/Email/StatusCallback.php` stops email to an address that bounced for good;
   `Observer/ResumeEmailAfterAddressChange.php` starts it again when the customer changes the address
 - `Observer/SyncNewsletterConsent.php` — joining/leaving Magento's newsletter allows/stops promotional
