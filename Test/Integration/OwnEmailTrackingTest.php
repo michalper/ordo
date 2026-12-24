@@ -43,7 +43,8 @@ class OwnEmailTrackingTest extends TestCase
     {
         $this->resource = self::$objectManager->get(ResourceConnection::class);
         $this->connection = $this->resource->getConnection();
-        $this->messageId = 'ordo.' . bin2hex(random_bytes(16)) . '@shop.example';
+        // The shop's address is part of the id: a long one must not be cut off in the database.
+        $this->messageId = 'ordo.' . bin2hex(random_bytes(16)) . '@shop.a-company-with-a-long-name.example';
     }
 
     protected function tearDown(): void
