@@ -64,4 +64,56 @@ class CheapestItemFreeTest extends TestCase
 
         self::assertSame($discountData, $action->calculate($rule, $item, 3));
     }
+
+    /**
+     * With discounts applied to prices including tax, Magento sets a separate price to discount.
+     */
+    public function testCalculateDiscountsThePriceMagentoSetForDiscounts(): void
+    {
+        $tracker = $this->createStub(QualifyingSetTracker::class);
+        $tracker->method('isFreeItem')->willReturn(true);
+
+        $discountData = $this->createMock(DiscountData::class);
+        $discountData->expects(self::once())->method('setAmount')->with(123.0);
+        $discountData->expects(self::once())->method('setBaseAmount')->with(246.0);
+
+        $discountDataFactory = $this->createStub(DiscountDataFactory::class);
+        $discountDataFactory->method('create')->willReturn($discountData);
+
+        $item = $this->createStub(AbstractItem::class);
+        $item->method('getCalculationPrice')->willReturn(100.0);
+        $item->method('getBaseCalculationPrice')->willReturn(200.0);
+        $item->method('__call')->willReturnMap([
+            ['getDiscountCalculationPrice', [], 123.0],
+            ['getBaseDiscountCalculationPrice', [], 246.0],
+        ]);
+
+        (new CheapestItemFree($tracker, $discountDataFactory))->calculate($this->createStub(Rule::class), $item, 3);
+    }
+
+    /**
+     * A product sold by weight: less than one unit in the cart is discounted for what is there.
+     */
+    public function testHalfAUnitAtTheOrdinaryPriceWhenADiscountPriceIsMissing(): void
+    {
+        $tracker = $this->createStub(QualifyingSetTracker::class);
+        $tracker->method('isFreeItem')->willReturn(true);
+
+        $discountData = $this->createMock(DiscountData::class);
+        $discountData->expects(self::once())->method('setAmount')->with(50.0);
+        $discountData->expects(self::once())->method('setBaseAmount')->with(100.0);
+
+        $discountDataFactory = $this->createStub(DiscountDataFactory::class);
+        $discountDataFactory->method('create')->willReturn($discountData);
+
+        $item = $this->createStub(AbstractItem::class);
+        $item->method('getCalculationPrice')->willReturn(100.0);
+        $item->method('getBaseCalculationPrice')->willReturn(200.0);
+        $item->method('__call')->willReturnMap([
+            ['getDiscountCalculationPrice', [], 123.0],
+            ['getBaseDiscountCalculationPrice', [], null],
+        ]);
+
+        (new CheapestItemFree($tracker, $discountDataFactory))->calculate($this->createStub(Rule::class), $item, 0.5);
+    }
 }
