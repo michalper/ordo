@@ -1,1 +1,0 @@
-- Deleting a customer in Magento now also deletes what Ordo kept about them, such as tags, scores, browsing history, messages and the address they were sent to. It happens in the background within about an hour. The results of past campaigns stay. Before, all of it was left behind.

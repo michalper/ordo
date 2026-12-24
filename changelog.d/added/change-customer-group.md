@@ -1,1 +1,0 @@
-- New action "Change the customer group": move everyone in a segment to another customer group at once, or let a campaign do it, for example after a customer spends enough. On the segment page it is offered only to admins who may manage customers.

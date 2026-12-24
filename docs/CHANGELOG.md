@@ -13,6 +13,28 @@ release time. `## [Unreleased]` below stays empty.
 
 ## [Unreleased]
 
+## [1.26.0] - 2026-12-24
+
+### Added
+
+- New action "Change the customer group": move everyone in a segment to another customer group at once, or let a campaign do it, for example after a customer spends enough. On the segment page it is offered only to admins who may manage customers.
+- Choose which payment methods use the credit limit (Stores → Configuration → Ordo Automation → Credit Limit Alert), for example only bank transfer. Orders paid another way, such as by card, then neither use up the limit nor get stopped at checkout. With nothing selected, every method counts, as before.
+
+### Changed
+
+- Plainer texts in the admin: notes in the settings, the campaign timeline, the dashboard and the email step no longer use names from the code. "CLV At Least" is now "Customer Lifetime Value At Least".
+
+### Fixed
+
+- The names of scheduled messages on the dashboard are translated, the Product Performance report shows "18414" purchases instead of "18414.0000", and the Template Test Send page has one heading instead of two.
+- Deleting a customer in Magento now also deletes what Ordo kept about them, such as tags, scores, browsing history, messages and the address they were sent to. It happens in the background within about an hour. The results of past campaigns stay. Before, all of it was left behind.
+- The Order Approvals list no longer shows an order as "Pending" after it was canceled or moved on in the admin. It now says "No Longer Waiting" and offers no Approve and Reject links, which only ended in an error. An order put on hold is still "Pending".
+- The Product Performance report no longer shows a negative "Abandon Rate". It compared all purchases ever made with views counted only since tracking was switched on. It now compares the views and orders of the last 7 days. The two totals next to it are unchanged.
+- An email that went out on the second try, after the mail server was busy, had no one-click unsubscribe and its opens, clicks and returns were not counted. It is now the same as an email sent at once.
+- "Send test" and "Duplicate" are now on the steps of a saved campaign too. They used to appear only on steps added since the page was opened. A duplicated step now also keeps its split variants and condition groups.
+- A segment that a campaign, another segment, an ad audience or a cart price rule still uses can no longer be deleted by accident. The message lists where it is used. Before, those campaigns and discounts silently stopped working for everyone.
+- The settings page shows the numbers Ordo really uses. Over 70 fields, such as "Send reminder N minutes after last cart activity", looked empty although a default was in use.
+
 ## [1.25.0] - 2026-12-24
 
 ### Added
