@@ -50,6 +50,34 @@ class ReorderCycleDriftRatiosTest extends TestCase
         }
     }
 
+    public function testACustomerWhoStoppedBuyingLongAgoIsNoLongerAtRisk(): void
+    {
+        $resource = self::$objectManager->get(ResourceConnection::class);
+        $connection = $resource->getConnection();
+        $connection->beginTransaction();
+        try {
+            $onSchedule = $this->customerWithCycles($resource, [[10, 2]]);
+            $late = $this->customerWithCycles($resource, [[10, 20]]);
+            $gone = $this->customerWithCycles($resource, [[10, 400]]);
+            // Stopped buying one product long ago, is late with another.
+            $lateWithOneOfTwo = $this->customerWithCycles($resource, [[10, 400], [10, 20]]);
+            $all = [$onSchedule, $late, $gone, $lateWithOneOfTwo];
+
+            $calculator = self::$objectManager->create(ReorderCycleDriftCalculator::class);
+
+            self::assertEqualsCanonicalizing(
+                [$late, $lateWithOneOfTwo],
+                array_intersect($calculator->getAtRiskCustomerIds(0.75, 30), $all)
+            );
+            self::assertEqualsCanonicalizing(
+                [$late, $gone, $lateWithOneOfTwo],
+                array_intersect($calculator->getAtRiskCustomerIds(0.75, 0), $all)
+            );
+        } finally {
+            $connection->rollBack();
+        }
+    }
+
     /**
      * @param list<array{0: int, 1: int}> $cycles
      */
@@ -67,7 +95,7 @@ class ReorderCycleDriftRatiosTest extends TestCase
                 'sku' => 'ordo-drift-' . $index,
                 'avg_interval_days' => $interval,
                 'last_order_date' => gmdate('Y-m-d', time() - $daysAgo * 86400),
-                'next_expected_date' => gmdate('Y-m-d'),
+                'next_expected_date' => gmdate('Y-m-d', time() + ($interval - $daysAgo) * 86400),
                 'orders_considered' => 3,
             ]);
         }

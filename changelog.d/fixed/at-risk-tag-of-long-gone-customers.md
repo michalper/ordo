@@ -1,0 +1,1 @@
+- The tag "reorder_cycle_at_risk" is taken off a customer whose expected order is overdue by more than the number of days after which reminders stop (30 by default). Before, a customer who stopped buying a product kept the tag for good and came back in every weekly email to the sales rep.

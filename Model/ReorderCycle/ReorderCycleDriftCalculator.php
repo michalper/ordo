@@ -93,6 +93,35 @@ class ReorderCycleDriftCalculator
     }
 
     /**
+     * Customers with a cycle that has reached the ratio, but whose expected order isn't overdue by
+     * more than $maxAgeDays (0 = no limit). Past that the customer isn't late with this product any
+     * more, they have stopped buying it.
+     *
+     * @return int[]
+     */
+    public function getAtRiskCustomerIds(float $minRatio, int $maxAgeDays): array
+    {
+        $now = $this->dateTime->gmtTimestamp();
+        $connection = $this->resourceConnection->getConnection();
+        $select = $connection->select()
+            ->distinct()
+            ->from($this->resourceConnection->getTableName('ordo_reorder_cycle'), ['customer_id'])
+            ->where('avg_interval_days >= ?', 1)
+            ->where(
+                sprintf('GREATEST(%d - UNIX_TIMESTAMP(last_order_date), 0) / 86400 / avg_interval_days >= ?', $now),
+                (string) $minRatio
+            );
+        if ($maxAgeDays > 0) {
+            $select->where('next_expected_date >= ?', gmdate('Y-m-d', $now - $maxAgeDays * 86400));
+        }
+
+        /** @var string[] $customerIds */
+        $customerIds = $connection->fetchCol($select);
+
+        return array_map(static fn (string $customerId): int => (int) $customerId, $customerIds);
+    }
+
+    /**
      * Drops the getDriftRatiosForAllCustomers() snapshot - see RfmCalculator::
      * resetSnapshotCache()'s own docblock for why this exists and who calls it.
      */

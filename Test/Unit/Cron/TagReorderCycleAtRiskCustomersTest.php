@@ -24,7 +24,7 @@ class TagReorderCycleAtRiskCustomersTest extends TestCase
         $config->method('isReorderReminderEnabled')->willReturn(false);
 
         $driftCalculator = $this->createMock(ReorderCycleDriftCalculator::class);
-        $driftCalculator->expects(self::never())->method('getDriftRatiosForAllCustomers');
+        $driftCalculator->expects(self::never())->method('getAtRiskCustomerIds');
 
         $tagManager = $this->createMock(CustomerTagManager::class);
 
@@ -43,9 +43,10 @@ class TagReorderCycleAtRiskCustomersTest extends TestCase
         $config = $this->createStub(Config::class);
         $config->method('isReorderReminderEnabled')->willReturn(true);
         $config->method('getReorderAtRiskDriftRatio')->willReturn(0.75);
+        $config->method('getReorderMaxAgeDays')->willReturn(30);
 
-        $driftCalculator = $this->createStub(ReorderCycleDriftCalculator::class);
-        $driftCalculator->method('getDriftRatiosForAllCustomers')->willReturn([5 => 0.9, 6 => 0.5, 7 => 0.8]);
+        $driftCalculator = $this->createMock(ReorderCycleDriftCalculator::class);
+        $driftCalculator->expects(self::once())->method('getAtRiskCustomerIds')->with(0.75, 30)->willReturn([5, 7]);
 
         // The actual tag/untag logic is CustomerTagManager::syncTagForSet()'s own responsibility
         // now (tested directly in CustomerTagManagerTest) - this test only verifies the cron
