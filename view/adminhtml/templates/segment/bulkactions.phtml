@@ -29,6 +29,14 @@ if (!$block->isSegmentSaved()) {
                    data-bulk-action-field="add_loyalty_points"
                    placeholder="<?= $escaper->escapeHtmlAttr(__('Points')) ?>"
                    aria-label="<?= $escaper->escapeHtmlAttr(__('Points')) ?>"/>
+            <select name="group_id" class="admin__control-select" required disabled hidden
+                    data-bulk-action-field="change_customer_group"
+                    aria-label="<?= $escaper->escapeHtmlAttr(__('Customer group')) ?>">
+                <option value=""><?= $escaper->escapeHtml(__('Customer group')) ?></option>
+                <?php foreach ($block->getCustomerGroups() as $groupId => $groupName): ?>
+                    <option value="<?= (int) $groupId ?>"><?= $escaper->escapeHtml($groupName) ?></option>
+                <?php endforeach; ?>
+            </select>
             <button type="submit" class="ordo-bulk-actions-button ordo-bulk-actions-run" hidden>
                 <?= $escaper->escapeHtml(__('Run')) ?>
             </button>

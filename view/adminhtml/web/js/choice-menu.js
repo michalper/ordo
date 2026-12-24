@@ -23,7 +23,8 @@ define(['Ordo_Automation/js/ordo-dom'], function (dom) {
             group: 'grid',
 
             add_tag: 'tag', remove_tag: 'tag', add_points: 'star', add_loyalty_points: 'medal',
-            assign_lead_routing_rule: 'users', send_email: 'mail', send_sms: 'chat', send_rcs: 'chat',
+            assign_lead_routing_rule: 'users', change_customer_group: 'users',
+            send_email: 'mail', send_sms: 'chat', send_rcs: 'chat',
             send_whatsapp: 'chat', send_push: 'chat', popup: 'cursor', notify: 'cursor', nps_survey: 'chat',
             generic_survey: 'chat',
             generate_coupon: 'coin', add_product_recommendations: 'bag', add_dynamic_content: 'grid',

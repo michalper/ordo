@@ -3,14 +3,15 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Model\Segment;
 
-use Ordo\Automation\Model\Segment\BulkActionMenu;
 use PHPUnit\Framework\TestCase;
 
 class BulkActionMenuTest extends TestCase
 {
+    use MakesBulkActionMenuTrait;
+
     public function testGroupsAndLabels(): void
     {
-        $menu = new BulkActionMenu();
+        $menu = $this->makeBulkActionMenu();
 
         self::assertSame([
             ['label' => 'Tags', 'items' => [
@@ -24,9 +25,21 @@ class BulkActionMenuTest extends TestCase
             ['label' => 'Sales', 'items' => [
                 ['value' => 'assign_lead_routing_rule', 'label' => 'Assign a sales rep'],
             ]],
+            ['label' => 'Customer account', 'items' => [
+                ['value' => 'change_customer_group', 'label' => 'Change the customer group'],
+            ]],
         ], $menu->getGroups());
         self::assertSame('Remove a tag', $menu->getLabel('remove_tag'));
         self::assertNull($menu->getLabel('send_email'));
+        self::assertSame([1 => 'General', 2 => 'Wholesale'], $menu->getCustomerGroups());
+    }
+
+    public function testAnAdminWhoMayNotManageCustomersCannotChangeTheirGroup(): void
+    {
+        $menu = $this->makeBulkActionMenu(false);
+
+        self::assertSame(['Tags', 'Points', 'Sales'], array_column($menu->getGroups(), 'label'));
+        self::assertNull($menu->getLabel('change_customer_group'));
     }
 
     /**
@@ -41,7 +54,7 @@ class BulkActionMenuTest extends TestCase
             $di->xpath('//type[@name="Ordo\Automation\Model\Campaign\ActionPool"]//item/@name') ?: []
         );
 
-        foreach ((new BulkActionMenu())->getGroups() as $group) {
+        foreach ($this->makeBulkActionMenu()->getGroups() as $group) {
             foreach ($group['items'] as $item) {
                 self::assertContains($item['value'], $registered);
             }

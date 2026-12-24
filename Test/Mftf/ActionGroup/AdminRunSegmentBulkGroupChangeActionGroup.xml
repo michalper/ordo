@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<actionGroups xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:mftf:Test/etc/actionGroupSchema.xsd">
+    <actionGroup name="AdminRunSegmentBulkGroupChangeActionGroup" extends="AdminRunSegmentBulkActionActionGroup">
+        <annotations>
+            <description>AdminRunSegmentBulkActionActionGroup for "Change the customer group", whose value is chosen from a list.</description>
+        </annotations>
+        <arguments>
+            <argument name="action" type="string" defaultValue="change_customer_group"/>
+            <argument name="value" type="string" defaultValue=""/>
+            <argument name="group" type="string"/>
+        </arguments>
+        <remove keyForRemoval="fillValue"/>
+        <selectOption selector=".ordo-bulk-actions-panel [name='group_id']" userInput="{{group}}" stepKey="chooseGroup" after="chooseAction"/>
+    </actionGroup>
+</actionGroups>

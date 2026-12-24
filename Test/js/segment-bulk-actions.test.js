@@ -7,7 +7,8 @@ const CONFIG = {
     menu: [
         { label: 'Tags', items: [{ value: 'add_tag', label: 'Add a tag' }, { value: 'remove_tag', label: 'Remove a tag' }] },
         { label: 'Other', items: [
-            { value: 'add_points', label: 'Add points' }, { value: 'assign_lead_routing_rule', label: 'Assign' }
+            { value: 'add_points', label: 'Add points' }, { value: 'change_customer_group', label: 'Change group' },
+            { value: 'assign_lead_routing_rule', label: 'Assign' }
         ] }
     ],
     texts: { title: 'Choose', chooseAnother: 'Another', close: 'Close', confirm: 'Sure?' }
@@ -21,6 +22,9 @@ function mount() {
             <strong data-bulk-action-name hidden></strong>
             <input type="text" name="tag" disabled hidden data-bulk-action-field="add_tag remove_tag">
             <input type="number" name="points" disabled hidden data-bulk-action-field="add_points">
+            <select name="group_id" disabled hidden data-bulk-action-field="change_customer_group">
+                <option value="">Group</option><option value="2">Wholesale</option>
+            </select>
             <button type="submit" hidden>Run</button>
             <button type="button" data-bulk-action-choose>Choose an action</button>
         </form></details>`
@@ -81,6 +85,11 @@ QUnit.test('runs only after it was confirmed', (assert) => {
     assert.equal(global.lastConfirm.content, 'Sure?');
     global.lastConfirm.actions.confirm();
     assert.equal(page.form.submitted, 1);
+
+    page.choose('change_customer_group');
+    page.find('[name="group_id"]').value = '2';
+    global.$(page.form).trigger('submit');
+    assert.equal(global.lastConfirm.title, 'Change group: Wholesale', 'the name, not the id');
 
     page.choose('assign_lead_routing_rule');
     global.$(page.form).trigger('submit');
