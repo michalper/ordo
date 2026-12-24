@@ -174,6 +174,17 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
     }
 
     /**
+     * Today in the store's time zone, as the cron counts it. PHP's date() is UTC here, which is
+     * already tomorrow for some hours of every day.
+     */
+    private function storeDay(int $yearsAgo): string
+    {
+        $today = self::$objectManager->get(TimezoneInterface::class)->date();
+
+        return $today->modify("-{$yearsAgo} years")->format('Y-m-d');
+    }
+
+    /**
      * $monthDayOffsetYears backdates the YEAR only, keeping today's real month+day - so the row
      * genuinely matches "today" regardless of which day this test happens to run on.
      */
@@ -181,7 +192,7 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
     {
         $customerId = $this->createPlainCustomer();
 
-        $dob = date('Y-m-d', (int) strtotime("-{$yearsAgo} years"));
+        $dob = $this->storeDay($yearsAgo);
         $customerRepository = self::$objectManager->get(CustomerRepositoryInterface::class);
         $customer = $customerRepository->getById($customerId);
         $customer->setDob($dob);
@@ -197,7 +208,7 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
         // customer_entity.created_at has no setter path through the repository that accepts an
         // arbitrary past date - same direct-UPDATE technique DispatchCustomerInactiveCampaignsTest
         // already uses.
-        $createdAt = date('Y-m-d H:i:s', (int) strtotime("-{$yearsAgo} years"));
+        $createdAt = $this->storeDay($yearsAgo) . ' 12:00:00';
         $connection = self::$objectManager->get(ResourceConnection::class)->getConnection();
         $connection->update(
             self::$objectManager->get(ResourceConnection::class)->getTableName('customer_entity'),
@@ -235,7 +246,7 @@ class DispatchCustomerAnniversaryCampaignsTest extends TestCase
         $orderId = (int) $order->getId();
         $this->orderIds[] = $orderId;
 
-        $createdAt = date('Y-m-d H:i:s', (int) strtotime("-{$yearsAgo} years"));
+        $createdAt = $this->storeDay($yearsAgo) . ' 12:00:00';
         $connection = self::$objectManager->get(ResourceConnection::class)->getConnection();
         $connection->update(
             self::$objectManager->get(ResourceConnection::class)->getTableName('sales_order'),

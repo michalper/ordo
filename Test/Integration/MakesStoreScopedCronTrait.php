@@ -10,6 +10,7 @@ use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\App\State;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\ObjectManagerInterface;
+use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CampaignDispatcher;
@@ -74,9 +75,11 @@ trait MakesStoreScopedCronTrait
             ->setLastname('Settings')
             ->setWebsiteId((int) self::$objectManager->get(StoreManagerInterface::class)->getWebsite()->getId());
         $customerId = (int) self::$objectManager->get(CustomerRepositoryInterface::class)->save($customer)->getId();
+        // The birthday is today in the store's time zone, as the cron counts it.
+        $storeToday = self::$objectManager->get(TimezoneInterface::class)->date();
         $this->connection->update(
             $this->resource->getTableName('customer_entity'),
-            ['store_id' => $storeId, 'created_at' => '2000-01-01 12:00:00', 'dob' => date('2000-m-d')],
+            ['store_id' => $storeId, 'created_at' => '2000-01-01 12:00:00', 'dob' => $storeToday->format('2000-m-d')],
             ['entity_id = ?' => $customerId]
         );
 
