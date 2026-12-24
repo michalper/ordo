@@ -19,6 +19,7 @@
         </before>
         <after>
             <magentoCLI command="config:set ordo_b2b/credit_limit/block_checkout_enabled 0" stepKey="disableCreditLimitBlock"/>
+            <magentoCLI command="config:set ordo_b2b/credit_limit/payment_methods ''" stepKey="limitEveryMethod"/>
             <deleteData createDataKey="createCustomer" stepKey="deleteCustomer"/>
             <deleteData createDataKey="createProduct" stepKey="deleteProduct"/>
             <actionGroup ref="AdminLogoutActionGroup" stepKey="logoutAsAdmin"/>
@@ -87,5 +88,13 @@
         <waitForElementVisible selector="{{CheckoutPaymentSection.errormessage}}" stepKey="waitForCheckoutError"/>
         <see selector="{{CheckoutPaymentSection.errormessage}}" userInput="reached its credit limit" stepKey="seeCreditLimitErrorMessage"/>
         <dontSeeInCurrentUrl url="checkout/onepage/success" stepKey="dontSeeSuccessUrl"/>
+
+        <!-- Step 5: the limit applies to bank transfer only (docs/adr/0165), so the same cart paid by
+             check goes through. -->
+        <magentoCLI command="config:set ordo_b2b/credit_limit/payment_methods banktransfer" stepKey="limitOnlyBankTransfer"/>
+        <magentoCLI command="cache:clean config" stepKey="cleanConfigCache"/>
+        <waitForElementClickable selector="{{CheckoutPaymentSection.placeOrder}}" stepKey="waitForPlaceOrderAgain"/>
+        <click selector="{{CheckoutPaymentSection.placeOrder}}" stepKey="clickPlaceOrderAgain"/>
+        <waitForText selector="{{CheckoutSuccessMainSection.successTitle}}" userInput="Thank you for your purchase!" stepKey="seeOrderPlaced"/>
     </test>
 </tests>

@@ -18,7 +18,8 @@ use Ordo\Automation\Model\CreditLimitCalculator;
  * QuoteManagement implements) as an around-plugin so it runs ahead of order persistence —
  * unlike Observer\HoldOrderForApproval, which only reacts after the order already exists.
  * Guest checkouts (no customer_id on the quote) are never affected — credit limits are a
- * B2B/logged-in-customer concept here.
+ * B2B/logged-in-customer concept here. Neither are payment methods the store left out of the
+ * limit (docs/adr/0165).
  *
  * Around, not before: CreditLimitCalculator::getUsedCredit() only sees already-PLACED orders, so
  * two near-simultaneous placeOrder() calls for the same customer (two tabs, or two buyers on a
@@ -66,7 +67,10 @@ class BlockOverLimitCheckout
         $quote = $this->cartRepository->get($cartId);
         $customerId = (int) $quote->getCustomerId();
 
-        if ($customerId <= 0) {
+        // A method passed along with the call replaces the one saved on the cart.
+        $method = $payment?->getMethod() ?: $quote->getPayment()->getMethod();
+
+        if ($customerId <= 0 || !$this->creditLimitCalculator->isPaymentMethodCovered($method)) {
             return $proceed($cartId, $payment);
         }
 

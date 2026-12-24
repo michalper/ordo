@@ -6,6 +6,8 @@ namespace Ordo\Automation\Model;
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\DB\Select;
+use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Setup\Patch\Data\AddCustomerCreditLimitAttribute;
 
 /**
@@ -13,14 +15,16 @@ use Ordo\Automation\Setup\Patch\Data\AddCustomerCreditLimitAttribute;
  * orders — i.e. what's been ordered but not yet fully invoiced/paid. base_total_due (not
  * total_due) is used deliberately: a customer can have orders placed under more than one currency
  * (e.g. after a website/currency change), and summing the order-currency total_due would mix
- * currencies into one meaningless number. No separate ledger to keep in sync; it's derived
+ * currencies into one meaningless number. When the store chose the payment methods the limit
+ * applies to, only orders paid with them count - see docs/adr/0165. No separate ledger to keep in sync; it's derived
  * straight from order data every time it's asked for.
  */
 class CreditLimitCalculator
 {
     public function __construct(
         private readonly ResourceConnection $resourceConnection,
-        private readonly CustomerRepositoryInterface $customerRepository
+        private readonly CustomerRepositoryInterface $customerRepository,
+        private readonly Config $config
     ) {
     }
 
@@ -46,12 +50,13 @@ class CreditLimitCalculator
         $connection = $this->resourceConnection->getConnection();
         $orderTable = $this->resourceConnection->getTableName('sales_order');
 
-        $used = $connection->fetchOne(
+        $used = $connection->fetchOne($this->onlyCoveredOrders(
             $connection->select()
                 ->from($orderTable, 'SUM(base_total_due)')
                 ->where('customer_id = ?', $customerId)
-                ->where('state NOT IN (?)', ['canceled', 'closed'])
-        );
+                ->where('state NOT IN (?)', ['canceled', 'closed']),
+            $orderTable
+        ));
 
         return (float) $used;
     }
@@ -74,13 +79,14 @@ class CreditLimitCalculator
         $connection = $this->resourceConnection->getConnection();
         $orderTable = $this->resourceConnection->getTableName('sales_order');
 
-        $rows = $connection->fetchPairs(
+        $rows = $connection->fetchPairs($this->onlyCoveredOrders(
             $connection->select()
                 ->from($orderTable, ['customer_id', 'SUM(base_total_due)'])
                 ->where('customer_id IN (?)', $customerIds)
                 ->where('state NOT IN (?)', ['canceled', 'closed'])
-                ->group('customer_id')
-        );
+                ->group('customer_id'),
+            $orderTable
+        ));
 
         $usedByCustomerId = [];
         foreach ($rows as $customerId => $used) {
@@ -88,6 +94,33 @@ class CreditLimitCalculator
         }
 
         return $usedByCustomerId;
+    }
+
+    /**
+     * Whether an order paid with this method is held against the limit. An unknown method is, so
+     * that a missing method can't be used to get around the limit.
+     */
+    public function isPaymentMethodCovered(?string $method): bool
+    {
+        $methods = $this->config->getCreditLimitPaymentMethods();
+
+        return $methods === [] || $method === null || $method === '' || in_array($method, $methods, true);
+    }
+
+    private function onlyCoveredOrders(Select $select, string $orderTable): Select
+    {
+        $methods = $this->config->getCreditLimitPaymentMethods();
+        if ($methods === []) {
+            return $select;
+        }
+
+        return $select
+            ->joinInner(
+                ['payment' => $this->resourceConnection->getTableName('sales_order_payment')],
+                'payment.parent_id = ' . $orderTable . '.entity_id',
+                []
+            )
+            ->where('payment.method IN (?)', $methods);
     }
 
     /**
