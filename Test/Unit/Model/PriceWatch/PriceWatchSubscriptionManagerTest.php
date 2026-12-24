@@ -6,6 +6,8 @@ namespace Ordo\Automation\Test\Unit\Model\PriceWatch;
 use ArrayIterator;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product;
+use Magento\Store\Api\Data\StoreInterface;
+use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Model\PriceWatch\PriceWatchSubscription;
 use Ordo\Automation\Model\PriceWatch\PriceWatchSubscriptionManager;
 use Ordo\Automation\Model\ResourceModel\PriceWatch\PriceWatchSubscription as PriceWatchSubscriptionResource;
@@ -32,11 +34,16 @@ class PriceWatchSubscriptionManagerTest extends TestCase
         $this->collectionFactory = $this->createMock(PriceWatchSubscriptionCollectionFactory::class);
         $this->productRepository = $this->createMock(ProductRepositoryInterface::class);
         $this->watchedPriceReader = $this->createMock(WatchedPriceReader::class);
+        $store = $this->createStub(StoreInterface::class);
+        $store->method('getId')->willReturn(7);
+        $storeManager = $this->createStub(StoreManagerInterface::class);
+        $storeManager->method('getStore')->willReturn($store);
         $this->manager = new PriceWatchSubscriptionManager(
             $this->resource,
             $this->collectionFactory,
             $this->productRepository,
-            $this->watchedPriceReader
+            $this->watchedPriceReader,
+            $storeManager
         );
     }
 
@@ -79,7 +86,8 @@ class PriceWatchSubscriptionManagerTest extends TestCase
         $noRow->expects(self::once())->method('setProductId')->with(5);
         $noRow->expects(self::once())->method('setWatchType')->with(PriceWatchSubscription::WATCH_TYPE_PRICE_DROP);
         $this->watchedPriceReader->expects(self::once())->method('read')
-            ->with([['product_id' => 5, 'customer_id' => null]])->willReturn([99.0]);
+            ->with([['product_id' => 5, 'customer_id' => null, 'store_id' => 7]])->willReturn([99.0]);
+        $noRow->expects(self::once())->method('setStoreId')->with(7);
         $noRow->expects(self::once())->method('setLastKnownPrice')->with(99.0);
         $noRow->expects(self::once())->method('setLastKnownInStock')->with(true);
         $noRow->expects(self::once())->method('setNotifiedAt')->with(null);

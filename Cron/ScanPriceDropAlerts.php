@@ -97,6 +97,7 @@ class ScanPriceDropAlerts extends AbstractPriceWatchScanCron
             $watches[(int) $row['entity_id']] = [
                 'product_id' => (int) $row['product_id'],
                 'customer_id' => $row['customer_id'] !== null ? (int) $row['customer_id'] : null,
+                'store_id' => isset($row['store_id']) ? (int) $row['store_id'] : null,
             ];
         }
 

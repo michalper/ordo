@@ -1,0 +1,1 @@
+- A price alert set by a guest follows the store view it was set on: its price, its on/off setting and its email. Before, the default store view decided, so a guest of a second website heard about prices of the first one.

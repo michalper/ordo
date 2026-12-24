@@ -1228,6 +1228,7 @@
             "customer_id": true,
             "visitor_id": true,
             "guest_email": true,
+            "store_id": true,
             "product_id": true,
             "watch_type": true,
             "last_known_price": true,
@@ -1238,6 +1239,7 @@
         },
         "index": {
             "ORDO_PRICE_WATCH_SUBSCRIPTION_PRODUCT_ID": true,
+            "ORDO_PRICE_WATCH_SUBSCRIPTION_STORE_ID": true,
             "ORDO_PRICE_WATCH_SUBSCRIPTION_CUSTOMER_ID": true,
             "ORDO_PRICE_WATCH_SUBSCRIPTION_VISITOR_ID": true,
             "IDX_5791C2E3E41951076FDD2469DB95A968": true,
@@ -1246,7 +1248,8 @@
         "constraint": {
             "PRIMARY": true,
             "ORDO_PRICE_WATCH_SUBSCRIPTION_CUSTOMER_ID_PRODUCT_ID_WATCH_TYPE": true,
-            "ORDO_PRICE_WATCH_SUBSCRIPTION_VISITOR_ID_PRODUCT_ID_WATCH_TYPE": true
+            "ORDO_PRICE_WATCH_SUBSCRIPTION_VISITOR_ID_PRODUCT_ID_WATCH_TYPE": true,
+            "ORDO_PRICE_WATCH_SUBSCRIPTION_STORE_ID_STORE_STORE_ID": true
         }
     },
     "ordo_campaign_website": {

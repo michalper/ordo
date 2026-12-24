@@ -1518,6 +1518,7 @@
         <column xsi:type="int" name="customer_id" padding="10" unsigned="true" nullable="true" comment="Set once identity stitching links this subscription's visitor_id to a logged-in customer, or immediately if the browser was already logged in when it subscribed"/>
         <column xsi:type="varchar" name="visitor_id" nullable="true" length="64" comment="Anonymous first-party cookie value, matches ordo_visitor_event.visitor_id - at least one of customer_id/visitor_id is always set"/>
         <column xsi:type="varchar" name="guest_email" nullable="true" length="255" comment="Address a guest gave at registration time, only ever set when customer_id is null - lets the scan crons notify a guest directly instead of through the campaign engine, which assumes a customer_id"/>
+        <column xsi:type="smallint" name="store_id" padding="5" unsigned="true" nullable="true" comment="Store view the watch was set on - decides the price, the setting and the email of a guest; null before the column existed"/>
         <column xsi:type="int" name="product_id" padding="10" unsigned="true" nullable="false" comment="catalog_product_entity.entity_id being watched"/>
         <column xsi:type="varchar" name="watch_type" nullable="false" length="20" comment="price_drop|back_in_stock"/>
         <column xsi:type="decimal" name="last_known_price" scale="4" precision="20" unsigned="false" nullable="true" comment="Product's final price the last time this subscription was registered or scanned - Cron\ScanPriceDropAlerts compares the current price against this"/>
@@ -1538,6 +1539,12 @@
             <column name="product_id"/>
             <column name="watch_type"/>
         </constraint>
+        <constraint xsi:type="foreign" referenceId="ORDO_PRICE_WATCH_SUBSCRIPTION_STORE_ID_STORE_STORE_ID"
+                    table="ordo_price_watch_subscription" column="store_id"
+                    referenceTable="store" referenceColumn="store_id" onDelete="SET NULL"/>
+        <index referenceId="ORDO_PRICE_WATCH_SUBSCRIPTION_STORE_ID" indexType="btree">
+            <column name="store_id"/>
+        </index>
         <index referenceId="ORDO_PRICE_WATCH_SUBSCRIPTION_PRODUCT_ID" indexType="btree">
             <column name="product_id"/>
         </index>
