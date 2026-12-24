@@ -26,6 +26,15 @@ class Collection extends AbstractCollection
     }
 
     /**
+     * Drop cycles whose next order was expected before the given date.
+     */
+    public function addExpectedSinceFilter(string $oldest): self
+    {
+        $this->addFieldToFilter('next_expected_date', ['gteq' => $oldest]);
+        return $this;
+    }
+
+    /**
      * Drop cycles already reminded since the customer's last order. next_expected_date only
      * moves when a new order comes in, so without this a customer who stopped buying would get
      * the same reminder every day. A reminder sent on the same day as the last order belongs to

@@ -20,6 +20,7 @@
             <reorder>
                 <min_orders>3</min_orders>
                 <lead_days>2</lead_days>
+                <max_age_days>30</max_age_days>
                 <at_risk_drift_ratio>0.75</at_risk_drift_ratio>
             </reorder>
             <abandoned_cart>

@@ -38,6 +38,7 @@ use Ordo\Automation\Model\TestMode\SendTestMode;
 use Psr\Log\LoggerInterface;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Ordo\Automation\Test\Unit\Cron\MakesCronRunLoggerTrait;
 
 class SendReorderRemindersTest extends TestCase
@@ -145,6 +146,46 @@ class SendReorderRemindersTest extends TestCase
         $collectionFactory->expects(self::never())->method('create');
 
         $this->makeCron($config, $collectionFactory, $this->createStub(ResourceConnection::class))->execute();
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[DataProvider('ageLimits')]
+    public function testLeavesOutCyclesOlderThanTheLimit(int $maxAgeDays, array $expected): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isReorderReminderEnabled')->willReturn(true);
+        $config->method('getReorderMaxAgeDays')->willReturn($maxAgeDays);
+
+        $oldest = [];
+        $collection = $this->createStub(Collection::class);
+        $collection->method('getSelect')->willReturn($this->createStub(Select::class));
+        $collection->method('getIterator')->willReturn(new \ArrayIterator([]));
+        $collection->method('addExpectedSinceFilter')->willReturnCallback(
+            static function (string $date) use (&$oldest, $collection): Collection {
+                $oldest[] = $date;
+
+                return $collection;
+            }
+        );
+        $collectionFactory = $this->createStub(CollectionFactory::class);
+        $collectionFactory->method('create')->willReturn($collection);
+
+        $this->makeCron($config, $collectionFactory, $this->createStub(ResourceConnection::class))->execute();
+
+        self::assertSame($expected, $oldest);
+    }
+
+    /**
+     * @return array<string, array{int, list<string>}>
+     */
+    public static function ageLimits(): array
+    {
+        return [
+            'one day' => [1, [date('Y-m-d', (int) strtotime('-1 days'))]],
+            'no limit' => [0, []],
+        ];
     }
 
     #[AllowMockObjectsWithoutExpectations]

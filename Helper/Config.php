@@ -15,6 +15,7 @@ class Config
     private const string XML_PATH_REORDER_ENABLED = 'ordo_automation/reorder/enabled';
     private const string XML_PATH_REORDER_MIN_ORDERS = 'ordo_automation/reorder/min_orders';
     private const string XML_PATH_REORDER_LEAD_DAYS = 'ordo_automation/reorder/lead_days';
+    private const string XML_PATH_REORDER_MAX_AGE_DAYS = 'ordo_automation/reorder/max_age_days';
     private const string XML_PATH_REORDER_AT_RISK_DRIFT_RATIO = 'ordo_automation/reorder/at_risk_drift_ratio';
 
     private const string XML_PATH_HEALTH_ADMIN_WARNING = 'ordo_automation/health/admin_warning';
@@ -364,6 +365,15 @@ class Config
     public function getReorderLeadDays(?int $storeId = null): int
     {
         return $this->intConfig(self::XML_PATH_REORDER_LEAD_DAYS, 2, $storeId);
+    }
+
+    /**
+     * A customer whose next order was expected longer ago than this gets no reminder, so turning
+     * the feature on doesn't write about products nobody has bought for a year. 0 = no limit.
+     */
+    public function getReorderMaxAgeDays(?int $storeId = null): int
+    {
+        return max(0, $this->intConfig(self::XML_PATH_REORDER_MAX_AGE_DAYS, 30, $storeId));
     }
 
     /**

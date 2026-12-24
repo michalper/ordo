@@ -68,13 +68,16 @@ class SendReorderReminders extends AbstractBatchClaimedReminderCron
     }
 
     /**
-     * @return list<array{storeIds: list<int>|null, settings: array{leadDays: int}}>
+     * @return list<array{storeIds: list<int>|null, settings: array{leadDays: int, maxAgeDays: int}}>
      */
     private function settingGroups(): array
     {
         return $this->storeSettingGroups->group(
             fn (int $storeId): ?array => $this->config->isReorderReminderEnabled($storeId)
-                ? ['leadDays' => $this->config->getReorderLeadDays($storeId)]
+                ? [
+                    'leadDays' => $this->config->getReorderLeadDays($storeId),
+                    'maxAgeDays' => $this->config->getReorderMaxAgeDays($storeId),
+                ]
                 : null
         );
     }
@@ -124,9 +127,13 @@ class SendReorderReminders extends AbstractBatchClaimedReminderCron
     protected function fetchDueRows(): array
     {
         $rows = [];
-        foreach ($this->settingGroups() as ['storeIds' => $storeIds, 'settings' => ['leadDays' => $leadDays]]) {
+        foreach ($this->settingGroups() as ['storeIds' => $storeIds, 'settings' => $settings]) {
+            ['leadDays' => $leadDays, 'maxAgeDays' => $maxAgeDays] = $settings;
             $collection = $this->reorderCycleCollectionFactory->create();
             $collection->addDueTodayFilter(date('Y-m-d', (int) strtotime("+{$leadDays} days")));
+            if ($maxAgeDays > 0) {
+                $collection->addExpectedSinceFilter(date('Y-m-d', (int) strtotime("-{$maxAgeDays} days")));
+            }
             $collection->addNotRemindedSinceLastOrderFilter();
             $this->customerStoreFilter->apply($collection->getSelect(), 'main_table.customer_id', $storeIds);
 
