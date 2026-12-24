@@ -1,0 +1,1 @@
+- A campaign sent to a whole segment goes out through the queue, without a break after every 1,000 customers. Before, 1,000 customers were reached every 5 minutes at most. If your server starts queue consumers from a list of its own, it has to include `ordo.automation.campaign.dispatch_bulk`.

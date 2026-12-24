@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\Queue;
 
 use Magento\Framework\Serialize\SerializerInterface;
+use Ordo\Automation\Api\Data\CampaignTriggerInterface;
 use Ordo\Automation\Model\CampaignDispatchDeadLetterFactory;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\ResourceModel\CampaignDispatchDeadLetter as CampaignDispatchDeadLetterResource;
@@ -32,7 +33,8 @@ class CampaignDispatchConsumer
         private readonly CampaignDispatchDeadLetterFactory $deadLetterFactory,
         private readonly CampaignDispatchDeadLetterResource $deadLetterResource,
         private readonly CampaignDispatchPublisher $campaignDispatchPublisher,
-        private readonly LoadedCustomerReleaser $loadedCustomerReleaser
+        private readonly LoadedCustomerReleaser $loadedCustomerReleaser,
+        private readonly SegmentBlastQueue $segmentBlastQueue
     ) {
     }
 
@@ -66,6 +68,11 @@ class CampaignDispatchConsumer
             return;
         }
 
+        if ($triggerEvent === CampaignTriggerInterface::TRIGGER_SEGMENT_BLAST) {
+            $this->continueSegmentBlasts();
+            return;
+        }
+
         // CampaignDispatchPublisher::publishMany(): many contexts for the same trigger in one
         // message, each dispatched exactly as if it had been its own message.
         if (is_array($decoded['contexts'] ?? null)) {
@@ -82,6 +89,18 @@ class CampaignDispatchConsumer
         }
 
         $this->dispatchOne($triggerEvent, $this->contextOf($decoded['context'] ?? []), $message, $fromBulk);
+    }
+
+    /**
+     * No dead letter: the next cron scan starts the blasts again by itself.
+     */
+    private function continueSegmentBlasts(): void
+    {
+        try {
+            $this->segmentBlastQueue->run();
+        } catch (\Throwable $e) {
+            $this->logger->error(sprintf('Ordo_Automation: a segment blast run failed: %s', $e->getMessage()));
+        }
     }
 
     /**

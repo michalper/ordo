@@ -16,6 +16,9 @@ use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\Cron\RunTimeBudget;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\Collection as TriggerCollection;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as TriggerCollectionFactory;
+use Ordo\Automation\Model\Queue\CampaignDispatchGuard;
+use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
+use Ordo\Automation\Model\Queue\LoadedCustomerReleaser;
 use Ordo\Automation\Model\Segment\SegmentAudienceSizeRecalculator;
 use Ordo\Automation\Model\Segment\SegmentMemberStore;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -54,7 +57,7 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
 
     private function makeResourceConnection(AdapterInterface $connection): ResourceConnection
     {
-        $resourceConnection = $this->createMock(ResourceConnection::class);
+        $resourceConnection = $this->createStub(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
         $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
 
@@ -92,7 +95,10 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
         ?CampaignDispatcher $dispatcher = null,
         ?LoggerInterface $logger = null,
         string $storeTimezone = 'UTC',
-        ?SegmentAudienceSizeRecalculator $recalculator = null
+        ?SegmentAudienceSizeRecalculator $recalculator = null,
+        ?CampaignDispatchGuard $guard = null,
+        ?CampaignDispatchPublisher $publisher = null,
+        ?LoadedCustomerReleaser $releaser = null
     ): DispatchSegmentBlastCampaigns {
         if (!$recalculator instanceof \Ordo\Automation\Model\Segment\SegmentAudienceSizeRecalculator) {
             $recalculator = $this->createStub(SegmentAudienceSizeRecalculator::class);
@@ -111,7 +117,10 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
             new ReminderLogStore($resourceConnection),
             $this->makeCronRunLogger($logger ?? $this->createStub(LoggerInterface::class)),
             $timezone,
-            new RunTimeBudget($this->createStub(DateTime::class))
+            new RunTimeBudget($this->createStub(DateTime::class)),
+            $guard ?? new CampaignDispatchGuard(),
+            $publisher ?? $this->createStub(CampaignDispatchPublisher::class),
+            $releaser ?? $this->createStub(LoadedCustomerReleaser::class)
         );
     }
 
@@ -619,6 +628,68 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
             null,
             'UTC',
             $recalculator
+        )->execute();
+    }
+
+    /**
+     * @return array<string, array{\Throwable|null, int}>
+     */
+    public static function flushResults(): array
+    {
+        return [
+            'published' => [null, 0],
+            'queue down' => [new \RuntimeException('queue down'), 1],
+        ];
+    }
+
+    /**
+     * The customer got the campaign, so a queue error afterwards must not release the claim.
+     */
+    #[DataProvider('flushResults')]
+    public function testTriggersCausedByTheBlastGoToTheBulkQueueAfterEveryCustomer(
+        ?\Throwable $flushError,
+        int $loggedErrors
+    ): void {
+        $config = $this->createStub(Config::class);
+        $config->method('isSegmentBlastTriggerEnabled')->willReturn(true);
+        $triggerCollectionFactory = $this->createStub(TriggerCollectionFactory::class);
+        $triggerCollectionFactory->method('create')
+            ->willReturn($this->makeTriggerCollection([$this->makeTrigger(1, 5, '{"segment_id": "3"}')]));
+        $members = $this->createStub(SegmentMemberStore::class);
+        $members->method('fetchCustomerIds')->willReturn([42]);
+        $connection = $this->makeConnection();
+        $connection->expects(self::once())->method('insert');
+        $connection->expects(self::never())->method('delete');
+
+        $guard = new CampaignDispatchGuard();
+        $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->expects(self::once())->method('dispatchScheduledTrigger')->willReturnCallback(
+            static fn () => self::assertTrue($guard->isConsuming())
+        );
+        $publisher = $this->createMock(CampaignDispatchPublisher::class);
+        $publisher->expects(self::once())->method('flushDeferred')->with(true)->willReturnCallback(
+            static function () use ($guard, $flushError): void {
+                self::assertFalse($guard->isConsuming());
+                if ($flushError instanceof \Throwable) {
+                    throw $flushError;
+                }
+            }
+        );
+        $releaser = $this->createMock(LoadedCustomerReleaser::class);
+        $releaser->expects(self::once())->method('release')->with(42);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::exactly($loggedErrors))->method('error');
+
+        $this->makeCron(
+            $config,
+            $this->makeResourceConnection($connection),
+            $triggerCollectionFactory,
+            $members,
+            $dispatcher,
+            $logger,
+            guard: $guard,
+            publisher: $publisher,
+            releaser: $releaser
         )->execute();
     }
 }

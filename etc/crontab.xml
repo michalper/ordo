@@ -37,7 +37,7 @@
         <job name="ordo_automation_dispatch_scheduled_campaign_triggers" instance="Ordo\Automation\Cron\DispatchScheduledCampaignTriggers" method="execute">
             <schedule>*/5 * * * *</schedule>
         </job>
-        <job name="ordo_automation_dispatch_segment_blast_campaigns" instance="Ordo\Automation\Cron\DispatchSegmentBlastCampaigns" method="execute">
+        <job name="ordo_automation_dispatch_segment_blast_campaigns" instance="Ordo\Automation\Model\Queue\SegmentBlastQueue" method="requestRun">
             <schedule>*/5 * * * *</schedule>
         </job>
         <job name="ordo_automation_escalate_stale_pending_approvals" instance="Ordo\Automation\Cron\EscalateStalePendingApprovals" method="execute">

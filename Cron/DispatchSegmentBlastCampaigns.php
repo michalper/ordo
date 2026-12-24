@@ -11,6 +11,9 @@ use Ordo\Automation\Model\CampaignTrigger;
 use Ordo\Automation\Model\Cron\CronRunLogger;
 use Ordo\Automation\Model\Cron\ReminderLogStore;
 use Ordo\Automation\Model\Cron\RunTimeBudget;
+use Ordo\Automation\Model\Queue\CampaignDispatchGuard;
+use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
+use Ordo\Automation\Model\Queue\LoadedCustomerReleaser;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as CampaignTriggerCollectionFactory;
 use Ordo\Automation\Model\Segment\SegmentAudienceSizeRecalculator;
 use Ordo\Automation\Model\Segment\SegmentMemberStore;
@@ -38,6 +41,9 @@ use Ordo\Automation\Model\Segment\SegmentMemberStore;
  * A customer who joins the segment after the blast started still gets it exactly once, after the
  * next re-resolve - up to an hour later (see CampaignTriggerInterface::TRIGGER_SEGMENT_BLAST and
  * docs/adr/0117).
+ *
+ * Not run by cron itself: Model\Queue\SegmentBlastQueue runs it in the bulk queue consumer, slice
+ * after slice, so a blast is not held to MAX_DISPATCHES_PER_RUN customers per 5 minutes (ADR 0172).
  */
 class DispatchSegmentBlastCampaigns extends AbstractTriggerRowClaimedDispatchCron
 {
@@ -52,9 +58,12 @@ class DispatchSegmentBlastCampaigns extends AbstractTriggerRowClaimedDispatchCro
         private readonly SegmentMemberStore $memberStore,
         CampaignDispatcher $campaignDispatcher,
         ReminderLogStore $reminderLogStore,
-        CronRunLogger $cronRunLogger,
+        private readonly CronRunLogger $cronRunLogger,
         private readonly TimezoneInterface $timezone,
-        RunTimeBudget $runTimeBudget
+        RunTimeBudget $runTimeBudget,
+        private readonly CampaignDispatchGuard $dispatchGuard,
+        private readonly CampaignDispatchPublisher $dispatchPublisher,
+        private readonly LoadedCustomerReleaser $loadedCustomerReleaser
     ) {
         parent::__construct(
             $campaignTriggerCollectionFactory,
@@ -63,6 +72,39 @@ class DispatchSegmentBlastCampaigns extends AbstractTriggerRowClaimedDispatchCro
             $cronRunLogger,
             $runTimeBudget
         );
+    }
+
+    /**
+     * Runs in the bulk queue consumer, so it does what CampaignDispatchConsumer does around every
+     * customer: triggers caused by the blast (e.g. a tag it adds) go to the bulk queue, not in front
+     * of a customer's order, and the loaded customer does not stay in memory.
+     */
+    protected function runCampaign(int $campaignId, array $context): void
+    {
+        $this->dispatchGuard->setConsuming(true);
+        try {
+            parent::runCampaign($campaignId, $context);
+        } finally {
+            $this->dispatchGuard->setConsuming(false);
+            $customerId = $context['customer_id'] ?? null;
+            if (is_int($customerId)) {
+                $this->loadedCustomerReleaser->release($customerId);
+            }
+            $this->publishChainedTriggers();
+        }
+    }
+
+    /**
+     * A failure here must not reach the caller: the campaign has run, and the caller would release
+     * the customer and send it again.
+     */
+    private function publishChainedTriggers(): void
+    {
+        try {
+            $this->dispatchPublisher->flushDeferred(true);
+        } catch (\Throwable $e) {
+            $this->cronRunLogger->logFailure('publish the campaign triggers caused by a segment blast', $e);
+        }
     }
 
     protected function isEnabled(): bool

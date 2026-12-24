@@ -9,6 +9,7 @@ use Magento\Framework\App\Bootstrap;
 use Magento\Framework\App\CacheInterface;
 use Magento\Framework\App\MutableScopeConfig;
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\MessageQueue\PublisherInterface;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Store\Model\ScopeInterface;
@@ -22,6 +23,8 @@ use Ordo\Automation\Model\CampaignFactory;
 use Ordo\Automation\Model\CampaignTrigger;
 use Ordo\Automation\Model\CampaignTriggerFactory;
 use Ordo\Automation\Model\CustomerTagManager;
+use Ordo\Automation\Model\Queue\CampaignDispatchConsumer;
+use Ordo\Automation\Model\Queue\SegmentBlastQueue;
 use Ordo\Automation\Model\ResourceModel\Campaign as CampaignResource;
 use Ordo\Automation\Model\ResourceModel\Campaign\Action as CampaignActionResource;
 use Ordo\Automation\Model\ResourceModel\Campaign\Trigger as CampaignTriggerResource;
@@ -395,5 +398,62 @@ class DispatchSegmentBlastCampaignsTest extends TestCase
             $tagManager->getCustomerIdsWithTagFromSet([$customerId], 'segment_blast_received'),
             'A pre-existing, unrelated claim row must not block this different customer\'s dispatch.'
         );
+    }
+
+    /**
+     * The cron scan sends nothing itself; it asks the bulk queue to, and only while somebody waits.
+     */
+    public function testTheScanQueuesTheBlastAndTheConsumerSendsIt(): void
+    {
+        $tag = 'segment-blast-queue-' . uniqid('', true);
+        $customerId = $this->createCustomer();
+        $tagManager = self::$objectManager->get(CustomerTagManager::class);
+        $tagManager->addTag($customerId, $tag);
+        $this->createCampaignWithSegmentBlastTrigger($this->createTagSegment($tag));
+        $this->flushCampaignCache();
+
+        $messages = [];
+        $publisher = $this->createStub(PublisherInterface::class);
+        $publisher->method('publish')->willReturnCallback(
+            static function (string $topic, string $message) use (&$messages): null {
+                $messages[] = [$topic, $message];
+
+                return null;
+            }
+        );
+        $queue = self::$objectManager->create(SegmentBlastQueue::class, [
+            'publisher' => $publisher,
+            'segmentBlast' => $this->makeCron(),
+        ]);
+
+        $queue->requestRun();
+        self::assertCount(1, $messages);
+        self::assertSame('ordo.automation.campaign.dispatch_bulk', $messages[0][0]);
+        self::assertSame([], $tagManager->getCustomerIdsWithTagFromSet([$customerId], 'segment_blast_received'));
+
+        self::$objectManager->create(CampaignDispatchConsumer::class, ['segmentBlastQueue' => $queue])
+            ->executeBulk($messages[0][1]);
+        self::assertSame(
+            [$customerId],
+            $tagManager->getCustomerIdsWithTagFromSet([$customerId], 'segment_blast_received')
+        );
+
+        $queue->requestRun();
+        self::assertCount(1, $messages, 'Everybody has it, so there is nothing to ask for.');
+    }
+
+    public function testKnowsACampaignSwitchedOffAMomentAgo(): void
+    {
+        $campaignId = $this->createCampaignWithSegmentBlastTrigger($this->createTagSegment('segment-blast-off'));
+        $dispatcher = self::$objectManager->get(CampaignDispatcher::class);
+        self::assertFalse($dispatcher->isSwitchedOff($campaignId));
+
+        $resource = self::$objectManager->get(ResourceConnection::class);
+        $resource->getConnection()->update(
+            $resource->getTableName('ordo_campaign'),
+            ['enabled' => 0],
+            ['entity_id = ?' => $campaignId]
+        );
+        self::assertTrue($dispatcher->isSwitchedOff($campaignId));
     }
 }

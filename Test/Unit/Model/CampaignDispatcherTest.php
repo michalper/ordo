@@ -2766,4 +2766,17 @@ class CampaignDispatcherTest extends TestCase
 
         self::assertSame(7, $scheduled->getData('customer_id'));
     }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testACampaignIsSwitchedOffWhenItIsNotAmongTheEnabledOnes(): void
+    {
+        $collection = $this->createMock(CampaignCollection::class);
+        $collection->expects(self::exactly(2))->method('addIdsFilter')->with([5]);
+        $collection->expects(self::exactly(2))->method('addEnabledFilter');
+        $collection->method('getSize')->willReturnOnConsecutiveCalls(1, 0);
+        $this->campaignCollectionFactory->method('create')->willReturn($collection);
+
+        self::assertFalse($this->makeDispatcher()->isSwitchedOff(5));
+        self::assertTrue($this->makeDispatcher()->isSwitchedOff(5));
+    }
 }
