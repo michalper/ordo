@@ -49,8 +49,16 @@ class CheapestItemFree implements DiscountInterface
 
         // Only one unit of the chosen item is free, regardless of how many units are in the cart.
         $freeQty = min($qty, 1);
-        $amount = $item->getCalculationPrice() * $freeQty;
-        $baseAmount = $item->getBaseCalculationPrice() * $freeQty;
+        // The price Magento's own calculators discount: with "Apply Discount On Prices: Including
+        // Tax" it includes tax, otherwise the customer would still pay the tax of the free unit.
+        $price = $item->getDiscountCalculationPrice();
+        $basePrice = $item->getBaseDiscountCalculationPrice();
+        if (!is_numeric($price) || !is_numeric($basePrice)) {
+            $price = $item->getCalculationPrice();
+            $basePrice = $item->getBaseCalculationPrice();
+        }
+        $amount = $price * $freeQty;
+        $baseAmount = $basePrice * $freeQty;
 
         $discountData->setAmount($amount);
         $discountData->setBaseAmount($baseAmount);
