@@ -28,7 +28,8 @@ use Psr\Log\LoggerInterface;
  *
  * "client_id" has no real browser/cookie value available server-side - GA4 itself documents that
  * a stable, unique string is an acceptable stand-in for a server-to-server hit with no existing
- * web session to attach to, so this uses "ordo-customer-<id>". Honestly: this means the event
+ * web session to attach to, so this uses "ordo-customer-<id>", or "ordo-order-<number>" for a guest
+ * (one shared ID would make all guests one person in GA4). Honestly: this means the event
  * will NOT be stitched to whatever ad click/session actually drove that customer's visit unless
  * the store's own GA4 property has User-ID tracking already linking that customer_id to real
  * browser sessions - this action reports the conversion itself, it does not solve attribution
@@ -85,7 +86,9 @@ class SendGa4Event implements ActionInterface
         $eventName = $eventName !== '' ? $eventName : 'purchase';
 
         $payload = [
-            'client_id' => 'ordo-customer-' . $customerId,
+            'client_id' => $customerId > 0
+                ? 'ordo-customer-' . $customerId
+                : 'ordo-order-' . $order->getIncrementId(),
             'events' => [
                 [
                     'name' => $eventName,

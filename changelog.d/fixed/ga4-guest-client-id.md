@@ -1,0 +1,1 @@
+- The "Send GA4 event" action no longer reports all guest orders as one and the same person in Google Analytics; every guest order has its own ID now.
