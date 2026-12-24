@@ -70,7 +70,14 @@ class SendCouponExpiringReminders
             ->where('e.customer_id IS NOT NULL')
             ->where('e.expires_at > ?', gmdate('Y-m-d H:i:s', $now))
             ->where('e.expires_at <= ?', gmdate('Y-m-d H:i:s', $now + $daysBefore * 86400))
-            ->where('c.times_used = 0');
+            ->where('c.times_used = 0')
+            // A coupon valid no longer than the reminder period would be "expiring soon" from the
+            // moment the customer gets it. Its reminder waits until half of its time has passed.
+            ->where(sprintf(
+                'c.created_at IS NULL OR c.created_at < e.expires_at - INTERVAL %d DAY'
+                . ' OR TIMESTAMPDIFF(SECOND, c.created_at, ?) >= TIMESTAMPDIFF(SECOND, ?, e.expires_at)',
+                $daysBefore
+            ), gmdate('Y-m-d H:i:s', $now));
 
         /** @var array<int, CouponExpiringRow> $rows */
         $rows = $connection->fetchAll($select);

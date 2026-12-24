@@ -103,6 +103,7 @@ class CouponExpiryTest extends TestCase
         $this->runCronAndConsume();
         self::assertFalse($tags->hasTag($this->customerId, $tag), '10 days left is outside the default 3-day window');
 
+        $this->moveCreation($code, '-8 days');
         $this->moveExpiry($code, '+2 days');
         $this->runCronAndConsume();
         self::assertTrue($tags->hasTag($this->customerId, $tag), '2 days left is inside it');
@@ -110,6 +111,35 @@ class CouponExpiryTest extends TestCase
         $tags->removeTag($this->customerId, $tag);
         $this->runCronAndConsume();
         self::assertFalse($tags->hasTag($this->customerId, $tag), 'at most one reminder per coupon');
+    }
+
+    public function testACouponValidForLessThanTheReminderPeriodWaitsHalfOfItsTime(): void
+    {
+        $this->ruleId = $this->createCouponRule();
+        $this->customerId = $this->createCustomer();
+        $tag = 'coupon-expiring-' . uniqid('', true);
+        $this->campaignId = $this->createCampaignTaggingWith($tag);
+        $code = self::$objectManager->get(CouponGenerator::class)
+            ->generate($this->ruleId, 'ITEST', validDays: 2, customerId: $this->customerId);
+        $tags = self::$objectManager->get(CustomerTagManager::class);
+
+        $this->runCronAndConsume();
+        self::assertFalse($tags->hasTag($this->customerId, $tag), 'the customer has only just got it');
+
+        $this->moveCreation($code, '-25 hours');
+        $this->moveExpiry($code, '+23 hours');
+        $this->runCronAndConsume();
+        self::assertTrue($tags->hasTag($this->customerId, $tag), 'less than half of the time is left');
+    }
+
+    private function moveCreation(string $code, string $relative): void
+    {
+        $resource = self::$objectManager->get(ResourceConnection::class);
+        $resource->getConnection()->update(
+            $resource->getTableName('salesrule_coupon'),
+            ['created_at' => gmdate('Y-m-d H:i:s', (int) strtotime($relative))],
+            ['code = ?' => $code]
+        );
     }
 
     private function ruleAppliesWith(string $code): bool

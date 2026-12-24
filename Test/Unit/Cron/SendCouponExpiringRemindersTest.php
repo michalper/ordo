@@ -85,6 +85,9 @@ class SendCouponExpiringRemindersTest extends TestCase
         self::assertContains(['e.reminded_at IS NULL', null], $this->whereCalls);
         self::assertContains(['e.customer_id IS NOT NULL', null], $this->whereCalls);
         self::assertContains(['c.times_used = 0', null], $this->whereCalls);
+        $lifetime = end($this->whereCalls);
+        self::assertStringContainsString('c.created_at < e.expires_at - INTERVAL 3 DAY OR ', $lifetime[0]);
+        self::assertEqualsWithDelta(time(), strtotime($lifetime[1] . ' UTC'), 5);
         $this->assertWindow(3);
     }
 

@@ -23,6 +23,8 @@ but never checks it: only the rule's own end date limits a coupon.
   before. Enforcing `expiration_date` for every coupon was the alternative, but Magento's own
   generator fills it with the rule's end date at midnight, so it would have cut the rule's last
   day short for coupons Ordo never touched.
+- **A coupon valid no longer than the reminder period gets its reminder halfway**, not right after it was
+  created (added later: a 2-day coupon with a 3-day reminder was "expiring soon" at once).
 - **The reminder is a campaign trigger, `coupon_expiring`**, dispatched by a cron (hourly)
   `reminder_days_before` days ahead (default 3, 0 = off), once per unused coupon. The merchant
   writes the message as a campaign, the same as the loyalty points expiry reminder (ADR 0090).
