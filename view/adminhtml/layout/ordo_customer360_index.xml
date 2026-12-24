@@ -7,7 +7,14 @@
     <body>
         <referenceContainer name="content">
             <block class="Ordo\Automation\Block\Adminhtml\Customer360\Index" name="ordo_customer360_index"
-                   template="Ordo_Automation::customer360/index.phtml"/>
+                   template="Ordo_Automation::customer360/index.phtml">
+                <block class="Ordo\Automation\Block\Adminhtml\Shared\CustomerAccountChoice" as="account_choice"
+                       name="ordo_customer360_account_choice" template="Ordo_Automation::gdpr/account-choice.phtml">
+                    <arguments>
+                        <argument name="registry_prefix" xsi:type="string">ordo_customer_360</argument>
+                    </arguments>
+                </block>
+            </block>
         </referenceContainer>
     </body>
 </page>

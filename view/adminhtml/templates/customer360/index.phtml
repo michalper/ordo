@@ -39,6 +39,8 @@ $snapshot = $block->getSnapshot();
         </form>
     </div>
 
+    <?= $block->getChildHtml('account_choice') ?>
+
     <?php if ($block->isCustomerResolved() && $snapshot): ?>
         <?php $customerName = $snapshot->name !== '' ? $snapshot->name : (string) __('(no name)') ?>
         <div class="ordo-gdpr-card">

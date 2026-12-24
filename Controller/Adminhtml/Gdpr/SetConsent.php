@@ -36,7 +36,7 @@ class SetConsent extends AbstractGdprAction implements HttpPostActionInterface
         $email = (string) $this->getRequest()->getParam('email');
 
         $resultRedirect = $this->resultRedirectFactory->create();
-        $resultRedirect->setPath('*/*/index', ['email' => $email]);
+        $resultRedirect->setPath('*/*/index', ['email' => $email, 'customer_id' => $customerId]);
 
         if ($customerId <= 0 || $channel === null) {
             $this->messageManager->addErrorMessage(__('Invalid consent update request.'));

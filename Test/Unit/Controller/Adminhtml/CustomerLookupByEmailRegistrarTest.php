@@ -1,46 +1,103 @@
 <?php
+
 declare(strict_types=1);
 
 namespace Ordo\Automation\Test\Unit\Controller\Adminhtml;
 
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\CustomerInterface;
-use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Customer\Api\Data\CustomerSearchResultsInterface;
+use Magento\Framework\Api\SearchCriteria;
+use Magento\Framework\Api\SearchCriteriaBuilder;
+use Magento\Framework\Api\SearchCriteriaBuilderFactory;
 use Magento\Framework\Registry;
+use Magento\Store\Model\StoreManagerInterface;
+use Magento\Store\Model\Website;
 use Ordo\Automation\Controller\Adminhtml\CustomerLookupByEmailRegistrar;
 use PHPUnit\Framework\TestCase;
 
 class CustomerLookupByEmailRegistrarTest extends TestCase
 {
-    public function testResolveAndRegisterReturnsNullWhenCustomerNotFound(): void
+    private Registry $registry;
+
+    protected function setUp(): void
     {
-        $customerRepository = $this->createStub(CustomerRepositoryInterface::class);
-        $customerRepository->method('get')->willThrowException(new NoSuchEntityException(__('no such customer')));
-        $registry = $this->createMock(Registry::class);
-        $registry->expects(self::never())->method('register');
-
-        $registrar = new CustomerLookupByEmailRegistrar($customerRepository, $registry);
-
-        self::assertNull($registrar->resolveAndRegister('nobody@example.com', 'ordo_gdpr'));
+        $this->registry = new Registry();
     }
 
-    public function testResolveAndRegisterRegistersCustomerUnderGivenPrefix(): void
+    public function testAnUnknownEmailRegistersNothing(): void
     {
-        $customer = $this->createStub(CustomerInterface::class);
-        $customer->method('getId')->willReturn(42);
-        $customer->method('getEmail')->willReturn('jan@example.com');
+        self::assertFalse($this->makeRegistrar([])->resolveAndRegister('jan@example.com', 'ordo_gdpr'));
+        self::assertNull($this->registry->registry('ordo_gdpr_customer_email'));
+    }
 
-        $customerRepository = $this->createMock(CustomerRepositoryInterface::class);
-        $customerRepository->expects(self::once())->method('get')->with('jan@example.com')->willReturn($customer);
+    public function testTheOnlyAccountIsUsedWhateverItsWebsite(): void
+    {
+        $registrar = $this->makeRegistrar([42 => 2]);
 
-        $registry = $this->createMock(Registry::class);
-        $registry->expects(self::exactly(2))->method('register')->willReturnMap([
-            ['ordo_gdpr_customer_id', 42],
-            ['ordo_gdpr_customer_email', 'jan@example.com'],
-        ]);
+        self::assertTrue($registrar->resolveAndRegister('jan@example.com', 'ordo_gdpr'));
+        self::assertSame(42, $this->registry->registry('ordo_gdpr_customer_id'));
+        self::assertSame('Jan@example.com', $this->registry->registry('ordo_gdpr_customer_email'));
+        self::assertNull($this->registry->registry('ordo_gdpr_accounts'));
+    }
 
-        $registrar = new CustomerLookupByEmailRegistrar($customerRepository, $registry);
+    public function testSeveralAccountsAreLeftToTheAdmin(): void
+    {
+        $registrar = $this->makeRegistrar([42 => 2, 7 => 1]);
 
-        self::assertSame($customer, $registrar->resolveAndRegister('jan@example.com', 'ordo_gdpr'));
+        // 99 is not an account with this email.
+        self::assertTrue($registrar->resolveAndRegister('jan@example.com', 'ordo_gdpr', 99));
+        self::assertNull($this->registry->registry('ordo_gdpr_customer_id'));
+        self::assertSame('jan@example.com', $this->registry->registry('ordo_gdpr_customer_email'));
+        self::assertSame(
+            [42 => 'Website 2', 7 => 'Website 1'],
+            $this->registry->registry('ordo_gdpr_accounts')
+        );
+    }
+
+    public function testThePickedAccountIsUsed(): void
+    {
+        $registrar = $this->makeRegistrar([42 => 2, 7 => 1]);
+
+        self::assertTrue($registrar->resolveAndRegister('jan@example.com', 'ordo_gdpr', 7));
+        self::assertSame(7, $this->registry->registry('ordo_gdpr_customer_id'));
+        self::assertNull($this->registry->registry('ordo_gdpr_accounts'));
+    }
+
+    /**
+     * @param array<int, int> $websiteIds customer id => website id
+     */
+    private function makeRegistrar(array $websiteIds): CustomerLookupByEmailRegistrar
+    {
+        $customers = [];
+        foreach ($websiteIds as $customerId => $websiteId) {
+            $customer = $this->createStub(CustomerInterface::class);
+            $customer->method('getId')->willReturn((string) $customerId);
+            $customer->method('getEmail')->willReturn('Jan@example.com');
+            $customer->method('getWebsiteId')->willReturn((string) $websiteId);
+            $customers[] = $customer;
+        }
+
+        $criteria = $this->createStub(SearchCriteria::class);
+        $builder = $this->createMock(SearchCriteriaBuilder::class);
+        $builder->expects(self::once())->method('addFilter')->with('email', 'jan@example.com')->willReturnSelf();
+        $builder->method('create')->willReturn($criteria);
+        $builderFactory = $this->createStub(SearchCriteriaBuilderFactory::class);
+        $builderFactory->method('create')->willReturn($builder);
+
+        $results = $this->createStub(CustomerSearchResultsInterface::class);
+        $results->method('getItems')->willReturn($customers);
+        $repository = $this->createMock(CustomerRepositoryInterface::class);
+        $repository->expects(self::once())->method('getList')->with($criteria)->willReturn($results);
+
+        $storeManager = $this->createStub(StoreManagerInterface::class);
+        $storeManager->method('getWebsite')->willReturnCallback(function (int $websiteId): Website {
+            $website = $this->createStub(Website::class);
+            $website->method('getName')->willReturn('Website ' . $websiteId);
+
+            return $website;
+        });
+
+        return new CustomerLookupByEmailRegistrar($repository, $builderFactory, $storeManager, $this->registry);
     }
 }

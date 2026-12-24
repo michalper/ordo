@@ -8,6 +8,12 @@
         <referenceContainer name="content">
             <block class="Ordo\Automation\Block\Adminhtml\Gdpr\Index" name="ordo_gdpr_index"
                    template="Ordo_Automation::gdpr/index.phtml">
+                <block class="Ordo\Automation\Block\Adminhtml\Shared\CustomerAccountChoice" as="account_choice"
+                       name="ordo_gdpr_account_choice" template="Ordo_Automation::gdpr/account-choice.phtml">
+                    <arguments>
+                        <argument name="registry_prefix" xsi:type="string">ordo_gdpr</argument>
+                    </arguments>
+                </block>
                 <block class="Ordo\Automation\Block\Adminhtml\BackgroundJob\Status" name="ordo_gdpr_newsletter_consent"
                        as="newsletter_consent">
                     <arguments>

@@ -1601,6 +1601,7 @@
 "This customer has opted out of email - reminder not sent.","Dieser Kunde hat sich von E-Mails abgemeldet - Erinnerung nicht gesendet."
 "This draft no longer exists.","Dieser Entwurf existiert nicht mehr."
 "This email address does not exist, so Ordo stopped sending to it. Emails start again when the customer changes the address.","Diese E-Mail-Adresse existiert nicht, daher sendet Ordo nichts mehr dorthin. Sobald der Kunde die Adresse ändert, werden wieder E-Mails gesendet."
+"This email has an account on more than one website. Choose one:","Diese E-Mail-Adresse hat ein Konto auf mehr als einer Website. Wählen Sie eines aus:"
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","Dieser Ablauf hat mehr als eine Auslöserkette, die nie miteinander verbunden sind (hervorgehoben). Die Auslöser einer Kampagne müssen alle in dieselbe gemeinsame Abfolge von Bedingungen/Aktionen münden — verbinden Sie sie miteinander, oder erstellen Sie den anderen als separate Kampagne."
 "This free gift offer no longer exists.","Dieses Geschenkangebot existiert nicht mehr."
 "This grid does not support deleting rows in bulk.","In dieser Liste können nicht mehrere Zeilen auf einmal gelöscht werden."

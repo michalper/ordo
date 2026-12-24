@@ -1601,6 +1601,7 @@
 "This customer has opted out of email - reminder not sent.","此客户已选择退出邮件 —— 提醒未发送。"
 "This draft no longer exists.","该草稿已不存在。"
 "This email address does not exist, so Ordo stopped sending to it. Emails start again when the customer changes the address.","此电子邮件地址不存在，因此 Ordo 已停止向其发送邮件。客户更改地址后将恢复发送。"
+"This email has an account on more than one website. Choose one:","该邮箱在多个网站上都有账户。请选择一个："
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","此流程有多个从未相互连接的触发器链（已高亮显示）。一个活动的所有触发器都必须引向同一组共享的条件/操作序列——请将它们连接起来，或将另一个创建为单独的活动。"
 "This free gift offer no longer exists.","此赠品活动已不存在。"
 "This grid does not support deleting rows in bulk.","此列表不支持一次删除多行。"

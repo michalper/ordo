@@ -1601,6 +1601,7 @@
 "This customer has opted out of email - reminder not sent.","Цей клієнт відмовився від email-розсилки - нагадування не надіслано."
 "This draft no longer exists.","Ця чернетка більше не існує."
 "This email address does not exist, so Ordo stopped sending to it. Emails start again when the customer changes the address.","Ця адреса електронної пошти не існує, тому Ordo більше на неї не пише. Надсилання відновиться, коли клієнт змінить адресу."
+"This email has an account on more than one website. Choose one:","Для цього email є облікові записи на кількох вебсайтах. Виберіть один:"
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","У цьому потоці є кілька ланцюжків тригерів, які ніколи не з'єднуються між собою (виділено). Усі тригери кампанії мають вести до однієї спільної послідовності умов/дій — з'єднайте їх між собою або створіть інший як окрему кампанію."
 "This free gift offer no longer exists.","Ця пропозиція подарунка більше не існує."
 "This grid does not support deleting rows in bulk.","У цьому списку не можна видалити кілька рядків одразу."
