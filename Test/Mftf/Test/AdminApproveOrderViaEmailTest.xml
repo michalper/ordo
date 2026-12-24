@@ -36,6 +36,12 @@
         <waitForPageLoad stepKey="waitForCartPage"/>
         <actionGroup ref="PlaceOrderWithLoggedUserActionGroup" stepKey="placeRealOrder"/>
 
+        <!-- The customer must see the waiting order: Magento hides orders whose status is not
+             marked as visible on the storefront. -->
+        <amOnPage url="sales/order/history" stepKey="openMyOrders"/>
+        <waitForPageLoad stepKey="waitForMyOrders"/>
+        <see selector=".table-order-items .col.status" userInput="Pending Approval" stepKey="seeWaitingOrder"/>
+
         <!-- The real point of this test: read the Approve link's actual href out of a real
              mailbox, the same way the admin this feature is built for would see it — not a
              synthetic token grabbed from the database or the API. toAddress must be passed:
