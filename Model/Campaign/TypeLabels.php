@@ -75,6 +75,7 @@ class TypeLabels
             'add_points' => (string) __('Add score points'),
             'add_loyalty_points' => (string) __('Give loyalty points'),
             'assign_lead_routing_rule' => (string) __('Assign a sales rep'),
+            'change_customer_group' => (string) __('Change the customer group'),
             'add_product_recommendations' => (string) __('Add Product Recommendations'),
             'add_dynamic_content' => (string) __('Add Dynamic Content'),
             'send_sms' => (string) __('Send SMS'),

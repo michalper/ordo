@@ -457,6 +457,7 @@
                 <item name="add_points" xsi:type="object">Ordo\Automation\Model\Campaign\Action\AddPoints</item>
                 <item name="add_loyalty_points" xsi:type="object">Ordo\Automation\Model\Campaign\Action\AddLoyaltyPoints</item>
                 <item name="assign_lead_routing_rule" xsi:type="object">Ordo\Automation\Model\Campaign\Action\AssignLeadRoutingRule</item>
+                <item name="change_customer_group" xsi:type="object">Ordo\Automation\Model\Campaign\Action\ChangeCustomerGroup</item>
                 <item name="add_product_recommendations" xsi:type="object">Ordo\Automation\Model\Campaign\Action\AddProductRecommendations</item>
                 <item name="add_dynamic_content" xsi:type="object">Ordo\Automation\Model\Campaign\Action\AddDynamicContent</item>
                 <item name="send_sms" xsi:type="object">Ordo\Automation\Model\Campaign\Action\SendSms</item>

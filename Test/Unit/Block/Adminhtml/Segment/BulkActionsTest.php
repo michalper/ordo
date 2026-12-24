@@ -10,7 +10,7 @@ use Magento\Framework\Registry;
 use Magento\Framework\UrlInterface;
 use Ordo\Automation\Block\Adminhtml\Segment\BulkActions;
 use Ordo\Automation\Model\Segment;
-use Ordo\Automation\Model\Segment\BulkActionMenu;
+use Ordo\Automation\Test\Unit\Model\Segment\MakesBulkActionMenuTrait;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -23,6 +23,8 @@ use PHPUnit\Framework\TestCase;
  */
 class BulkActionsTest extends TestCase
 {
+    use MakesBulkActionMenuTrait;
+
     private Registry $registry;
     private UrlInterface $urlBuilder;
     private BulkActions $block;
@@ -39,7 +41,7 @@ class BulkActionsTest extends TestCase
         $context = $this->createStub(Context::class);
         $context->method('getUrlBuilder')->willReturn($this->urlBuilder);
 
-        $this->block = new BulkActions($context, $this->registry, new BulkActionMenu());
+        $this->block = new BulkActions($context, $this->registry, $this->makeBulkActionMenu());
     }
 
     protected function tearDown(): void
@@ -115,7 +117,7 @@ class BulkActionsTest extends TestCase
         $this->registry->method('registry')->willReturn($segment);
 
         self::assertSame([
-            'menu' => (new BulkActionMenu())->getGroups(),
+            'menu' => $this->makeBulkActionMenu()->getGroups(),
             'texts' => [
                 'title' => 'Choose an action',
                 'chooseAnother' => 'Choose another',
@@ -125,6 +127,11 @@ class BulkActionsTest extends TestCase
                 'confirm' => 'Run this for everyone in the segment? Customers at the last count: 951.',
             ],
         ], json_decode($this->block->getConfigJson(), true));
+    }
+
+    public function testOffersTheCustomerGroups(): void
+    {
+        self::assertSame([1 => 'General', 2 => 'Wholesale'], $this->block->getCustomerGroups());
     }
 
     public function testTheQuestionNamesNoNumberForASegmentThatWasNeverCounted(): void

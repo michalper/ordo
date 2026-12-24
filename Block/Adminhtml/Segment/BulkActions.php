@@ -31,6 +31,14 @@ class BulkActions extends AbstractSegmentEditBlock
     }
 
     /**
+     * @return array<int|string, string> group id => name
+     */
+    public function getCustomerGroups(): array
+    {
+        return $this->bulkActionMenu->getCustomerGroups();
+    }
+
+    /**
      * What segment-bulk-actions.js needs: the menu and its texts.
      */
     public function getConfigJson(): string

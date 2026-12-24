@@ -90,8 +90,20 @@ class BulkAction extends AbstractSegmentAction implements HttpPostActionInterfac
             // Points of the score can be taken away; loyalty points can only be given.
             'add_points' => ['points' => $this->getPoints(PHP_INT_MIN)],
             'add_loyalty_points' => ['points' => $this->getPoints(1)],
+            'change_customer_group' => ['group_id' => $this->getCustomerGroupId()],
             default => [],
         };
+    }
+
+    private function getCustomerGroupId(): int
+    {
+        $groupId = filter_var($this->getRequest()->getParam('group_id'), FILTER_VALIDATE_INT);
+
+        if ($groupId === false || !isset($this->bulkActionMenu->getCustomerGroups()[$groupId])) {
+            throw new LocalizedException(__('Please choose a customer group.'));
+        }
+
+        return $groupId;
     }
 
     private function getTag(): string

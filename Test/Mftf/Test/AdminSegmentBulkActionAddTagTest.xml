@@ -124,5 +124,19 @@
             <argument name="email">$createCustomer.email$</argument>
             <argument name="tag">bulk-tagged</argument>
         </helper>
+
+        <!-- Step 7: the same members, moved to another customer group chosen from the list. -->
+        <amOnPage url="admin/ordo/segment/edit/entity_id/{$grabSegmentId}" stepKey="goBackToSegment"/>
+        <waitForPageLoad stepKey="waitForSegmentAgain"/>
+        <actionGroup ref="AdminRunSegmentBulkGroupChangeActionGroup" stepKey="changeGroup">
+            <argument name="group" value="Wholesale"/>
+        </actionGroup>
+        <see selector=".message-success" userInput="Queued &quot;Change the customer group&quot; for everyone in this segment" stepKey="seeGroupChangeQueued"/>
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\QueueConsumerHelper" method="drainQueueWithRetry" stepKey="runGroupChange">
+            <argument name="topic">ordo.automation.segment.bulk_action</argument>
+        </helper>
+        <amOnPage url="{{AdminEditCustomerPage.url($createCustomer.id$)}}" stepKey="openCustomer"/>
+        <waitForPageLoad stepKey="waitForCustomer"/>
+        <waitForText selector=".customer-information" userInput="Wholesale" stepKey="seeNewGroup"/>
     </test>
 </tests>

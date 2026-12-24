@@ -43,7 +43,8 @@ define([
         });
 
         $(form).on('submit', function (event) {
-            var value = $panel.find('[data-bulk-action-field]:enabled').val();
+            var $field = $panel.find('[data-bulk-action-field]:enabled'),
+                value = $field.is('select') ? $field.find(':selected').text() : $field.val();
 
             event.preventDefault();
             confirm({

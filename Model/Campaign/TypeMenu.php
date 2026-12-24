@@ -90,6 +90,7 @@ class TypeMenu
             ],
             (string) __('Update the customer') => [
                 'add_tag', 'remove_tag', 'add_points', 'add_loyalty_points', 'assign_lead_routing_rule',
+                'change_customer_group',
             ],
             (string) __('Testing') => ['split'],
             (string) __('Other systems') => ['send_webhook', 'send_ga4_event', 'send_meta_conversion_event'],
