@@ -9,7 +9,7 @@
             <block class="Magento\Framework\View\Element\Template" name="ordo_productperformance_listing_intro"
                    template="Ordo_Automation::listing_intro.phtml" before="ordo_productperformance_listing">
                 <arguments>
-                    <argument name="intro_text" xsi:type="string">How often each product was viewed and bought. Views cover only the last days, as set in Stores → Configuration → Ordo Automation. Updated every 30 minutes.</argument>
+                    <argument name="intro_text" xsi:type="string">How often each product was viewed and how many units were bought. Views count from the day tracking was switched on, purchases from the first order. The abandon rate compares only the views and orders of the last 7 days. Updated every 30 minutes.</argument>
                 </arguments>
             </block>
             <uiComponent name="ordo_productperformance_listing"/>

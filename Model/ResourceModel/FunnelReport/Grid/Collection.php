@@ -51,8 +51,7 @@ class Collection extends SearchResult
         // same convention CohortRetention\Grid\Collection's own retention_rate column
         // already uses (store the already-multiplied value, label the column "(%)"), not
         // a raw 0..1 fraction. NULLIF guards the zero-visitor case (no rate to show, not
-        // a 100% drop-off - nobody reached this stage at all that day), same guard
-        // ProductPerformance\Grid\Collection's own abandon_rate uses.
+        // a 100% drop-off - nobody reached this stage at all that day).
         return sprintf('ROUND((1 - (main_table.%s / NULLIF(main_table.%s, 0))) * 100, 1)', $stage, $previousStage);
     }
 

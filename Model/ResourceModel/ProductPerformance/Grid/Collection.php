@@ -19,7 +19,7 @@ use Psr\Log\LoggerInterface;
  * this one has no mass action, so there's no Magento\Ui\Component\MassAction\Filter call that
  * would need a real getResource()->getIdFieldName() to fall back on.
  *
- * view_count and purchase_count both come from the materialized ordo_product_performance table,
+ * view_count, purchase_count and abandon_rate (docs/adr/0167) all come from the materialized ordo_product_performance table,
  * kept current by Cron\CalculateProductPerformance (purchases via
  * Model\ProductPerformance\PurchaseCountUpdater) - the report used to group every order item
  * of the store by SKU on each load (8 s page + 6 s count on 500k orders).
@@ -71,28 +71,15 @@ class Collection extends SearchResult
 
         $performanceTable = $this->productPerformanceResourceConnection->getTableName('ordo_product_performance');
 
-        $viewCount = 'COALESCE(ordo_pp.view_count, 0)';
-        $purchaseCount = 'COALESCE(ordo_pp.purchase_count, 0)';
-
         $this->getSelect()
             ->joinLeft(
                 ['ordo_pp' => $performanceTable],
                 'ordo_pp.sku = main_table.sku',
                 [
-                    'view_count' => new \Zend_Db_Expr($viewCount),
-                    'purchase_count' => new \Zend_Db_Expr($purchaseCount),
-                    // 1 - purchases/views, store-wide - not a per-visitor funnel. A guest who
-                    // never logs in has no customer_id on either ordo_visitor_event or
-                    // sales_order (no visitor_id column exists on sales_order at all), so that
-                    // slice can never be joined to a purchase regardless of retention window -
-                    // see docs/adr/0015 for why the funnel version is infeasible, not just
-                    // harder. NULLIF guards the zero-views case (no rate, not a 100% abandon
-                    // rate - nobody has seen this product yet).
-                    'abandon_rate' => new \Zend_Db_Expr(sprintf(
-                        '1 - (%s / NULLIF(%s, 0))',
-                        $purchaseCount,
-                        $viewCount
-                    )),
+                    'view_count' => new \Zend_Db_Expr('COALESCE(ordo_pp.view_count, 0)'),
+                    'purchase_count' => new \Zend_Db_Expr('COALESCE(ordo_pp.purchase_count, 0)'),
+                    // Not worked out from the two totals above, which cover different periods.
+                    'abandon_rate' => 'ordo_pp.abandon_rate',
                 ]
             );
     }

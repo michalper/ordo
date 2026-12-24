@@ -589,6 +589,7 @@
             "sku": true,
             "view_count": true,
             "purchase_count": true,
+            "abandon_rate": true,
             "updated_at": true
         },
         "constraint": {

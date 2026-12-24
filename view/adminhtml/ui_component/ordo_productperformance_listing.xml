@@ -76,7 +76,7 @@
         <column name="abandon_rate" class="Magento\Ui\Component\Listing\Columns\Column">
             <settings>
                 <dataType>text</dataType>
-                <label translate="true">Abandon Rate (store-wide, not per-visitor)</label>
+                <label translate="true">Abandon Rate, Last 7 Days (%)</label>
                 <sortable>true</sortable>
             </settings>
         </column>

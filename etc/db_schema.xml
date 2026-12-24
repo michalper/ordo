@@ -724,6 +724,7 @@
         <column xsi:type="varchar" name="sku" nullable="false" length="64" comment="Product SKU, matches ordo_visitor_event.event_key for a product_view row"/>
         <column xsi:type="int" name="view_count" padding="10" unsigned="true" nullable="false" default="0" comment="Running count of product_view events seen for this SKU"/>
         <column xsi:type="decimal" name="purchase_count" scale="4" precision="20" unsigned="false" nullable="false" default="0" comment="Units ordered (sum of qty_ordered) over non-canceled orders for this SKU"/>
+        <column xsi:type="decimal" name="abandon_rate" scale="1" precision="4" unsigned="true" nullable="true" comment="Percent of the views of the last 7 days that did not end in an order, null without views, see Model\ProductPerformance\AbandonRateUpdater"/>
         <column xsi:type="timestamp" name="updated_at" on_update="true" nullable="false" default="CURRENT_TIMESTAMP" comment="Updated At"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="entity_id"/>
