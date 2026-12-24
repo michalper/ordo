@@ -82,17 +82,21 @@ class PruneSurveyPrompts extends AbstractGracePeriodPruneCron
     /**
      * An NPS prompt and a text or choice prompt may ask the same question, and only the first has a
      * score, so a newer answer replaces only one of the same type.
+     *
+     * The index is named because MySQL otherwise reads the whole table for every answer when its
+     * statistics are out of date, for example right after many answers arrived: 100,000 answers
+     * then take over 10 minutes instead of a second.
      */
     private function nobodyReadsTheAnswer(): string
     {
         $table = $this->resourceConnection->getTableName($this->tableName());
-        $newer = $this->resourceConnection->getConnection()->select()
-            ->from(['newer' => $table], [new \Zend_Db_Expr('1')])
-            ->where("newer.customer_id = {$table}.customer_id")
-            ->where("newer.question = {$table}.question")
-            ->where("newer.question_type <=> {$table}.question_type")
-            ->where("newer.responded_at > {$table}.responded_at");
+        $index = $this->resourceConnection->getConnection()->getIndexName($table, ['customer_id']);
 
-        return "({$table}.customer_id IS NULL OR EXISTS ({$newer->assemble()}))";
+        return "({$table}.customer_id IS NULL OR EXISTS ("
+            . "SELECT 1 FROM {$table} AS newer FORCE INDEX ({$index})"
+            . " WHERE newer.customer_id = {$table}.customer_id"
+            . " AND newer.question = {$table}.question"
+            . " AND newer.question_type <=> {$table}.question_type"
+            . " AND newer.responded_at > {$table}.responded_at))";
     }
 }

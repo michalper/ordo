@@ -5,7 +5,6 @@ namespace Ordo\Automation\Test\Unit\Cron;
 
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
-use Magento\Framework\DB\Select;
 use Ordo\Automation\Cron\PruneSurveyPrompts;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -22,20 +21,8 @@ class PruneSurveyPromptsTest extends TestCase
             'Ordo_Automation: pruned 3 responded, 2 expired-undelivered and 1 stale delivered-unanswered survey prompts.'
         );
 
-        $conditions = [];
-        $select = $this->createMock(Select::class);
-        $select->expects(self::once())->method('from')
-            ->with(['newer' => 'p_ordo_survey_prompt'], self::anything())->willReturnSelf();
-        $select->method('where')->willReturnCallback(
-            static function (string $condition) use (&$conditions, $select): Select {
-                $conditions[] = $condition;
-
-                return $select;
-            }
-        );
-        $select->method('assemble')->willReturn('SELECT newer');
-        $connection = $this->createStub(AdapterInterface::class);
-        $connection->method('select')->willReturn($select);
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('getIndexName')->with('p_ordo_survey_prompt', ['customer_id'])->willReturn('IDX');
         $resourceConnection = $this->createStub(ResourceConnection::class);
         $resourceConnection->method('getConnection')->willReturn($connection);
         $resourceConnection->method('getTableName')->willReturnCallback(static fn (string $t): string => 'p_' . $t);
@@ -46,13 +33,6 @@ class PruneSurveyPromptsTest extends TestCase
             $resourceConnection
         ))->execute();
 
-        self::assertSame([
-            'newer.customer_id = p_ordo_survey_prompt.customer_id',
-            'newer.question = p_ordo_survey_prompt.question',
-            'newer.question_type <=> p_ordo_survey_prompt.question_type',
-            'newer.responded_at > p_ordo_survey_prompt.responded_at',
-        ], $conditions);
-
         self::assertCount(3, $this->deleteCalls);
 
         [$table, $where, $deadline] = $this->deleteCalls[0];
@@ -60,7 +40,15 @@ class PruneSurveyPromptsTest extends TestCase
         self::assertSame([0, 'responded_at < ?', 1], array_keys($where));
         self::assertSame('responded_at IS NOT NULL', $where[0]);
         self::assertDateNear(strtotime('-24 hours'), $where['responded_at < ?']);
-        self::assertSame('(p_ordo_survey_prompt.customer_id IS NULL OR EXISTS (SELECT newer))', $where[1]);
+        self::assertSame(
+            '(p_ordo_survey_prompt.customer_id IS NULL OR EXISTS ('
+            . 'SELECT 1 FROM p_ordo_survey_prompt AS newer FORCE INDEX (IDX)'
+            . ' WHERE newer.customer_id = p_ordo_survey_prompt.customer_id'
+            . ' AND newer.question = p_ordo_survey_prompt.question'
+            . ' AND newer.question_type <=> p_ordo_survey_prompt.question_type'
+            . ' AND newer.responded_at > p_ordo_survey_prompt.responded_at))',
+            $where[1]
+        );
         self::assertSame(55, $deadline);
 
         [$table, $where, $deadline] = $this->deleteCalls[1];
