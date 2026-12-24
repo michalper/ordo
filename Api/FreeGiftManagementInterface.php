@@ -17,7 +17,7 @@ interface FreeGiftManagementInterface
      * rest.
      *
      * @param int $cartId
-     * @return FreeGiftEligibilityInterface
+     * @return \Ordo\Automation\Api\Data\FreeGiftEligibilityInterface
      * @throws NoSuchEntityException
      */
     public function getEligibility(int $cartId): FreeGiftEligibilityInterface;
@@ -28,8 +28,8 @@ interface FreeGiftManagementInterface
      * not a fixed count of 1.
      *
      * @param int $cartId
-     * @param FreeGiftSelectionInterface $selection
-     * @return FreeGiftEligibilityInterface
+     * @param \Ordo\Automation\Api\Data\FreeGiftSelectionInterface $selection
+     * @return \Ordo\Automation\Api\Data\FreeGiftEligibilityInterface
      * @throws NoSuchEntityException
      * @throws InputException
      * @throws LocalizedException

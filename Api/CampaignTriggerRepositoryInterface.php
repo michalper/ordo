@@ -12,13 +12,15 @@ use Ordo\Automation\Api\Data\CampaignTriggerSearchResultsInterface;
 interface CampaignTriggerRepositoryInterface
 {
     /**
-     * @return CampaignTriggerInterface
+     * @param \Ordo\Automation\Api\Data\CampaignTriggerInterface $trigger
+     * @return \Ordo\Automation\Api\Data\CampaignTriggerInterface
      * @throws CouldNotSaveException
      */
     public function save(CampaignTriggerInterface $trigger): CampaignTriggerInterface;
 
     /**
-     * @return CampaignTriggerInterface
+     * @param int $entityId
+     * @return \Ordo\Automation\Api\Data\CampaignTriggerInterface
      * @throws NoSuchEntityException
      */
     public function getById(int $entityId): CampaignTriggerInterface;
@@ -26,11 +28,13 @@ interface CampaignTriggerRepositoryInterface
     /**
      * Filter by campaign_id via searchCriteria to get every trigger on one campaign.
      *
-     * @return CampaignTriggerSearchResultsInterface
+     * @param \Magento\Framework\Api\SearchCriteriaInterface $searchCriteria
+     * @return \Ordo\Automation\Api\Data\CampaignTriggerSearchResultsInterface
      */
     public function getList(SearchCriteriaInterface $searchCriteria): CampaignTriggerSearchResultsInterface;
 
     /**
+     * @param int $entityId
      * @return bool
      * @throws NoSuchEntityException
      * @throws CouldNotSaveException

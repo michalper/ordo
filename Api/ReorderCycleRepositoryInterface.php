@@ -14,13 +14,15 @@ use Ordo\Automation\Api\Data\ReorderCycleSearchResultsInterface;
 interface ReorderCycleRepositoryInterface
 {
     /**
-     * @return ReorderCycleInterface
+     * @param int $entityId
+     * @return \Ordo\Automation\Api\Data\ReorderCycleInterface
      * @throws NoSuchEntityException
      */
     public function getById(int $entityId): ReorderCycleInterface;
 
     /**
-     * @return ReorderCycleSearchResultsInterface
+     * @param \Magento\Framework\Api\SearchCriteriaInterface $searchCriteria
+     * @return \Ordo\Automation\Api\Data\ReorderCycleSearchResultsInterface
      */
     public function getList(SearchCriteriaInterface $searchCriteria): ReorderCycleSearchResultsInterface;
 }

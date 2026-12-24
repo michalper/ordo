@@ -15,10 +15,9 @@ use Ordo\Automation\Model\AiAgent\InboundRateLimiter;
  * ACL layer does nothing for it, so this `before` plugin is the actual gate: it reads the plain
  * "Authorization: Bearer <key>" header (Model\AiAgent\ApiKeyAuthenticator has no other way to see
  * it - webapi services don't get the HTTP request injected the way a controller does), and
- * verifies + throttles before AiAgentQuoteManagement ever builds a quote. Scoped to the
- * `webapi_rest` area only (etc/webapi_rest/di.xml), same reasoning as Plugin\Webapi\
- * SparseFieldsetPlugin - headers are a REST concept, SOAP/GraphQL requests have no Authorization
- * header for RestRequest to read.
+ * verifies + throttles before AiAgentQuoteManagement ever builds a quote. Registered for both
+ * areas that serve etc/webapi.xml, `webapi_rest` and `webapi_soap`: a SOAP call is an HTTP request
+ * with the same header, and without the check there it would need no key at all.
  */
 class AuthenticateQuoteRequestPlugin
 {

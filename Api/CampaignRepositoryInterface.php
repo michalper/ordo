@@ -12,28 +12,33 @@ use Ordo\Automation\Api\Data\CampaignSearchResultsInterface;
 interface CampaignRepositoryInterface
 {
     /**
-     * @return CampaignInterface
+     * @param \Ordo\Automation\Api\Data\CampaignInterface $campaign
+     * @return \Ordo\Automation\Api\Data\CampaignInterface
      * @throws CouldNotSaveException
      */
     public function save(CampaignInterface $campaign): CampaignInterface;
 
     /**
-     * @return CampaignInterface
+     * @param int $entityId
+     * @return \Ordo\Automation\Api\Data\CampaignInterface
      * @throws NoSuchEntityException
      */
     public function getById(int $entityId): CampaignInterface;
 
     /**
-     * @return CampaignSearchResultsInterface
+     * @param \Magento\Framework\Api\SearchCriteriaInterface $searchCriteria
+     * @return \Ordo\Automation\Api\Data\CampaignSearchResultsInterface
      */
     public function getList(SearchCriteriaInterface $searchCriteria): CampaignSearchResultsInterface;
 
     /**
+     * @param \Ordo\Automation\Api\Data\CampaignInterface $campaign
      * @return bool
      */
     public function delete(CampaignInterface $campaign): bool;
 
     /**
+     * @param int $entityId
      * @return bool
      * @throws NoSuchEntityException
      * @throws CouldNotSaveException

@@ -17,6 +17,7 @@ interface SegmentMembershipInterface
     public const int MAX_PAGE_SIZE = 5000;
 
     /**
+     * @param int $segmentId
      * @param int $pageSize customer ids per page, 1 to 5000 (default 1000)
      * @param int $currentPage 1-based page number; a page past the end is empty
      * @return int[]
@@ -31,6 +32,7 @@ interface SegmentMembershipInterface
     ): array;
 
     /**
+     * @param int $customerId
      * @return int[]
      */
     public function getSegmentIds(int $customerId): array;

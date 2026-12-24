@@ -12,28 +12,33 @@ use Ordo\Automation\Api\Data\OfferSearchResultsInterface;
 interface OfferRepositoryInterface
 {
     /**
-     * @return OfferInterface
+     * @param \Ordo\Automation\Api\Data\OfferInterface $offer
+     * @return \Ordo\Automation\Api\Data\OfferInterface
      * @throws CouldNotSaveException
      */
     public function save(OfferInterface $offer): OfferInterface;
 
     /**
-     * @return OfferInterface
+     * @param int $entityId
+     * @return \Ordo\Automation\Api\Data\OfferInterface
      * @throws NoSuchEntityException
      */
     public function getById(int $entityId): OfferInterface;
 
     /**
-     * @return OfferSearchResultsInterface
+     * @param \Magento\Framework\Api\SearchCriteriaInterface $searchCriteria
+     * @return \Ordo\Automation\Api\Data\OfferSearchResultsInterface
      */
     public function getList(SearchCriteriaInterface $searchCriteria): OfferSearchResultsInterface;
 
     /**
+     * @param \Ordo\Automation\Api\Data\OfferInterface $offer
      * @return bool
      */
     public function delete(OfferInterface $offer): bool;
 
     /**
+     * @param int $entityId
      * @return bool
      * @throws NoSuchEntityException
      * @throws CouldNotSaveException

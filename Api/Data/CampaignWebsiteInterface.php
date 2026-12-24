@@ -15,14 +15,23 @@ interface CampaignWebsiteInterface
     public const CAMPAIGN_ID = 'campaign_id';
     public const WEBSITE_ID = 'website_id';
 
+    /**
+     * @return int|null
+     */
     public function getEntityId(): ?int;
 
     public function setEntityId(int $entityId): self;
 
+    /**
+     * @return int
+     */
     public function getCampaignId(): int;
 
     public function setCampaignId(int $campaignId): self;
 
+    /**
+     * @return int
+     */
     public function getWebsiteId(): int;
 
     public function setWebsiteId(int $websiteId): self;

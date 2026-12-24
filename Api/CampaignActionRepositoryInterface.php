@@ -12,13 +12,15 @@ use Ordo\Automation\Api\Data\CampaignActionSearchResultsInterface;
 interface CampaignActionRepositoryInterface
 {
     /**
-     * @return CampaignActionInterface
+     * @param \Ordo\Automation\Api\Data\CampaignActionInterface $action
+     * @return \Ordo\Automation\Api\Data\CampaignActionInterface
      * @throws CouldNotSaveException
      */
     public function save(CampaignActionInterface $action): CampaignActionInterface;
 
     /**
-     * @return CampaignActionInterface
+     * @param int $entityId
+     * @return \Ordo\Automation\Api\Data\CampaignActionInterface
      * @throws NoSuchEntityException
      */
     public function getById(int $entityId): CampaignActionInterface;
@@ -26,11 +28,13 @@ interface CampaignActionRepositoryInterface
     /**
      * Filter by campaign_id via searchCriteria to get every action on one campaign.
      *
-     * @return CampaignActionSearchResultsInterface
+     * @param \Magento\Framework\Api\SearchCriteriaInterface $searchCriteria
+     * @return \Ordo\Automation\Api\Data\CampaignActionSearchResultsInterface
      */
     public function getList(SearchCriteriaInterface $searchCriteria): CampaignActionSearchResultsInterface;
 
     /**
+     * @param int $entityId
      * @return bool
      * @throws NoSuchEntityException
      * @throws CouldNotSaveException

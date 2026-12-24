@@ -16,13 +16,15 @@ use Ordo\Automation\Api\Data\OrderApprovalSearchResultsInterface;
 interface OrderApprovalRepositoryInterface
 {
     /**
-     * @return OrderApprovalInterface
+     * @param int $entityId
+     * @return \Ordo\Automation\Api\Data\OrderApprovalInterface
      * @throws NoSuchEntityException
      */
     public function getById(int $entityId): OrderApprovalInterface;
 
     /**
-     * @return OrderApprovalSearchResultsInterface
+     * @param \Magento\Framework\Api\SearchCriteriaInterface $searchCriteria
+     * @return \Ordo\Automation\Api\Data\OrderApprovalSearchResultsInterface
      */
     public function getList(SearchCriteriaInterface $searchCriteria): OrderApprovalSearchResultsInterface;
 }
