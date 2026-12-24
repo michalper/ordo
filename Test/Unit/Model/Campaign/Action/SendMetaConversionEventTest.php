@@ -246,4 +246,17 @@ class SendMetaConversionEventTest extends TestCase
     {
         self::assertSame(['event_name'], array_column($this->makeAction()->getParamFields(), 'name'));
     }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAMissingCustomerIsStillAnErrorWhenTheOrderIsNotAGuests(): void
+    {
+        $this->orderRepository->method('get')->willReturn($this->makeOrder());
+        $this->jsonApiClient->expects(self::never())->method('postJson');
+        $this->logger->expects(self::once())->method('error')->with(
+            'Ordo_Automation: send_meta_conversion_event action skipped, context has no loadable customer_id/email.'
+        );
+
+        $context = ['order_id' => 55];
+        $this->makeAction()->execute($context, []);
+    }
 }
