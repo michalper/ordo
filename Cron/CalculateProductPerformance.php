@@ -6,6 +6,7 @@ namespace Ordo\Automation\Cron;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\FlagManager;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\ProductPerformance\AbandonRateUpdater;
 use Ordo\Automation\Model\ProductPerformance\PurchaseCountUpdater;
 
 /**
@@ -17,7 +18,8 @@ use Ordo\Automation\Model\ProductPerformance\PurchaseCountUpdater;
  *
  * Also keeps ordo_product_performance.purchase_count current (Model\ProductPerformance\
  * PurchaseCountUpdater), so the Product Performance report reads stored numbers instead of
- * grouping the whole order item history on every load.
+ * grouping the whole order item history on every load, and its abandon_rate
+ * (Model\ProductPerformance\AbandonRateUpdater).
  */
 class CalculateProductPerformance
 {
@@ -29,7 +31,8 @@ class CalculateProductPerformance
         private readonly ResourceConnection $resourceConnection,
         private readonly FlagManager $flagManager,
         private readonly CronRunLogger $cronRunLogger,
-        private readonly PurchaseCountUpdater $purchaseCountUpdater
+        private readonly PurchaseCountUpdater $purchaseCountUpdater,
+        private readonly AbandonRateUpdater $abandonRateUpdater
     ) {
     }
 
@@ -73,12 +76,15 @@ class CalculateProductPerformance
         }
 
         $purchases = $this->purchaseCountUpdater->update();
+        $rates = $this->abandonRateUpdater->update();
 
         $this->cronRunLogger->logSummary(sprintf(
-            'counted %d product view(s), %d new order(s), recounted %d SKU(s) after cancellations',
+            'counted %d product view(s), %d new order(s), recounted %d SKU(s) after cancellations, '
+            . 'updated the abandon rate of %d product(s)',
             $processed,
             $purchases['orders'],
-            $purchases['recounted_skus']
+            $purchases['recounted_skus'],
+            $rates
         ));
     }
 

@@ -8,6 +8,7 @@ use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
 use Magento\Framework\FlagManager;
 use Ordo\Automation\Cron\CalculateProductPerformance;
+use Ordo\Automation\Model\ProductPerformance\AbandonRateUpdater;
 use Ordo\Automation\Model\ProductPerformance\PurchaseCountUpdater;
 use Psr\Log\LoggerInterface;
 use PHPUnit\Framework\TestCase;
@@ -42,11 +43,15 @@ class CalculateProductPerformanceTest extends TestCase
             $purchaseCountUpdater->method('update')->willReturn(['orders' => 0, 'recounted_skus' => 0]);
         }
 
+        $abandonRateUpdater = $this->createStub(AbandonRateUpdater::class);
+        $abandonRateUpdater->method('update')->willReturn(7);
+
         return new CalculateProductPerformance(
             $resourceConnection,
             $flagManager,
             $this->makeCronRunLogger($logger),
-            $purchaseCountUpdater
+            $purchaseCountUpdater,
+            $abandonRateUpdater
         );
     }
 
@@ -100,7 +105,10 @@ class CalculateProductPerformanceTest extends TestCase
         $flagManager->expects(self::once())->method('saveFlag')->with(self::anything(), 13);
 
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::once())->method('info')->with(self::stringContains('4 product view'));
+        $logger->expects(self::once())->method('info')->with(self::stringContains(
+            'counted 4 product view(s), 0 new order(s), recounted 0 SKU(s) after cancellations, '
+            . 'updated the abandon rate of 7 product(s)'
+        ));
 
         $this->makeCron($connection, $logger, $flagManager)->execute();
     }

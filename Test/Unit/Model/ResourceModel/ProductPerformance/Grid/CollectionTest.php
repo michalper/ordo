@@ -28,7 +28,7 @@ class CollectionTest extends TestCase
         ObjectManager::setInstance($this->createStub(ObjectManagerInterface::class));
     }
 
-    public function testInitSelectReadsStoredViewAndPurchaseCountsWithNullifGuardedAbandonRate(): void
+    public function testInitSelectReadsTheStoredNumbers(): void
     {
         // A stub, not a mock: assertions on its joinLeft() calls happen manually below via the
         // recorded $joinCalls array (PHPUnit 12 flags a mock with no expectations, and CI fails
@@ -56,8 +56,7 @@ class CollectionTest extends TestCase
             [
                 'view_count' => 'COALESCE(ordo_pp.view_count, 0)',
                 'purchase_count' => 'COALESCE(ordo_pp.purchase_count, 0)',
-                // A never-viewed product must read as "no data" (NULL), not a 100% abandon rate.
-                'abandon_rate' => '1 - (COALESCE(ordo_pp.purchase_count, 0) / NULLIF(COALESCE(ordo_pp.view_count, 0), 0))',
+                'abandon_rate' => 'ordo_pp.abandon_rate',
             ],
             array_map('strval', $joinCalls[0][2])
         );

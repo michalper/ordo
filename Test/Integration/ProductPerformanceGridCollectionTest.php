@@ -25,8 +25,8 @@ use PHPUnit\Framework\TestCase;
  * (Test/Unit/Model/ResourceModel/ProductPerformance/Grid/CollectionTest.php), which proves the
  * SQL fragments get built, not that the stored purchase counts (Model\ProductPerformance\
  * PurchaseCountUpdater, run before each read) actually sum qty_ordered per SKU, exclude canceled
- * orders - including orders canceled after they were counted - or that the NULLIF-guarded abandon_rate reads as
- * null (not a false 100%) for a never-viewed product. Same "no backing table of its own,
+ * orders - including orders canceled after they were counted. The abandon rate has its own
+ * ProductAbandonRateTest. Same "no backing table of its own,
  * everything built in _initSelect()" shape RevenueAnalyticsGridCollectionTest/
  * CohortRetentionGridCollectionTest/CampaignComparisonGridCollectionTest already established a
  * precedent for.
@@ -247,36 +247,6 @@ class ProductPerformanceGridCollectionTest extends TestCase
         $rows = $this->loadRows();
 
         self::assertSame(0, (int) $this->findRow($rows, $sku)->getData('purchase_count'));
-    }
-
-    public function testAbandonRateIsComputedFromRealViewAndPurchaseCounts(): void
-    {
-        $sku = 'ordo-ppt-abandon-' . uniqid('', true);
-        $this->createSimpleProduct($sku);
-        $this->setViewCount($sku, 10);
-        $this->createOrderWithItem($sku, 4);
-
-        $rows = $this->loadRows();
-
-        // 1 - purchases/views = 1 - 4/10 = 0.6.
-        self::assertEqualsWithDelta(
-            0.6,
-            (float) $this->findRow($rows, $sku)->getData('abandon_rate'),
-            0.0001
-        );
-    }
-
-    public function testAbandonRateIsNullRatherThanAFalseHundredPercentWhenViewCountIsZero(): void
-    {
-        $sku = 'ordo-ppt-neverviewed-' . uniqid('', true);
-        $this->createSimpleProduct($sku);
-
-        $rows = $this->loadRows();
-
-        self::assertNull(
-            $this->findRow($rows, $sku)->getData('abandon_rate'),
-            'With zero views the NULLIF guard must make abandon_rate null (no data), not a misleading 100% abandon rate.'
-        );
     }
 
     public function testAnOrderCanceledAfterItWasCountedStopsCountingOnTheNextRun(): void

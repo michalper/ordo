@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted.
+Accepted. Decision 3 (how the abandon rate is calculated) is replaced by
+[ADR 0167](0167-abandon-rate-over-the-same-days.md).
 
 ## Context
 
