@@ -19,6 +19,7 @@ use Ordo\Automation\Model\ResourceModel\CampaignComparison\Grid\Collection as Ca
 use Ordo\Automation\Model\ResourceModel\ConversationMessage\Grid\Collection as ConversationMessageCollection;
 use Ordo\Automation\Model\ResourceModel\FunnelReport\Grid\Collection as FunnelReportCollection;
 use Ordo\Automation\Model\ResourceModel\MessageLog\Grid\Collection as MessageLogCollection;
+use Ordo\Automation\Model\ResourceModel\OrderApproval\Grid\Collection as OrderApprovalCollection;
 use Ordo\Automation\Model\ResourceModel\ProductPerformance\Grid\Collection as ProductPerformanceCollection;
 use Ordo\Automation\Model\ResourceModel\ReorderCycle\Grid\Collection as ReorderCycleCollection;
 use Ordo\Automation\Model\ResourceModel\RevenueAnalytics\Grid\Collection as RevenueAnalyticsCollection;
@@ -102,6 +103,15 @@ class GridFilterColumnsTest extends TestCase
                 'ROUND((1 - (main_table.cart_add_visitors / NULLIF(main_table.product_view_visitors, 0))) * 100, 1)',
             ],
             [CampaignCollection::class, 'name', 'name'],
+            [OrderApprovalCollection::class, 'entity_id', 'main_table.entity_id'],
+            [OrderApprovalCollection::class, 'created_at', 'main_table.created_at'],
+            [
+                OrderApprovalCollection::class,
+                'status',
+                "IF(main_table.status = 'pending' AND NOT (IF(held_order.state = 'holded',"
+                . " held_order.hold_before_status, held_order.status) <=> 'pending_approval'),"
+                . " 'no_longer_waiting', main_table.status)",
+            ],
             [RevenueAnalyticsCollection::class, 'entity_id', 'main_table.entity_id'],
             [RevenueAnalyticsCollection::class, 'city', 'billing_address.city'],
         ];
@@ -190,7 +200,11 @@ class GridFilterColumnsTest extends TestCase
             $this->createStub(FetchStrategyInterface::class),
             $this->createStub(ManagerInterface::class),
         ];
-        $withoutConnection = in_array($class, [CampaignCollection::class, FunnelReportCollection::class], true);
+        $withoutConnection = in_array(
+            $class,
+            [CampaignCollection::class, FunnelReportCollection::class, OrderApprovalCollection::class],
+            true
+        );
         $collection = new $class(
             ...$dependencies,
             ...($withoutConnection ? ['main', AbstractDb::class] : [$resourceConnection])

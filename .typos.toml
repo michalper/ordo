@@ -53,3 +53,5 @@ styl = "styl"
 # docs/adr/0081-keyless-release-signing.md) and the literal ".intoto.jsonl" filename suffix
 # OpenSSF Scorecard's Signed-Releases check looks for - not a typo for "into".
 intoto = "intoto"
+# Magento's own spelling of the "on hold" order state (Magento\Sales\Model\Order::STATE_HOLDED).
+holded = "holded"

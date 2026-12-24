@@ -242,12 +242,12 @@
         </arguments>
     </type>
 
-    <virtualType name="Ordo\Automation\Model\ResourceModel\OrderApproval\Grid\Collection" type="Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult">
+    <type name="Ordo\Automation\Model\ResourceModel\OrderApproval\Grid\Collection">
         <arguments>
             <argument name="mainTable" xsi:type="string">ordo_order_approval</argument>
             <argument name="resourceModel" xsi:type="string">Ordo\Automation\Model\ResourceModel\OrderApproval</argument>
         </arguments>
-    </virtualType>
+    </type>
 
     <type name="Ordo\Automation\Model\ResourceModel\Cron\CronRunLog\Grid\Collection">
         <arguments>

@@ -5,18 +5,21 @@ namespace Ordo\Automation\Test\Unit\Model\Config\Source;
 
 use Ordo\Automation\Model\Config\Source\OrderApprovalStatus;
 use Ordo\Automation\Model\OrderApproval;
+use Ordo\Automation\Model\ResourceModel\OrderApproval\Grid\Collection;
 use PHPUnit\Framework\TestCase;
 
 class OrderApprovalStatusTest extends TestCase
 {
-    public function testToOptionArrayListsAllThreeStatuses(): void
+    public function testToOptionArrayListsEveryStatusOfTheGrid(): void
     {
-        $options = (new OrderApprovalStatus())->toOptionArray();
-
-        $values = array_column($options, 'value');
-        self::assertContains(OrderApproval::STATUS_PENDING, $values);
-        self::assertContains(OrderApproval::STATUS_APPROVED, $values);
-        self::assertContains(OrderApproval::STATUS_REJECTED, $values);
-        self::assertCount(3, $options);
+        self::assertSame(
+            [
+                OrderApproval::STATUS_PENDING => 'Pending',
+                OrderApproval::STATUS_APPROVED => 'Approved',
+                OrderApproval::STATUS_REJECTED => 'Rejected',
+                Collection::STATUS_NO_LONGER_WAITING => 'No Longer Waiting',
+            ],
+            array_map(strval(...), array_column((new OrderApprovalStatus())->toOptionArray(), 'label', 'value'))
+        );
     }
 }

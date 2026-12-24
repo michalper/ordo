@@ -1,0 +1,1 @@
+- The Order Approvals list no longer shows an order as "Pending" after it was canceled or moved on in the admin. It now says "No Longer Waiting" and offers no Approve and Reject links, which only ended in an error. An order put on hold is still "Pending".
