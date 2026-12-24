@@ -12,6 +12,7 @@ use Ordo\Automation\Model\Campaign\CampaignEntryGuard;
 use Ordo\Automation\Model\Campaign\ExitConditionSpecs;
 use Ordo\Automation\Model\Campaign\HoldoutSelector;
 use Ordo\Automation\Model\Campaign\MessageSendRetryQueue;
+use Ordo\Automation\Model\Campaign\OrderContext;
 use Ordo\Automation\Model\Campaign\SplitVariantSelector;
 use Ordo\Automation\Model\Condition\ConditionGroupEvaluator;
 use Ordo\Automation\Model\ResourceModel\Campaign\Action\CollectionFactory as CampaignActionCollectionFactory;
@@ -499,7 +500,12 @@ class CampaignDispatcher
     {
         $customerId = $this->customerIdFromContext($context);
         if ($customerId === null) {
-            return null;
+            $websiteId = $context[OrderContext::WEBSITE_ID] ?? null;
+
+            // Only a guest order brings its website along (Campaign\OrderContext).
+            return ($context[OrderContext::IS_GUEST] ?? false) === true && is_numeric($websiteId)
+                ? (int) $websiteId
+                : null;
         }
 
         try {

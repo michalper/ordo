@@ -406,6 +406,14 @@
                     <comment>You choose the segment and the start date in the campaign. Each customer gets it once.</comment>
                 </field>
             </group>
+            <group id="guest_campaigns" translate="label" type="text" sortOrder="98" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Orders Placed Without an Account</label>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Start campaigns for guest orders</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Campaigns that start when an order is placed, shipped, canceled or refunded also run for guests. This includes campaigns you already have. A guest can get an email: marketing only if their address is subscribed to the newsletter, account updates unless they unsubscribed. Actions that need an account, such as tags and points, do nothing for a guest.</comment>
+                </field>
+            </group>
             <group id="anomaly_alerts" translate="label" type="text" sortOrder="100" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Anomaly / Insight Alerts</label>
                 <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">

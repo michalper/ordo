@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Model\Campaign\Action;
 
-use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Framework\App\Area;
 use Magento\Framework\Mail\Template\TransportBuilder;
 use Magento\Framework\Translate\Inline\StateInterface;
@@ -14,13 +13,16 @@ use Ordo\Automation\Model\Campaign\ConsentTopicOptions;
 use Ordo\Automation\Model\Campaign\FrequencyCapGate;
 use Ordo\Automation\Model\Campaign\MessageSendRetryQueue;
 use Ordo\Automation\Model\Campaign\OptionSourceFlattener;
+use Ordo\Automation\Model\Campaign\OrderContext;
 use Ordo\Automation\Model\Campaign\QuietHoursGate;
 use Ordo\Automation\Model\Campaign\SendTimeOptimizationGate;
 use Ordo\Automation\Model\Config\Source\EmailTemplateOptions;
 use Ordo\Automation\Model\ConsentChannel;
 use Ordo\Automation\Model\ConsentManager;
 use Ordo\Automation\Model\ConsentTopic;
-use Ordo\Automation\Model\CustomerStoreResolver;
+use Ordo\Automation\Model\Email\EmailRecipient;
+use Ordo\Automation\Model\Email\EmailRecipientResolver;
+use Ordo\Automation\Model\Email\GuestEmailConsent;
 use Ordo\Automation\Model\Email\MessageIdGenerator;
 use Ordo\Automation\Model\Email\PendingMessageIdHolder;
 use Ordo\Automation\Model\Email\PendingUnsubscribeHeaderHolder;
@@ -72,7 +74,7 @@ class SendEmail implements ActionInterface
     private const string XML_PATH_EMAIL_SENDER = 'general';
 
     public function __construct(
-        private readonly CustomerRepositoryInterface $customerRepository,
+        private readonly EmailRecipientResolver $emailRecipientResolver,
         private readonly TransportBuilder $transportBuilder,
         private readonly StoreManagerInterface $storeManager,
         private readonly StateInterface $inlineTranslation,
@@ -86,7 +88,7 @@ class SendEmail implements ActionInterface
         private readonly SendRetrier $sendRetrier,
         private readonly MessageSendRetryQueue $messageSendRetryQueue,
         private readonly LoggerInterface $logger,
-        private readonly CustomerStoreResolver $customerStoreResolver,
+        private readonly GuestEmailConsent $guestEmailConsent,
         private readonly EmailTemplateOptions $emailTemplateOptions,
         private readonly UnsubscribeContext $unsubscribeContext,
         private readonly PendingUnsubscribeHeaderHolder $pendingUnsubscribeHeaderHolder,
@@ -103,7 +105,10 @@ class SendEmail implements ActionInterface
         $variant = isset($context['ordo_split_variant']) ? (string) $context['ordo_split_variant'] : null;
         $triggerOrderId = isset($context['order_id']) ? (int) $context['order_id'] : null;
 
-        if ($customerId <= 0 || $templateIdentifier === '') {
+        // An order placed without an account: the order says who to write to.
+        $guestOrderId = ($context[OrderContext::IS_GUEST] ?? false) === true ? (int) $triggerOrderId : 0;
+
+        if (($customerId <= 0 && $guestOrderId <= 0) || $templateIdentifier === '') {
             $this->logger->error(
                 'Ordo_Automation: send_email action is missing customer_id in context or "template" in params.'
             );
@@ -115,31 +120,28 @@ class SendEmail implements ActionInterface
         // AbstractPhoneMessageAction::execute() already has for resolving $phone eagerly) -
         // without this, every opted-out send_email row would carry no address at all, making the
         // admin message-log grid useless for seeing who was actually skipped.
-        try {
-            $customer = $this->customerRepository->getById($customerId);
-        } catch (\Throwable $e) {
+        $recipient = $customerId > 0
+            ? $this->emailRecipientResolver->forCustomer($customerId)
+            : $this->emailRecipientResolver->forGuestOrder($guestOrderId);
+        if (!$recipient instanceof EmailRecipient) {
             return;
         }
 
-        // The customer's own store view, not default scope - this runs in the queue consumer/cron,
-        // so a store view that switched email off would otherwise still be sent to (same as
-        // send_sms/send_whatsapp/send_rcs already do via AbstractPhoneMessageAction).
-        $storeId = $this->customerStoreResolver->resolveStoreId($customer);
+        $storeId = $recipient->storeId;
         if (!$this->config->isEmailEnabled($storeId)) {
             $this->logger->debug('Ordo_Automation: send_email action skipped, email sending is disabled in config.');
             return;
         }
 
-        $topic = ConsentTopic::fromParams($params);
-        if (!$this->consentManager->hasTopicConsent($customerId, ConsentChannel::Email, $topic)) {
+        if (!$this->hasConsent($recipient, ConsentTopic::fromParams($params))) {
             $this->logger->info(sprintf(
-                'Ordo_Automation: send_email action skipped for customer #%d, email consent withdrawn.',
-                $customerId
+                'Ordo_Automation: send_email action skipped for %s, email consent withdrawn.',
+                $this->describe($recipient)
             ));
             $this->messageLogWriter->recordOptedOut(
                 self::CHANNEL,
-                $customerId,
-                $customer->getEmail(),
+                $recipient->customerId,
+                $recipient->email,
                 $campaignId,
                 $variant
             );
@@ -148,8 +150,9 @@ class SendEmail implements ActionInterface
 
         $actionId = (int) ($context['ordo_action_id'] ?? 0);
         $useOptimalSendTime = (bool) ($params['use_optimal_send_time'] ?? false);
-        if (!$this->sendTimeOptimizationGate->allows(
-            $customerId,
+        // A guest has no history to learn the best hour from.
+        if ($recipient->customerId !== null && !$this->sendTimeOptimizationGate->allows(
+            $recipient->customerId,
             $campaignId ?? 0,
             $actionId,
             $context,
@@ -158,14 +161,21 @@ class SendEmail implements ActionInterface
             return;
         }
 
-        if (!$this->quietHoursGate->allows($customerId, $campaignId ?? 0, $actionId, $context)) {
+        // No customer 0 exists, so a guest's quiet hours follow the time zone of the store.
+        if (!$this->quietHoursGate->allows(
+            (int) $recipient->customerId,
+            $campaignId ?? 0,
+            $actionId,
+            $context,
+            $storeId
+        )) {
             return;
         }
 
         if (!$this->frequencyCapGate->allows(
-            $customerId,
+            $recipient->customerId,
             self::CHANNEL,
-            '',
+            $recipient->customerId === null ? $recipient->email : '',
             'send_email',
             $campaignId,
             $variant,
@@ -179,11 +189,13 @@ class SendEmail implements ActionInterface
         // happens to be first/default, wrong for any customer not actually on that store.
         // getStore() falls back to the current store if the resolved id is null, same as before.
         $store = $this->storeManager->getStore($storeId);
-        $unsubscribeContext = $this->unsubscribeContext->getForCustomer($customerId, $store);
+        $unsubscribeContext = $recipient->customerId === null
+            ? $this->unsubscribeContext->getForGuestOrder($recipient->orderId, $store)
+            : $this->unsubscribeContext->getForCustomer($recipient->customerId, $store);
         $templateVars = array_merge(
             array_filter($context, is_scalar(...)),
             [
-                'customer_name' => $customer->getFirstname(),
+                'customer_name' => $recipient->name,
                 'message' => (string) ($params['message'] ?? ''),
                 'store' => $store,
             ],
@@ -194,7 +206,7 @@ class SendEmail implements ActionInterface
 
         $messageId = $this->messageIdGenerator->generate();
 
-        $recipient = $this->sendTestMode->emailRecipient((string) $customer->getEmail());
+        $address = $this->sendTestMode->emailRecipient($recipient->email);
 
         try {
             // Only the actual network send is retried, not building the transport - a transient
@@ -204,12 +216,12 @@ class SendEmail implements ActionInterface
                 $templateIdentifier,
                 $store,
                 $templateVars,
-                $customer,
                 $recipient,
+                $address,
                 $messageId,
                 $unsubscribeContext
             ) {
-                if ($recipient === null) {
+                if ($address === null) {
                     return;
                 }
 
@@ -221,15 +233,15 @@ class SendEmail implements ActionInterface
                     ->setTemplateOptions(['area' => Area::AREA_FRONTEND, 'store' => $store->getId()])
                     ->setTemplateVars($templateVars)
                     ->setFromByScope(self::XML_PATH_EMAIL_SENDER, $store->getId())
-                    ->addTo($recipient, $customer->getFirstname())
+                    ->addTo($address, $recipient->name)
                     ->getTransport();
 
                 $transport->sendMessage();
             }, channel: self::CHANNEL);
             $this->messageLogWriter->recordSent(
                 self::CHANNEL,
-                $customerId,
-                $customer->getEmail(),
+                $recipient->customerId,
+                $recipient->email,
                 '<' . $messageId . '>',
                 $campaignId,
                 $variant,
@@ -237,14 +249,14 @@ class SendEmail implements ActionInterface
             );
         } catch (\Throwable $e) {
             $this->logger->error(sprintf(
-                'Ordo_Automation: campaign send_email action failed for customer #%d: %s',
-                $customerId,
+                'Ordo_Automation: campaign send_email action failed for %s: %s',
+                $this->describe($recipient),
                 $e->getMessage()
             ));
             $this->messageLogWriter->recordFailed(
                 self::CHANNEL,
-                $customerId,
-                $customer->getEmail(),
+                $recipient->customerId,
+                $recipient->email,
                 $campaignId,
                 $variant
             );
@@ -257,6 +269,20 @@ class SendEmail implements ActionInterface
             $this->pendingUnsubscribeHeaderHolder->consume();
             $this->inlineTranslation->resume();
         }
+    }
+
+    private function hasConsent(EmailRecipient $recipient, ConsentTopic $topic): bool
+    {
+        return $recipient->customerId === null
+            ? $this->guestEmailConsent->allows($recipient->email, (int) $recipient->storeId, $topic)
+            : $this->consentManager->hasTopicConsent($recipient->customerId, ConsentChannel::Email, $topic);
+    }
+
+    private function describe(EmailRecipient $recipient): string
+    {
+        return $recipient->customerId === null
+            ? 'guest order #' . $recipient->orderId
+            : 'customer #' . $recipient->customerId;
     }
 
     public function getParamFields(): array

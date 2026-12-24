@@ -3793,18 +3793,6 @@ parameters:
 			message: '#^Cannot cast mixed to int\.$#'
 			identifier: cast.int
 			count: 1
-			path: Observer/AbstractDispatchOrderCampaigns.php
-
-		-
-			message: '#^Cannot cast mixed to int\.$#'
-			identifier: cast.int
-			count: 1
-			path: Observer/AbstractDispatchOrderSubEntityCampaigns.php
-
-		-
-			message: '#^Cannot cast mixed to int\.$#'
-			identifier: cast.int
-			count: 1
 			path: Observer/DispatchOrderRefundedCampaigns.php
 
 		-

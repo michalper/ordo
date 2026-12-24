@@ -6,6 +6,8 @@ namespace Ordo\Automation\Test\Unit\Observer;
 use Magento\Framework\Event;
 use Magento\Framework\Event\Observer as EventObserver;
 use Magento\Sales\Model\Order;
+use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Campaign\OrderContext;
 use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 use Ordo\Automation\Observer\DispatchOrderCanceledCampaigns;
 use PHPUnit\Framework\TestCase;
@@ -36,7 +38,7 @@ class DispatchOrderCanceledCampaignsTest extends TestCase
             'order_id' => 123,
         ]);
 
-        (new DispatchOrderCanceledCampaigns($publisher))->execute($observer);
+        (new DispatchOrderCanceledCampaigns($publisher, new OrderContext($this->createStub(Config::class))))->execute($observer);
     }
 
     public function testExecuteDoesNothingWhenOrderHasNoCustomer(): void
@@ -52,6 +54,6 @@ class DispatchOrderCanceledCampaignsTest extends TestCase
         $publisher = $this->createMock(CampaignDispatchPublisher::class);
         $publisher->expects(self::never())->method('publish');
 
-        (new DispatchOrderCanceledCampaigns($publisher))->execute($observer);
+        (new DispatchOrderCanceledCampaigns($publisher, new OrderContext($this->createStub(Config::class))))->execute($observer);
     }
 }

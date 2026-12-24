@@ -13,15 +13,18 @@ use Magento\Framework\View\Result\Page;
 use Ordo\Automation\Controller\Email\Unsubscribe;
 use Ordo\Automation\Model\ConsentChannel;
 use Ordo\Automation\Model\ConsentManager;
+use Ordo\Automation\Model\Email\GuestUnsubscribe;
 use Ordo\Automation\Model\Email\UnsubscribeToken;
 use Ordo\Automation\Model\Email\UnsubscribeTokenManager;
 use Ordo\Automation\Test\Unit\Controller\AbstractFrontendActionTestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class UnsubscribeTest extends AbstractFrontendActionTestCase
 {
     private UnsubscribeTokenManager $tokenManager;
     private ConsentManager $consentManager;
+    private GuestUnsubscribe&\PHPUnit\Framework\MockObject\MockObject $guestUnsubscribe;
     private Page $resultPage;
     private Template $block;
 
@@ -29,6 +32,7 @@ class UnsubscribeTest extends AbstractFrontendActionTestCase
     {
         $this->tokenManager = $this->createMock(UnsubscribeTokenManager::class);
         $this->consentManager = $this->createMock(ConsentManager::class);
+        $this->guestUnsubscribe = $this->createMock(GuestUnsubscribe::class);
     }
 
     private function makeController(): Unsubscribe
@@ -54,7 +58,7 @@ class UnsubscribeTest extends AbstractFrontendActionTestCase
         $context->method('getMessageManager')->willReturn($this->messageManager);
         $context->method('getResultFactory')->willReturn($this->resultFactory);
 
-        return new Unsubscribe($context, $this->tokenManager, $this->consentManager);
+        return new Unsubscribe($context, $this->tokenManager, $this->consentManager, $this->guestUnsubscribe);
     }
 
     #[AllowMockObjectsWithoutExpectations]
@@ -89,6 +93,45 @@ class UnsubscribeTest extends AbstractFrontendActionTestCase
 
         self::assertSame($this->resultPage, $controller->execute());
         self::assertSame('42.email.sig', $this->block->getData('token'));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testOpeningAGuestsLinkOnlyAsks(): void
+    {
+        $controller = $this->makeController();
+        $this->request->method('isPost')->willReturn(false);
+        $this->request->method('getParam')->willReturnMap([['token', null, 'order-7.sig']]);
+        $this->guestUnsubscribe->method('isValid')->willReturnMap([['order-7.sig', true]]);
+        $this->guestUnsubscribe->expects(self::never())->method('unsubscribe');
+        $this->messageManager->expects(self::never())->method('addErrorMessage');
+
+        $controller->execute();
+        self::assertSame('order-7.sig', $this->block->getData('token'));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    #[DataProvider('guestOutcomes')]
+    public function testAGuestUnsubscribesWithTheirOwnLink(bool $orderStillExists): void
+    {
+        $controller = $this->makeController();
+        $this->request->method('isPost')->willReturn(true);
+        $this->request->method('getParam')->willReturnMap([['token', null, 'order-7.sig']]);
+        $this->guestUnsubscribe->method('isValid')->willReturn(true);
+        $this->guestUnsubscribe->expects(self::once())->method('unsubscribe')->with('order-7.sig')
+            ->willReturn($orderStillExists);
+        $this->consentManager->expects(self::never())->method('setConsent');
+        $this->messageManager->expects(self::exactly((int) $orderStillExists))->method('addSuccessMessage');
+        $this->messageManager->expects(self::exactly((int) !$orderStillExists))->method('addErrorMessage');
+
+        $controller->execute();
+    }
+
+    /**
+     * @return array<string, array{bool}>
+     */
+    public static function guestOutcomes(): array
+    {
+        return ['order found' => [true], 'order deleted' => [false]];
     }
 
     #[AllowMockObjectsWithoutExpectations]

@@ -21,7 +21,8 @@ class UnsubscribeContext
     private const string ROUTE_PATH = '/ordo/email/unsubscribe/token/';
 
     public function __construct(
-        private readonly UnsubscribeTokenManager $tokenManager
+        private readonly UnsubscribeTokenManager $tokenManager,
+        private readonly GuestUnsubscribe $guestUnsubscribe
     ) {
     }
 
@@ -30,7 +31,22 @@ class UnsubscribeContext
      */
     public function getForCustomer(int $customerId, StoreInterface $store): array
     {
-        $token = $this->tokenManager->generate($customerId, ConsentChannel::Email);
+        return $this->forToken($this->tokenManager->generate($customerId, ConsentChannel::Email), $store);
+    }
+
+    /**
+     * @return array{unsubscribe_url: string}
+     */
+    public function getForGuestOrder(int $orderId, StoreInterface $store): array
+    {
+        return $this->forToken($this->guestUnsubscribe->generate($orderId), $store);
+    }
+
+    /**
+     * @return array{unsubscribe_url: string}
+     */
+    private function forToken(string $token, StoreInterface $store): array
+    {
         $baseUrl = rtrim((string) $store->getBaseUrl(), '/');
 
         return ['unsubscribe_url' => $baseUrl . self::ROUTE_PATH . $token];

@@ -8,6 +8,7 @@ use Magento\Framework\Event\ObserverInterface;
 use Magento\Sales\Model\Order;
 use Magento\Sales\Model\Order\Creditmemo;
 use Magento\Sales\Model\Order\Shipment;
+use Ordo\Automation\Model\Campaign\OrderContext;
 use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 
 /**
@@ -28,7 +29,8 @@ use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 abstract class AbstractDispatchOrderSubEntityCampaigns implements ObserverInterface
 {
     public function __construct(
-        private readonly CampaignDispatchPublisher $campaignDispatchPublisher
+        private readonly CampaignDispatchPublisher $campaignDispatchPublisher,
+        private readonly OrderContext $orderContext
     ) {
     }
 
@@ -53,22 +55,14 @@ abstract class AbstractDispatchOrderSubEntityCampaigns implements ObserverInterf
 
         /** @var Order|null $order */
         $order = $subEntity->getOrder();
-        if (!$order || !$order->getCustomerId()) {
+        $context = $order ? $this->orderContext->forOrder($order) : null;
+        if ($context === null) {
             return;
         }
 
-        $orderContext = [
-            'customer_id' => (int) $order->getCustomerId(),
-            // Same reasoning as AbstractDispatchOrderCampaigns's own order_total: the order's
-            // base_grand_total, never the shipment/refund's own total - see each subclass's
-            // extraContext() for the latter under its own, separate key.
-            'order_total' => (float) $order->getBaseGrandTotal(),
-            'order_increment_id' => $order->getIncrementId(),
-            'order_id' => (int) $order->getEntityId(),
-        ];
         $this->campaignDispatchPublisher->publish(
             $this->triggerEventCode(),
-            array_merge($orderContext, $this->extraContext($subEntity))
+            array_merge($context, $this->extraContext($subEntity))
         );
     }
 }

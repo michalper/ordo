@@ -114,6 +114,8 @@ access to that data.
   exit condition re-checked before every delayed step, skipping the rest once satisfied (e.g. the customer
   already converted), and a campaign can hold out a configurable percent of matching customers from every
   action for true incremental-lift measurement against the sent group.
+- Campaigns for guest orders — order campaigns can also run for orders placed without an account (opt-in).
+  Consent comes from Magento's newsletter list.
 - Segment blast — a one-time/scheduled "send this campaign to a segment" trigger: dispatches once
   per customer currently matching a chosen segment, optionally delayed to a future date/time,
   dispatched at most once ever per customer regardless of how many scans it takes to cover a large

@@ -1,0 +1,1 @@
+- Order campaigns can also run for orders placed without an account (off by default). A guest gets marketing email only when subscribed to the newsletter, and each email has its own unsubscribe link.
