@@ -436,4 +436,28 @@ class RevenueAnalyticsGridCollectionTest extends TestCase
         $unfiltered = self::$objectManager->create(Collection::class);
         self::assertStringNotContainsString('billing_address', (string) $unfiltered->getSelectCountSql());
     }
+
+    public function testTheNewCustomerFilterFindsTheSameOrdersTheColumnMarks(): void
+    {
+        $customerId = $this->createCustomer();
+        $canceled = $this->createOrder($customerId);
+        $this->cancelOrder($canceled);
+        $first = $this->createOrder($customerId);
+        $second = $this->createOrder($customerId);
+        $guest = $this->createOrder(null);
+        $all = [$canceled, $first, $second, $guest];
+
+        foreach (['1' => [$first, $guest], '0' => [$second]] as $value => $expected) {
+            /** @var Collection $collection */
+            $collection = self::$objectManager->create(Collection::class);
+            $collection->addFieldToFilter('entity_id', ['in' => $all]);
+            $collection->addFieldToFilter('is_new_customer', ['eq' => $value]);
+            $rows = $collection->getItems();
+
+            self::assertEqualsCanonicalizing($expected, array_map('intval', array_keys($rows)));
+            foreach ($rows as $row) {
+                self::assertSame((string) $value, (string) $row->getData('is_new_customer'));
+            }
+        }
+    }
 }
