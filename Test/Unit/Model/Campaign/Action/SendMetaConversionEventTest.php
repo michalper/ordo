@@ -205,8 +205,9 @@ class SendMetaConversionEventTest extends TestCase
         $this->orderRepository->method('get')->willReturn($this->makeOrder());
         $this->customerRepository->expects(self::never())->method('getById');
         $this->jsonApiClient->expects(self::never())->method('postJson');
+        $this->logger->expects(self::never())->method('error');
 
-        $context = ['order_id' => 55];
+        $context = ['order_id' => 55, 'is_guest' => true];
         $this->makeAction()->execute($context, []);
     }
 

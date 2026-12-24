@@ -130,6 +130,16 @@ class SendPushTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testAGuestOrderIsNotAnError(): void
+    {
+        $this->logger->expects(self::never())->method('error');
+        $this->pushSubscriptionSender->expects(self::never())->method(self::anything());
+
+        $context = ['is_guest' => true, 'order_id' => 5];
+        $this->makeAction()->execute($context, ['title' => 'Hello']);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testExecuteSkipsQuietlyWhenPushDisabled(): void
     {
         $this->config = $this->createMock(Config::class);

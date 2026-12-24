@@ -94,6 +94,19 @@ class ContextTargetResolverTest extends TestCase
         self::assertNull($resolved);
     }
 
+    public function testAGuestOrderHasNoTargetAndIsNotAnError(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::never())->method('error');
+
+        self::assertNull($this->makeResolver($logger)->resolveTargetAndRequiredField(
+            ['is_guest' => true, 'order_id' => 5],
+            ['headline' => 'Sale'],
+            'headline',
+            'notify'
+        ));
+    }
+
     public function testResolveTargetAndRequiredFieldLogsAndReturnsNullWhenFieldIsBlank(): void
     {
         $logger = $this->createMock(LoggerInterface::class);

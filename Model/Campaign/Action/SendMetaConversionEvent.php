@@ -8,6 +8,7 @@ use Magento\Sales\Api\Data\OrderInterface;
 use Ordo\Automation\Api\Campaign\ActionInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\AdAudience\PiiHasher;
+use Ordo\Automation\Model\Campaign\OrderContext;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -87,10 +88,14 @@ class SendMetaConversionEvent implements ActionInterface
 
         $email = $this->resolveCustomerEmail($context);
         if ($email === null) {
-            $this->logger->error(
-                'Ordo_Automation: send_meta_conversion_event action skipped, context has no loadable'
-                . ' customer_id/email.'
-            );
+            // A guest has no account, so there is nothing to do: not an error.
+            if (empty($context[OrderContext::IS_GUEST])) {
+                $this->logger->error(
+                    'Ordo_Automation: send_meta_conversion_event action skipped, context has no loadable'
+                    . ' customer_id/email.'
+                );
+            }
+
             return;
         }
 
