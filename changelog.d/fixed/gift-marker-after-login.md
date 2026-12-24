@@ -1,0 +1,1 @@
+- A free gift is still treated as a gift after a guest logs in to an account that already has a cart. Before, it became an ordinary product for 0 that stayed in the cart even after the paid products were taken out.
