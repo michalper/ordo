@@ -1,0 +1,1 @@
+- Survey and NPS answers are no longer deleted after a day. Segments and campaign conditions such as "NPS score at least" stopped matching the next night, and Customer 360 said the customer was never surveyed. The latest answer to each question now stays.
