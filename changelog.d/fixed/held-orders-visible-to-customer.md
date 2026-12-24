@@ -1,0 +1,1 @@
+- A customer whose order waits for approval now sees it in "My Orders" with the status "Pending Approval". Before, the order was missing there and the link to it led back to the list.
