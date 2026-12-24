@@ -152,6 +152,8 @@ access to that data.
   newsletter counts as consent to promotional email, leaving it takes the consent back.
 - Sender Health — checks the SPF and DMARC records of the domain emails are sent from, and shows how many
   emails came back.
+- No mail to dead addresses — once the mail provider (SendGrid) reports that an address does not exist, Ordo stops
+  writing to it until the customer changes it.
 - Health warning — a message at the top of the admin when Ordo's scheduled jobs stop running or its queued
   campaign work gets stuck, so a stopped cron doesn't go unnoticed.
 - Send test mode — for a staging or test copy of a live store: every email goes to one test address and SMS,

@@ -1,1 +1,0 @@
-- Joining Magento's newsletter now also allows promotional emails from Ordo, and leaving it stops them. Customers who joined earlier can be included with a button on the GDPR / Consent page. It can be turned off in the Email settings.
