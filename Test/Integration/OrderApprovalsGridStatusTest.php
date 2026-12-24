@@ -9,6 +9,7 @@ use Magento\Framework\App\State;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Framework\View\Element\UiComponent\DataProvider\CollectionFactory;
+use Ordo\Automation\Setup\Patch\Data\AddPendingApprovalOrderStatus;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -47,8 +48,8 @@ class OrderApprovalsGridStatusTest extends TestCase
 
     public function testStatusFollowsTheOrder(): void
     {
-        $waiting = $this->approval('new', 'pending_approval');
-        $onHold = $this->approval('holded', 'holded', 'pending_approval');
+        $waiting = $this->approval('new', AddPendingApprovalOrderStatus::STATUS_PENDING_APPROVAL);
+        $onHold = $this->approval('holded', 'holded', AddPendingApprovalOrderStatus::STATUS_PENDING_APPROVAL);
         $canceled = $this->approval('canceled', 'canceled');
         $movedThenHeld = $this->approval('holded', 'holded', 'processing');
         $approved = $this->approval('processing', 'processing', null, 'approved');
