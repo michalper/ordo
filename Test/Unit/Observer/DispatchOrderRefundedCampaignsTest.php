@@ -7,6 +7,8 @@ use Magento\Framework\Event;
 use Magento\Framework\Event\Observer as EventObserver;
 use Magento\Sales\Model\Order;
 use Magento\Sales\Model\Order\Creditmemo;
+use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Campaign\OrderContext;
 use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 use Ordo\Automation\Observer\DispatchOrderRefundedCampaigns;
 use PHPUnit\Framework\TestCase;
@@ -43,7 +45,7 @@ class DispatchOrderRefundedCampaignsTest extends TestCase
             'refund_total' => 40.0,
         ]);
 
-        (new DispatchOrderRefundedCampaigns($publisher))->execute($observer);
+        (new DispatchOrderRefundedCampaigns($publisher, new OrderContext($this->createStub(Config::class))))->execute($observer);
     }
 
     public function testExecuteDoesNothingWhenCreditmemoIsBeingResaved(): void
@@ -60,7 +62,7 @@ class DispatchOrderRefundedCampaignsTest extends TestCase
         $publisher = $this->createMock(CampaignDispatchPublisher::class);
         $publisher->expects(self::never())->method('publish');
 
-        (new DispatchOrderRefundedCampaigns($publisher))->execute($observer);
+        (new DispatchOrderRefundedCampaigns($publisher, new OrderContext($this->createStub(Config::class))))->execute($observer);
     }
 
     /**
@@ -78,7 +80,7 @@ class DispatchOrderRefundedCampaignsTest extends TestCase
         $publisher = $this->createMock(CampaignDispatchPublisher::class);
         $publisher->expects(self::never())->method('publish');
 
-        (new DispatchOrderRefundedCampaigns($publisher))->execute($observer);
+        (new DispatchOrderRefundedCampaigns($publisher, new OrderContext($this->createStub(Config::class))))->execute($observer);
     }
 
     public function testExecuteDoesNothingWhenOrderHasNoCustomer(): void
@@ -97,6 +99,6 @@ class DispatchOrderRefundedCampaignsTest extends TestCase
         $publisher = $this->createMock(CampaignDispatchPublisher::class);
         $publisher->expects(self::never())->method('publish');
 
-        (new DispatchOrderRefundedCampaigns($publisher))->execute($observer);
+        (new DispatchOrderRefundedCampaigns($publisher, new OrderContext($this->createStub(Config::class))))->execute($observer);
     }
 }

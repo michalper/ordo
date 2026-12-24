@@ -28,7 +28,7 @@ class FrequencyCapGate
      *     recorded - the caller just needs to stop, not log/record anything itself)
      */
     public function allows(
-        int $customerId,
+        ?int $customerId,
         string $channel,
         string $toAddress,
         string $actionName,
@@ -38,14 +38,18 @@ class FrequencyCapGate
     ): bool {
         // The customer's own store view: these sends run in the queue consumer/cron, where the
         // "current" store is the default one, so a cap set only for another store view was ignored.
-        if ($this->frequencyCapManager->hasCapacity($customerId, $storeId)) {
+        // A guest has no customer id, so their messages are counted by address.
+        $hasCapacity = $customerId === null
+            ? $this->frequencyCapManager->hasCapacityForAddress($toAddress, $storeId)
+            : $this->frequencyCapManager->hasCapacity($customerId, $storeId);
+        if ($hasCapacity) {
             return true;
         }
 
         $this->logger->info(sprintf(
-            'Ordo_Automation: %s action skipped for customer #%d, frequency cap reached.',
+            'Ordo_Automation: %s action skipped for %s, frequency cap reached.',
             $actionName,
-            $customerId
+            $customerId === null ? 'a guest' : 'customer #' . $customerId
         ));
         $this->messageLogWriter->recordSuppressed($channel, $customerId, $toAddress, $campaignId, $variant);
 

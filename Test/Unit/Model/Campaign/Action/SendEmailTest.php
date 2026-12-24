@@ -9,6 +9,8 @@ use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Mail\Template\TransportBuilder;
 use Magento\Framework\Mail\TransportInterface;
 use Magento\Framework\Translate\Inline\StateInterface;
+use Magento\Sales\Model\OrderFactory;
+use Magento\Sales\Model\ResourceModel\Order as OrderResource;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Helper\Config;
@@ -23,6 +25,9 @@ use Ordo\Automation\Model\ConsentChannel;
 use Ordo\Automation\Model\ConsentManager;
 use Ordo\Automation\Model\ConsentTopic;
 use Ordo\Automation\Model\CustomerStoreResolver;
+use Ordo\Automation\Model\Email\EmailRecipient;
+use Ordo\Automation\Model\Email\EmailRecipientResolver;
+use Ordo\Automation\Model\Email\GuestEmailConsent;
 use Ordo\Automation\Model\Email\MessageIdGenerator;
 use Ordo\Automation\Model\Email\PendingMessageIdHolder;
 use Ordo\Automation\Model\Email\PendingUnsubscribeHeaderHolder;
@@ -105,11 +110,18 @@ class SendEmailTest extends TestCase
     }
 
     private ?SendTestMode $sendTestMode = null;
+    private ?EmailRecipientResolver $recipientResolver = null;
+    private ?GuestEmailConsent $guestEmailConsent = null;
 
     private function makeAction(): SendEmail
     {
         return new SendEmail(
-            $this->customerRepository,
+            $this->recipientResolver ?? new EmailRecipientResolver(
+                $this->customerRepository,
+                $this->customerStoreResolver,
+                $this->createStub(OrderFactory::class),
+                $this->createStub(OrderResource::class)
+            ),
             $this->transportBuilder,
             $this->storeManager,
             $this->inlineTranslation,
@@ -123,7 +135,7 @@ class SendEmailTest extends TestCase
             new SendRetrier(1),
             $this->messageSendRetryQueue,
             $this->logger,
-            $this->customerStoreResolver,
+            $this->guestEmailConsent ?? $this->createStub(GuestEmailConsent::class),
             $this->emailTemplateOptions,
             $this->unsubscribeContext,
             $this->pendingUnsubscribeHeaderHolder,
@@ -599,5 +611,96 @@ class SendEmailTest extends TestCase
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('smtp down');
         $this->makeAction()->execute($context, ['template' => 'ordo_campaign_generic']);
+    }
+
+    /**
+     * An order placed without an account. No customer means no customer consent, limit or best hour.
+     */
+    private function guestOrder(bool $consented, ConsentTopic $topic): void
+    {
+        $this->recipientResolver = $this->createStub(EmailRecipientResolver::class);
+        $this->recipientResolver->method('forGuestOrder')
+            ->willReturnMap([[7, new EmailRecipient(null, 'guest@example.test', 'Ola', 4, 7)]]);
+        $this->guestEmailConsent = $this->createStub(GuestEmailConsent::class);
+        $this->guestEmailConsent->method('allows')->willReturnMap([['guest@example.test', 4, $topic, $consented]]);
+        $this->consentManager = $this->createMock(ConsentManager::class);
+        $this->consentManager->expects(self::never())->method('hasTopicConsent');
+        $this->sendTimeOptimizationGate = $this->createMock(SendTimeOptimizationGate::class);
+        $this->sendTimeOptimizationGate->expects(self::never())->method('allows');
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAGuestGetsTheEmailWithTheirOwnUnsubscribeLink(): void
+    {
+        $this->guestOrder(true, ConsentTopic::Promotional);
+        $this->quietHoursGate = $this->createMock(QuietHoursGate::class);
+        $this->quietHoursGate->expects(self::once())->method('allows')->with(0, 5, 9, self::anything(), 4)
+            ->willReturn(true);
+        $this->frequencyCapGate = $this->createMock(FrequencyCapGate::class);
+        $this->frequencyCapGate->expects(self::once())->method('allows')
+            ->with(null, 'email', 'guest@example.test', 'send_email', 5, null, 4)->willReturn(true);
+        $this->unsubscribeContext = $this->createStub(UnsubscribeContext::class);
+        $this->unsubscribeContext->method('getForGuestOrder')
+            ->willReturnMap([[7, $this->store, ['unsubscribe_url' => 'https://example.com/guest']]]);
+        $transport = $this->createMock(TransportInterface::class);
+        $transport->expects(self::once())->method('sendMessage');
+        foreach (['setTemplateIdentifier', 'setTemplateOptions', 'setFromByScope'] as $method) {
+            $this->transportBuilder->method($method)->willReturnSelf();
+        }
+        $this->transportBuilder->expects(self::once())->method('setTemplateVars')
+            ->with(self::callback(static fn (array $vars): bool => $vars['customer_name'] === 'Ola'
+                && $vars['unsubscribe_url'] === 'https://example.com/guest'))->willReturnSelf();
+        $this->transportBuilder->expects(self::once())->method('addTo')->with('guest@example.test', 'Ola')
+            ->willReturnSelf();
+        $this->transportBuilder->method('getTransport')->willReturn($transport);
+        $this->messageLogWriter->expects(self::once())->method('recordSent')
+            ->with('email', null, 'guest@example.test', '<abc123@example.com>', 5, null, 7);
+
+        $context = ['is_guest' => true, 'order_id' => 7, 'campaign_id' => 5, 'ordo_action_id' => 9];
+        $this->makeAction()->execute(
+            $context,
+            ['template' => 'ordo_campaign_generic', 'use_optimal_send_time' => 'true']
+        );
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAGuestWithoutConsentGetsNothing(): void
+    {
+        $this->guestOrder(false, ConsentTopic::AccountUpdates);
+        $this->transportBuilder->expects(self::never())->method('getTransport');
+        $this->logger->expects(self::once())->method('info')->with(self::stringContains('guest order #7'));
+        $this->messageLogWriter->expects(self::once())->method('recordOptedOut')
+            ->with('email', null, 'guest@example.test', null, null);
+
+        $context = ['is_guest' => true, 'order_id' => 7];
+        $this->makeAction()->execute(
+            $context,
+            ['template' => 'ordo_campaign_generic', 'topic' => 'account_updates']
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    #[DataProvider('contextsWithoutARecipient')]
+    public function testAnOrderNumberAloneIsNotEnough(array $context): void
+    {
+        $this->recipientResolver = $this->createMock(EmailRecipientResolver::class);
+        $this->recipientResolver->expects(self::never())->method('forGuestOrder');
+        $this->logger->expects(self::once())->method('error');
+
+        $this->makeAction()->execute($context, ['template' => 'ordo_campaign_generic']);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function contextsWithoutARecipient(): array
+    {
+        return [
+            'not marked as a guest order' => [['order_id' => 7]],
+            'guest without an order' => [['is_guest' => true]],
+        ];
     }
 }

@@ -16,6 +16,11 @@ interface CampaignTriggerInterface
     public const TRIGGER_EVENT = 'trigger_event';
     public const PARAMS = 'params';
 
+    /**
+     * This and the other order triggers also fire for an order placed without an account when the
+     * store allows it. Context then carries "is_guest" and "website_id" instead of "customer_id"
+     * (docs/adr/0171-campaigns-for-guest-orders.md).
+     */
     public const TRIGGER_ORDER_PLACED = 'order_placed';
 
     /**

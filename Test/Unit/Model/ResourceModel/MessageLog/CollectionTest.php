@@ -40,6 +40,13 @@ class CollectionTest extends AbstractCollectionTestCase
         self::assertSame($collection, $collection->addCustomerFilter(42));
     }
 
+    public function testAddToAddressFilterIsFluent(): void
+    {
+        $collection = $this->makeCollection();
+
+        self::assertSame($collection, $collection->addToAddressFilter('guest@example.test'));
+    }
+
     public function testAddSentSinceFilterIsFluent(): void
     {
         $collection = $this->makeCollection();

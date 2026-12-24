@@ -5,6 +5,7 @@ namespace Ordo\Automation\Model\Campaign;
 
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\ResourceModel\MessageLog\Collection;
 use Ordo\Automation\Model\ResourceModel\MessageLog\CollectionFactory as MessageLogCollectionFactory;
 use Ordo\Automation\Setup\Patch\Data\AddCustomerMaxMessagesPerWindowAttribute;
 
@@ -49,15 +50,28 @@ class FrequencyCapManager
             return true;
         }
 
+        return $this->recentMessages($storeId)->addCustomerFilter($customerId)->getSize() < min($limits);
+    }
+
+    /**
+     * For a guest, who has no customer id and no limit of their own.
+     */
+    public function hasCapacityForAddress(string $address, ?int $storeId = null): bool
+    {
+        $limit = $this->getStoreMaxMessages($storeId);
+
+        return $limit === null || $this->recentMessages($storeId)->addToAddressFilter($address)->getSize() < $limit;
+    }
+
+    private function recentMessages(?int $storeId): Collection
+    {
         $windowHours = $this->config->getFrequencyCapWindowHours($storeId);
-        $sentSince = date('Y-m-d H:i:s', (int) strtotime("-{$windowHours} hours"));
 
         $collection = $this->messageLogCollectionFactory->create();
-        $collection->addCustomerFilter($customerId);
-        $collection->addSentSinceFilter($sentSince);
+        $collection->addSentSinceFilter(date('Y-m-d H:i:s', (int) strtotime("-{$windowHours} hours")));
         $collection->addRealSendAttemptFilter();
 
-        return $collection->getSize() < min($limits);
+        return $collection;
     }
 
     /**

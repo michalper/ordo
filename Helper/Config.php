@@ -113,6 +113,8 @@ class Config
 
     private const string XML_PATH_CUSTOMER_ANNIVERSARY_TRIGGER_ENABLED =
         'ordo_automation/customer_anniversary_trigger/enabled';
+    private const string XML_PATH_GUEST_CAMPAIGNS_ENABLED = 'ordo_automation/guest_campaigns/enabled';
+
     private const string XML_PATH_SEGMENT_BLAST_TRIGGER_ENABLED =
         'ordo_automation/segment_blast_trigger/enabled';
 
@@ -940,6 +942,15 @@ class Config
     {
         return $this->scopeConfig->isSetFlag(
             self::XML_PATH_CUSTOMER_ANNIVERSARY_TRIGGER_ENABLED,
+            ScopeInterface::SCOPE_STORE,
+            $storeId
+        );
+    }
+
+    public function isGuestCampaignsEnabled(?int $storeId = null): bool
+    {
+        return $this->scopeConfig->isSetFlag(
+            self::XML_PATH_GUEST_CAMPAIGNS_ENABLED,
             ScopeInterface::SCOPE_STORE,
             $storeId
         );

@@ -235,6 +235,9 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
 - `Controller/Adminhtml/Gdpr/` — admin export/erase/set-consent actions
 - `Observer/RememberDeletedCustomer.php`, `Cron/CleanUpDeletedCustomers.php` — deletes the Ordo data of a
   customer deleted in Magento, within about an hour (docs/adr/0166)
+- `Model/Campaign/OrderContext` builds the context of every order trigger, also for guest orders;
+  `Model/Email/EmailRecipientResolver` finds who the email goes to, `Model/Email/GuestEmailConsent` keeps a
+  guest's consent on Magento's newsletter list (ADR 0171);
 - `Controller/Email/StatusCallback.php` stops email to an address that bounced for good;
   `Observer/ResumeEmailAfterAddressChange.php` starts it again when the customer changes the address
 - `Observer/SyncNewsletterConsent.php` — joining/leaving Magento's newsletter allows/stops promotional

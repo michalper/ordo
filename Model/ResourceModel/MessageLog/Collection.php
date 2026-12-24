@@ -21,6 +21,13 @@ class Collection extends AbstractCollection
         return $this;
     }
 
+    public function addToAddressFilter(string $address): self
+    {
+        $this->addFieldToFilter('to_address', ['eq' => $address]);
+
+        return $this;
+    }
+
     public function addSentSinceFilter(string $sentSince): self
     {
         $this->addFieldToFilter('sent_at', ['gteq' => $sentSince]);

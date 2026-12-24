@@ -8,6 +8,8 @@ use Magento\Framework\Event\Observer as EventObserver;
 use Magento\Sales\Api\Data\ShipmentTrackInterface;
 use Magento\Sales\Model\Order;
 use Magento\Sales\Model\Order\Shipment;
+use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Campaign\OrderContext;
 use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 use Ordo\Automation\Observer\DispatchOrderShippedCampaigns;
 use PHPUnit\Framework\TestCase;
@@ -51,7 +53,7 @@ class DispatchOrderShippedCampaignsTest extends TestCase
             'carrier_titles' => 'UPS, FedEx',
         ]);
 
-        (new DispatchOrderShippedCampaigns($publisher))->execute($observer);
+        (new DispatchOrderShippedCampaigns($publisher, new OrderContext($this->createStub(Config::class))))->execute($observer);
     }
 
     public function testExecutePublishesWithEmptyTrackingWhenShipmentHasNoTracks(): void
@@ -83,7 +85,7 @@ class DispatchOrderShippedCampaignsTest extends TestCase
             'carrier_titles' => '',
         ]);
 
-        (new DispatchOrderShippedCampaigns($publisher))->execute($observer);
+        (new DispatchOrderShippedCampaigns($publisher, new OrderContext($this->createStub(Config::class))))->execute($observer);
     }
 
     public function testExecuteDoesNothingWhenShipmentIsBeingResaved(): void
@@ -100,7 +102,7 @@ class DispatchOrderShippedCampaignsTest extends TestCase
         $publisher = $this->createMock(CampaignDispatchPublisher::class);
         $publisher->expects(self::never())->method('publish');
 
-        (new DispatchOrderShippedCampaigns($publisher))->execute($observer);
+        (new DispatchOrderShippedCampaigns($publisher, new OrderContext($this->createStub(Config::class))))->execute($observer);
     }
 
     /**
@@ -118,7 +120,7 @@ class DispatchOrderShippedCampaignsTest extends TestCase
         $publisher = $this->createMock(CampaignDispatchPublisher::class);
         $publisher->expects(self::never())->method('publish');
 
-        (new DispatchOrderShippedCampaigns($publisher))->execute($observer);
+        (new DispatchOrderShippedCampaigns($publisher, new OrderContext($this->createStub(Config::class))))->execute($observer);
     }
 
     public function testExecuteDoesNothingWhenOrderHasNoCustomer(): void
@@ -137,6 +139,6 @@ class DispatchOrderShippedCampaignsTest extends TestCase
         $publisher = $this->createMock(CampaignDispatchPublisher::class);
         $publisher->expects(self::never())->method('publish');
 
-        (new DispatchOrderShippedCampaigns($publisher))->execute($observer);
+        (new DispatchOrderShippedCampaigns($publisher, new OrderContext($this->createStub(Config::class))))->execute($observer);
     }
 }

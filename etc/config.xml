@@ -80,6 +80,9 @@
                 <conversion_outlier_threshold_percent>50</conversion_outlier_threshold_percent>
                 <cooldown_days>7</cooldown_days>
             </anomaly_alerts>
+            <guest_campaigns>
+                <enabled>0</enabled>
+            </guest_campaigns>
             <coupon_expiry>
                 <reminder_days_before>3</reminder_days_before>
             </coupon_expiry>

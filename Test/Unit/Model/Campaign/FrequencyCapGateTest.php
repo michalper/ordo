@@ -53,7 +53,7 @@ class FrequencyCapGateTest extends TestCase
     {
         $this->frequencyCapManager->expects(self::once())->method('hasCapacity')->with(42)->willReturn(false);
 
-        $this->logger->expects(self::once())->method('info')->with(self::stringContains('send_sms'));
+        $this->logger->expects(self::once())->method('info')->with('Ordo_Automation: send_sms action skipped for customer #42, frequency cap reached.');
         $this->messageLogWriter->expects(self::once())->method('recordSuppressed')
             ->with('sms', 42, '+15551234567', null, null);
 
@@ -69,5 +69,17 @@ class FrequencyCapGateTest extends TestCase
             ->with('sms', 42, '+15551234567', 5, 'b');
 
         self::assertFalse($this->gate->allows(42, 'sms', '+15551234567', 'send_sms', 5, 'b'));
+    }
+
+    public function testAGuestIsCheckedByAddress(): void
+    {
+        $this->frequencyCapManager->expects(self::never())->method('hasCapacity');
+        $this->frequencyCapManager->expects(self::once())->method('hasCapacityForAddress')
+            ->with('guest@example.test', 2)->willReturn(false);
+        $this->logger->expects(self::once())->method('info')->with(self::stringContains('skipped for a guest'));
+        $this->messageLogWriter->expects(self::once())->method('recordSuppressed')
+            ->with('email', null, 'guest@example.test', 5, 'a');
+
+        self::assertFalse($this->gate->allows(null, 'email', 'guest@example.test', 'send_email', 5, 'a', 2));
     }
 }

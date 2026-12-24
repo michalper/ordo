@@ -117,6 +117,7 @@ class FrequencyCapManagerTest extends TestCase
     {
         $collection = $this->createMock(MessageLogCollection::class);
         $collection->method('addCustomerFilter')->willReturnSelf();
+        $collection->method('addToAddressFilter')->willReturnMap([['guest@example.test', $collection]]);
         $collection->method('addSentSinceFilter')->willReturnSelf();
         $collection->method('addRealSendAttemptFilter')->willReturnSelf();
         $collection->method('getSize')->willReturn($size);
@@ -240,5 +241,29 @@ class FrequencyCapManagerTest extends TestCase
         $this->collectionFactory->method('create')->willReturn($collection);
 
         self::assertTrue($this->manager->hasCapacity(42));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    #[DataProvider('guestLimits')]
+    public function testAGuestsMessagesAreCountedByAddress(bool $enabled, int $sent, bool $expected): void
+    {
+        $this->config->method('isFrequencyCapEnabled')->willReturnMap([[3, $enabled]]);
+        $this->config->method('getFrequencyCapMaxMessages')->willReturnMap([[3, 2]]);
+        $this->config->method('getFrequencyCapWindowHours')->willReturnMap([[3, 24]]);
+        $this->collectionFactory->method('create')->willReturn($this->stubCollection($sent));
+
+        self::assertSame($expected, $this->manager->hasCapacityForAddress('guest@example.test', 3));
+    }
+
+    /**
+     * @return array<string, array{bool, int, bool}>
+     */
+    public static function guestLimits(): array
+    {
+        return [
+            'no cap in the store' => [false, 9, true],
+            'one message left' => [true, 1, true],
+            'cap reached' => [true, 2, false],
+        ];
     }
 }

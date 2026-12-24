@@ -40,6 +40,7 @@ use Ordo\Automation\Model\ResourceModel\Campaign\Trigger\CollectionFactory as Tr
 use Ordo\Automation\Model\ResourceModel\Campaign\Website\Collection as WebsiteCollection;
 use Ordo\Automation\Model\ResourceModel\Campaign\Website\CollectionFactory as WebsiteCollectionFactory;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -1746,6 +1747,7 @@ class CampaignDispatcherTest extends TestCase
         );
 
         $conditionCollection = $this->createStub(ConditionCollection::class);
+        $conditionCollection->method('addCampaignIdsFilter')->willReturn($conditionCollection);
         $conditionCollection->method('getIterator')->willReturn(new \ArrayIterator([]));
         $this->conditionCollectionFactory->method('create')->willReturn($conditionCollection);
 
@@ -1755,6 +1757,7 @@ class CampaignDispatcherTest extends TestCase
         $actionRow->method('getParams')->willReturn(['tag' => 'win-back']);
 
         $actionCollection = $this->createStub(ActionCollection::class);
+        $actionCollection->method('addCampaignIdsFilter')->willReturn($actionCollection);
         $actionCollection->method('getIterator')->willReturn(new \ArrayIterator([$actionRow]));
         $this->actionCollectionFactory->method('create')->willReturn($actionCollection);
 
@@ -1787,6 +1790,39 @@ class CampaignDispatcherTest extends TestCase
         $this->stubCustomerWebsite(9, 2);
 
         $this->makeDispatcher()->dispatchScheduledTrigger(5, ['customer_id' => 9, 'trigger_event' => 'customer_inactive']);
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    #[DataProvider('ordersWithoutACustomer')]
+    public function testAGuestOrderStartsOnlyCampaignsOfItsWebsite(array $context, int $runs): void
+    {
+        $action = $this->createMock(ActionInterface::class);
+        $action->expects(self::exactly($runs))->method('execute');
+        $this->stubScheduledCampaignWithOneAction($action);
+        $this->triggerCollectionFactory->method('create')->willReturn($this->makeTriggerCollection([5]));
+        $this->campaignCollectionFactory = $this->createMock(CampaignCollectionFactory::class);
+        $this->campaignCollectionFactory->method('create')
+            ->willReturn($this->makeCampaignCollection([$this->makeCampaign(5)]));
+        $this->stubCampaignWebsites([$this->makeCampaignWebsiteRow(5, 2)]);
+
+        $this->makeDispatcher()->dispatch('order_placed', $context);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, int}>
+     */
+    public static function ordersWithoutACustomer(): array
+    {
+        return [
+            'guest on that website' => [['is_guest' => true, 'website_id' => 2], 1],
+            'the same after waiting in a queue' => [['is_guest' => true, 'website_id' => '2'], 1],
+            'guest on another website' => [['is_guest' => true, 'website_id' => 1], 0],
+            'guest, website unknown' => [['is_guest' => true], 0],
+            'not a guest order' => [['website_id' => 2], 0],
+        ];
     }
 
     /**

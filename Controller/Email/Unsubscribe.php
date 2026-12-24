@@ -15,6 +15,7 @@ use Magento\Framework\Controller\ResultFactory;
 use Magento\Framework\View\Element\Template;
 use Magento\Framework\View\Result\Page;
 use Ordo\Automation\Model\ConsentManager;
+use Ordo\Automation\Model\Email\GuestUnsubscribe;
 use Ordo\Automation\Model\Email\UnsubscribeToken;
 use Ordo\Automation\Model\Email\UnsubscribeTokenManager;
 
@@ -44,7 +45,8 @@ class Unsubscribe extends Action implements HttpGetActionInterface, HttpPostActi
     public function __construct(
         Context $context,
         private readonly UnsubscribeTokenManager $tokenManager,
-        private readonly ConsentManager $consentManager
+        private readonly ConsentManager $consentManager,
+        private readonly GuestUnsubscribe $guestUnsubscribe
     ) {
         parent::__construct($context);
     }
@@ -55,19 +57,16 @@ class Unsubscribe extends Action implements HttpGetActionInterface, HttpPostActi
         $token = is_string($token) ? $token : '';
 
         $payload = $this->tokenManager->resolve($token);
-        if (!$payload instanceof UnsubscribeToken) {
+        $valid = $payload instanceof UnsubscribeToken || $this->guestUnsubscribe->isValid($token);
+        if ($valid && $this->isPostRequest()) {
+            $valid = $this->unsubscribe($payload, $token);
+        }
+
+        if (!$valid) {
             $this->messageManager->addErrorMessage(
                 __('This unsubscribe link is invalid.')
             );
         } elseif ($this->isPostRequest()) {
-            $this->consentManager->setConsent(
-                $payload->customerId,
-                $payload->channel,
-                false,
-                // Matches ordo_customer_consent_log's own db_schema.xml column comment, which
-                // already names this exact value as the convention for a source string.
-                'unsubscribe_link'
-            );
             $this->messageManager->addSuccessMessage(
                 __('You have been unsubscribed and will no longer receive marketing email.')
             );
@@ -76,7 +75,7 @@ class Unsubscribe extends Action implements HttpGetActionInterface, HttpPostActi
         /** @var Page $resultPage */
         $resultPage = $this->resultFactory->create(ResultFactory::TYPE_PAGE);
         $resultPage->getConfig()->getTitle()->set((string) __('Email Preferences'));
-        if ($payload instanceof UnsubscribeToken && !$this->isPostRequest()) {
+        if ($valid && !$this->isPostRequest()) {
             $block = $resultPage->getLayout()->getBlock('ordo.email.unsubscribe');
             if ($block instanceof Template) {
                 $block->setData('token', $token);
@@ -84,6 +83,24 @@ class Unsubscribe extends Action implements HttpGetActionInterface, HttpPostActi
         }
 
         return $resultPage;
+    }
+
+    private function unsubscribe(?UnsubscribeToken $payload, string $token): bool
+    {
+        if (!$payload instanceof UnsubscribeToken) {
+            return $this->guestUnsubscribe->unsubscribe($token);
+        }
+
+        $this->consentManager->setConsent(
+            $payload->customerId,
+            $payload->channel,
+            false,
+            // Matches ordo_customer_consent_log's own db_schema.xml column comment, which
+            // already names this exact value as the convention for a source string.
+            'unsubscribe_link'
+        );
+
+        return true;
     }
 
     private function isPostRequest(): bool

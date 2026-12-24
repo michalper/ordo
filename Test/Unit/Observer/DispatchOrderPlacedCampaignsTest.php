@@ -7,6 +7,8 @@ use Magento\Framework\Event;
 use Magento\Framework\Event\Observer as EventObserver;
 use Magento\Sales\Api\Data\OrderInterface;
 use Magento\Sales\Model\Order;
+use Ordo\Automation\Helper\Config;
+use Ordo\Automation\Model\Campaign\OrderContext;
 use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 use Ordo\Automation\Observer\DispatchOrderPlacedCampaigns;
 use PHPUnit\Framework\TestCase;
@@ -40,7 +42,7 @@ class DispatchOrderPlacedCampaignsTest extends TestCase
             'order_id' => 123,
         ]);
 
-        (new DispatchOrderPlacedCampaigns($publisher))->execute($observer);
+        (new DispatchOrderPlacedCampaigns($publisher, new OrderContext($this->createStub(Config::class))))->execute($observer);
     }
 
     /**
@@ -64,7 +66,7 @@ class DispatchOrderPlacedCampaignsTest extends TestCase
         $publisher = $this->createMock(CampaignDispatchPublisher::class);
         $publisher->expects(self::never())->method('publish');
 
-        (new DispatchOrderPlacedCampaigns($publisher))->execute($observer);
+        (new DispatchOrderPlacedCampaigns($publisher, new OrderContext($this->createStub(Config::class))))->execute($observer);
     }
 
     /**
@@ -84,7 +86,7 @@ class DispatchOrderPlacedCampaignsTest extends TestCase
         $publisher = $this->createMock(CampaignDispatchPublisher::class);
         $publisher->expects(self::never())->method('publish');
 
-        (new DispatchOrderPlacedCampaigns($publisher))->execute($observer);
+        (new DispatchOrderPlacedCampaigns($publisher, new OrderContext($this->createStub(Config::class))))->execute($observer);
     }
 
     public function testExecuteDoesNothingWhenOrderHasNoCustomer(): void
@@ -100,6 +102,6 @@ class DispatchOrderPlacedCampaignsTest extends TestCase
         $publisher = $this->createMock(CampaignDispatchPublisher::class);
         $publisher->expects(self::never())->method('publish');
 
-        (new DispatchOrderPlacedCampaigns($publisher))->execute($observer);
+        (new DispatchOrderPlacedCampaigns($publisher, new OrderContext($this->createStub(Config::class))))->execute($observer);
     }
 }
