@@ -97,6 +97,26 @@ class CustomerDataTableProvider
     ];
 
     /**
+     * Campaign results. They hold ids and amounts only, so once the customer is deleted in Magento
+     * they point at nobody, and they stay so that past results don't change (docs/adr/0166).
+     */
+    public const array RESULT_TABLES = [
+        'ordo_trigger_outcome_log',
+        'ordo_campaign_outcome_log',
+        'ordo_campaign_attribution',
+    ];
+
+    /** Tables whose primary key is not entity_id. */
+    private const array ID_COLUMNS = [
+        'ordo_customer_score' => 'customer_id',
+        'ordo_customer_demographic_score' => 'customer_id',
+        'ordo_customer_rfm_score' => 'customer_id',
+        'ordo_customer_clv_score' => 'customer_id',
+        'ordo_segment_member' => 'customer_id',
+        'ordo_coupon_expiry' => 'coupon_id',
+    ];
+
+    /**
      * Referrals join two customers, so they have no customer_id column of their own: who shared the
      * code and who signed up with it. A row is erased when either of them is.
      */
@@ -119,6 +139,22 @@ class CustomerDataTableProvider
     public function getTables(): array
     {
         return array_keys(self::TABLES_TO_EXPORT_KEYS);
+    }
+
+    /**
+     * What goes when the customer is deleted in Magento. Unlike an erasure, this includes what they
+     * refused: there is nobody left to message.
+     *
+     * @return array<string, string> table name => column to pick the rows by
+     */
+    public function getTablesToCleanAfterDeletion(): array
+    {
+        $tables = [];
+        foreach (array_diff($this->getTables(), self::RESULT_TABLES) as $table) {
+            $tables[$table] = self::ID_COLUMNS[$table] ?? 'entity_id';
+        }
+
+        return $tables;
     }
 
     /**

@@ -173,4 +173,39 @@ class CustomerDataTableProviderTest extends TestCase
             array_keys(CustomerDataTableProvider::REFERRAL_EXPORT_COLUMNS)
         );
     }
+
+    public function testAfterDeletionEverythingButCampaignResultsGoes(): void
+    {
+        self::assertEqualsCanonicalizing(
+            array_values(array_diff($this->provider->getTables(), [
+                'ordo_trigger_outcome_log',
+                'ordo_campaign_outcome_log',
+                'ordo_campaign_attribution',
+            ])),
+            array_keys($this->provider->getTablesToCleanAfterDeletion())
+        );
+    }
+
+    /**
+     * Rows are picked by this column and then deleted by it, so it has to be the primary key, or
+     * the customer's own id.
+     */
+    public function testRowsToCleanArePickedByAKeyTheTableHas(): void
+    {
+        $schema = simplexml_load_file(__DIR__ . '/../../../../etc/db_schema.xml');
+        self::assertNotFalse($schema, 'Could not parse etc/db_schema.xml');
+        $tables = $this->provider->getTablesToCleanAfterDeletion();
+
+        $checked = 0;
+        foreach ($schema->table as $table) {
+            $name = (string) $table['name'];
+            if (!isset($tables[$name])) {
+                continue;
+            }
+            $checked++;
+            $primary = $table->xpath('constraint[@referenceId="PRIMARY"]/column/@name') ?: [];
+            self::assertContains($tables[$name], [...array_map(strval(...), $primary), 'customer_id'], $name);
+        }
+        self::assertCount($checked, $tables);
+    }
 }

@@ -1398,6 +1398,15 @@
             "PRIMARY": true
         }
     },
+    "ordo_deleted_customer": {
+        "column": {
+            "entity_id": true,
+            "deleted_at": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
     "ordo_segment_count_preview": {
         "column": {
             "user_id": true,
