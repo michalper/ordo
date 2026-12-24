@@ -109,7 +109,7 @@ class GridFilterColumnsTest extends TestCase
                 OrderApprovalCollection::class,
                 'status',
                 "IF(main_table.status = 'pending' AND NOT (IF(held_order.state = 'holded',"
-                . " held_order.hold_before_status, held_order.status) <=> 'pending_approval'),"
+                . " held_order.hold_before_status, held_order.status) <=> 'ordo_pending_approval'),"
                 . " 'no_longer_waiting', main_table.status)",
             ],
             [RevenueAnalyticsCollection::class, 'entity_id', 'main_table.entity_id'],

@@ -6,6 +6,7 @@ namespace Ordo\Automation\Model\ResourceModel\OrderApproval\Grid;
 use Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult;
 use Ordo\Automation\Model\ResourceModel\FiltersByColumnExpressionTrait;
 use Ordo\Automation\Model\ResourceModel\GridCountWithoutUnusedJoinsTrait;
+use Ordo\Automation\Setup\Patch\Data\AddPendingApprovalOrderStatus;
 use Zend_Db_Expr;
 
 /**
@@ -24,7 +25,8 @@ class Collection extends SearchResult
     /** An order on hold still waits: it gets its earlier status back when it is released. */
     private const string STATUS_EXPR = "IF(main_table.status = 'pending'"
         . " AND NOT (IF(held_order.state = 'holded', held_order.hold_before_status, held_order.status)"
-        . " <=> 'pending_approval'), 'no_longer_waiting', main_table.status)";
+        . " <=> '" . AddPendingApprovalOrderStatus::STATUS_PENDING_APPROVAL
+        . "'), 'no_longer_waiting', main_table.status)";
 
     /**
      * At most one order per approval, so the grid's COUNT needs it only for the status filter.
