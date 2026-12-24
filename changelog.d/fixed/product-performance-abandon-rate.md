@@ -1,1 +1,0 @@
-- The Product Performance report no longer shows a negative "Abandon Rate". It compared all purchases ever made with views counted only since tracking was switched on. It now compares the views and orders of the last 7 days. The two totals next to it are unchanged.

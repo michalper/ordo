@@ -1,1 +1,0 @@
-- The names of scheduled messages on the dashboard are translated, the Product Performance report shows "18414" purchases instead of "18414.0000", and the Template Test Send page has one heading instead of two.

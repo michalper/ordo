@@ -1,1 +1,0 @@
-- Plainer texts in the admin: notes in the settings, the campaign timeline, the dashboard and the email step no longer use names from the code. "CLV At Least" is now "Customer Lifetime Value At Least".

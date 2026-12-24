@@ -1,1 +1,0 @@
-- Choose which payment methods use the credit limit (Stores → Configuration → Ordo Automation → Credit Limit Alert), for example only bank transfer. Orders paid another way, such as by card, then neither use up the limit nor get stopped at checkout. With nothing selected, every method counts, as before.

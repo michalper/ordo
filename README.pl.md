@@ -120,6 +120,8 @@ strukturalnie nie widzą.
   którego przynależność zmieniła się od poprzedniego przeliczenia segmentu.
 - Formularz segmentu pisany zwykłymi zdaniami, z przyciskiem "Policz klientów", który działa też na
   niezapisanych warunkach (liczenie w tle), i z przejściem do listy pasujących klientów.
+- Akcje zbiorcze dla całego segmentu — dodanie lub usunięcie tagu, punkty, przypisanie handlowca albo zmiana
+  grupy klientów, wykonywane w tle. Te same akcje działają w kampaniach.
 - Rabaty dla segmentu — warunek "Klient jest w segmencie Ordo" (jest / nie jest) we własnych regułach koszyka
   Magento, więc rabat może trafić do jednego segmentu bez generowania kuponów.
 - Dwustronne konwersacje — administrator może odpowiedzieć wprost na przychodzącą wiadomość SMS/WhatsApp z
