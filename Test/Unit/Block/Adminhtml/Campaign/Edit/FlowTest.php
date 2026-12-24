@@ -718,7 +718,12 @@ class FlowTest extends TestCase
             return $html;
         };
         $head = static fn (string $label): string => '<div class="ordo-flow-node-head"><span>{h:' . $label . '}</span>'
-            . '<button type="button" class="ordo-flow-delete" title="{a:Remove}">&times;</button></div>';
+            . ($label === 'Action' ? '<button type="button" class="ordo-flow-test-send" '
+                . 'title="{a:Send a test message using this node’s current fields}">{h:Send test}</button>' : '')
+            . '<button type="button" class="ordo-flow-duplicate" title="{a:Duplicate}" '
+            . 'aria-label="{a:Duplicate}">&#10697;</button>'
+            . '<button type="button" class="ordo-flow-delete" title="{a:Remove}" '
+            . 'aria-label="{a:Remove}">&times;</button></div>';
         $triggerHtml = static fn (string $params): string => '<div class="ordo-flow-node" data-kind="trigger" '
             . 'data-params="{a:' . $params . '}">' . $head('Trigger')
             . '<select class="ordo-flow-type-select">' . $options(['order_placed' => 'Order Placed'], 'order_placed')

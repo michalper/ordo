@@ -91,5 +91,14 @@
         <waitForElementVisible selector="[name='conditions[conditions][0][type]']" stepKey="waitForConditionRowAfterEdit"/>
         <seeOptionIsSelected selector="[name='conditions[conditions][0][type]']" userInput="Score At Least" stepKey="seeNewConditionTypePersisted"/>
         <dontSeeElement selector="[name='conditions[conditions][1][type]']" stepKey="dontSeeSecondConditionRowAfterEdit"/>
+
+        <!-- Step 5: a step loaded from the database has the same buttons as one just added on the
+             canvas, and its copy keeps the values. Nothing is saved here. -->
+        <executeJS function="document.querySelector('.drawflow-node.ordo-flow-condition .ordo-flow-duplicate').click();" stepKey="duplicateSavedCondition"/>
+        <executeJS function="return Array.from(document.querySelectorAll('.drawflow-node.ordo-flow-condition')).map(function (node) { return node.querySelector('.ordo-flow-type-select').value + ':' + node.querySelector('[data-field=threshold]').value; }).join(',');" stepKey="readConditions"/>
+        <assertEquals stepKey="assertCopyKeepsTheValues">
+            <expectedResult type="string">score_at_least:10,score_at_least:10</expectedResult>
+            <actualResult type="variable">readConditions</actualResult>
+        </assertEquals>
     </test>
 </tests>
