@@ -30,7 +30,7 @@ strukturalnie nie widzą.
 - Przypomnienia o ponownym zamówieniu na bazie historii zakupów klienta.
 - Przypomnienia o wygasającej ofercie/wycenie (`ordo_offer`).
 - Alerty limitu kredytowego (cron + `GET /V1/ordo/credit-limit/mine`), z opcjonalną twardą blokadą checkoutu przy
-  100% wykorzystania.
+  100% wykorzystania, dla wszystkich albo tylko wybranych metod płatności.
 - Workflow akceptacji zamówień — zamówienia powyżej limitu wydatków klienta są wstrzymywane do akceptacji/odrzucenia
   przez token w e-mailu, z eskalacją dla nierozpatrzonych.
 - Gratis powyżej progu koszyka — pula produktów zdefiniowana w adminie, z kaskadowymi progami wartości koszyka,

@@ -9,6 +9,7 @@ use Magento\Framework\Api\AttributeInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
+use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CreditLimitCalculator;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,12 +17,21 @@ use PHPUnit\Framework\TestCase;
 
 class CreditLimitCalculatorTest extends TestCase
 {
+    private function config(string ...$methods): Config
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('getCreditLimitPaymentMethods')->willReturn($methods);
+
+        return $config;
+    }
+
     private function makeSelect(): Select
     {
         $select = $this->createStub(Select::class);
         $select->method('from')->willReturnSelf();
         $select->method('where')->willReturnSelf();
         $select->method('joinInner')->willReturnSelf();
+        $select->method('group')->willReturnSelf();
 
         return $select;
     }
@@ -45,7 +55,7 @@ class CreditLimitCalculatorTest extends TestCase
         $customerRepository = $this->createMock(CustomerRepositoryInterface::class);
         $customerRepository->method('getById')->willReturnMap([[42, $customer]]);
 
-        $calculator = new CreditLimitCalculator($this->createStub(ResourceConnection::class), $customerRepository);
+        $calculator = new CreditLimitCalculator($this->createStub(ResourceConnection::class), $customerRepository, $this->config());
 
         self::assertSame(5000.0, $calculator->getCreditLimit(42));
     }
@@ -59,7 +69,7 @@ class CreditLimitCalculatorTest extends TestCase
         $customerRepository = $this->createMock(CustomerRepositoryInterface::class);
         $customerRepository->method('getById')->willReturn($customer);
 
-        $calculator = new CreditLimitCalculator($this->createStub(ResourceConnection::class), $customerRepository);
+        $calculator = new CreditLimitCalculator($this->createStub(ResourceConnection::class), $customerRepository, $this->config());
 
         self::assertSame(0.0, $calculator->getCreditLimit(42));
     }
@@ -73,7 +83,7 @@ class CreditLimitCalculatorTest extends TestCase
         $resourceConnection->method('getConnection')->willReturn($connection);
         $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
 
-        $calculator = new CreditLimitCalculator($resourceConnection, $this->createStub(CustomerRepositoryInterface::class));
+        $calculator = new CreditLimitCalculator($resourceConnection, $this->createStub(CustomerRepositoryInterface::class), $this->config());
 
         self::assertSame(1250.5, $calculator->getUsedCredit(42));
     }
@@ -100,7 +110,7 @@ class CreditLimitCalculatorTest extends TestCase
         $resourceConnection->method('getConnection')->willReturn($connection);
         $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
 
-        $calculator = new CreditLimitCalculator($resourceConnection, $this->createStub(CustomerRepositoryInterface::class));
+        $calculator = new CreditLimitCalculator($resourceConnection, $this->createStub(CustomerRepositoryInterface::class), $this->config());
 
         self::assertSame(1250.5, $calculator->getUsedCredit(42));
     }
@@ -127,7 +137,7 @@ class CreditLimitCalculatorTest extends TestCase
         $resourceConnection->method('getConnection')->willReturn($connection);
         $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
 
-        $calculator = new CreditLimitCalculator($resourceConnection, $this->createStub(CustomerRepositoryInterface::class));
+        $calculator = new CreditLimitCalculator($resourceConnection, $this->createStub(CustomerRepositoryInterface::class), $this->config());
 
         self::assertSame([5 => 850.5], $calculator->getUsedCreditForCustomers([5]));
     }
@@ -141,7 +151,7 @@ class CreditLimitCalculatorTest extends TestCase
         $customerRepository = $this->createMock(CustomerRepositoryInterface::class);
         $customerRepository->method('getById')->willReturn($customer);
 
-        $calculator = new CreditLimitCalculator($this->createStub(ResourceConnection::class), $customerRepository);
+        $calculator = new CreditLimitCalculator($this->createStub(ResourceConnection::class), $customerRepository, $this->config());
 
         self::assertSame(0.0, $calculator->getUtilizationPercent(42));
     }
@@ -164,7 +174,7 @@ class CreditLimitCalculatorTest extends TestCase
         $resourceConnection->method('getConnection')->willReturn($connection);
         $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
 
-        $calculator = new CreditLimitCalculator($resourceConnection, $customerRepository);
+        $calculator = new CreditLimitCalculator($resourceConnection, $customerRepository, $this->config());
 
         self::assertSame(50.0, $calculator->getUtilizationPercent(42));
     }
@@ -204,7 +214,7 @@ class CreditLimitCalculatorTest extends TestCase
         $resourceConnection->method('getConnection')->willReturn($connection);
         $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
 
-        $calculator = new CreditLimitCalculator($resourceConnection, $customerRepository);
+        $calculator = new CreditLimitCalculator($resourceConnection, $customerRepository, $this->config());
 
         self::assertSame($expected, $calculator->wouldExceedLimit(42, $order));
     }
@@ -220,7 +230,7 @@ class CreditLimitCalculatorTest extends TestCase
         $customerRepository = $this->createMock(CustomerRepositoryInterface::class);
         $customerRepository->expects(self::never())->method('getById');
 
-        $calculator = new CreditLimitCalculator($this->createStub(ResourceConnection::class), $customerRepository);
+        $calculator = new CreditLimitCalculator($this->createStub(ResourceConnection::class), $customerRepository, $this->config());
 
         self::assertSame(5000.0, $calculator->getCreditLimitFromCustomer($customer));
     }
@@ -233,7 +243,8 @@ class CreditLimitCalculatorTest extends TestCase
 
         $calculator = new CreditLimitCalculator(
             $this->createStub(ResourceConnection::class),
-            $this->createStub(CustomerRepositoryInterface::class)
+            $this->createStub(CustomerRepositoryInterface::class),
+            $this->config()
         );
 
         self::assertSame(0.0, $calculator->getCreditLimitFromCustomer($customer));
@@ -244,7 +255,7 @@ class CreditLimitCalculatorTest extends TestCase
         $resourceConnection = $this->createMock(ResourceConnection::class);
         $resourceConnection->expects(self::never())->method('getConnection');
 
-        $calculator = new CreditLimitCalculator($resourceConnection, $this->createStub(CustomerRepositoryInterface::class));
+        $calculator = new CreditLimitCalculator($resourceConnection, $this->createStub(CustomerRepositoryInterface::class), $this->config());
 
         self::assertSame([], $calculator->getUsedCreditForCustomers([]));
     }
@@ -258,7 +269,7 @@ class CreditLimitCalculatorTest extends TestCase
         $resourceConnection->method('getConnection')->willReturn($connection);
         $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
 
-        $calculator = new CreditLimitCalculator($resourceConnection, $this->createStub(CustomerRepositoryInterface::class));
+        $calculator = new CreditLimitCalculator($resourceConnection, $this->createStub(CustomerRepositoryInterface::class), $this->config());
 
         self::assertSame([5 => 850.5, 9 => 0.0], $calculator->getUsedCreditForCustomers([5, 9]));
     }
@@ -272,7 +283,7 @@ class CreditLimitCalculatorTest extends TestCase
         $resourceConnection->method('getConnection')->willReturn($connection);
         $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
 
-        $calculator = new CreditLimitCalculator($resourceConnection, $this->createStub(CustomerRepositoryInterface::class));
+        $calculator = new CreditLimitCalculator($resourceConnection, $this->createStub(CustomerRepositoryInterface::class), $this->config());
 
         self::assertSame([], $calculator->getCreditLimitsByCustomer());
     }
@@ -294,8 +305,61 @@ class CreditLimitCalculatorTest extends TestCase
         $resourceConnection->method('getConnection')->willReturn($connection);
         $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => $t);
 
-        $calculator = new CreditLimitCalculator($resourceConnection, $this->createStub(CustomerRepositoryInterface::class));
+        $calculator = new CreditLimitCalculator($resourceConnection, $this->createStub(CustomerRepositoryInterface::class), $this->config());
 
         self::assertSame([1 => 5000.0, 3 => 250.5], $calculator->getCreditLimitsByCustomer());
+    }
+
+    public function testUsedCreditCountsOnlyTheChosenPaymentMethods(): void
+    {
+        $filters = [];
+        $select = $this->createMock(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('group')->willReturnSelf();
+        $select->expects(self::exactly(2))->method('joinInner')->with(
+            ['payment' => 'pre_sales_order_payment'],
+            'payment.parent_id = pre_sales_order.entity_id',
+            []
+        )->willReturnSelf();
+        $select->method('where')->willReturnCallback(
+            function (string $condition, mixed $value) use (&$filters, $select): Select {
+                $filters[$condition] = $value;
+
+                return $select;
+            }
+        );
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchOne')->willReturn('10');
+        $connection->method('fetchPairs')->willReturn(['42' => '10']);
+        $resourceConnection = $this->createStub(ResourceConnection::class);
+        $resourceConnection->method('getConnection')->willReturn($connection);
+        $resourceConnection->method('getTableName')->willReturnCallback(fn (string $t) => 'pre_' . $t);
+        $calculator = new CreditLimitCalculator(
+            $resourceConnection,
+            $this->createStub(CustomerRepositoryInterface::class),
+            $this->config('banktransfer', 'checkmo')
+        );
+
+        self::assertSame(10.0, $calculator->getUsedCredit(42));
+        self::assertSame(['banktransfer', 'checkmo'], $filters['payment.method IN (?)']);
+        $filters = [];
+        self::assertSame([42 => 10.0], $calculator->getUsedCreditForCustomers([42]));
+        self::assertSame(['banktransfer', 'checkmo'], $filters['payment.method IN (?)']);
+    }
+
+    public function testAMethodIsCoveredWhenChosenOrUnknownOrNoneIsChosen(): void
+    {
+        $covered = fn (?string $method, string ...$chosen): bool => (new CreditLimitCalculator(
+            $this->createStub(ResourceConnection::class),
+            $this->createStub(CustomerRepositoryInterface::class),
+            $this->config(...$chosen)
+        ))->isPaymentMethodCovered($method);
+
+        self::assertTrue($covered('card'));
+        self::assertTrue($covered('banktransfer', 'banktransfer'));
+        self::assertFalse($covered('card', 'banktransfer'));
+        self::assertTrue($covered(null, 'banktransfer'));
+        self::assertTrue($covered('', 'banktransfer'));
     }
 }

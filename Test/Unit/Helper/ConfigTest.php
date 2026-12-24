@@ -9,6 +9,7 @@ use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Config\Source\AbandonedCartFallbackChannel;
 use Ordo\Automation\Model\Config\Source\AbTestDecisionMetric;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 class ConfigTest extends TestCase
@@ -88,6 +89,18 @@ class ConfigTest extends TestCase
         self::assertTrue($this->config->isChannelConsentCaptureEnabled());
         self::assertTrue($this->config->isWalletPassEnabled());
         self::assertTrue($this->config->isCheckoutAbandonmentEnabled());
+    }
+
+    #[TestWith([null, []])]
+    #[TestWith(['', []])]
+    #[TestWith(['banktransfer', ['banktransfer']])]
+    #[TestWith(['banktransfer,checkmo', ['banktransfer', 'checkmo']])]
+    public function testCreditLimitPaymentMethods(?string $saved, array $expected): void
+    {
+        $this->scopeConfig->method('getValue')
+            ->willReturnMap([['ordo_b2b/credit_limit/payment_methods', 'default', null, $saved]]);
+
+        self::assertSame($expected, $this->config->getCreditLimitPaymentMethods());
     }
 
     public function testIsSmsFullyConfiguredTrueWhenEnabledWithACredential(): void

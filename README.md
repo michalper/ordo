@@ -35,7 +35,7 @@ access to that data.
 - Reorder reminders based on a customer's own purchase history.
 - Offer/quote expiry reminders (`ordo_offer`).
 - Credit limit alerts (cron + `GET /V1/ordo/credit-limit/mine`), with an optional hard checkout block at 100%
-  utilization.
+  utilization, for all or only chosen payment methods.
 - Order approval workflow — orders above a per-customer spend limit are held for a token-based admin approve/reject
   email, with escalation for unresolved approvals.
 - Free gift above a cart threshold — admin-defined gift pool with cascading cart-subtotal tiers, selected via REST.

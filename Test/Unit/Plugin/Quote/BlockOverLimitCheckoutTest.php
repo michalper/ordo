@@ -8,7 +8,9 @@ use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Quote\Api\CartManagementInterface;
 use Magento\Quote\Api\CartRepositoryInterface;
+use Magento\Quote\Api\Data\PaymentInterface;
 use Magento\Quote\Model\Quote;
+use Magento\Quote\Model\Quote\Payment;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\CreditLimitCalculator;
 use Ordo\Automation\Plugin\Quote\BlockOverLimitCheckout;
@@ -30,6 +32,8 @@ class BlockOverLimitCheckoutTest extends TestCase
         $this->config = $this->createStub(Config::class);
         $this->cartRepository = $this->createMock(CartRepositoryInterface::class);
         $this->creditLimitCalculator = $this->createMock(CreditLimitCalculator::class);
+        $this->creditLimitCalculator->method('isPaymentMethodCovered')
+            ->willReturnCallback(static fn (?string $method): bool => $method !== 'card');
         $this->subject = $this->createStub(CartManagementInterface::class);
 
         $this->connection = $this->createMock(AdapterInterface::class);
@@ -208,13 +212,51 @@ class BlockOverLimitCheckoutTest extends TestCase
         $this->plugin->aroundPlaceOrder($this->subject, $this->proceedReturning(42), 42);
     }
 
-    private function createQuoteStub(?int $customerId, float $baseGrandTotal): Quote
+    #[AllowMockObjectsWithoutExpectations]
+    public function testDoesNotBlockAPaymentMethodLeftOutOfTheLimit(): void
     {
-        return new class ($customerId, $baseGrandTotal) extends Quote {
+        $this->config->method('isCreditLimitCheckoutBlockEnabled')->willReturn(true);
+        $quote = $this->createQuoteStub(7, 50000.0, 'card');
+        $this->cartRepository->method('get')->willReturnMap([[42, $quote]]);
+        $this->creditLimitCalculator->expects(self::never())->method('wouldExceedLimit');
+
+        self::assertSame(42, $this->plugin->aroundPlaceOrder($this->subject, $this->proceedReturning(42), 42));
+    }
+
+    /**
+     * The cart still says "card", but the order is being placed by bank transfer.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testTheMethodPassedWithTheCallDecides(): void
+    {
+        $this->config->method('isCreditLimitCheckoutBlockEnabled')->willReturn(true);
+        $quote = $this->createQuoteStub(7, 50000.0, 'card');
+        $this->cartRepository->method('get')->willReturnMap([[42, $quote]]);
+        $this->creditLimitCalculator->method('wouldExceedLimit')->willReturn(true);
+        $payment = $this->createStub(PaymentInterface::class);
+        $payment->method('getMethod')->willReturn('banktransfer');
+
+        $this->expectException(LocalizedException::class);
+
+        $this->plugin->aroundPlaceOrder($this->subject, $this->proceedReturning(42), 42, $payment);
+    }
+
+    private function createQuoteStub(?int $customerId, float $baseGrandTotal, string $method = 'checkmo'): Quote
+    {
+        $payment = $this->createStub(Payment::class);
+        $payment->method('getMethod')->willReturn($method);
+
+        return new class ($customerId, $baseGrandTotal, $payment) extends Quote {
             public function __construct(
                 private readonly ?int $customerId,
-                private readonly float $baseGrandTotal
+                private readonly float $baseGrandTotal,
+                private readonly Payment $payment
             ) {
+            }
+
+            public function getPayment(): Payment
+            {
+                return $this->payment;
             }
 
             public function getCustomerId(): ?int

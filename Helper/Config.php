@@ -100,6 +100,7 @@ class Config
     private const string XML_PATH_CREDIT_WARNING_THRESHOLD = 'ordo_b2b/credit_limit/warning_threshold_percent';
     private const string XML_PATH_CREDIT_COOLDOWN_DAYS = 'ordo_b2b/credit_limit/cooldown_days';
     private const string XML_PATH_CREDIT_BLOCK_CHECKOUT_ENABLED = 'ordo_b2b/credit_limit/block_checkout_enabled';
+    private const string XML_PATH_CREDIT_PAYMENT_METHODS = 'ordo_b2b/credit_limit/payment_methods';
 
     private const string XML_PATH_LIFECYCLE_ENABLED = 'ordo_automation/lifecycle/enabled';
     private const string XML_PATH_LIFECYCLE_WIN_BACK_INACTIVE_DAYS = 'ordo_automation/lifecycle/win_back_inactive_days';
@@ -882,6 +883,19 @@ class Config
             ScopeInterface::SCOPE_STORE,
             $storeId
         );
+    }
+
+    /**
+     * One list for all stores, because a customer has one limit and one used amount across them -
+     * see docs/adr/0165.
+     *
+     * @return string[] payment method codes the credit limit applies to, empty for every method
+     */
+    public function getCreditLimitPaymentMethods(): array
+    {
+        $value = $this->scopeConfig->getValue(self::XML_PATH_CREDIT_PAYMENT_METHODS);
+
+        return is_string($value) && $value !== '' ? explode(',', $value) : [];
     }
 
     public function isLifecycleEmailsEnabled(?int $storeId = null): bool

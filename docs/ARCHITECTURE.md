@@ -270,7 +270,8 @@ Directory/class map for anyone working on the code. Not shipped documentation fo
 
 ## Credit limit & free gifts
 
-- `Model/CreditLimitCalculator.php` — used-credit derived from open `sales_order.total_due`
+- `Model/CreditLimitCalculator.php` — used-credit derived from open `sales_order.total_due`, only for the payment
+  methods the store chose (all by default)
 - `Model/CreditLimitManagement.php` — REST-facing wrapper (mine / by customer id) over the calculator above
 - `Plugin/Quote/BlockOverLimitCheckout.php` — blocks order placement at/over credit limit
 - `Model/FreeGiftOffer(Tier/Product).php`, `Model/FreeGiftManagement.php` — cascading-tier gift offers + selection
