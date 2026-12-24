@@ -238,8 +238,10 @@ class ReminderEmailSenderTest extends TestCase
 
         $transport = $this->createStub(\Magento\Framework\Mail\TransportInterface::class);
         $heldDuringSend = null;
+        $storeDuringSend = null;
         $transport->method('sendMessage')->willReturnCallback(
-            function () use ($holder, &$heldDuringSend): void {
+            function () use ($holder, &$heldDuringSend, &$storeDuringSend): void {
+                $storeDuringSend = $holder->getStoreId();
                 $heldDuringSend = $holder->consume();
                 $holder->set((string) $heldDuringSend);
             }
@@ -259,6 +261,7 @@ class ReminderEmailSenderTest extends TestCase
         $sender->send('ordo_abandoned_cart_reminder', [], 'jan@example.com', messageId: 'ordo.abc@shop.test');
 
         self::assertSame('ordo.abc@shop.test', $heldDuringSend);
+        self::assertSame(1, $storeDuringSend);
         self::assertNull($holder->consume(), 'the id must be consumed after the send');
 
         // Failure path: a throwing transport still consumes the held id.

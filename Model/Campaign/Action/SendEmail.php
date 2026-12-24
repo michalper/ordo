@@ -193,7 +193,7 @@ class SendEmail implements ActionInterface
         $this->inlineTranslation->suspend();
 
         $messageId = $this->messageIdGenerator->generate();
-        $this->pendingMessageIdHolder->set($messageId);
+        $this->pendingMessageIdHolder->set($messageId, (int) $store->getId());
         $this->pendingUnsubscribeHeaderHolder->set($unsubscribeContext['unsubscribe_url']);
 
         $recipient = $this->sendTestMode->emailRecipient((string) $customer->getEmail());

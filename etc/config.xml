@@ -29,6 +29,7 @@
                 -->
                 <enabled>1</enabled>
                 <newsletter_consent>1</newsletter_consent>
+                <own_tracking>0</own_tracking>
             </email>
         </ordo_channels>
         <ordo_automation>
