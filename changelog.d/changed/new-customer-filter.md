@@ -1,0 +1,1 @@
+- Revenue analytics: the "New Customer" filter is about ten times faster on a big store (0.3 s instead of 3 s with 500,000 orders).

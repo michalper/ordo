@@ -148,10 +148,10 @@ class GridFilterColumnsTest extends TestCase
         yield 'revenue new customer' => [
             RevenueAnalyticsCollection::class,
             'is_new_customer',
-            '(main_table.customer_id IS NULL OR NOT EXISTS (SELECT 1 FROM sales_order AS prior_order'
-            . ' WHERE prior_order.customer_id = main_table.customer_id'
-            . " AND prior_order.state != 'canceled'"
-            . " AND prior_order.entity_id < main_table.entity_id)) = 'x'",
+            '(main_table.customer_id IS NULL OR main_table.entity_id IN (SELECT first_order.entity_id'
+            . ' FROM (SELECT MIN(customer_order.entity_id) AS entity_id FROM sales_order AS customer_order'
+            . " WHERE customer_order.customer_id IS NOT NULL AND customer_order.state != 'canceled'"
+            . " GROUP BY customer_order.customer_id) AS first_order)) = 'x'",
         ];
     }
 

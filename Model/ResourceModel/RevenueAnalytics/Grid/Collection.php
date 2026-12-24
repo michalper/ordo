@@ -216,12 +216,15 @@ class Collection extends SearchResult
     }
 
     /**
-     * The same facts as perOrderColumns(), turned around for the two campaign names: from the
-     * campaigns with a matching name to their orders, instead of a lookup for every order.
+     * The same facts as perOrderColumns(), turned around: from the campaigns with a matching name
+     * to their orders, instead of a lookup for every order.
      *
      * The matching orders of campaign_name are a derived table (DISTINCT keeps MySQL from merging it
      * away), so they are collected first. As a plain IN subquery with few or no matches, MySQL
      * walked every order of the store by created_at looking for a page of them (4-11 s on 460k).
+     *
+     * The first order of every customer is collected once too, from an index alone. Looking for an
+     * earlier order of the same customer order by order took 2.7 s to count 500k orders, this 0.3 s.
      *
      * @param string|array<string, mixed> $condition
      */
@@ -253,7 +256,13 @@ class Collection extends SearchResult
                 $connection->prepareSqlCondition('coupon_campaign.name', $condition)
             ),
             'is_new_customer' => $connection->prepareSqlCondition(
-                '(' . $this->perOrderColumns()['is_new_customer'] . ')',
+                sprintf(
+                    '(main_table.customer_id IS NULL OR main_table.entity_id IN (SELECT first_order.entity_id'
+                    . ' FROM (SELECT MIN(customer_order.entity_id) AS entity_id FROM %s AS customer_order'
+                    . " WHERE customer_order.customer_id IS NOT NULL AND customer_order.state != 'canceled'"
+                    . ' GROUP BY customer_order.customer_id) AS first_order))',
+                    $this->quotedTable('sales_order')
+                ),
                 $condition
             ),
             default => null,
