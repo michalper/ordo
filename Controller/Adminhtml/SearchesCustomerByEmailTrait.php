@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Controller\Adminhtml;
 
-use Magento\Customer\Api\Data\CustomerInterface;
-
 /**
  * Shared `beforeRender()` for the two admin landing pages that resolve a customer by an `?email=`
  * query param before rendering (Customer360\Index, Gdpr\Index) - both had this byte-for-byte
@@ -30,8 +28,13 @@ trait SearchesCustomerByEmailTrait
             return;
         }
 
-        $resolved = $this->customerLookup->resolveAndRegister($email, $this->customerSearchRegistryPrefix());
-        if (!$resolved instanceof CustomerInterface) {
+        $customerId = $this->getRequest()->getParam('customer_id');
+        $isFound = $this->customerLookup->resolveAndRegister(
+            $email,
+            $this->customerSearchRegistryPrefix(),
+            is_numeric($customerId) ? (int) $customerId : 0
+        );
+        if (!$isFound) {
             $this->messageManager->addErrorMessage(__('No customer found for that email.'));
         }
     }

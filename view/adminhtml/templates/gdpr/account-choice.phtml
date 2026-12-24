@@ -1,0 +1,18 @@
+<?php
+/** @var \Ordo\Automation\Block\Adminhtml\Shared\CustomerAccountChoice $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$accounts = $block->getAccounts();
+?>
+<?php if ($accounts !== []): ?>
+    <div class="ordo-gdpr-card ordo-account-choice">
+        <div class="ordo-section-head">
+            <h2><?= $escaper->escapeHtml(__('This email has an account on more than one website. Choose one:')) ?></h2>
+        </div>
+        <?php foreach ($accounts as $customerId => $website): ?>
+            <a class="ordo-btn ordo-btn-secondary"
+               href="<?= $escaper->escapeUrl($block->getAccountUrl($customerId)) ?>">
+                <?= $escaper->escapeHtml($website . ' (#' . $customerId . ')') ?>
+            </a>
+        <?php endforeach; ?>
+    </div>
+<?php endif; ?>

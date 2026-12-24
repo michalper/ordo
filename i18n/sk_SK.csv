@@ -1601,6 +1601,7 @@
 "This customer has opted out of email - reminder not sent.","Tento zákazník sa odhlásil z prijímania e-mailov – pripomenutie nebolo odoslané."
 "This draft no longer exists.","Tento koncept už neexistuje."
 "This email address does not exist, so Ordo stopped sending to it. Emails start again when the customer changes the address.","Táto e-mailová adresa neexistuje, preto na ňu Ordo prestalo posielať. Odosielanie sa obnoví, keď zákazník adresu zmení."
+"This email has an account on more than one website. Choose one:","Tento e-mail má účet na viac ako jednom webe. Vyberte jeden:"
 "This flow has more than one Trigger chain that never connect to each other (highlighted). A campaign's triggers must all lead into the same shared sequence of conditions/actions — connect them together, or build the other one as a separate campaign.","Tento tok má viac ako jeden reťazec spúšťača, ktoré sa nikdy navzájom nespájajú (zvýraznené). Všetky spúšťače kampane musia viesť k rovnakej zdieľanej sekvencii podmienok/akcií – prepojiť ich alebo vytvoriť druhú ako samostatnú kampaň."
 "This free gift offer no longer exists.","Táto bezplatná darčeková ponuka už neexistuje."
 "This grid does not support deleting rows in bulk.","V tomto zozname nemožno odstrániť viac riadkov naraz."

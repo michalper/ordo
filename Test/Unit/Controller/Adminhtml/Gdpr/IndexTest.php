@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace Ordo\Automation\Test\Unit\Controller\Adminhtml\Gdpr;
 
 use Magento\Backend\Model\View\Result\Page;
-use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Framework\View\Page\Config as PageConfig;
 use Magento\Framework\View\Page\Title;
 use Magento\Framework\View\Result\PageFactory;
@@ -47,17 +46,16 @@ class IndexTest extends AbstractAdminActionTestCase
     public function testExecuteRegistersCustomerWhenFound(): void
     {
         $context = $this->makeContext();
-        $this->request->method('getParam')->willReturnMap([['email', 'jan@example.com']]);
+        $this->request->method('getParam')->willReturnMap([['email', 'jan@example.com'], ['customer_id', '42']]);
 
         $resultPageFactory = $this->createStub(PageFactory::class);
         $resultPageFactory->method('create')->willReturn($this->makeResultPage());
 
-        $customer = $this->createStub(CustomerInterface::class);
         $customerLookup = $this->createMock(CustomerLookupByEmailRegistrar::class);
         $customerLookup->expects(self::once())
             ->method('resolveAndRegister')
-            ->with('jan@example.com', 'ordo_gdpr')
-            ->willReturn($customer);
+            ->with('jan@example.com', 'ordo_gdpr', 42)
+            ->willReturn(true);
 
         $controller = new Index($context, $resultPageFactory, $customerLookup);
         self::assertInstanceOf(Page::class, $controller->execute());
@@ -73,7 +71,8 @@ class IndexTest extends AbstractAdminActionTestCase
         $resultPageFactory->method('create')->willReturn($this->makeResultPage());
 
         $customerLookup = $this->createMock(CustomerLookupByEmailRegistrar::class);
-        $customerLookup->method('resolveAndRegister')->willReturn(null);
+        $customerLookup->expects(self::once())->method('resolveAndRegister')
+            ->with('nobody@example.com', 'ordo_gdpr', 0)->willReturn(false);
         $this->messageManager->expects(self::once())->method('addErrorMessage');
 
         $controller = new Index($context, $resultPageFactory, $customerLookup);

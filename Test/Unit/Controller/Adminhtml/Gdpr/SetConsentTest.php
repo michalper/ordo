@@ -71,7 +71,7 @@ class SetConsentTest extends AbstractAdminActionTestCase
 
         $redirect = $this->createMock(Redirect::class);
         $redirect->expects(self::once())->method('setPath')
-            ->with('*/*/index', ['email' => 'jan@example.com'])->willReturnSelf();
+            ->with('*/*/index', ['email' => 'jan@example.com', 'customer_id' => 42])->willReturnSelf();
         $this->resultRedirectFactory->method('create')->willReturn($redirect);
 
         $consentManager = $this->createMock(ConsentManager::class);
