@@ -210,6 +210,19 @@ class CampaignDispatcher
     }
 
     /**
+     * Read from the database every time: a long run asks before every customer, so that a campaign
+     * switched off halfway stops there.
+     */
+    public function isSwitchedOff(int $campaignId): bool
+    {
+        $campaigns = $this->campaignCollectionFactory->create();
+        $campaigns->addIdsFilter([$campaignId]);
+        $campaigns->addEnabledFilter();
+
+        return $campaigns->getSize() === 0;
+    }
+
+    /**
      * Fires exactly one campaign's condition/action chain, bypassing the "which campaigns are
      * enabled for trigger event X" lookup dispatch() does above. scheduled_at/recurring_schedule
      * triggers are due per-campaign (each carries its own date or cron expression in its own

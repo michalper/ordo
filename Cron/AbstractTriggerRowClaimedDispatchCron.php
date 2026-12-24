@@ -46,6 +46,8 @@ abstract class AbstractTriggerRowClaimedDispatchCron
 
     private bool $stoppedAtRunLimit = false;
 
+    private int $dispatchedInRun = 0;
+
     public function __construct(
         private readonly CampaignTriggerCollectionFactory $campaignTriggerCollectionFactory,
         private readonly CampaignDispatcher $campaignDispatcher,
@@ -86,15 +88,10 @@ abstract class AbstractTriggerRowClaimedDispatchCron
             return;
         }
 
-        $triggers = $this->campaignTriggerCollectionFactory->create();
-        $triggers->addTriggerEventsFilter([$this->triggerEventCode()]);
-        $triggers->addEnabledCampaignFilter();
-
         $this->startRunLimits();
 
         $dispatched = 0;
-        foreach ($triggers as $trigger) {
-            /** @var CampaignTrigger $trigger */
+        foreach ($this->enabledTriggers() as $trigger) {
             if ($this->stoppedAtRunLimit) {
                 break;
             }
@@ -102,12 +99,10 @@ abstract class AbstractTriggerRowClaimedDispatchCron
             try {
                 $dispatched += $this->dispatchForTrigger($trigger);
             } catch (\Throwable $e) {
-                $this->cronRunLogger->logFailure(
-                    sprintf('scan %s trigger #%d', $this->triggerEventCode(), (int) $trigger->getEntityId()),
-                    $e
-                );
+                $this->logScanFailure($trigger, $e);
             }
         }
+        $this->dispatchedInRun = $dispatched;
 
         $this->cronRunLogger->logSummary(
             sprintf('dispatched %d %s trigger(s)', $dispatched, $this->triggerEventCode())
@@ -115,8 +110,61 @@ abstract class AbstractTriggerRowClaimedDispatchCron
         );
     }
 
+    /**
+     * Whether execute() would find anybody to dispatch to right now.
+     */
+    public function hasCustomersLeft(): bool
+    {
+        if (!$this->isEnabled()) {
+            return false;
+        }
+
+        foreach ($this->enabledTriggers() as $trigger) {
+            try {
+                foreach ($this->unclaimedCustomerIds($trigger) as $ignored) {
+                    return true;
+                }
+            } catch (\Throwable $e) {
+                $this->logScanFailure($trigger, $e);
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the last execute() stopped at its limits with customers left. False when it reached
+     * nobody at all: something is wrong then, and trying again at once would only repeat it.
+     */
+    public function shouldContinueNow(): bool
+    {
+        return $this->stoppedAtRunLimit && $this->dispatchedInRun > 0;
+    }
+
+    /**
+     * @return iterable<CampaignTrigger>
+     */
+    private function enabledTriggers(): iterable
+    {
+        $triggers = $this->campaignTriggerCollectionFactory->create();
+        $triggers->addTriggerEventsFilter([$this->triggerEventCode()]);
+        $triggers->addEnabledCampaignFilter();
+
+        /** @var iterable<CampaignTrigger> $triggers */
+        return $triggers;
+    }
+
+    private function logScanFailure(CampaignTrigger $trigger, \Throwable $e): void
+    {
+        $this->cronRunLogger->logFailure(
+            sprintf('scan %s trigger #%d', $this->triggerEventCode(), (int) $trigger->getEntityId()),
+            $e
+        );
+    }
+
     private function startRunLimits(): void
     {
+        $this->dispatchedInRun = 0;
         $this->deadline = $this->runTimeBudget->deadline(self::TIME_BUDGET_SECONDS);
         $this->dispatchesLeft = self::MAX_DISPATCHES_PER_RUN;
         $this->stoppedAtRunLimit = false;
@@ -135,39 +183,52 @@ abstract class AbstractTriggerRowClaimedDispatchCron
 
     private function dispatchForTrigger(CampaignTrigger $trigger): int
     {
-        $candidateIds = $this->candidateCustomerIds($trigger);
-        if ($candidateIds === null || $candidateIds === []) {
-            return 0;
-        }
-
-        $claimTable = $this->claimTable();
         $matchConditions = $this->claimMatchConditions($trigger);
 
         $dispatched = 0;
-        foreach (array_chunk($candidateIds, self::PREFILTER_CHUNK_SIZE) as $chunk) {
+        foreach ($this->unclaimedCustomerIds($trigger) as $customerId) {
+            // Somebody claimed for a campaign switched off a moment ago would never get it, not even
+            // after it is switched on again.
+            if ($this->reachedRunLimit() || $this->campaignDispatcher->isSwitchedOff($trigger->getCampaignId())) {
+                return $dispatched;
+            }
+
+            $claimed = $this->claimAndDispatch($trigger, $customerId, $matchConditions);
+            $dispatched += $claimed;
+            $this->dispatchesLeft -= $claimed;
+        }
+
+        return $dispatched;
+    }
+
+    /**
+     * @return iterable<int>
+     */
+    private function unclaimedCustomerIds(CampaignTrigger $trigger): iterable
+    {
+        $matchConditions = $this->claimMatchConditions($trigger);
+        foreach (array_chunk($this->candidateCustomerIds($trigger) ?? [], self::PREFILTER_CHUNK_SIZE) as $chunk) {
             $alreadyClaimed = $this->reminderLogStore->fetchExistingIds(
-                $claimTable,
+                $this->claimTable(),
                 'customer_id',
                 $chunk,
                 $matchConditions
             );
 
             foreach ($chunk as $customerId) {
-                if (isset($alreadyClaimed[$customerId])) {
-                    continue;
+                if (!isset($alreadyClaimed[$customerId])) {
+                    yield $customerId;
                 }
-
-                if ($this->reachedRunLimit()) {
-                    return $dispatched;
-                }
-
-                $claimed = $this->claimAndDispatch($trigger, $customerId, $matchConditions);
-                $dispatched += $claimed;
-                $this->dispatchesLeft -= $claimed;
             }
         }
+    }
 
-        return $dispatched;
+    /**
+     * @param array<string, mixed> $context
+     */
+    protected function runCampaign(int $campaignId, array $context): void
+    {
+        $this->campaignDispatcher->dispatchScheduledTrigger($campaignId, $context);
     }
 
     /**
@@ -194,7 +255,7 @@ abstract class AbstractTriggerRowClaimedDispatchCron
         }
 
         try {
-            $this->campaignDispatcher->dispatchScheduledTrigger($campaignId, [
+            $this->runCampaign($campaignId, [
                 'customer_id' => $customerId,
                 'trigger_event' => $triggerEvent,
             ]);

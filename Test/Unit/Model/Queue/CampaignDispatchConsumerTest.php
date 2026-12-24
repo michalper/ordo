@@ -12,6 +12,7 @@ use Ordo\Automation\Model\Queue\CampaignDispatchConsumer;
 use Ordo\Automation\Model\Queue\CampaignDispatchGuard;
 use Ordo\Automation\Model\Queue\CampaignDispatchPublisher;
 use Ordo\Automation\Model\Queue\LoadedCustomerReleaser;
+use Ordo\Automation\Model\Queue\SegmentBlastQueue;
 use Ordo\Automation\Model\ResourceModel\CampaignDispatchDeadLetter as CampaignDispatchDeadLetterResource;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -37,7 +38,8 @@ class CampaignDispatchConsumerTest extends TestCase
         SerializerInterface $serializer,
         LoggerInterface $logger,
         CampaignDispatchGuard $dispatchGuard,
-        ?CampaignDispatchPublisher $campaignDispatchPublisher = null
+        ?CampaignDispatchPublisher $campaignDispatchPublisher = null,
+        ?SegmentBlastQueue $segmentBlastQueue = null
     ): CampaignDispatchConsumer {
         return new CampaignDispatchConsumer(
             $dispatcher,
@@ -47,7 +49,8 @@ class CampaignDispatchConsumerTest extends TestCase
             $this->deadLetterFactory,
             $this->deadLetterResource,
             $campaignDispatchPublisher ?? $this->createStub(CampaignDispatchPublisher::class),
-            $this->loadedCustomerReleaser
+            $this->loadedCustomerReleaser,
+            $segmentBlastQueue ?? $this->createStub(SegmentBlastQueue::class)
         );
     }
 
@@ -405,5 +408,32 @@ class CampaignDispatchConsumerTest extends TestCase
         )->execute('batch');
 
         self::assertSame([1, 2], $released);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testASegmentBlastMessageContinuesTheBlastsAndAFailureOnlyGetsLogged(): void
+    {
+        $serializer = $this->createStub(SerializerInterface::class);
+        $serializer->method('unserialize')->willReturn(['trigger_event' => 'segment_blast']);
+        $dispatcher = $this->createMock(CampaignDispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+        $queue = $this->createMock(SegmentBlastQueue::class);
+        $queue->expects(self::exactly(2))->method('run')->willReturnOnConsecutiveCalls(
+            null,
+            self::throwException(new \RuntimeException('no database'))
+        );
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('error')
+            ->with('Ordo_Automation: a segment blast run failed: no database');
+
+        $consumer = $this->makeConsumer(
+            $dispatcher,
+            $serializer,
+            $logger,
+            new CampaignDispatchGuard(),
+            segmentBlastQueue: $queue
+        );
+        $consumer->executeBulk('raw-message');
+        $consumer->executeBulk('raw-message');
     }
 }

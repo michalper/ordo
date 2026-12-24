@@ -29,12 +29,21 @@ class AbstractTriggerRowClaimedDispatchCronRunLimitTest extends TestCase
     /** @var array<int, int[]> campaign id => customer ids dispatched */
     private array $dispatched = [];
 
+    /** Campaign 1 is switched off once this many customers have it. */
+    private ?int $switchedOffAfter = null;
+
     /**
      * @param array<int, int[]> $candidatesByCampaign campaign id => candidate customer ids
      * @param list<int> $timestamps what the clock returns on each read (the last value repeats)
+     * @param array<int, true> $claimed customers who had the campaign before
      */
-    private function makeCron(array $candidatesByCampaign, array $timestamps = [0]): AbstractTriggerRowClaimedDispatchCron
-    {
+    private function makeCron(
+        array $candidatesByCampaign,
+        array $timestamps = [0],
+        array $claimed = [],
+        bool $claimWorks = true,
+        bool $enabled = true
+    ): AbstractTriggerRowClaimedDispatchCron {
         $triggers = [];
         foreach (array_keys($candidatesByCampaign) as $campaignId) {
             $trigger = $this->createStub(CampaignTrigger::class);
@@ -48,14 +57,19 @@ class AbstractTriggerRowClaimedDispatchCronRunLimitTest extends TestCase
         $collectionFactory->method('create')->willReturn($collection);
 
         $reminderLogStore = $this->createStub(ReminderLogStore::class);
-        $reminderLogStore->method('fetchExistingIds')->willReturn([]);
-        $reminderLogStore->method('claim')->willReturn(true);
+        $reminderLogStore->method('fetchExistingIds')->willReturn($claimed);
+        $reminderLogStore->method('claim')->willReturn($claimWorks);
 
         $dispatcher = $this->createStub(CampaignDispatcher::class);
         $dispatcher->method('dispatchScheduledTrigger')->willReturnCallback(
             function (int $campaignId, array $context): void {
                 $this->dispatched[$campaignId][] = $context['customer_id'];
             }
+        );
+
+        $dispatcher->method('isSwitchedOff')->willReturnCallback(
+            fn (int $campaignId): bool => $campaignId === 1
+                && count($this->dispatched[1] ?? []) === $this->switchedOffAfter
         );
 
         $logger = $this->createStub(LoggerInterface::class);
@@ -74,7 +88,8 @@ class AbstractTriggerRowClaimedDispatchCronRunLimitTest extends TestCase
             $dispatcher,
             $reminderLogStore,
             $this->makeCronRunLogger($logger),
-            new RunTimeBudget($clock)
+            new RunTimeBudget($clock),
+            $enabled
         ) extends AbstractTriggerRowClaimedDispatchCron {
             /**
              * @param array<int, int[]> $candidatesByCampaign
@@ -85,14 +100,15 @@ class AbstractTriggerRowClaimedDispatchCronRunLimitTest extends TestCase
                 CampaignDispatcher $dispatcher,
                 ReminderLogStore $reminderLogStore,
                 \Ordo\Automation\Model\Cron\CronRunLogger $cronRunLogger,
-                RunTimeBudget $runTimeBudget
+                RunTimeBudget $runTimeBudget,
+                private readonly bool $enabled
             ) {
                 parent::__construct($collectionFactory, $dispatcher, $reminderLogStore, $cronRunLogger, $runTimeBudget);
             }
 
             protected function isEnabled(): bool
             {
-                return true;
+                return $this->enabled;
             }
 
             protected function triggerEventCode(): string
@@ -107,7 +123,12 @@ class AbstractTriggerRowClaimedDispatchCronRunLimitTest extends TestCase
 
             protected function candidateCustomerIds(CampaignTrigger $trigger): ?array
             {
-                return $this->candidatesByCampaign[$trigger->getCampaignId()];
+                $candidates = $this->candidatesByCampaign[$trigger->getCampaignId()];
+                if ($candidates === [0]) {
+                    throw new \RuntimeException('broken segment');
+                }
+
+                return $candidates;
             }
 
             protected function claimMatchConditions(CampaignTrigger $trigger): array
@@ -160,5 +181,45 @@ class AbstractTriggerRowClaimedDispatchCronRunLimitTest extends TestCase
             'Ordo_Automation: dispatched 2 test_event trigger(s); stopped at the per-run limit, '
             . 'the rest follow on the next run.',
         ], $this->summaries);
+    }
+
+    public function testAskedToContinueOnlyWhenStoppedAtALimitAfterReachingSomebody(): void
+    {
+        $capped = $this->makeCron([1 => range(1, 1001)]);
+        self::assertFalse($capped->shouldContinueNow());
+        $capped->execute();
+        self::assertTrue($capped->shouldContinueNow());
+
+        $finished = $this->makeCron([1 => range(1, 1000)]);
+        $finished->execute();
+        self::assertFalse($finished->shouldContinueNow());
+
+        $nobodyReached = $this->makeCron([1 => [1, 2]], [1000, 1000, 1240], claimWorks: false);
+        $nobodyReached->execute();
+        self::assertFalse($nobodyReached->shouldContinueNow());
+    }
+
+    public function testKnowsWhetherAnybodyIsStillWaitingWithoutDispatching(): void
+    {
+        self::assertTrue($this->makeCron([1 => [1], 2 => [1, 2]], claimed: [1 => true])->hasCustomersLeft());
+        self::assertFalse($this->makeCron([1 => [1], 2 => []], claimed: [1 => true])->hasCustomersLeft());
+        self::assertFalse($this->makeCron([1 => [1]], enabled: false)->hasCustomersLeft());
+        self::assertSame([], $this->dispatched);
+    }
+
+    public function testABrokenSegmentDoesNotHideTheOthers(): void
+    {
+        self::assertTrue($this->makeCron([1 => [0], 2 => [7]])->hasCustomersLeft());
+        self::assertFalse($this->makeCron([1 => [0]])->hasCustomersLeft());
+    }
+
+    public function testACampaignSwitchedOffHalfwayStopsAndTheNextOneStillRuns(): void
+    {
+        $this->switchedOffAfter = 2;
+        $cron = $this->makeCron([1 => range(1, 5), 2 => [7]]);
+        $cron->execute();
+
+        self::assertSame([1 => [1, 2], 2 => [7]], $this->dispatched);
+        self::assertFalse($cron->shouldContinueNow());
     }
 }

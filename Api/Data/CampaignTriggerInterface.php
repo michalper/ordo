@@ -168,7 +168,8 @@ interface CampaignTriggerInterface
      * TRIGGER_RECURRING_SCHEDULE, fires campaign-wide with no customer_id in context at all.
      * Optional `scheduled_at` param (same format as TRIGGER_SCHEDULED_AT) delays the first scan
      * until that moment; omitted or blank fires as soon as the next scan (every 5 minutes) sees
-     * the trigger. Dispatched at most once ever per (customer_id, campaign_id) pair via
+     * the trigger. The scan only starts it - the sending runs in the bulk queue
+     * (docs/adr/0172). Dispatched at most once ever per (customer_id, campaign_id) pair via
      * ordo_segment_blast_trigger_claim, the same one-dispatch-per-pair-forever shape
      * ordo_review_request_log uses (not customer_inactive's re-firable cooldown window - a blast
      * has no notion of "leaving and re-entering" to re-fire from).
