@@ -3,18 +3,29 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Cron;
 
+use Magento\Framework\App\ResourceConnection;
+use Ordo\Automation\Model\Cron\BatchedRowDeleter;
+use Ordo\Automation\Model\Cron\CronRunLogger;
+
 /**
- * Deletes survey prompts that are no longer relevant: already answered (kept briefly for
- * debugging/observability — nothing ever reads a responded row again except
- * NpsScoreAtLeast::addLatestResponseFilter(), which only wants the single most recent one, not an
- * unbounded history) or expired without ever being polled. Same enforcement role as
- * PrunePendingPopups/PruneNotifications, for the same reason: ordo_survey_prompt is meant to be a
- * short-lived queue, not an ever-growing log.
+ * Deletes survey prompts nothing will read again: answers replaced by a newer one, anonymous
+ * answers, and prompts that expired or were shown without an answer.
+ *
+ * A customer's latest answer to each question stays: segments, campaign conditions and Customer 360
+ * read it from here (see docs/adr/0169).
  */
 class PruneSurveyPrompts extends AbstractGracePeriodPruneCron
 {
     private const int RESPONDED_GRACE_HOURS = 24;
     private const int DELIVERED_UNANSWERED_GRACE_HOURS = 24;
+
+    public function __construct(
+        BatchedRowDeleter $batchedRowDeleter,
+        CronRunLogger $cronRunLogger,
+        private readonly ResourceConnection $resourceConnection
+    ) {
+        parent::__construct($batchedRowDeleter, $cronRunLogger);
+    }
 
     protected function tableName(): string
     {
@@ -24,7 +35,17 @@ class PruneSurveyPrompts extends AbstractGracePeriodPruneCron
     public function execute(): void
     {
         $deadline = $this->batchedRowDeleter->deadline();
-        $deletedResponded = $this->deleteWherePastGrace('responded_at', self::RESPONDED_GRACE_HOURS, $deadline);
+        $deletedResponded = $this->deleteWhere(
+            [
+                'responded_at IS NOT NULL',
+                'responded_at < ?' => date(
+                    'Y-m-d H:i:s',
+                    strtotime('-' . self::RESPONDED_GRACE_HOURS . ' hours')
+                ),
+                $this->nobodyReadsTheAnswer(),
+            ],
+            $deadline
+        );
 
         $deletedExpired = $this->deleteWhere(
             [
@@ -56,5 +77,26 @@ class PruneSurveyPrompts extends AbstractGracePeriodPruneCron
             $deletedExpired,
             $deletedStaleDelivered
         ));
+    }
+
+    /**
+     * An NPS prompt and a text or choice prompt may ask the same question, and only the first has a
+     * score, so a newer answer replaces only one of the same type.
+     *
+     * The index is named because MySQL otherwise reads the whole table for every answer when its
+     * statistics are out of date, for example right after many answers arrived: 100,000 answers
+     * then take over 10 minutes instead of a second.
+     */
+    private function nobodyReadsTheAnswer(): string
+    {
+        $table = $this->resourceConnection->getTableName($this->tableName());
+        $index = $this->resourceConnection->getConnection()->getIndexName($table, ['customer_id']);
+
+        return "({$table}.customer_id IS NULL OR EXISTS ("
+            . "SELECT 1 FROM {$table} AS newer FORCE INDEX ({$index})"
+            . " WHERE newer.customer_id = {$table}.customer_id"
+            . " AND newer.question = {$table}.question"
+            . " AND newer.question_type <=> {$table}.question_type"
+            . " AND newer.responded_at > {$table}.responded_at))";
     }
 }
