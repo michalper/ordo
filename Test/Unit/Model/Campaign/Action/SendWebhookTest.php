@@ -11,6 +11,7 @@ use Magento\Sales\Api\OrderRepositoryInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Campaign\Action\OrderContextResolver;
 use Ordo\Automation\Model\CustomerStoreResolver;
+use Ordo\Automation\Model\WebsiteDefaultStores;
 use Ordo\Automation\Model\Campaign\Action\OutboundConversionApiSender;
 use Ordo\Automation\Model\Campaign\Action\SendRetrier;
 use Ordo\Automation\Model\Campaign\Action\SendWebhook;
@@ -83,7 +84,7 @@ class SendWebhookTest extends TestCase
             $this->logger,
             new OrderContextResolver($this->orderRepository),
             $this->customerRepository,
-            new CustomerStoreResolver()
+            new CustomerStoreResolver($this->createStub(WebsiteDefaultStores::class))
         );
     }
 

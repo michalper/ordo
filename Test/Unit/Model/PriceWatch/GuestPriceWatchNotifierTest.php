@@ -14,9 +14,11 @@ use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Cron\ReminderEmailSender;
+use Ordo\Automation\Model\CustomerStoreResolver;
 use Ordo\Automation\Model\PriceWatch\GuestPriceWatchNotifier;
 use Ordo\Automation\Model\PriceWatch\PriceWatchSubscription;
 use Ordo\Automation\Model\TestMode\SendTestMode;
+use Ordo\Automation\Model\WebsiteDefaultStores;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -48,7 +50,8 @@ class GuestPriceWatchNotifierTest extends TestCase
 
         return new GuestPriceWatchNotifier(
             $reminderEmailSender,
-            $customerRepository ?? $this->createStub(CustomerRepositoryInterface::class)
+            $customerRepository ?? $this->createStub(CustomerRepositoryInterface::class),
+            new CustomerStoreResolver($this->createStub(WebsiteDefaultStores::class))
         );
     }
 

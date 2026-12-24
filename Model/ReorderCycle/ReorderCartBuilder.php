@@ -8,6 +8,7 @@ use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Sales\Model\AdminOrder\Create as OrderCreate;
+use Ordo\Automation\Model\CustomerStoreResolver;
 use Ordo\Automation\Model\ReorderCycle;
 
 /**
@@ -30,7 +31,8 @@ class ReorderCartBuilder
     public function __construct(
         private readonly ProductRepositoryInterface $productRepository,
         private readonly QuoteSession $quoteSession,
-        private readonly OrderCreate $orderCreate
+        private readonly OrderCreate $orderCreate,
+        private readonly CustomerStoreResolver $customerStoreResolver
     ) {
     }
 
@@ -49,7 +51,7 @@ class ReorderCartBuilder
         $product = $this->productRepository->get($cycle->getSku());
 
         $this->quoteSession->setCustomerId((int) $customer->getId());
-        $this->quoteSession->setStoreId((int) $customer->getStoreId());
+        $this->quoteSession->setStoreId((int) $this->customerStoreResolver->resolveStoreId($customer));
 
         $this->orderCreate->addProduct((int) $product->getId(), ['qty' => 1]);
 

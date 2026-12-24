@@ -13,6 +13,7 @@ use Ordo\Automation\Model\Campaign\QuietHoursCalculator;
 use Ordo\Automation\Model\Campaign\QuietHoursGate;
 use Ordo\Automation\Model\CampaignDispatcher;
 use Ordo\Automation\Model\CustomerStoreResolver;
+use Ordo\Automation\Model\WebsiteDefaultStores;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -52,7 +53,7 @@ class QuietHoursGateTest extends TestCase
             $this->dateTime,
             $this->logger,
             $this->customerRepository,
-            new CustomerStoreResolver()
+            new CustomerStoreResolver($this->createStub(WebsiteDefaultStores::class))
         );
     }
 

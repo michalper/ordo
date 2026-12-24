@@ -43,7 +43,7 @@ class TagInactiveCustomersTest extends TestCase
 
         $tagManager = $this->createMock(CustomerTagManager::class);
 
-        (new TagInactiveCustomers($config, $resourceConnection, $tagManager, $this->makeCronRunLogger($this->createStub(LoggerInterface::class)), $this->makeStoreSettingGroups(), new StoreTagSync($tagManager, $this->makeCustomerStoreFilter())))->execute();
+        (new TagInactiveCustomers($config, $resourceConnection, $tagManager, $this->makeCronRunLogger($this->createStub(LoggerInterface::class)), $this->makeStoreSettingGroups(), new StoreTagSync($tagManager, $this->makeCustomerStoreFilter()), $this->makeCustomerStoreFilter()))->execute();
     }
 
     #[AllowMockObjectsWithoutExpectations]
@@ -75,7 +75,7 @@ class TagInactiveCustomersTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')->with(self::stringContains('tagged 1 customers as inactive, cleared 1'));
 
-        (new TagInactiveCustomers($config, $resourceConnection, $tagManager, $this->makeCronRunLogger($logger), $this->makeStoreSettingGroups(), new StoreTagSync($tagManager, $this->makeCustomerStoreFilter())))->execute();
+        (new TagInactiveCustomers($config, $resourceConnection, $tagManager, $this->makeCronRunLogger($logger), $this->makeStoreSettingGroups(), new StoreTagSync($tagManager, $this->makeCustomerStoreFilter()), $this->makeCustomerStoreFilter()))->execute();
     }
 
     public function testEachStoreViewUsesItsOwnNumberOfDaysAndOnlyItsCustomers(): void
@@ -117,7 +117,8 @@ class TagInactiveCustomersTest extends TestCase
             $tagManager,
             $this->makeCronRunLogger($this->createStub(LoggerInterface::class)),
             $this->makeStoreSettingGroups(1, 2, 3),
-            new StoreTagSync($tagManager, $this->makeCustomerStoreFilter())
+            new StoreTagSync($tagManager, $this->makeCustomerStoreFilter()),
+            $this->makeCustomerStoreFilter()
         ))->execute();
 
         $expected = [];
@@ -125,7 +126,7 @@ class TagInactiveCustomersTest extends TestCase
             $cutoff = date('Y-m-d', (int) strtotime("-{$days} days"));
             $expected[] = ['c.created_at <= ?', $cutoff];
             $expected[] = ['last_order_at IS NULL OR last_order_at <= ?', $cutoff];
-            $expected[] = ['c.store_id IN (?)', [$storeId]];
+            $expected[] = ['c.entity_id of a customer of store', [$storeId]];
         }
         self::assertSame($expected, $conditions);
     }

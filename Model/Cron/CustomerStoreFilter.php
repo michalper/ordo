@@ -5,6 +5,7 @@ namespace Ordo\Automation\Model\Cron;
 
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Select;
+use Ordo\Automation\Model\WebsiteDefaultStores;
 
 /**
  * Limits a reminder cron's query to customers of a group of store views (see StoreSettingGroups),
@@ -15,7 +16,8 @@ class CustomerStoreFilter
     private const int CHUNK_SIZE = 5000;
 
     public function __construct(
-        private readonly ResourceConnection $resourceConnection
+        private readonly ResourceConnection $resourceConnection,
+        private readonly WebsiteDefaultStores $websiteDefaultStores
     ) {
     }
 
@@ -40,7 +42,7 @@ class CustomerStoreFilter
     {
         $customers = $this->resourceConnection->getConnection()->select()
             ->from($this->resourceConnection->getTableName('customer_entity'), ['entity_id'])
-            ->where('store_id IN (?)', $storeIds);
+            ->where($this->storeCondition($storeIds));
 
         return $customerIdColumn . ' IN (' . $customers->assemble() . ')';
     }
@@ -63,7 +65,7 @@ class CustomerStoreFilter
         foreach (array_chunk($customerIds, self::CHUNK_SIZE) as $chunk) {
             $select = $connection->select()
                 ->from($this->resourceConnection->getTableName('customer_entity'), ['entity_id'])
-                ->where('store_id IN (?)', $storeIds)
+                ->where($this->storeCondition($storeIds))
                 ->where('entity_id IN (?)', $chunk);
             /** @var array<int, int|string> $ids */
             $ids = $connection->fetchCol($select);
@@ -71,5 +73,21 @@ class CustomerStoreFilter
         }
 
         return array_merge(...$kept);
+    }
+
+    /**
+     * A customer with store 0 counts as one of the default store view of their website, see
+     * WebsiteDefaultStores.
+     *
+     * @param list<int> $storeIds
+     */
+    private function storeCondition(array $storeIds): string
+    {
+        $condition = 'store_id IN (' . implode(', ', $storeIds) . ')';
+        $websiteIds = array_keys(array_intersect($this->websiteDefaultStores->getStoreIds(), $storeIds));
+
+        return $websiteIds === []
+            ? $condition
+            : $condition . ' OR (store_id = 0 AND website_id IN (' . implode(', ', $websiteIds) . '))';
     }
 }

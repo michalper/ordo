@@ -125,6 +125,7 @@ class TriggerSettingsPerStoreTest extends TestCase
             'campaignTriggerCollectionFactory' => $triggerFactory,
             'reminderLogStore' => $logStore,
             'storeSettingGroups' => $this->makeStoreSettingGroups(1, 2, 3),
+            'customerStoreFilter' => $this->makeCustomerStoreFilter(),
         ])->execute();
 
         $cooldowns = [];
@@ -133,7 +134,7 @@ class TriggerSettingsPerStoreTest extends TestCase
             if ($condition === 'last_fired_at IS NULL OR last_fired_at < ?') {
                 $cooldowns[] = $this->daysAgo($value);
             }
-            if ($condition === 'c.store_id IN (?)') {
+            if ($condition === 'c.entity_id of a customer of store') {
                 $stores[] = $value;
             }
         }

@@ -14,6 +14,7 @@ use Ordo\Automation\Model\ConsentChannel;
 use Ordo\Automation\Model\ConsentManager;
 use Ordo\Automation\Model\ConsentTopic;
 use Ordo\Automation\Model\CustomerStoreResolver;
+use Ordo\Automation\Model\WebsiteDefaultStores;
 use Ordo\Automation\Model\Push\PushSubscriptionManager;
 use Ordo\Automation\Model\Push\PushSubscriptionSender;
 use Ordo\Automation\Model\PushSubscription;
@@ -71,7 +72,7 @@ class SendPushTest extends TestCase
             $this->frequencyCapGate,
             $this->logger,
             $this->customerRepository,
-            new CustomerStoreResolver()
+            new CustomerStoreResolver($this->createStub(WebsiteDefaultStores::class))
         );
     }
 

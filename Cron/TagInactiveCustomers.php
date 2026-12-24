@@ -4,8 +4,10 @@ declare(strict_types=1);
 namespace Ordo\Automation\Cron;
 
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\DB\Select;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Cron\CronRunLogger;
+use Ordo\Automation\Model\Cron\CustomerStoreFilter;
 use Ordo\Automation\Model\Cron\StoreSettingGroups;
 use Ordo\Automation\Model\Cron\StoreTagSync;
 use Ordo\Automation\Model\CustomerTagManager;
@@ -25,7 +27,8 @@ class TagInactiveCustomers
         private readonly CustomerTagManager $customerTagManager,
         private readonly CronRunLogger $cronRunLogger,
         private readonly StoreSettingGroups $storeSettingGroups,
-        private readonly StoreTagSync $storeTagSync
+        private readonly StoreTagSync $storeTagSync,
+        private readonly CustomerStoreFilter $customerStoreFilter
     ) {
     }
 
@@ -76,6 +79,7 @@ class TagInactiveCustomers
         // or who have never ordered but registered before the cutoff.
         $customerTable = $this->resourceConnection->getTableName('customer_entity');
 
+        /** @var Select $select joinLeft() is documented to return the parent class */
         $select = $connection->select()
             ->from(['c' => $customerTable], ['entity_id'])
             ->joinLeft(
@@ -87,9 +91,7 @@ class TagInactiveCustomers
             ->group('c.entity_id')
             ->having('last_order_at IS NULL OR last_order_at <= ?', $cutoff);
 
-        if ($storeIds !== null) {
-            $select->where('c.store_id IN (?)', $storeIds);
-        }
+        $this->customerStoreFilter->apply($select, 'c.entity_id', $storeIds);
 
         /** @var array<int, int|string> $customerIds */
         $customerIds = $connection->fetchCol($select);

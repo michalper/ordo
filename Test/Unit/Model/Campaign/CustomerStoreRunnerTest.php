@@ -10,6 +10,7 @@ use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Store\Model\App\Emulation;
 use Ordo\Automation\Model\Campaign\CustomerStoreRunner;
 use Ordo\Automation\Model\CustomerStoreResolver;
+use Ordo\Automation\Model\WebsiteDefaultStores;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -83,6 +84,6 @@ class CustomerStoreRunnerTest extends TestCase
             return $emulation;
         });
 
-        return new CustomerStoreRunner($repository, new CustomerStoreResolver(), $emulation);
+        return new CustomerStoreRunner($repository, new CustomerStoreResolver($this->createStub(WebsiteDefaultStores::class)), $emulation);
     }
 }
