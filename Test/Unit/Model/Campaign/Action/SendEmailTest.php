@@ -589,6 +589,10 @@ class SendEmailTest extends TestCase
         $this->transportBuilder->method('getTransport')->willThrowException(new \RuntimeException('smtp down'));
 
         $this->messageSendRetryQueue->expects(self::never())->method('enqueue');
+        // Nothing of this email may be left for the next one.
+        $this->pendingMessageIdHolder->expects(self::once())->method('consume');
+        $this->pendingUnsubscribeHeaderHolder->expects(self::once())->method('consume');
+        $this->inlineTranslation->expects(self::once())->method('resume');
 
         $context = ['customer_id' => 42, MessageSendRetryQueue::RETRY_CONTEXT_FLAG => true];
 
