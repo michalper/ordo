@@ -16,7 +16,6 @@ use Ordo\Automation\Model\ResourceModel\FreeGiftOffer\Collection as OfferCollect
 use Ordo\Automation\Model\ResourceModel\FreeGiftOffer\CollectionFactory as OfferCollectionFactory;
 use Ordo\Automation\Model\ResourceModel\FreeGiftOfferTier\Collection as TierCollection;
 use Ordo\Automation\Model\ResourceModel\FreeGiftOfferTier\CollectionFactory as TierCollectionFactory;
-use Ordo\Automation\Model\ResourceModel\QuoteGiftItem as QuoteGiftItemResource;
 use Ordo\Automation\Model\ResourceModel\QuoteGiftItem\Collection as GiftItemCollection;
 use Ordo\Automation\Model\ResourceModel\QuoteGiftItem\CollectionFactory as GiftItemCollectionFactory;
 use Ordo\Automation\Observer\TrimExcessFreeGifts;
@@ -29,7 +28,6 @@ class TrimExcessFreeGiftsTest extends TestCase
     private OfferCollectionFactory $offerCollectionFactory;
     private TierCollectionFactory $tierCollectionFactory;
     private GiftItemCollectionFactory $giftItemCollectionFactory;
-    private QuoteGiftItemResource $giftItemResource;
     private Config $config;
     private TrimExcessFreeGifts $observer;
 
@@ -38,7 +36,6 @@ class TrimExcessFreeGiftsTest extends TestCase
         $this->offerCollectionFactory = $this->createMock(OfferCollectionFactory::class);
         $this->tierCollectionFactory = $this->createMock(TierCollectionFactory::class);
         $this->giftItemCollectionFactory = $this->createMock(GiftItemCollectionFactory::class);
-        $this->giftItemResource = $this->createMock(QuoteGiftItemResource::class);
         $this->config = $this->createStub(Config::class);
         $this->config->method('isFreeGiftEnabled')->willReturn(true);
 
@@ -46,7 +43,6 @@ class TrimExcessFreeGiftsTest extends TestCase
             $this->offerCollectionFactory,
             $this->tierCollectionFactory,
             $this->giftItemCollectionFactory,
-            $this->giftItemResource,
             $this->config
         );
     }
@@ -161,8 +157,6 @@ class TrimExcessFreeGiftsTest extends TestCase
         $quote->method('getId')->willReturn(42);
         $quote->method('getAllAddresses')->willReturn([$this->addressWithSubtotal(420.0, 100.0)]);
         $quote->expects(self::never())->method('removeItem');
-        $this->giftItemResource->expects(self::never())->method('delete');
-
         $this->observer->execute($this->eventObserver($quote));
     }
 
@@ -179,8 +173,6 @@ class TrimExcessFreeGiftsTest extends TestCase
         $quote->method('getId')->willReturn(42);
         $quote->method('getAllAddresses')->willReturn([$this->addressWithSubtotal(300.0, 1300.0)]);
         $quote->expects(self::once())->method('removeItem')->with(10);
-        $this->giftItemResource->expects(self::once())->method('delete')->with($row);
-
         $this->observer->execute($this->eventObserver($quote));
     }
 
@@ -216,8 +208,6 @@ class TrimExcessFreeGiftsTest extends TestCase
         $quote->method('getId')->willReturn(42);
         $quote->method('getAllAddresses')->willReturn([$this->addressWithSubtotal(100.0)]);
         $quote->expects(self::once())->method('removeItem')->with(11);
-
-        $this->giftItemResource->expects(self::once())->method('delete')->with($row2);
 
         $this->observer->execute($this->eventObserver($quote));
     }
@@ -257,7 +247,6 @@ class TrimExcessFreeGiftsTest extends TestCase
             $this->offerCollectionFactory,
             $this->tierCollectionFactory,
             $this->giftItemCollectionFactory,
-            $this->giftItemResource,
             $this->config
         );
 
@@ -312,7 +301,7 @@ class TrimExcessFreeGiftsTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testDeletesStaleMarkerRowEvenWhenRemoveItemThrows(): void
+    public function testAGiftAlreadyGoneFromTheCartIsNoProblem(): void
     {
         $offerCollection = $this->createStub(OfferCollection::class);
         $offerCollection->method('addEnabledFilter')->willReturn($offerCollection);
@@ -340,9 +329,7 @@ class TrimExcessFreeGiftsTest extends TestCase
         $quote = $this->mockQuote();
         $quote->method('getId')->willReturn(42);
         $quote->method('getAllAddresses')->willReturn([$this->addressWithSubtotal(100.0)]);
-        $quote->method('removeItem')->willThrowException(new \Exception('item already gone'));
-
-        $this->giftItemResource->expects(self::once())->method('delete')->with($row);
+        $quote->expects(self::once())->method('removeItem')->willThrowException(new \Exception('item already gone'));
 
         $this->observer->execute($this->eventObserver($quote));
     }
@@ -403,8 +390,6 @@ class TrimExcessFreeGiftsTest extends TestCase
         $quote->method('getId')->willReturn(42);
         $quote->method('getAllAddresses')->willReturn([$this->addressWithSubtotal(100.0)]);
         $quote->expects(self::once())->method('removeItem')->with(10);
-
-        $this->giftItemResource->expects(self::once())->method('delete')->with($row);
 
         $this->observer->execute($this->eventObserver($quote));
         $this->observer->execute($this->eventObserver($quote));
