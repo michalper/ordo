@@ -1,0 +1,1 @@
+- An email that went out on the second try, after the mail server was busy, had no one-click unsubscribe and its opens, clicks and returns were not counted. It is now the same as an email sent at once.

@@ -524,6 +524,11 @@ class SendEmailTest extends TestCase
             return $transport;
         });
 
+        // Each attempt builds the email again, which uses up its id and unsubscribe address.
+        $this->pendingMessageIdHolder->expects(self::exactly(2))->method('set')
+            ->with('abc123@example.com', self::identicalTo(1));
+        $this->pendingUnsubscribeHeaderHolder->expects(self::exactly(2))->method('set')
+            ->with('https://example.com/ordo/email/unsubscribe/token/42.email.sig');
         $this->messageLogWriter->expects(self::once())->method('recordSent')
             ->with('email', 42, 'jan@example.com', self::anything());
         $this->messageLogWriter->expects(self::never())->method('recordFailed');
