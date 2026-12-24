@@ -3958,12 +3958,6 @@ parameters:
 			path: Observer/TrimExcessFreeGifts.php
 
 		-
-			message: '#^Parameter \#1 \$object of method Magento\\Framework\\Model\\ResourceModel\\Db\\AbstractDb\:\:delete\(\) expects Magento\\Framework\\Model\\AbstractModel, Magento\\Framework\\DataObject given\.$#'
-			identifier: argument.type
-			count: 1
-			path: Observer/TrimExcessFreeGifts.php
-
-		-
 			message: '#^Cannot cast mixed to int\.$#'
 			identifier: cast.int
 			count: 1

@@ -9,7 +9,6 @@ use Magento\Quote\Model\Quote;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\ResourceModel\FreeGiftOffer\CollectionFactory as FreeGiftOfferCollectionFactory;
 use Ordo\Automation\Model\ResourceModel\FreeGiftOfferTier\CollectionFactory as FreeGiftOfferTierCollectionFactory;
-use Ordo\Automation\Model\ResourceModel\QuoteGiftItem as QuoteGiftItemResource;
 use Ordo\Automation\Model\ResourceModel\QuoteGiftItem\CollectionFactory as QuoteGiftItemCollectionFactory;
 
 /**
@@ -17,6 +16,10 @@ use Ordo\Automation\Model\ResourceModel\QuoteGiftItem\CollectionFactory as Quote
  * threshold(s) that earned the customer's currently-selected free gifts (e.g. they removed a
  * paid item), the excess gifts are silently dropped from the cart — the customer keeps whatever
  * still fits their earned slots, from the tail of their selection.
+ *
+ * The marker row of a dropped gift is left alone: it goes away with the cart line (ON DELETE
+ * CASCADE) when the cart is saved. Totals are often collected only to be read, without a save, and
+ * a gift whose marker is already gone would stay in the cart as an ordinary product for 0.
  *
  * Deliberately does NOT call $quote->collectTotals() itself, to avoid re-entering this same
  * event — the caller's own totals collection already reflects the current cart state.
@@ -27,7 +30,6 @@ class TrimExcessFreeGifts implements ObserverInterface
         private readonly FreeGiftOfferCollectionFactory $offerCollectionFactory,
         private readonly FreeGiftOfferTierCollectionFactory $tierCollectionFactory,
         private readonly QuoteGiftItemCollectionFactory $giftItemCollectionFactory,
-        private readonly QuoteGiftItemResource $giftItemResource,
         private readonly Config $config
     ) {
     }
@@ -66,9 +68,8 @@ class TrimExcessFreeGifts implements ObserverInterface
             try {
                 $quote->removeItem((int) $row->getQuoteItemId());
             } catch (\Exception) {
-                // Already gone from the quote — still clean up the stale marker row below.
+                // Already gone from the quote.
             }
-            $this->giftItemResource->delete($row);
         }
     }
 

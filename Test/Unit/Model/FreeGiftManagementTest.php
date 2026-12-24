@@ -33,6 +33,7 @@ use Ordo\Automation\Test\Unit\CatalogProductTestDouble;
 use Ordo\Automation\Test\Unit\QuoteItemTestDouble;
 use Ordo\Automation\Test\Unit\QuoteTestDouble;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class FreeGiftManagementTest extends AbstractModelTestCase
 {
@@ -195,6 +196,32 @@ class FreeGiftManagementTest extends AbstractModelTestCase
         self::assertSame(0, $eligibility->getUsedSlots());
         self::assertSame(3, $eligibility->getRemainingSlots());
         self::assertEqualsCanonicalizing(['SKU-A', 'SKU-B'], $eligibility->getEligibleSkus());
+    }
+
+    /**
+     * @return array<string, array{float, int, int}>
+     */
+    public static function cartsWithAGift(): array
+    {
+        return [
+            'one of three gifts picked' => [300.0, 1, 2],
+            'the picked gift is no longer earned' => [50.0, 0, 0],
+        ];
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    #[DataProvider('cartsWithAGift')]
+    public function testAPickedGiftUsesASlotOnlyWhileItIsEarned(float $subtotal, int $used, int $remaining): void
+    {
+        $this->stubOffersAndTiers([1], [$this->tier(1, 100.0, 3)]);
+        $this->stubProducts([]);
+        $this->stubGiftItems([$this->createStub(QuoteGiftItem::class)]);
+        $this->cartRepository->method('get')->willReturn($this->quote($subtotal));
+
+        $eligibility = $this->management->getEligibility(7);
+
+        self::assertSame($used, $eligibility->getUsedSlots());
+        self::assertSame($remaining, $eligibility->getRemainingSlots());
     }
 
     #[AllowMockObjectsWithoutExpectations]

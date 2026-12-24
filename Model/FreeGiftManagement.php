@@ -251,8 +251,13 @@ class FreeGiftManagement implements FreeGiftManagementInterface
         }
 
         $eligibleSkus = array_keys($this->mapEligibleSkusToOfferId($activeOfferIds));
-        $used = $this->giftItemCollectionFactory->create()->addQuoteFilter((int) $quote->getId())->getSize();
-        $remaining = max(0, $earned - $used);
+        // A gift no longer earned was dropped while the totals were collected (Observer\
+        // TrimExcessFreeGifts), but its marker row stays until the cart is saved.
+        $used = min(
+            $earned,
+            $this->giftItemCollectionFactory->create()->addQuoteFilter((int) $quote->getId())->getSize()
+        );
+        $remaining = $earned - $used;
 
         return $this->eligibilityFactory->create()
             ->setEarnedSlots($earned)

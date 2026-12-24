@@ -182,6 +182,36 @@ class FreeGiftManagementScenarioTest extends TestCase
         self::assertSame(0, $giftItemRowsAfterTrim->getSize(), 'The stale marker row must be cleaned up too.');
     }
 
+    public function testAGiftNoLongerEarnedLeavesTheCartEvenAfterTheTotalsWereOnlyRead(): void
+    {
+        $this->paidSku = 'ordo-freegift-paid-' . uniqid('', true);
+        $this->giftSku = 'ordo-freegift-gift-' . uniqid('', true);
+        $paidProduct = $this->createSimpleProduct($this->paidSku, 100.00);
+        $this->createSimpleProduct($this->giftSku, 25.00);
+        $this->offerId = $this->createOffer('Integration Test Ended Gift Offer', 50.00, 1, [$this->giftSku]);
+        $this->cartId = $this->createGuestCartWithProduct($paidProduct);
+        $management = self::$objectManager->get(FreeGiftManagementInterface::class);
+        $selection = self::$objectManager->get(FreeGiftSelectionInterfaceFactory::class)->create();
+        $management->selectGifts($this->cartId, $selection->setSkus([$this->giftSku]));
+
+        $offers = self::$objectManager->get(FreeGiftOfferRepositoryInterface::class);
+        $offers->save($offers->getById($this->offerId)->setEnabled(false));
+
+        // Two separate requests: the first only reads the cart, the second saves it.
+        $read = self::$objectManager->create(CartRepositoryInterface::class)->get($this->cartId);
+        $read->setTotalsCollectedFlag(false);
+        $read->collectTotals();
+        self::assertNull($this->findItemBySku($read, $this->giftSku));
+
+        $repository = self::$objectManager->create(CartRepositoryInterface::class);
+        $quote = $repository->get($this->cartId);
+        $quote->setTotalsCollectedFlag(false);
+        $quote->collectTotals();
+        $repository->save($quote);
+
+        self::assertSame([[1.0, 100.0]], $this->cartLines());
+    }
+
     public function testAFailedSwapKeepsTheOldGiftCounted(): void
     {
         $this->paidSku = 'ordo-freegift-paid-' . uniqid('', true);
