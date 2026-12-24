@@ -1,1 +1,0 @@
-- On-site tracking, popups, surveys, browser notifications and price watches work in a shop installed in a subfolder, and with store codes in the address they use the settings of the store view the visitor is on. Before, requests went to a fixed address: in a subfolder nothing worked, and with store codes the default store view answered.

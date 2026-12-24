@@ -1,1 +1,0 @@
-- The GDPR / Consent and Customer 360 pages find customers of every website. Before, with separate customer accounts per website, only those of the default one were found, so the data of the others could not be exported or erased. When an email has several accounts, the page asks which one to open.

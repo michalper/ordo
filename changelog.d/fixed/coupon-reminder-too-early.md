@@ -1,1 +1,0 @@
-- A coupon that is valid for a shorter time than "Remind this many days before a coupon expires" gets its reminder after half of its time. Before, a 2-day coupon was reminded about within an hour of the customer getting it.

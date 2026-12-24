@@ -13,6 +13,32 @@ release time. `## [Unreleased]` below stays empty.
 
 ## [Unreleased]
 
+## [1.27.0] - 2026-12-24
+
+### Added
+
+- Order campaigns can also run for orders placed without an account (off by default). A guest gets marketing email only when subscribed to the newsletter, and each email has its own unsubscribe link.
+- Campaign condition "Order of a guest or a customer": run a campaign only for orders placed without an account, or only for customers.
+
+### Fixed
+
+- The SMS for a cart whose reminder email was not opened is in the language of the store view, shows the amount with its currency and has a link that brings the cart back. Before, it was always in English, with a bare number such as "150.0000" and no link.
+- The cart rule "cheapest item free" now takes off the whole price including tax when the shop applies discounts to prices with tax. Before, the customer still paid the tax of the free item.
+- A coupon that is valid for a shorter time than "Remind this many days before a coupon expires" gets its reminder after half of its time. Before, a 2-day coupon was reminded about within an hour of the customer getting it.
+- Customers without a store view, such as those from a Magento customer import that names no store, count as customers of the default store view of their website. Before, reminders and campaigns with settings that differ between store views skipped them, and their emails used the default settings instead of those of their website.
+- Email opens, clicks and returned messages are now counted in shops with a domain longer than 24 characters. The message id did not fit in the database there, so the numbers stayed at 0 and the abandoned cart SMS went out even to customers who had opened the email.
+- The GDPR / Consent and Customer 360 pages find customers of every website. Before, with separate customer accounts per website, only those of the default one were found, so the data of the others could not be exported or erased. When an email has several accounts, the page asks which one to open.
+- A customer whose order waits for approval now sees it in "My Orders" with the status "Pending Approval". Before, the order was missing there and the link to it led back to the list.
+- "Cheapest item free" gives one free unit when the same product is on several lines of the cart, for example a mug with two different engravings. Before, one unit on every such line was free.
+- Loyalty points and referral rewards for an order placed in the admin now follow the settings of the store the order belongs to. Before, the default settings were used, so the customer got no points or the wrong number.
+- Switching on reorder reminders no longer emails customers about products they stopped buying long ago. A new setting skips orders that became due more than 30 days ago (0 = no limit), as the other reminders already do.
+- "Save Campaign" and "Save & Continue Edit" now also save changes made on the campaign canvas. They reported success and dropped them.
+- In a shop with a separate storefront, customers who sign up get the welcome email, "Customer Registered" campaigns and a sales rep. Before, this worked only on Magento's own sign-up page. Accounts created by another system or by an admin still get none of these. If your own code already sends Magento's `customer_register_success` event for such sign-ups, remove it, or customers get two welcome emails.
+- Installing Ordo no longer breaks Magento's SOAP API and the REST schema (`/rest/all/schema`): both answered with an error for every service of the shop, not only for Ordo's.
+- Survey and NPS answers are no longer deleted after a day. Segments and campaign conditions such as "NPS score at least" stopped matching the next night, and Customer 360 said the customer was never surveyed. The latest answer to each question now stays.
+- On-site tracking, popups, surveys, browser notifications and price watches work in a shop installed in a subfolder, and with store codes in the address they use the settings of the store view the visitor is on. Before, requests went to a fixed address: in a subfolder nothing worked, and with store codes the default store view answered.
+- A free gift the customer no longer qualifies for, for example after the offer ended, now always leaves the cart. It could stay as an ordinary product for 0 and be ordered.
+
 ## [1.26.0] - 2026-12-24
 
 ### Added

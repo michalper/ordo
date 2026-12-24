@@ -1,1 +1,0 @@
-- Email opens, clicks and returned messages are now counted in shops with a domain longer than 24 characters. The message id did not fit in the database there, so the numbers stayed at 0 and the abandoned cart SMS went out even to customers who had opened the email.
