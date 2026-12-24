@@ -35,7 +35,9 @@
         <amOnPage url="checkout/cart" stepKey="goToCart"/>
         <waitForPageLoad stepKey="waitForCartPage"/>
         <actionGroup ref="PlaceOrderWithLoggedUserActionGroup" stepKey="placeRealOrder"/>
-        <grabTextFrom selector="{{CheckoutSuccessMainSection.orderNumber}}" stepKey="grabOrderNumber"/>
+        <!-- A held order is visible to its customer, so the number is a link to it. -->
+        <waitForElementVisible selector="{{CheckoutSuccessMainSection.orderNumber22}}" stepKey="waitForOrderNumber"/>
+        <grabTextFrom selector="{{CheckoutSuccessMainSection.orderNumber22}}" stepKey="grabOrderNumber"/>
 
         <!-- The real point of this test: read the Reject link's actual href out of a real
              mailbox, the same way the admin this feature is built for would see it — not a
