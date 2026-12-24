@@ -1,0 +1,1 @@
+- The settings page shows the numbers Ordo really uses. Over 70 fields, such as "Send reminder N minutes after last cart activity", looked empty although a default was in use.

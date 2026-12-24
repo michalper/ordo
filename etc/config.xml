@@ -1,6 +1,8 @@
 <?xml version="1.0"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
     <default>
+        <!-- A number the module uses when a field is empty is written here too, so the settings page
+             shows it. ConfigDefaultsTest checks that both are the same. -->
         <ordo_automation>
             <health>
                 <exhausted_retry_retention_days>90</exhausted_retry_retention_days>
@@ -15,6 +17,71 @@
                 <!-- Off by default: it emails someone, so the owner opts in. -->
                 <enabled>0</enabled>
             </owner_summary>
+            <reorder>
+                <min_orders>3</min_orders>
+                <lead_days>2</lead_days>
+                <at_risk_drift_ratio>0.75</at_risk_drift_ratio>
+            </reorder>
+            <abandoned_cart>
+                <delay_minutes>120</delay_minutes>
+                <min_subtotal>0</min_subtotal>
+                <max_reminders>1</max_reminders>
+                <max_age_days>30</max_age_days>
+                <fallback_delay_hours>24</fallback_delay_hours>
+            </abandoned_cart>
+            <checkout_abandonment>
+                <delay_minutes>60</delay_minutes>
+                <min_subtotal>0</min_subtotal>
+                <max_reminders>1</max_reminders>
+                <max_age_days>30</max_age_days>
+            </checkout_abandonment>
+            <browse_abandonment>
+                <delay_minutes>60</delay_minutes>
+                <max_reminders>1</max_reminders>
+            </browse_abandonment>
+            <wishlist_abandonment>
+                <delay_days>7</delay_days>
+                <max_reminders>1</max_reminders>
+                <max_age_days>30</max_age_days>
+            </wishlist_abandonment>
+            <loyalty_points>
+                <points_per_dollar>1</points_per_dollar>
+                <redemption_cost>500</redemption_cost>
+                <expiry_days>0</expiry_days>
+                <expiry_warning_days>0</expiry_warning_days>
+            </loyalty_points>
+            <stalled_payment>
+                <lead_hours>4</lead_hours>
+                <max_age_days>30</max_age_days>
+            </stalled_payment>
+            <price_watch>
+                <scan_batch_size>200</scan_batch_size>
+            </price_watch>
+            <review_request>
+                <delay_days>14</delay_days>
+                <max_age_days>30</max_age_days>
+            </review_request>
+            <offer>
+                <lead_days>2</lead_days>
+                <max_self_extensions>1</max_self_extensions>
+                <self_extension_days>7</self_extension_days>
+            </offer>
+            <lifecycle>
+                <win_back_inactive_days>90</win_back_inactive_days>
+            </lifecycle>
+            <customer_inactive_trigger>
+                <refire_cooldown_days>30</refire_cooldown_days>
+            </customer_inactive_trigger>
+            <anomaly_alerts>
+                <lookback_days>7</lookback_days>
+                <min_sample_size>20</min_sample_size>
+                <revenue_drop_threshold_percent>30</revenue_drop_threshold_percent>
+                <conversion_outlier_threshold_percent>50</conversion_outlier_threshold_percent>
+                <cooldown_days>7</cooldown_days>
+            </anomaly_alerts>
+            <coupon_expiry>
+                <reminder_days_before>3</reminder_days_before>
+            </coupon_expiry>
         </ordo_automation>
         <ordo_channels>
             <email>
@@ -31,17 +98,88 @@
                 <newsletter_consent>1</newsletter_consent>
                 <own_tracking>0</own_tracking>
             </email>
+            <sms>
+                <twilio_max_requests_per_second>1</twilio_max_requests_per_second>
+            </sms>
+            <rcs>
+                <twilio_max_requests_per_second>1</twilio_max_requests_per_second>
+            </rcs>
+            <whatsapp>
+                <max_requests_per_second>5</max_requests_per_second>
+            </whatsapp>
+            <push>
+                <max_requests_per_second>20</max_requests_per_second>
+            </push>
+            <webhook>
+                <max_requests_per_second>5</max_requests_per_second>
+            </webhook>
+            <quiet_hours>
+                <start_hour>21</start_hour>
+                <end_hour>8</end_hour>
+            </quiet_hours>
+            <frequency_cap>
+                <max_messages>5</max_messages>
+                <window_hours>24</window_hours>
+            </frequency_cap>
+            <message_log>
+                <retention_days>180</retention_days>
+            </message_log>
         </ordo_channels>
-        <ordo_automation>
-            <coupon_expiry>
-                <reminder_days_before>3</reminder_days_before>
-            </coupon_expiry>
-        </ordo_automation>
         <ordo_tracking>
             <tracking>
                 <visitor_tag_retention_days>90</visitor_tag_retention_days>
                 <cookie_consent>0</cookie_consent>
+                <view_threshold>3</view_threshold>
+                <click_threshold>1</click_threshold>
+                <retention_days>7</retention_days>
+                <popup_poll_interval_seconds>15</popup_poll_interval_seconds>
+                <popup_frequency_cap_hours>24</popup_frequency_cap_hours>
+                <notification_poll_interval_seconds>20</notification_poll_interval_seconds>
+                <nps_survey_poll_interval_seconds>25</nps_survey_poll_interval_seconds>
+                <social_proof_minimum_views>3</social_proof_minimum_views>
+                <low_stock_threshold>5</low_stock_threshold>
+                <email_capture_delay_seconds>8</email_capture_delay_seconds>
+                <cross_sell_item_count>4</cross_sell_item_count>
             </tracking>
+            <ai>
+                <max_requests_per_second>2</max_requests_per_second>
+            </ai>
         </ordo_tracking>
+        <ordo_b2b>
+            <credit_limit>
+                <warning_threshold_percent>80</warning_threshold_percent>
+                <cooldown_days>7</cooldown_days>
+            </credit_limit>
+            <order_approval>
+                <escalation_days>2</escalation_days>
+                <escalation_max_reminders_per_tier>3</escalation_max_reminders_per_tier>
+            </order_approval>
+        </ordo_b2b>
+        <ordo_scoring>
+            <lead_scoring>
+                <score_threshold>100</score_threshold>
+                <loyalty_silver_threshold>100</loyalty_silver_threshold>
+                <loyalty_gold_threshold>500</loyalty_gold_threshold>
+            </lead_scoring>
+            <clv>
+                <projection_years>3</projection_years>
+                <min_tenure_months>1</min_tenure_months>
+            </clv>
+            <churn_risk>
+                <at_risk_ratio>0.75</at_risk_ratio>
+            </churn_risk>
+            <attribution>
+                <window_days>14</window_days>
+            </attribution>
+            <ab_test>
+                <min_sample_size>100</min_sample_size>
+            </ab_test>
+        </ordo_scoring>
+        <ordo_integrations>
+            <ai_agent>
+                <rate_limit_per_minute>60</rate_limit_per_minute>
+                <estimated_delivery_days>5</estimated_delivery_days>
+            </ai_agent>
+        </ordo_integrations>
     </default>
 </config>
