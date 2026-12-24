@@ -474,6 +474,28 @@ class CampaignDispatchScenarioTest extends TestCase
         $this->deleteCustomer($customerId);
     }
 
+    public function testACampaignForGuestsLeavesCustomersOrdersAlone(): void
+    {
+        $customerId = $this->createCustomer();
+        $triggerEvent = 'test_order_placed_by_' . uniqid('', true);
+        $tags = [];
+        foreach (['guest', 'customer'] as $buyer) {
+            $campaignId = $this->createCampaign($triggerEvent);
+            $this->addCondition($campaignId, 'order_placed_by', ['buyer' => $buyer]);
+            $tags[$buyer] = $buyer . '-order-' . uniqid('', true);
+            $this->addAction($campaignId, 'add_tag', ['tags' => [$tags[$buyer]]]);
+        }
+        $this->flushCampaignCache();
+
+        $this->dispatcher->dispatch($triggerEvent, ['customer_id' => $customerId, 'order_id' => 1]);
+
+        self::assertFalse($this->tagManager->hasTag($customerId, $tags['guest']));
+        self::assertTrue($this->tagManager->hasTag($customerId, $tags['customer']));
+
+        $this->tagsToClean[] = ['customerId' => $customerId, 'tag' => $tags['customer']];
+        $this->deleteCustomer($customerId);
+    }
+
     public function testMultipleConditionsMustAllBeSatisfied(): void
     {
         $customerId = $this->createCustomer();

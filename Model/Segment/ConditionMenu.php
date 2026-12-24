@@ -15,6 +15,7 @@ class ConditionMenu
     /** Never match in a segment: they look at what started a campaign or at the stored list of a segment. */
     private const array CAMPAIGN_ONLY_TYPES = [
         'order_total_gte',
+        'order_placed_by',
         'cart_subtotal_gte',
         'refund_total_gte',
         'visitor_tag',
@@ -62,6 +63,7 @@ class ConditionMenu
         return $this->menuGroups->arrange([
             (string) __('What started the campaign') => [
                 'order_total_gte' => (string) __('Order value'),
+                'order_placed_by' => (string) __('Order of a guest or a customer'),
                 'cart_subtotal_gte' => (string) __('Cart value'),
                 'refund_total_gte' => (string) __('Refund value'),
                 'visitor_tag' => (string) __('Tag of a visitor without an account'),

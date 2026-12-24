@@ -157,6 +157,7 @@ class ConditionFormConfigTest extends TestCase
     {
         $config = $this->makeConfig([
             'order_total_gte' => [],
+            'order_placed_by' => [],
             'cart_subtotal_gte' => [],
             'refund_total_gte' => [],
             'visitor_tag' => [],
@@ -165,6 +166,7 @@ class ConditionFormConfigTest extends TestCase
 
         self::assertSame([
             'order_total_gte' => true,
+            'order_placed_by' => true,
             'cart_subtotal_gte' => true,
             'refund_total_gte' => true,
             'visitor_tag' => true,

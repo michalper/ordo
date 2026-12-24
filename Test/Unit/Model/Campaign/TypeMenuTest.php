@@ -54,6 +54,7 @@ class TypeMenuTest extends TestCase
         self::assertSame([
             ['label' => 'What started the campaign', 'items' => [
                 ['value' => 'order_total_gte', 'label' => 'Order value'],
+                ['value' => 'order_placed_by', 'label' => 'Order of a guest or a customer'],
                 ['value' => 'cart_subtotal_gte', 'label' => 'Cart value'],
                 ['value' => 'refund_total_gte', 'label' => 'Refund value'],
                 ['value' => 'visitor_tag', 'label' => 'Tag of a visitor without an account'],
@@ -66,7 +67,7 @@ class TypeMenuTest extends TestCase
             ]],
             ['label' => 'Several conditions', 'items' => [['value' => 'group', 'label' => 'Group of conditions']]],
         ], $this->makeMenu(
-            ['on_segment_list', 'not_in_segment', 'in_segment', 'tag', 'visitor_tag', 'refund_total_gte', 'cart_subtotal_gte', 'order_total_gte'],
+            ['on_segment_list', 'not_in_segment', 'in_segment', 'tag', 'visitor_tag', 'refund_total_gte', 'cart_subtotal_gte', 'order_placed_by', 'order_total_gte'],
             []
         )->getConditions());
     }

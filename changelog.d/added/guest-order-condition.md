@@ -1,0 +1,1 @@
+- Campaign condition "Order of a guest or a customer": run a campaign only for orders placed without an account, or only for customers.
