@@ -12,6 +12,9 @@ use Magento\Framework\App\State;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Sales\Model\Order;
 use Magento\Sales\Model\Order\Payment;
+use Magento\Store\Model\ScopeInterface;
+use Magento\Store\Model\Store;
+use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Model\LoyaltyPointsManager;
 use PHPUnit\Framework\TestCase;
 
@@ -66,6 +69,26 @@ class LoyaltyPointsOnlyForNewOrdersTest extends TestCase
 
         $new->setData('customer_note', 'changed later')->save();
         self::assertSame(10, $this->balance(), 'points once per order');
+    }
+
+    public function testAnOrderPlacedInTheAdminUsesTheSettingsOfItsStore(): void
+    {
+        $this->switchLoyalty(false);
+        $writer = self::$objectManager->get(WriterInterface::class);
+        $writer->save('ordo_automation/loyalty_points/enabled', '1', ScopeInterface::SCOPE_STORES, 1);
+        $writer->save('ordo_automation/loyalty_points/points_per_dollar', '3', ScopeInterface::SCOPE_STORES, 1);
+        self::$objectManager->get(ReinitableConfigInterface::class)->reinit();
+        $storeManager = self::$objectManager->get(StoreManagerInterface::class);
+        $current = $storeManager->getStore()->getId();
+        $storeManager->setCurrentStore(Store::DEFAULT_STORE_ID);
+
+        try {
+            $this->placeOrder();
+        } finally {
+            $storeManager->setCurrentStore($current);
+        }
+
+        self::assertSame(30, $this->balance());
     }
 
     private function balance(): int

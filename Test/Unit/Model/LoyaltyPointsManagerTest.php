@@ -119,6 +119,20 @@ class LoyaltyPointsManagerTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testEarnForOrderUsesTheSettingsOfTheGivenStore(): void
+    {
+        $this->config->method('isLoyaltyPointsEnabled')->willReturnMap([[7, true], [null, false]]);
+        $this->config->method('getLoyaltyPointsPerDollar')->willReturnMap([[7, 3], [null, 1]]);
+        $this->connection->method('fetchOne')->willReturnOnConsecutiveCalls('1', false);
+        $this->connection->expects(self::once())->method('insert')->with(
+            'ordo_loyalty_points_ledger',
+            self::callback(static fn (array $row): bool => $row['points_delta'] === 30)
+        );
+
+        $this->makeManager()->earnForOrder(42, 100, 10.0, 7);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testEarnForOrderDoesNothingWhenDisabled(): void
     {
         $this->config->method('isLoyaltyPointsEnabled')->willReturn(false);

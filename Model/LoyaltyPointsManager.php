@@ -62,10 +62,13 @@ class LoyaltyPointsManager
      * order. A MySQL named lock, scoped per order, serializes the whole check+insert sequence - the
      * same pattern redeem() already uses for its own check-then-insert race, see that method's own
      * comment.
+     *
+     * @param int|null $storeId the order's store view: an order placed in the admin has no other way
+     *   to tell which store's settings apply
      */
-    public function earnForOrder(int $customerId, int $orderId, float $orderTotal): void
+    public function earnForOrder(int $customerId, int $orderId, float $orderTotal, ?int $storeId = null): void
     {
-        if (!$this->config->isLoyaltyPointsEnabled()) {
+        if (!$this->config->isLoyaltyPointsEnabled($storeId)) {
             return;
         }
 
@@ -88,7 +91,7 @@ class LoyaltyPointsManager
                 return;
             }
 
-            $points = (int) floor($orderTotal * $this->config->getLoyaltyPointsPerDollar());
+            $points = (int) floor($orderTotal * $this->config->getLoyaltyPointsPerDollar($storeId));
             if ($points <= 0) {
                 return;
             }

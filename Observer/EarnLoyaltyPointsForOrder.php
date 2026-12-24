@@ -49,7 +49,8 @@ class EarnLoyaltyPointsForOrder implements ObserverInterface
             // store-wide rate, not a per-currency one, so a multi-currency/multi-website install
             // would otherwise earn a mismatched number of points depending on which currency a
             // given order happened to be placed in.
-            (float) $order->getBaseGrandTotal()
+            (float) $order->getBaseGrandTotal(),
+            (int) $order->getStoreId()
         );
     }
 }
