@@ -5,8 +5,8 @@
         <annotations>
             <features value="Ordo Automation"/>
             <stories value="On-site behavior tracking"/>
-            <title value="Cron\PruneSurveyPrompts deletes a real, already-responded survey prompt past its grace window"/>
-            <description value="Closes SCENARIOS.md's PruneSurveyPrompts gap. Same real campaign+order+consumer+poll+answer flow as AdminCampaignNpsSurveyActionTest, up through the prompt actually being answered (responded_at/score genuinely set by Controller/Track/SubmitSurveyResponse's own logic) - then SurveyPromptTestHelper backdates responded_at past the 24-hour grace window (Cron\PruneSurveyPrompts::RESPONDED_GRACE_HOURS, no config knob for this one) and CronScheduleHelper forces the cron to run now instead of waiting out its real 04:40 daily schedule. Asserts the row is genuinely gone, not just that the cron didn't throw."/>
+            <title value="Cron\PruneSurveyPrompts keeps the latest answer of a customer and deletes the one it replaced"/>
+            <description value="Closes SCENARIOS.md's PruneSurveyPrompts gap. Same real campaign+order+consumer+poll+answer flow as AdminCampaignNpsSurveyActionTest, up through the prompt actually being answered (responded_at/score genuinely set by Controller/Track/SubmitSurveyResponse's own logic) - then SurveyPromptTestHelper backdates it past the 24-hour grace window (Cron\PruneSurveyPrompts::RESPONDED_GRACE_HOURS, no config knob for this one), adds a newer answer to the same question, also past the window, and CronScheduleHelper forces the cron to run now instead of waiting out its real 04:40 daily schedule. Asserts that only the newer answer is left: segments and campaign conditions read it, however old it is."/>
             <severity value="MAJOR"/>
             <group value="ordo_automation"/>
             <group value="segment"/>
@@ -80,9 +80,9 @@
              reads the DB directly. -->
         <wait time="2" stepKey="waitForResponsePostToLand"/>
 
-        <!-- Step 4: backdate the now-responded row past the 24h grace window, then force
+        <!-- Step 4: backdate the answer past the 24h grace window and add a newer one, then force
              PruneSurveyPrompts to run now (real schedule 04:40 daily, see etc/crontab.xml). -->
-        <helper class="\Ordo\Automation\Test\Mftf\Helper\SurveyPromptTestHelper" method="backdateRespondedSurveyPromptForCustomer" stepKey="backdateRespondedSurveyPrompt">
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\SurveyPromptTestHelper" method="backdateAnswerAndAddNewerOne" stepKey="backdateAnswerAndAddNewerOne">
             <argument name="customerId">$createCustomer.id$</argument>
         </helper>
         <helper class="\Ordo\Automation\Test\Mftf\Helper\CronScheduleHelper" method="scheduleJobNow" stepKey="schedulePruneSurveyPromptsJob">
@@ -90,9 +90,8 @@
         </helper>
         <magentoCLI command="cron:run --group=ordo --bootstrap=standaloneProcessStarted=1" stepKey="runPruneSurveyPromptsCron"/>
 
-        <!-- Step 5: the real, database-observable negative only a genuine deletion could have
-             produced. -->
-        <helper class="\Ordo\Automation\Test\Mftf\Helper\SurveyPromptTestHelper" method="assertNoSurveyPromptForCustomer" stepKey="assertSurveyPromptPrunedAfterCron">
+        <!-- Step 5: the replaced answer is gone, the latest one stays. -->
+        <helper class="\Ordo\Automation\Test\Mftf\Helper\SurveyPromptTestHelper" method="assertOnlyNewerAnswerIsLeft" stepKey="assertOnlyNewerAnswerIsLeft">
             <argument name="customerId">$createCustomer.id$</argument>
         </helper>
     </test>

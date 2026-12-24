@@ -7,44 +7,65 @@ namespace Ordo\Automation\Test\Mftf\Helper;
 use Magento\FunctionalTestingFramework\Helper\Helper;
 
 /**
- * Backdates a real, already-responded ordo_survey_prompt row's responded_at past
- * Cron\PruneSurveyPrompts' 24-hour grace window, and confirms the row is genuinely gone
- * afterwards — no MFTF-reachable UI/API sets responded_at directly (it's set purely by
- * Controller\Track\SubmitSurveyResponse's own logic), same reasoning as NotificationTestHelper
- * for its own table.
+ * Gives a customer two old answers to the same survey question, and confirms that
+ * Cron\PruneSurveyPrompts deletes only the replaced one — no MFTF-reachable UI/API sets
+ * responded_at directly (it's set purely by Controller\Track\SubmitSurveyResponse's own logic),
+ * same reasoning as NotificationTestHelper for its own table.
  */
 class SurveyPromptTestHelper extends Helper
 {
     use DbConnectionTrait;
 
-    public function backdateRespondedSurveyPromptForCustomer(
+    private const NEWER_SCORE = 3;
+
+    /**
+     * Both answers are past the cron's 24-hour grace window.
+     *
+     * @throws \RuntimeException if the customer has no answer to start from
+     */
+    public function backdateAnswerAndAddNewerOne(
         int $customerId
     ): void {
         $pdo = $this->resolveDbConnection();
 
-        $statement = $pdo->prepare(
-            'UPDATE ordo_survey_prompt SET responded_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 25 HOUR) '
+        $backdate = $pdo->prepare(
+            'UPDATE ordo_survey_prompt SET responded_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 26 HOUR) '
             . 'WHERE customer_id = :customer_id AND responded_at IS NOT NULL'
         );
-        $statement->execute(['customer_id' => $customerId]);
+        $backdate->execute(['customer_id' => $customerId]);
+
+        if ($backdate->rowCount() !== 1) {
+            throw new \RuntimeException(sprintf('Expected one survey answer of customer_id=%d.', $customerId));
+        }
+
+        $addNewer = $pdo->prepare(
+            'INSERT INTO ordo_survey_prompt '
+            . '(customer_id, question, question_type, score, delivered_at, responded_at) '
+            . 'SELECT customer_id, question, question_type, :score, delivered_at, '
+            . 'DATE_ADD(responded_at, INTERVAL 1 HOUR) '
+            . 'FROM ordo_survey_prompt WHERE customer_id = :customer_id'
+        );
+        $addNewer->execute(['score' => self::NEWER_SCORE, 'customer_id' => $customerId]);
     }
 
     /**
-     * @throws \RuntimeException if a matching row still exists
+     * @throws \RuntimeException if the newer answer is gone or the replaced one is still there
      */
-    public function assertNoSurveyPromptForCustomer(
+    public function assertOnlyNewerAnswerIsLeft(
         int $customerId
     ): void {
-        $pdo = $this->resolveDbConnection();
-
-        $statement = $pdo->prepare('SELECT COUNT(*) FROM ordo_survey_prompt WHERE customer_id = :customer_id');
+        $statement = $this->resolveDbConnection()->prepare(
+            'SELECT score FROM ordo_survey_prompt WHERE customer_id = :customer_id'
+        );
         $statement->execute(['customer_id' => $customerId]);
-        $count = (int) $statement->fetchColumn();
+        $scores = array_map(intval(...), $statement->fetchAll(\PDO::FETCH_COLUMN));
 
-        if ($count > 0) {
+        if ($scores !== [self::NEWER_SCORE]) {
             throw new \RuntimeException(sprintf(
-                'Unexpected ordo_survey_prompt row still found for customer_id=%d.',
-                $customerId
+                'Expected only the score %d of customer_id=%d, found: %s.',
+                self::NEWER_SCORE,
+                $customerId,
+                implode(', ', $scores) ?: 'none'
             ));
         }
     }
