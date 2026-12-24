@@ -17,15 +17,15 @@ interface GuestFreeGiftManagementInterface
 {
     /**
      * @param string $cartId Masked cart id.
-     * @return FreeGiftEligibilityInterface
+     * @return \Ordo\Automation\Api\Data\FreeGiftEligibilityInterface
      * @throws NoSuchEntityException
      */
     public function getEligibility(string $cartId): FreeGiftEligibilityInterface;
 
     /**
      * @param string $cartId Masked cart id.
-     * @param FreeGiftSelectionInterface $selection
-     * @return FreeGiftEligibilityInterface
+     * @param \Ordo\Automation\Api\Data\FreeGiftSelectionInterface $selection
+     * @return \Ordo\Automation\Api\Data\FreeGiftEligibilityInterface
      * @throws NoSuchEntityException
      * @throws InputException
      * @throws LocalizedException

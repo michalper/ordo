@@ -12,13 +12,15 @@ use Ordo\Automation\Api\Data\CampaignConditionSearchResultsInterface;
 interface CampaignConditionRepositoryInterface
 {
     /**
-     * @return CampaignConditionInterface
+     * @param \Ordo\Automation\Api\Data\CampaignConditionInterface $condition
+     * @return \Ordo\Automation\Api\Data\CampaignConditionInterface
      * @throws CouldNotSaveException
      */
     public function save(CampaignConditionInterface $condition): CampaignConditionInterface;
 
     /**
-     * @return CampaignConditionInterface
+     * @param int $entityId
+     * @return \Ordo\Automation\Api\Data\CampaignConditionInterface
      * @throws NoSuchEntityException
      */
     public function getById(int $entityId): CampaignConditionInterface;
@@ -27,11 +29,13 @@ interface CampaignConditionRepositoryInterface
      * Filter by campaign_id via searchCriteria to get every condition on one campaign, e.g.
      * searchCriteria[filterGroups][0][filters][0][field]=campaign_id&...[value]=5.
      *
-     * @return CampaignConditionSearchResultsInterface
+     * @param \Magento\Framework\Api\SearchCriteriaInterface $searchCriteria
+     * @return \Ordo\Automation\Api\Data\CampaignConditionSearchResultsInterface
      */
     public function getList(SearchCriteriaInterface $searchCriteria): CampaignConditionSearchResultsInterface;
 
     /**
+     * @param int $entityId
      * @return bool
      * @throws NoSuchEntityException
      * @throws CouldNotSaveException

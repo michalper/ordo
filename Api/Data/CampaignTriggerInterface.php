@@ -274,14 +274,23 @@ interface CampaignTriggerInterface
      */
     public const string TRIGGER_SEGMENT_LEFT = 'segment_left';
 
+    /**
+     * @return int|null
+     */
     public function getEntityId(): ?int;
 
     public function setEntityId(int $entityId): self;
 
+    /**
+     * @return int
+     */
     public function getCampaignId(): int;
 
     public function setCampaignId(int $campaignId): self;
 
+    /**
+     * @return string
+     */
     public function getTriggerEvent(): string;
 
     public function setTriggerEvent(string $triggerEvent): self;
@@ -291,6 +300,8 @@ interface CampaignTriggerInterface
      * *Params*, for the same reason CampaignConditionInterface::getParamsJson() is - avoids
      * colliding with the model's own getParams(): array helper. Null/unused for every
      * event-based trigger type, which carries no config of its own.
+     *
+     * @return string
      */
     public function getParamsJson(): string;
 

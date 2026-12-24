@@ -12,28 +12,33 @@ use Ordo\Automation\Api\Data\FreeGiftOfferSearchResultsInterface;
 interface FreeGiftOfferRepositoryInterface
 {
     /**
-     * @return FreeGiftOfferInterface
+     * @param \Ordo\Automation\Api\Data\FreeGiftOfferInterface $offer
+     * @return \Ordo\Automation\Api\Data\FreeGiftOfferInterface
      * @throws CouldNotSaveException
      */
     public function save(FreeGiftOfferInterface $offer): FreeGiftOfferInterface;
 
     /**
-     * @return FreeGiftOfferInterface
+     * @param int $entityId
+     * @return \Ordo\Automation\Api\Data\FreeGiftOfferInterface
      * @throws NoSuchEntityException
      */
     public function getById(int $entityId): FreeGiftOfferInterface;
 
     /**
-     * @return FreeGiftOfferSearchResultsInterface
+     * @param \Magento\Framework\Api\SearchCriteriaInterface $searchCriteria
+     * @return \Ordo\Automation\Api\Data\FreeGiftOfferSearchResultsInterface
      */
     public function getList(SearchCriteriaInterface $searchCriteria): FreeGiftOfferSearchResultsInterface;
 
     /**
+     * @param \Ordo\Automation\Api\Data\FreeGiftOfferInterface $offer
      * @return bool
      */
     public function delete(FreeGiftOfferInterface $offer): bool;
 
     /**
+     * @param int $entityId
      * @return bool
      * @throws NoSuchEntityException
      * @throws CouldNotSaveException

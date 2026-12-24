@@ -1,0 +1,1 @@
+- Installing Ordo no longer breaks Magento's SOAP API and the REST schema (`/rest/all/schema`): both answered with an error for every service of the shop, not only for Ordo's.
