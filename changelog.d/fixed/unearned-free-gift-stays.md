@@ -1,1 +1,0 @@
-- A free gift the customer no longer qualifies for, for example after the offer ended, now always leaves the cart. It could stay as an ordinary product for 0 and be ordered.

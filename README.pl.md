@@ -112,6 +112,8 @@ strukturalnie nie widzą.
   odłożonym krokiem, pomijający resztę po jego spełnieniu (np. klient już skonwertował), a kampania może
   wyłączyć z każdej akcji konfigurowalny procent dopasowanych klientów (grupa kontrolna) do prawdziwego pomiaru
   przyrostowego efektu względem grupy, która dostała wysyłkę.
+- Kampanie dla zamówień gości — kampanie zamówień mogą działać też dla zamówień złożonych bez konta (opcja do
+  włączenia). Zgoda pochodzi z listy newslettera Magento, a osobny warunek odróżnia gości od klientów.
 - Blast do segmentu — jednorazowy/zaplanowany trigger "wyślij tę kampanię do segmentu": dociera raz
   do każdego klienta aktualnie pasującego do wybranego segmentu, opcjonalnie z opóźnieniem do
   wskazanej daty/godziny, wysyłany co najwyżej raz na zawsze dla każdego klienta niezależnie od

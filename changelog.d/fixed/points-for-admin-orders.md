@@ -1,1 +1,0 @@
-- Loyalty points and referral rewards for an order placed in the admin now follow the settings of the store the order belongs to. Before, the default settings were used, so the customer got no points or the wrong number.

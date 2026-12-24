@@ -1,1 +1,0 @@
-- Switching on reorder reminders no longer emails customers about products they stopped buying long ago. A new setting skips orders that became due more than 30 days ago (0 = no limit), as the other reminders already do.

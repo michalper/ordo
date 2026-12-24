@@ -1,1 +1,0 @@
-- The cart rule "cheapest item free" now takes off the whole price including tax when the shop applies discounts to prices with tax. Before, the customer still paid the tax of the free item.

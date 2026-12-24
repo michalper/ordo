@@ -1,1 +1,0 @@
-- "Cheapest item free" gives one free unit when the same product is on several lines of the cart, for example a mug with two different engravings. Before, one unit on every such line was free.

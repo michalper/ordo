@@ -1,1 +1,0 @@
-- Customers without a store view, such as those from a Magento customer import that names no store, count as customers of the default store view of their website. Before, reminders and campaigns with settings that differ between store views skipped them, and their emails used the default settings instead of those of their website.
