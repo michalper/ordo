@@ -8,6 +8,7 @@ use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\Phrase;
 use Ordo\Automation\Controller\Adminhtml\Shared\DeletesEntityTrait;
 use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
+use Ordo\Automation\Model\Segment\SegmentDeleter;
 use Ordo\Automation\Model\SegmentFactory;
 
 /**
@@ -22,7 +23,8 @@ class Delete extends AbstractSegmentAction implements HttpPostActionInterface
     public function __construct(
         Context $context,
         private readonly SegmentFactory $segmentFactory,
-        private readonly SegmentResource $segmentResource
+        private readonly SegmentResource $segmentResource,
+        private readonly SegmentDeleter $segmentDeleter
     ) {
         parent::__construct($context);
     }
@@ -31,8 +33,7 @@ class Delete extends AbstractSegmentAction implements HttpPostActionInterface
     {
         $segment = $this->segmentFactory->create();
         $this->segmentResource->load($segment, $entityId);
-        // Condition rows cascade-delete via the FK ON DELETE CASCADE in db_schema.xml.
-        $this->segmentResource->delete($segment);
+        $this->segmentDeleter->delete($segment);
     }
 
     protected function getMissingIdMessage(): Phrase

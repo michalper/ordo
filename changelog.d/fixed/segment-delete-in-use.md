@@ -1,0 +1,1 @@
+- A segment that a campaign, another segment, an ad audience or a cart price rule still uses can no longer be deleted by accident. The message lists where it is used. Before, those campaigns and discounts silently stopped working for everyone.

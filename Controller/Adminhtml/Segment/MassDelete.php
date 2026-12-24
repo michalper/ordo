@@ -5,17 +5,18 @@ namespace Ordo\Automation\Controller\Adminhtml\Segment;
 
 use Magento\Backend\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Phrase;
 use Magento\Ui\Component\MassAction\Filter;
 use Ordo\Automation\Controller\Adminhtml\Shared\RunsMassActionTrait;
-use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
 use Ordo\Automation\Model\ResourceModel\Segment\CollectionFactory as SegmentCollectionFactory;
 use Ordo\Automation\Model\Segment;
+use Ordo\Automation\Model\Segment\SegmentDeleter;
 
 /**
  * See Campaign\MassDelete's own docblock for the shared Filter/collection pattern - no cache tag
  * to flush here (segments have no equivalent of CampaignDispatcher's cached trigger lookup).
- * Deletes through SegmentResource directly, same as the single-segment Delete controller.
+ * A segment that is still used is kept, and the message says where it is used.
  */
 class MassDelete extends AbstractSegmentAction implements HttpPostActionInterface
 {
@@ -25,7 +26,7 @@ class MassDelete extends AbstractSegmentAction implements HttpPostActionInterfac
         Context $context,
         private readonly Filter $filter,
         private readonly SegmentCollectionFactory $segmentCollectionFactory,
-        private readonly SegmentResource $segmentResource
+        private readonly SegmentDeleter $segmentDeleter
     ) {
         parent::__construct($context);
     }
@@ -38,8 +39,12 @@ class MassDelete extends AbstractSegmentAction implements HttpPostActionInterfac
     protected function applyToEntity(object $entity): void
     {
         /** @var Segment $entity */
-        // Condition rows cascade-delete via the FK ON DELETE CASCADE in db_schema.xml.
-        $this->segmentResource->delete($entity);
+        try {
+            $this->segmentDeleter->delete($entity);
+        } catch (LocalizedException $e) {
+            $this->messageManager->addErrorMessage($e->getMessage());
+            throw $e;
+        }
     }
 
     protected function getMassActionSuccessMessage(int $count): Phrase
