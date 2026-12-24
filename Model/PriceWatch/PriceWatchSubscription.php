@@ -19,6 +19,7 @@ class PriceWatchSubscription extends AbstractModel
     public const CUSTOMER_ID = 'customer_id';
     public const VISITOR_ID = 'visitor_id';
     public const GUEST_EMAIL = 'guest_email';
+    public const STORE_ID = 'store_id';
     public const PRODUCT_ID = 'product_id';
     public const WATCH_TYPE = 'watch_type';
     public const LAST_KNOWN_PRICE = 'last_known_price';
@@ -48,6 +49,16 @@ class PriceWatchSubscription extends AbstractModel
     public function setGuestEmail(?string $guestEmail): self
     {
         $this->setData(self::GUEST_EMAIL, $guestEmail);
+        return $this;
+    }
+
+    /**
+     * The store view the watch was set on. It decides the price, the on/off setting and the email
+     * of a guest; a customer has those of their account.
+     */
+    public function setStoreId(int $storeId): self
+    {
+        $this->setData(self::STORE_ID, $storeId);
         return $this;
     }
 

@@ -101,6 +101,7 @@ abstract class AbstractPriceWatchScanCron
      *     entity_id: int|string,
      *     customer_id: int|string|null,
      *     guest_email: string|null,
+     *     store_id: int|string|null,
      *     product_id: int|string
      * }> $rows
      * @return array<int, mixed> by the row's entity_id
@@ -145,6 +146,7 @@ abstract class AbstractPriceWatchScanCron
      *     entity_id: int|string,
      *     customer_id: int|string|null,
      *     guest_email: string|null,
+     *     store_id: int|string|null,
      *     product_id: int|string
      * }>
      */
@@ -155,7 +157,7 @@ abstract class AbstractPriceWatchScanCron
         $select = $connection->select()
             ->from(
                 $this->resourceConnection->getTableName(self::TABLE),
-                ['entity_id', 'customer_id', 'guest_email', 'product_id', $this->snapshotColumn()]
+                ['entity_id', 'customer_id', 'guest_email', 'store_id', 'product_id', $this->snapshotColumn()]
             )
             ->where('watch_type = ?', $this->watchType())
             ->where('notified_at IS NULL')
@@ -168,9 +170,11 @@ abstract class AbstractPriceWatchScanCron
             ->order(['last_scanned_at ASC', 'product_id ASC'])
             ->limit($batchSize);
         if ($storeIds !== null) {
-            // A guest's store view is not stored with the watch: the default one decides.
+            // The default store view decides for a guest watch from before the store view was stored.
+            $guests = 'store_id IN (' . implode(', ', $storeIds) . ')'
+                . ($this->config->isPriceWatchEnabled() ? ' OR store_id IS NULL' : '');
             $customers = $this->customerStoreFilter->condition('customer_id', $storeIds);
-            $select->where($this->config->isPriceWatchEnabled() ? "customer_id IS NULL OR {$customers}" : $customers);
+            $select->where("(customer_id IS NULL AND ({$guests})) OR {$customers}");
         }
 
         /**
@@ -178,6 +182,7 @@ abstract class AbstractPriceWatchScanCron
          *     entity_id: int|string,
          *     customer_id: int|string|null,
          *     guest_email: string|null,
+         *     store_id: int|string|null,
          *     product_id: int|string
          * }> $rows
          */
@@ -191,6 +196,7 @@ abstract class AbstractPriceWatchScanCron
      *     entity_id: int|string,
      *     customer_id: int|string|null,
      *     guest_email: string|null,
+     *     store_id: int|string|null,
      *     product_id: int|string
      * }> $rows
      * @return int how many triggers or guest notifications were sent
@@ -233,6 +239,7 @@ abstract class AbstractPriceWatchScanCron
      *     entity_id: int|string,
      *     customer_id: int|string|null,
      *     guest_email: string|null,
+     *     store_id: int|string|null,
      *     product_id: int|string
      * }> $rows
      * @return array<int, Product> product_id => product, for every distinct product_id among $rows
@@ -268,6 +275,7 @@ abstract class AbstractPriceWatchScanCron
      *     entity_id: int|string,
      *     customer_id: int|string|null,
      *     guest_email: string|null,
+     *     store_id: int|string|null,
      *     product_id: int|string
      * } $row
      * @param array<int, Product> $productMap
@@ -300,6 +308,7 @@ abstract class AbstractPriceWatchScanCron
         $isNotifiable = $this->isNotifiableChange($oldValue, $newValue);
         $customerId = !empty($row['customer_id']) ? (int) $row['customer_id'] : null;
         $guestEmail = !empty($row['guest_email']) ? (string) $row['guest_email'] : null;
+        $guestStoreId = isset($row['store_id']) ? (int) $row['store_id'] : null;
 
         if ($isNotifiable && $customerId !== null) {
             return $this->claimAndRun($entityId, $oldValue, $newValue, function () use (
@@ -333,6 +342,7 @@ abstract class AbstractPriceWatchScanCron
             // for every notifiable row with a known customer.
             return $this->claimAndRun($entityId, $oldValue, $newValue, function () use (
                 $guestEmail,
+                $guestStoreId,
                 $product,
                 $oldValue,
                 $newValue
@@ -341,7 +351,8 @@ abstract class AbstractPriceWatchScanCron
                     $guestEmail,
                     $product,
                     $this->watchType(),
-                    $this->triggerPayload($oldValue, $newValue)
+                    $this->triggerPayload($oldValue, $newValue),
+                    $guestStoreId
                 );
             });
         }

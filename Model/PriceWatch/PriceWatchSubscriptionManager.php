@@ -6,6 +6,7 @@ namespace Ordo\Automation\Model\PriceWatch;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product;
 use Magento\Framework\Exception\AlreadyExistsException;
+use Magento\Store\Model\StoreManagerInterface;
 use Ordo\Automation\Model\ResourceModel\PriceWatch\PriceWatchSubscription as PriceWatchSubscriptionResource;
 use Ordo\Automation\Model\ResourceModel\PriceWatch\PriceWatchSubscription\CollectionFactory;
 
@@ -24,7 +25,8 @@ class PriceWatchSubscriptionManager
         private readonly PriceWatchSubscriptionResource $priceWatchSubscriptionResource,
         private readonly CollectionFactory $collectionFactory,
         private readonly ProductRepositoryInterface $productRepository,
-        private readonly WatchedPriceReader $watchedPriceReader
+        private readonly WatchedPriceReader $watchedPriceReader,
+        private readonly StoreManagerInterface $storeManager
     ) {
     }
 
@@ -53,7 +55,11 @@ class PriceWatchSubscriptionManager
         $subscription->setWatchType($watchType);
         // Read exactly like the scan reads it: two ways to compute a price can differ, and that
         // difference would look like a price drop.
-        $prices = $this->watchedPriceReader->read([['product_id' => $productId, 'customer_id' => $customerId]]);
+        $storeId = (int) $this->storeManager->getStore()->getId();
+        $prices = $this->watchedPriceReader->read([
+            ['product_id' => $productId, 'customer_id' => $customerId, 'store_id' => $storeId],
+        ]);
+        $subscription->setStoreId($storeId);
         $subscription->setLastKnownPrice($prices[0] ?? null);
         $subscription->setLastKnownInStock($product->isSalable());
         $subscription->setNotifiedAt(null);

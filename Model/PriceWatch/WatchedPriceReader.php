@@ -15,8 +15,8 @@ use Magento\Store\Model\StoreManagerInterface;
  * The price each watcher pays, from Magento's price index: it already includes special prices,
  * group prices and catalog price rules, and it can be read for many watchers at once.
  *
- * A customer pays the price of their own group and website. A guest's store is not stored with the
- * watch, so a guest gets the "not logged in" price of the default store's website.
+ * A customer pays the price of their own group and website. A guest gets the "not logged in" price
+ * of the website they asked on, or of the default one when that is not known.
  */
 class WatchedPriceReader
 {
@@ -29,7 +29,7 @@ class WatchedPriceReader
     }
 
     /**
-     * @param array<int, array{product_id: int, customer_id: int|null}> $watches
+     * @param array<int, array{product_id: int, customer_id: int|null, store_id: int|null}> $watches
      * @return array<int, float> price by the key of $watches; a watch whose product has no price in
      *   that website right now (disabled, not assigned, hidden as out of stock) is left out
      */
@@ -70,12 +70,13 @@ class WatchedPriceReader
     }
 
     /**
-     * @param array<int, array{product_id: int, customer_id: int|null}> $watches
+     * @param array<int, array{product_id: int, customer_id: int|null, store_id: int|null}> $watches
      * @return array<int, array{int, int}> customer group id and website id by the key of $watches
      */
     private function groupsAndWebsites(array $watches): array
     {
-        $guest = [Group::NOT_LOGGED_IN_ID, (int) $this->storeManager->getDefaultStoreView()?->getWebsiteId()];
+        $stores = $this->storeManager->getStores();
+        $defaultStore = $this->storeManager->getDefaultStoreView();
 
         $customers = [];
         $customerIds = array_values(array_unique(array_filter(array_column($watches, 'customer_id'))));
@@ -94,7 +95,10 @@ class WatchedPriceReader
         }
 
         return array_map(
-            static fn (array $watch): array => $customers[(int) $watch['customer_id']] ?? $guest,
+            static fn (array $watch): array => $customers[(int) $watch['customer_id']] ?? [
+                Group::NOT_LOGGED_IN_ID,
+                (int) ($stores[(int) $watch['store_id']] ?? $defaultStore)?->getWebsiteId(),
+            ],
             $watches
         );
     }

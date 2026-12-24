@@ -69,6 +69,9 @@ class WatchedPriceReaderTest extends TestCase
         $store->method('getWebsiteId')->willReturn(1);
         $storeManager = $this->createStub(StoreManagerInterface::class);
         $storeManager->method('getDefaultStoreView')->willReturn($store);
+        $secondStore = $this->createStub(StoreInterface::class);
+        $secondStore->method('getWebsiteId')->willReturn(2);
+        $storeManager->method('getStores')->willReturn([1 => $store, 7 => $secondStore]);
 
         return new WatchedPriceReader($resourceConnection, $resolver, $dimensionFactory, $storeManager);
     }
@@ -102,13 +105,13 @@ class WatchedPriceReaderTest extends TestCase
         );
 
         $prices = $reader->read([
-            101 => ['product_id' => 10, 'customer_id' => 5],
-            102 => ['product_id' => 10, 'customer_id' => 6],
-            103 => ['product_id' => 10, 'customer_id' => null],
-            104 => ['product_id' => 10, 'customer_id' => 999],
-            105 => ['product_id' => 11, 'customer_id' => null],
-            106 => ['product_id' => 12, 'customer_id' => null],
-            107 => ['product_id' => 10, 'customer_id' => 5],
+            101 => ['product_id' => 10, 'customer_id' => 5, 'store_id' => null],
+            102 => ['product_id' => 10, 'customer_id' => 6, 'store_id' => null],
+            103 => ['product_id' => 10, 'customer_id' => null, 'store_id' => null],
+            104 => ['product_id' => 10, 'customer_id' => 999, 'store_id' => null],
+            105 => ['product_id' => 11, 'customer_id' => null, 'store_id' => null],
+            106 => ['product_id' => 12, 'customer_id' => null, 'store_id' => null],
+            107 => ['product_id' => 10, 'customer_id' => 5, 'store_id' => null],
         ]);
 
         self::assertSame([101 => 66.6667, 102 => 45.0, 103 => 50.0, 104 => 50.0, 107 => 66.6667], $prices);
@@ -133,6 +136,20 @@ class WatchedPriceReaderTest extends TestCase
         );
     }
 
+    public function testAGuestGetsThePriceOfTheWebsiteTheyAskedOn(): void
+    {
+        $reader = $this->reader([], ['catalog_product_index_price' => [
+            $this->row(10, 0, 1, '50'),
+            $this->row(10, 0, 2, '40'),
+        ]]);
+
+        self::assertSame([40.0, 50.0, 50.0], $reader->read([
+            ['product_id' => 10, 'customer_id' => null, 'store_id' => 7],
+            ['product_id' => 10, 'customer_id' => null, 'store_id' => null],
+            ['product_id' => 10, 'customer_id' => null, 'store_id' => 99],
+        ]));
+    }
+
     public function testAnIndexSplitByWebsiteIsReadTableByTable(): void
     {
         $reader = $this->reader(
@@ -145,8 +162,8 @@ class WatchedPriceReaderTest extends TestCase
         );
 
         self::assertSame([40.0, 50.0], $reader->read([
-            ['product_id' => 10, 'customer_id' => 5],
-            ['product_id' => 10, 'customer_id' => null],
+            ['product_id' => 10, 'customer_id' => 5, 'store_id' => null],
+            ['product_id' => 10, 'customer_id' => null, 'store_id' => null],
         ]));
     }
 
@@ -157,7 +174,7 @@ class WatchedPriceReaderTest extends TestCase
         self::assertSame([], $reader->read([]));
         self::assertSame([], $this->queries);
 
-        self::assertSame([], $reader->read([['product_id' => 10, 'customer_id' => null]]));
+        self::assertSame([], $reader->read([['product_id' => 10, 'customer_id' => null, 'store_id' => null]]));
         self::assertSame(['catalog_product_index_price'], array_column($this->queries, 'table'));
     }
 }

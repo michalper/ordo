@@ -30,7 +30,7 @@ class ScanPriceDropAlertsTest extends TestCase
 
     private ?float $currentPrice = null;
 
-    /** @var array<int, array<int, array{product_id: int, customer_id: int|null}>> */
+    /** @var array<int, array<int, array{product_id: int, customer_id: int|null, store_id: int|null}>> */
     private array $readWatches = [];
 
     private function makeSelect(): Select
@@ -249,6 +249,7 @@ class ScanPriceDropAlertsTest extends TestCase
                 'entity_id' => 1,
                 'customer_id' => null,
                 'guest_email' => 'guest@example.com',
+                'store_id' => '7',
                 'product_id' => 10,
                 'last_known_price' => '100.0000',
             ],
@@ -274,7 +275,8 @@ class ScanPriceDropAlertsTest extends TestCase
             'guest@example.com',
             $product,
             CampaignTriggerInterface::TRIGGER_PRICE_DROP,
-            ['old_price' => 100.0, 'new_price' => 80.0]
+            ['old_price' => 100.0, 'new_price' => 80.0],
+            7
         );
 
         $logger = $this->createMock(LoggerInterface::class);
@@ -393,7 +395,7 @@ class ScanPriceDropAlertsTest extends TestCase
         $connection->method('select')->willReturn($this->makeSelect());
         $connection->method('fetchAll')->willReturn([
             ['entity_id' => '1', 'customer_id' => '5', 'product_id' => '10', 'last_known_price' => '100.0000'],
-            ['entity_id' => '2', 'customer_id' => null, 'product_id' => '10', 'last_known_price' => '100.0000'],
+            ['entity_id' => '2', 'customer_id' => null, 'store_id' => '7', 'product_id' => '10', 'last_known_price' => '100'],
         ]);
         $connection->expects(self::once())->method('update')->with(
             self::anything(),
@@ -417,7 +419,10 @@ class ScanPriceDropAlertsTest extends TestCase
         $this->makeCron($config, $resourceConnection, $productRepository, $dispatcher)->execute();
 
         self::assertSame(
-            [[1 => ['product_id' => 10, 'customer_id' => 5], 2 => ['product_id' => 10, 'customer_id' => null]]],
+            [[
+                1 => ['product_id' => 10, 'customer_id' => 5, 'store_id' => null],
+                2 => ['product_id' => 10, 'customer_id' => null, 'store_id' => 7],
+            ]],
             $this->readWatches
         );
     }
@@ -635,7 +640,7 @@ class ScanPriceDropAlertsTest extends TestCase
         $select = $this->createMock(Select::class);
         $select->expects(self::once())->method('from')->with(
             'ordo_price_watch_subscription',
-            ['entity_id', 'customer_id', 'guest_email', 'product_id', 'last_known_price']
+            ['entity_id', 'customer_id', 'guest_email', 'store_id', 'product_id', 'last_known_price']
         )->willReturnSelf();
         $select->method('where')->willReturnSelf();
         $select->expects(self::once())->method('order')

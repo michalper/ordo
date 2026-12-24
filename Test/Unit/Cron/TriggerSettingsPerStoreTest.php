@@ -150,8 +150,14 @@ class TriggerSettingsPerStoreTest extends TestCase
     public static function guestCases(): array
     {
         return [
-            'on in the default store' => [true, 'customer_id IS NULL OR customer_id IN (2, 3)'],
-            'off in the default store' => [false, 'customer_id IN (2, 3)'],
+            'on in the default store' => [
+                true,
+                '(customer_id IS NULL AND (store_id IN (2, 3) OR store_id IS NULL)) OR customer_id IN (2, 3)',
+            ],
+            'off in the default store' => [
+                false,
+                '(customer_id IS NULL AND (store_id IN (2, 3))) OR customer_id IN (2, 3)',
+            ],
         ];
     }
 
