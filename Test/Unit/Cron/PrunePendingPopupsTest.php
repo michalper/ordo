@@ -48,16 +48,38 @@ class PrunePendingPopupsTest extends TestCase
         self::assertDateNear(strtotime('-168 hours'), $this->deleteCalls[0][1]['delivered_at < ?']);
     }
 
+    public function testAPopupNobodySawIsDiscardedAfterTheLimit(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')
+            ->with('Ordo_Automation: pruned 0 delivered and 7 expired-undelivered pending popups.');
+
+        $this->makeCron([0, 2, 5], 99, [1 => 0], $logger, 30)->execute();
+
+        [$table, $where, $deadline] = $this->deleteCalls[2];
+        self::assertSame('ordo_pending_popup', $table);
+        self::assertSame([0, 'created_at < ?'], array_keys($where));
+        self::assertSame('delivered_at IS NULL', $where[0]);
+        self::assertDateNear(strtotime('-30 days'), $where['created_at < ?']);
+        self::assertSame(99, $deadline);
+    }
+
     /**
      * @param int[] $deleted
      * @param array<int, int> $capHours store id => popup frequency cap
      */
-    private function makeCron(array $deleted, int $deadline, array $capHours, LoggerInterface $logger): PrunePendingPopups
-    {
+    private function makeCron(
+        array $deleted,
+        int $deadline,
+        array $capHours,
+        LoggerInterface $logger,
+        int $maxAgeDays = 0
+    ): PrunePendingPopups {
         $config = $this->createStub(Config::class);
         $config->method('getPopupFrequencyCapHours')->willReturnCallback(
             static fn (int $storeId): int => $capHours[$storeId]
         );
+        $config->method('getPopupMaxAgeDays')->willReturn($maxAgeDays);
         $stores = [];
         foreach (array_keys($capHours) as $storeId) {
             $store = $this->createStub(StoreInterface::class);

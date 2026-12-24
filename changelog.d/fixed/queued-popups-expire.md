@@ -1,0 +1,1 @@
+- A campaign popup that the customer has not seen within 30 days is discarded. Before, it waited forever, so an old offer could show up a year later. The number of days is a new setting (0 = no limit).

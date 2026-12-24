@@ -7,6 +7,7 @@ use Magento\Framework\App\Bootstrap;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\ObjectManagerInterface;
+use Ordo\Automation\Cron\PrunePendingPopups;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Track\TrackerPollReader;
 use PHPUnit\Framework\TestCase;
@@ -66,6 +67,19 @@ class PopupCapAppliesAtDeliveryTest extends TestCase
     public function testWithoutACapEveryWaitingPopupIsShown(): void
     {
         self::assertSame(['First', 'Second', null], [$this->poll(0), $this->poll(0), $this->poll(0)]);
+    }
+
+    public function testOnlyAPopupThatWaitedTooLongIsDiscarded(): void
+    {
+        $this->connection->update(
+            $this->table,
+            ['created_at' => date('Y-m-d H:i:s', time() - 31 * 86400)],
+            ['visitor_id = ?' => $this->visitorId, 'headline = ?' => 'First']
+        );
+
+        self::$objectManager->create(PrunePendingPopups::class)->execute();
+
+        self::assertSame(['Second', null], [$this->poll(0), $this->poll(0)]);
     }
 
     private function poll(int $capHours): ?string

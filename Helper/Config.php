@@ -170,6 +170,7 @@ class Config
     private const string XML_PATH_POPUP_ENABLED = 'ordo_tracking/tracking/popup_enabled';
     private const string XML_PATH_POPUP_POLL_INTERVAL_SECONDS = 'ordo_tracking/tracking/popup_poll_interval_seconds';
     private const string XML_PATH_POPUP_FREQUENCY_CAP_HOURS = 'ordo_tracking/tracking/popup_frequency_cap_hours';
+    private const string XML_PATH_POPUP_MAX_AGE_DAYS = 'ordo_tracking/tracking/popup_max_age_days';
     private const string XML_PATH_NOTIFICATION_ENABLED = 'ordo_tracking/tracking/notification_enabled';
     private const string XML_PATH_NOTIFICATION_POLL_INTERVAL_SECONDS
         = 'ordo_tracking/tracking/notification_poll_interval_seconds';
@@ -1259,6 +1260,15 @@ class Config
     public function getPopupFrequencyCapHours(?int $storeId = null): int
     {
         return $this->intConfig(self::XML_PATH_POPUP_FREQUENCY_CAP_HOURS, 24, $storeId);
+    }
+
+    /**
+     * How long a queued popup waits to be shown. 0 = no limit. One value for every store: a queued
+     * popup doesn't say which store it is for.
+     */
+    public function getPopupMaxAgeDays(): int
+    {
+        return $this->intConfig(self::XML_PATH_POPUP_MAX_AGE_DAYS, 30, null);
     }
 
     public function isNotificationEnabled(?int $storeId = null): bool

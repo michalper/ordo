@@ -934,6 +934,15 @@
                         <field id="popup_enabled">1</field>
                     </depends>
                 </field>
+                <field id="popup_max_age_days" translate="label comment" type="text" sortOrder="65" showInDefault="1">
+                    <label>Discard popups not shown within N days</label>
+                    <comment>A popup waits until the customer visits the shop. Default 30. 0 = no limit.</comment>
+                    <validate>validate-digits</validate>
+                    <depends>
+                        <field id="enabled">1</field>
+                        <field id="popup_enabled">1</field>
+                    </depends>
+                </field>
                 <field id="notification_enabled" translate="label comment" type="select" sortOrder="70" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enable persistent in-site notifications</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
