@@ -34,13 +34,14 @@ class DispatchReferralConvertedCampaigns implements ObserverInterface
 
     public function execute(EventObserver $observer): void
     {
-        if (!$this->config->isReferralEnabled()) {
-            return;
-        }
-
         /** @var Order|null $order */
         $order = $observer->getEvent()->getOrder();
         if (!$order || !$order->getCustomerId()) {
+            return;
+        }
+
+        // The order's store, not the current one: that is the admin when the order is placed there.
+        if (!$this->config->isReferralEnabled((int) $order->getStoreId())) {
             return;
         }
 

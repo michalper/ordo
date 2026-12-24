@@ -40,6 +40,7 @@ class DispatchReferralConvertedCampaignsTest extends TestCase
         $order = $this->createStub(Order::class);
         $order->method('getCustomerId')->willReturn($customerId);
         $order->method('getEntityId')->willReturn($entityId);
+        $order->method('getStoreId')->willReturn('7');
 
         return $order;
     }
@@ -112,8 +113,8 @@ class DispatchReferralConvertedCampaignsTest extends TestCase
 
     public function testExecutePublishesReferralConvertedTargetingReferrer(): void
     {
-        $config = $this->createStub(Config::class);
-        $config->method('isReferralEnabled')->willReturn(true);
+        $config = $this->createMock(Config::class);
+        $config->expects(self::once())->method('isReferralEnabled')->with(7)->willReturn(true);
 
         $firstOrderChecker = $this->createStub(FirstOrderChecker::class);
         $firstOrderChecker->method('isFirstOrder')->willReturn(true);

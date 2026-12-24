@@ -31,9 +31,10 @@ class EarnLoyaltyPointsForOrderTest extends TestCase
         // placed in (getLoyaltyPointsPerDollar() is one flat store-wide rate).
         $order->method('getGrandTotal')->willReturn(430.0);
         $order->method('getBaseGrandTotal')->willReturn(99.95);
+        $order->method('getStoreId')->willReturn('7');
 
         $loyaltyPointsManager = $this->createMock(LoyaltyPointsManager::class);
-        $loyaltyPointsManager->expects(self::once())->method('earnForOrder')->with(42, 123, 99.95);
+        $loyaltyPointsManager->expects(self::once())->method('earnForOrder')->with(42, 123, 99.95, 7);
 
         (new EarnLoyaltyPointsForOrder($loyaltyPointsManager))->execute($this->makeObserver($order));
     }
