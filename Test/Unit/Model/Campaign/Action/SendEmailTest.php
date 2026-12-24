@@ -524,6 +524,11 @@ class SendEmailTest extends TestCase
             return $transport;
         });
 
+        // Each attempt builds the email again, which uses up its id and unsubscribe address.
+        $this->pendingMessageIdHolder->expects(self::exactly(2))->method('set')
+            ->with('abc123@example.com', self::identicalTo(1));
+        $this->pendingUnsubscribeHeaderHolder->expects(self::exactly(2))->method('set')
+            ->with('https://example.com/ordo/email/unsubscribe/token/42.email.sig');
         $this->messageLogWriter->expects(self::once())->method('recordSent')
             ->with('email', 42, 'jan@example.com', self::anything());
         $this->messageLogWriter->expects(self::never())->method('recordFailed');
@@ -584,6 +589,10 @@ class SendEmailTest extends TestCase
         $this->transportBuilder->method('getTransport')->willThrowException(new \RuntimeException('smtp down'));
 
         $this->messageSendRetryQueue->expects(self::never())->method('enqueue');
+        // Nothing of this email may be left for the next one.
+        $this->pendingMessageIdHolder->expects(self::once())->method('consume');
+        $this->pendingUnsubscribeHeaderHolder->expects(self::once())->method('consume');
+        $this->inlineTranslation->expects(self::once())->method('resume');
 
         $context = ['customer_id' => 42, MessageSendRetryQueue::RETRY_CONTEXT_FLAG => true];
 

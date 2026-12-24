@@ -193,8 +193,6 @@ class SendEmail implements ActionInterface
         $this->inlineTranslation->suspend();
 
         $messageId = $this->messageIdGenerator->generate();
-        $this->pendingMessageIdHolder->set($messageId, (int) $store->getId());
-        $this->pendingUnsubscribeHeaderHolder->set($unsubscribeContext['unsubscribe_url']);
 
         $recipient = $this->sendTestMode->emailRecipient((string) $customer->getEmail());
 
@@ -207,12 +205,17 @@ class SendEmail implements ActionInterface
                 $store,
                 $templateVars,
                 $customer,
-                $recipient
+                $recipient,
+                $messageId,
+                $unsubscribeContext
             ) {
                 if ($recipient === null) {
                     return;
                 }
 
+                // For every attempt: building the email uses these up.
+                $this->pendingMessageIdHolder->set($messageId, (int) $store->getId());
+                $this->pendingUnsubscribeHeaderHolder->set($unsubscribeContext['unsubscribe_url']);
                 $transport = $this->transportBuilder
                     ->setTemplateIdentifier($templateIdentifier)
                     ->setTemplateOptions(['area' => Area::AREA_FRONTEND, 'store' => $store->getId()])
