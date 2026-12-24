@@ -1,0 +1,1 @@
+- "Save Campaign" and "Save & Continue Edit" now also save changes made on the campaign canvas. They reported success and dropped them.

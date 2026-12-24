@@ -1897,6 +1897,73 @@ QUnit.module('Ordo_Automation/js/campaign-flow-editor initCampaignFlowEditor()',
         }
     });
 
+    /**
+     * The page's own form with the canvas on it. Returns every write and save in order.
+     */
+    function initEditorInForm() {
+        const calls = [];
+        const provider = { set: function (path, value) { calls.push([path, value]); } };
+        const form = { submit: function () { calls.push(['submit', this === form].concat(Array.from(arguments))); } };
+
+        global.__uiRegistryProviders = {
+            'ordo_campaign_form.campaign_form_data_source': provider,
+            'ordo_campaign_form.ordo_campaign_form': form
+        };
+        initEditor();
+        global.document.querySelector('.ordo-flow-wrapper').scrollIntoView = function () { calls.push(['scrolled']); };
+
+        return { calls: calls, form: form };
+    }
+
+    QUnit.test('the Save buttons of the page also save what is on the canvas', function (assert) {
+        const page = initEditorInForm();
+
+        try {
+            global.window.ordoFlowTestHook.buildChain([
+                { kind: 'trigger', type: 'order_placed' },
+                { kind: 'condition', type: 'tag', fields: { tag: 'vip' } },
+                { kind: 'action', type: 'add_tag', fields: { tag: 'thanked' } }
+            ]);
+            page.form.submit({ back: 'edit' });
+
+            assert.deepEqual(page.calls, [
+                ['data.triggers', { triggers: [{ trigger_event: 'order_placed' }] }],
+                ['data.conditions', { conditions: [{ type: 'tag', tag: 'vip' }] }],
+                ['data.actions', { actions: [{ type: 'add_tag', tag: 'thanked', delay_minutes: '0' }] }],
+                ['submit', true, { back: 'edit' }]
+            ]);
+        } finally {
+            delete global.__uiRegistryProviders;
+        }
+    });
+
+    QUnit.test('the Save buttons do not save a flow with a problem and show it', function (assert) {
+        const page = initEditorInForm();
+
+        try {
+            global.window.ordoFlowTestHook.buildChain([{ kind: 'trigger', type: 'order_placed' }]);
+            page.form.submit(false);
+
+            assert.deepEqual(page.calls, [['scrolled']]);
+            assert.true(global.$('.ordo-flow-error').text().includes('at least one Action'));
+        } finally {
+            delete global.__uiRegistryProviders;
+        }
+    });
+
+    QUnit.test('an untouched canvas does not stop a rename, even when its flow is incomplete', function (assert) {
+        const page = initEditorInForm();
+
+        try {
+            page.form.submit(false);
+
+            assert.deepEqual(page.calls, [['submit', true, false]]);
+            assert.strictEqual(global.$('.ordo-flow-error').length, 0);
+        } finally {
+            delete global.__uiRegistryProviders;
+        }
+    });
+
     // ------------------------------------------------------------------
     // Undo / redo (toolbar buttons + keyboard shortcuts)
     // ------------------------------------------------------------------

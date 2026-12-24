@@ -1048,6 +1048,8 @@ define([
         renderAll();
     }
 
+    var FORM_NAME = 'ordo_campaign_form.ordo_campaign_form';
+
     /**
      * @param {HTMLElement} container
      * @param {Object} flowData
@@ -2451,9 +2453,23 @@ define([
                 }
             });
 
-            $(container).closest('.ordo-flow-wrapper').on('click', '[data-flow-action="apply"]', function () {
-                var $button = $(this),
-                    $wrapper = $button.closest('.ordo-flow-wrapper'),
+            /**
+             * What a save would store, to tell an edited canvas from one that was only looked at.
+             * The problems are part of it: a removed connection can leave the rows as they were.
+             *
+             * @returns {String}
+             */
+            function flowState() {
+                return JSON.stringify([
+                    collectRows('trigger'), collectRows('condition'), collectRows('action'), validateFlow().badNodeIds
+                ]);
+            }
+
+            /**
+             * @returns {Boolean} false when the flow has a problem, which is then shown
+             */
+            function flowIsValid() {
+                var $wrapper = $(container).closest('.ordo-flow-wrapper'),
                     validation;
 
                 // A field like the campaign's own Name input only pushes its typed value into
@@ -2476,11 +2492,18 @@ define([
 
                     showFlowErrors($wrapper, validation.errors);
 
-                    return;
+                    return false;
                 }
 
                 clearFlowError($wrapper);
 
+                return true;
+            }
+
+            /**
+             * @param {Function} save called once the form holds what is on the canvas
+             */
+            function writeFlowToForm(save) {
                 registry.get(formProviderName, function (provider) {
                     provider.set('data.triggers', {
                         triggers: collectRows('trigger')
@@ -2492,9 +2515,51 @@ define([
                         actions: collectRows('action')
                     });
 
-                    $button.text($t('Saving…'));
-                    provider.save();
+                    save(provider);
                 });
+            }
+
+            $(container).closest('.ordo-flow-wrapper').on('click', '[data-flow-action="apply"]', function () {
+                var $button = $(this);
+
+                if (flowIsValid()) {
+                    writeFlowToForm(function (provider) {
+                        $button.text($t('Saving…'));
+                        provider.save();
+                    });
+                }
+            });
+
+            // "Save Campaign" and "Save & Continue Edit" at the top of the page save the form, which
+            // knew nothing about the canvas: it reported success and dropped the edits. submit(), not
+            // save(): Magento calls save() twice for one click, once through a reference it took
+            // before this runs, and both calls end in submit().
+            // An untouched canvas is left out of it, so an old campaign with an incomplete flow can
+            // still be renamed or switched off.
+            var savedFlowState = flowState();
+
+            registry.get(FORM_NAME, function (form) {
+                var submitForm = form.submit;
+
+                form.submit = function () {
+                    var args = arguments;
+
+                    if (flowState() === savedFlowState) {
+                        return submitForm.apply(form, args);
+                    }
+
+                    if (!flowIsValid()) {
+                        $(container).closest('.ordo-flow-wrapper')[0].scrollIntoView();
+
+                        return undefined;
+                    }
+
+                    writeFlowToForm(function () {
+                        submitForm.apply(form, args);
+                    });
+
+                    return undefined;
+                };
             });
         }());
     };

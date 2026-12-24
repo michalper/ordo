@@ -100,5 +100,17 @@
             <expectedResult type="string">score_at_least:10,score_at_least:10</expectedResult>
             <actualResult type="variable">readConditions</actualResult>
         </assertEquals>
+
+        <!-- Step 6: the Save buttons of the page save the canvas too. With the copy still not
+             connected the campaign is not saved and the problem is shown; without it, a value
+             changed on the canvas is there after opening the campaign again. -->
+        <click selector="#save" stepKey="clickSaveWithDisconnectedCopy"/>
+        <waitForText selector=".ordo-flow-error" userInput="not connected" stepKey="seeFlowProblem"/>
+        <executeJS function="var copies = document.querySelectorAll('.drawflow-node.ordo-flow-condition'); copies[1].querySelector('.ordo-flow-delete').click(); var field = copies[0].querySelector('[data-field=threshold]'); field.value = '25'; field.dispatchEvent(new Event('input', {bubbles: true}));" stepKey="removeCopyAndEditValue"/>
+        <click selector="#save" stepKey="clickSaveEditedCanvas"/>
+        <waitForText selector=".message-success" userInput="The campaign has been saved." stepKey="seeCanvasSaved"/>
+        <amOnPage url="admin/ordo/campaign/edit/entity_id/{$grabCampaignId}/" stepKey="reopenAfterCanvasSave"/>
+        <waitForElementVisible selector=".drawflow-node.ordo-flow-condition [data-field='threshold']" stepKey="waitForSavedCondition"/>
+        <seeInField selector=".drawflow-node.ordo-flow-condition [data-field='threshold']" userInput="25" stepKey="seeValueFromCanvas"/>
     </test>
 </tests>
