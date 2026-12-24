@@ -285,6 +285,16 @@ class SendSmsTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testAGuestOrderIsNotAnError(): void
+    {
+        $this->logger->expects(self::never())->method('error');
+        $this->smsSender->expects(self::never())->method(self::anything());
+
+        $context = ['is_guest' => true, 'order_id' => 5];
+        $this->makeAction()->execute($context, ['message' => 'Hello']);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testExecuteLogsErrorWhenCustomerIdIsZero(): void
     {
         $this->customerRepository->expects(self::never())->method('getById');

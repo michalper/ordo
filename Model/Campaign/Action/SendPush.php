@@ -8,6 +8,7 @@ use Ordo\Automation\Api\Campaign\ActionInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Campaign\ConsentTopicOptions;
 use Ordo\Automation\Model\Campaign\FrequencyCapGate;
+use Ordo\Automation\Model\Campaign\OrderContext;
 use Ordo\Automation\Model\Campaign\QuietHoursGate;
 use Ordo\Automation\Model\ConsentChannel;
 use Ordo\Automation\Model\ConsentManager;
@@ -68,7 +69,11 @@ class SendPush implements ActionInterface
         $campaignId = isset($context['campaign_id']) ? (int) $context['campaign_id'] : null;
         $variant = isset($context['ordo_split_variant']) ? (string) $context['ordo_split_variant'] : null;
         if ($customerId <= 0) {
-            $this->logger->error('Ordo_Automation: send_push action is missing customer_id in context.');
+            // A guest has no account, so there is nothing to do: not an error.
+            if (empty($context[OrderContext::IS_GUEST])) {
+                $this->logger->error('Ordo_Automation: send_push action is missing customer_id in context.');
+            }
+
             return;
         }
 

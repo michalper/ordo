@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ordo\Automation\Model\Campaign\Action;
 
+use Ordo\Automation\Model\Campaign\OrderContext;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -65,10 +66,14 @@ class ContextTargetResolver
         $value = trim((string) ($params[$fieldName] ?? ''));
 
         if ($target->isEmpty()) {
-            $this->logger->error(sprintf(
-                'Ordo_Automation: %s action has no customer_id or visitor_id in context to target.',
-                $actionLabel
-            ));
+            // A guest has no account, so there is nothing to do: not an error.
+            if (empty($context[OrderContext::IS_GUEST])) {
+                $this->logger->error(sprintf(
+                    'Ordo_Automation: %s action has no customer_id or visitor_id in context to target.',
+                    $actionLabel
+                ));
+            }
+
             return null;
         }
 
