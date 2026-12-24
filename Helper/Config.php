@@ -252,6 +252,7 @@ class Config
     private const string XML_PATH_EMAIL_TEMPLATE_VERSIONING_ENABLED
         = 'ordo_channels/email_template_versioning/enabled';
 
+    private const string XML_PATH_EMAIL_OWN_TRACKING = 'ordo_channels/email/own_tracking';
     private const string XML_PATH_EMAIL_SENDGRID_WEBHOOK_VERIFICATION_KEY
         = 'ordo_channels/email/sendgrid_webhook_verification_key';
 
@@ -1705,6 +1706,15 @@ class Config
      * Event Webhook settings page — Model\Email\SendGridSignatureValidator wraps this in PEM
      * armor before handing it to openssl_verify().
      */
+    /**
+     * Never together with SendGrid's own event reports: every open and click would come twice.
+     */
+    public function isOwnEmailTrackingEnabled(?int $storeId = null): bool
+    {
+        return $this->scopeConfig->isSetFlag(self::XML_PATH_EMAIL_OWN_TRACKING, ScopeInterface::SCOPE_STORE, $storeId)
+            && $this->getSendGridWebhookVerificationKey($storeId) === '';
+    }
+
     public function getSendGridWebhookVerificationKey(?int $storeId = null): string
     {
         return $this->decryptedConfig(self::XML_PATH_EMAIL_SENDGRID_WEBHOOK_VERIFICATION_KEY, $storeId);

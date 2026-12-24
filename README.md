@@ -128,6 +128,7 @@ access to that data.
   Conversations grid, not just receive and tag it.
 - Predictive send-time optimization — opt-in per `send_email` action, defers to each customer's own
   historically-best email open/click hour (email-only: the only channel with open/click data).
+  Opens and clicks come from SendGrid's reports, or are counted by the store itself.
 - Cookie consent for tracking — on-site tracking can wait until the visitor accepts cookies, in Magento's own
   notice or in another cookie tool.
 - On-site behavior tracking — a dependency-free JS snippet turning page/product/category views into campaign-engine

@@ -8,6 +8,7 @@ use Magento\Framework\Encryption\EncryptorInterface;
 use Ordo\Automation\Helper\Config;
 use Ordo\Automation\Model\Config\Source\AbandonedCartFallbackChannel;
 use Ordo\Automation\Model\Config\Source\AbTestDecisionMetric;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class ConfigTest extends TestCase
@@ -950,6 +951,31 @@ class ConfigTest extends TestCase
         self::assertSame('0', $this->config->getCookieConsentMode());
         self::assertSame('', $this->config->getCookieConsentName());
         self::assertSame('', $this->config->getCookieConsentText());
+    }
+
+    /**
+     * @return array<string, array{bool, string|null, bool}>
+     */
+    public static function ownEmailTracking(): array
+    {
+        return [
+            'on' => [true, null, true],
+            'off' => [false, null, false],
+            'on, but SendGrid reports already' => [true, 'sg-key', false],
+        ];
+    }
+
+    #[DataProvider('ownEmailTracking')]
+    public function testOwnEmailTrackingIsNotUsedTogetherWithSendGrid(bool $flag, ?string $key, bool $expected): void
+    {
+        $this->scopeConfig->method('isSetFlag')->willReturnMap([
+            ['ordo_channels/email/own_tracking', 'store', 3, $flag],
+        ]);
+        $this->scopeConfig->method('getValue')->willReturnMap([
+            ['ordo_channels/email/sendgrid_webhook_verification_key', 'store', 3, $key],
+        ]);
+
+        self::assertSame($expected, $this->config->isOwnEmailTrackingEnabled(3));
     }
 
     public function testObscureFieldGettersDecryptTheirConfiguredValue(): void

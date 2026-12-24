@@ -17,10 +17,29 @@ namespace Ordo\Automation\Model\Email;
 class PendingMessageIdHolder
 {
     private ?string $messageId = null;
+    private ?int $storeId = null;
 
-    public function set(string $messageId): void
+    /**
+     * @param int|null $storeId store view the email is sent for, null for the current one
+     */
+    public function set(string $messageId, ?int $storeId = null): void
     {
         $this->messageId = $messageId;
+        $this->storeId = $storeId;
+    }
+
+    /**
+     * Reads without clearing - for Plugin\Email\MimePartTrackingPlugin, which runs before the
+     * plugin that consumes the id.
+     */
+    public function getMessageId(): ?string
+    {
+        return $this->messageId;
+    }
+
+    public function getStoreId(): ?int
+    {
+        return $this->storeId;
     }
 
     /**
@@ -32,6 +51,7 @@ class PendingMessageIdHolder
     {
         $messageId = $this->messageId;
         $this->messageId = null;
+        $this->storeId = null;
 
         return $messageId;
     }
