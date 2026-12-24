@@ -11,7 +11,7 @@ use Ordo\Automation\Model\Cron\CronRunLogger;
 /**
  * Deletes pending popups that are no longer relevant: delivered long enough ago that the popup
  * frequency cap (Model\Campaign\Action\ShowPopup reads delivered rows for it) can't need them, or
- * expired without ever being polled. Same enforcement role as PruneVisitorEvents, for the same
+ * waited too long without ever being shown. Same enforcement role as PruneVisitorEvents, for the same
  * reason: ordo_pending_popup is meant to be a short-lived queue, not an ever-growing log.
  */
 class PrunePendingPopups extends AbstractGracePeriodPruneCron
@@ -45,6 +45,19 @@ class PrunePendingPopups extends AbstractGracePeriodPruneCron
             ],
             $deadline
         );
+
+        // Campaign popups have no expiry date of their own: without this one queued for a customer who
+        // didn't come back waited forever, and "last day of the sale" showed up a year later.
+        $maxAgeDays = $this->config->getPopupMaxAgeDays();
+        if ($maxAgeDays > 0) {
+            $deletedExpired += $this->deleteWhere(
+                [
+                    'delivered_at IS NULL',
+                    'created_at < ?' => date('Y-m-d H:i:s', (int) strtotime("-{$maxAgeDays} days")),
+                ],
+                $deadline
+            );
+        }
 
         $this->cronRunLogger->logSummary(sprintf(
             'pruned %d delivered and %d expired-undelivered pending popups',

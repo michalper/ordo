@@ -753,6 +753,7 @@ class ConfigTest extends TestCase
         self::assertSame(20, $this->config->getNotificationPollIntervalSeconds());
         self::assertSame(25, $this->config->getNpsSurveyPollIntervalSeconds());
         self::assertSame(24, $this->config->getPopupFrequencyCapHours());
+        self::assertSame(30, $this->config->getPopupMaxAgeDays());
         self::assertSame(100, $this->config->getScoreThreshold());
         self::assertSame(100, $this->config->getLoyaltySilverThreshold());
         self::assertSame(500, $this->config->getLoyaltyGoldThreshold());

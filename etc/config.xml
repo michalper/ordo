@@ -138,6 +138,7 @@
                 <retention_days>7</retention_days>
                 <popup_poll_interval_seconds>15</popup_poll_interval_seconds>
                 <popup_frequency_cap_hours>24</popup_frequency_cap_hours>
+                <popup_max_age_days>30</popup_max_age_days>
                 <notification_poll_interval_seconds>20</notification_poll_interval_seconds>
                 <nps_survey_poll_interval_seconds>25</nps_survey_poll_interval_seconds>
                 <social_proof_minimum_views>3</social_proof_minimum_views>
