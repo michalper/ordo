@@ -33,6 +33,7 @@ class TypeLabels
         return [
             'tag' => (string) __('Has Tag'),
             'order_total_gte' => (string) __('Order Total ≥'),
+            'order_placed_by' => (string) __('Order of a guest or a customer'),
             'cart_subtotal_gte' => (string) __('Cart Subtotal ≥'),
             'refund_total_gte' => (string) __('Refund Total ≥'),
             'visitor_tag' => (string) __('Visitor Has Tag (anonymous)'),
@@ -119,6 +120,7 @@ class TypeLabels
             'tag' => $tagsAndBehavior,
             'visitor_tag' => $tagsAndBehavior,
             'event_occurred' => $tagsAndBehavior,
+            'order_placed_by' => $orderAndPurchaseHistory,
             'order_total_gte' => $orderAndPurchaseHistory,
             'cart_subtotal_gte' => $orderAndPurchaseHistory,
             'refund_total_gte' => $orderAndPurchaseHistory,

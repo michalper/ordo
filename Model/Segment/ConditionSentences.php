@@ -27,6 +27,7 @@ class ConditionSentences
             'tag' => (string) __('Has the tag %1'),
             'visitor_tag' => (string) __('The visitor has the tag %1'),
             'order_total_gte' => (string) __('The order total is at least %1'),
+            'order_placed_by' => (string) __('The order was placed %1'),
             'cart_subtotal_gte' => (string) __('The cart subtotal is at least %1'),
             'refund_total_gte' => (string) __('The refunded amount is at least %1'),
             'score_at_least' => (string) __('Has a score of at least %1'),

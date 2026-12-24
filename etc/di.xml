@@ -374,6 +374,7 @@
             <argument name="conditions" xsi:type="array">
                 <item name="tag" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\HasTag</item>
                 <item name="order_total_gte" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\OrderTotalAtLeast</item>
+                <item name="order_placed_by" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\OrderPlacedBy</item>
                 <item name="cart_subtotal_gte" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\CartSubtotalAtLeast</item>
                 <item name="refund_total_gte" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\RefundTotalAtLeast</item>
                 <item name="visitor_tag" xsi:type="object">Ordo\Automation\Model\Campaign\Condition\VisitorHasTag</item>
