@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Model\Rule\Action\Discount;
 
 use Magento\Quote\Model\Quote;
+use Magento\Quote\Model\Quote\Address\Item as AddressItem;
 use Magento\Quote\Model\Quote\Item\AbstractItem;
 use Magento\Rule\Model\Condition\Combine;
 use Magento\SalesRule\Model\Rule;
@@ -24,9 +25,9 @@ use Magento\SalesRule\Model\Rule;
 class QualifyingSetTracker
 {
     /**
-     * @var array<string, string|null> rule, quote and its lines => sku chosen as free, or null if none qualified
+     * @var array<string, int|null> rule, quote and its lines => index of the free line, or null if none qualified
      */
-    private array $freeSkuByRuleAndQuote = [];
+    private array $freeLineByRuleAndQuote = [];
 
     public function isFreeItem(Rule $rule, AbstractItem $item): bool
     {
@@ -40,47 +41,41 @@ class QualifyingSetTracker
             ),
         ], JSON_THROW_ON_ERROR);
 
-        if (!array_key_exists($key, $this->freeSkuByRuleAndQuote)) {
-            $this->freeSkuByRuleAndQuote[$key] = $this->resolveCheapestQualifyingSku($rule, $candidates);
+        if (!array_key_exists($key, $this->freeLineByRuleAndQuote)) {
+            $this->freeLineByRuleAndQuote[$key] = $this->resolveCheapestQualifyingLine($rule, $candidates);
         }
 
-        $resolvedSku = $this->freeSkuByRuleAndQuote[$key];
+        $freeLine = $this->freeLineByRuleAndQuote[$key];
+        // Shipping to several addresses gives each address its own copy of the line.
+        $line = $item instanceof AddressItem ? $item->getQuoteItem() : $item;
 
-        return $resolvedSku !== null && $resolvedSku === $item->getSku();
+        return $freeLine !== null && $candidates[$freeLine] === $line;
     }
 
     /**
-     * Identifies the chosen item by SKU, not item id. `calculate()` is called with a
-     * `Quote\Address\Item` during real discount collection, and `getItemId()` is reliably
-     * null there — `Address\Item::importQuoteItem()` copies the source id into
-     * `quote_item_id`, not `item_id` — but that turned out unreliable too: at the point
-     * this tracker runs, even the underlying `Quote\Item` objects reached via
-     * `$item->getQuote()->getAllItems()` have a null item id (this quote hasn't fully
-     * round-tripped through the DB in this request yet). SKU is present and stable in both
-     * cases, and — since Magento merges a repeat `addProduct()` call for the same SKU into
-     * one line item by default — is a reliable stand-in for "this exact line item" for the
-     * qualifying-set use case here.
+     * The line is known by its place in the cart: item ids are still null here for a cart that was
+     * not saved yet, and the same SKU can be on several lines, for example a mug with two different
+     * engravings. Only one of them is free.
      *
      * @param list<AbstractItem> $candidates
      */
-    private function resolveCheapestQualifyingSku(Rule $rule, array $candidates): ?string
+    private function resolveCheapestQualifyingLine(Rule $rule, array $candidates): ?int
     {
         $cheapest = null;
 
-        foreach ($candidates as $candidate) {
+        foreach ($candidates as $index => $candidate) {
             if (!$this->qualifies($rule, $candidate)) {
                 continue;
             }
 
-            if ($cheapest === null || $candidate->getCalculationPrice() < $cheapest->getCalculationPrice()) {
-                $cheapest = $candidate;
+            if ($cheapest === null
+                || $candidate->getCalculationPrice() < $candidates[$cheapest]->getCalculationPrice()
+            ) {
+                $cheapest = $index;
             }
         }
 
-        /** @var string|null $sku */
-        $sku = $cheapest?->getSku();
-
-        return $sku;
+        return $cheapest;
     }
 
     /**

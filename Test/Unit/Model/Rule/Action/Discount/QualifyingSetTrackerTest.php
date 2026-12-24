@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ordo\Automation\Test\Unit\Model\Rule\Action\Discount;
 
 use Magento\Quote\Model\Quote;
+use Magento\Quote\Model\Quote\Address\Item as AddressItem;
 use Magento\Quote\Model\Quote\Item;
 use Magento\SalesRule\Model\Rule;
 use Magento\SalesRule\Model\Rule\Condition\Combine;
@@ -118,6 +119,33 @@ class QualifyingSetTrackerTest extends TestCase
         self::assertTrue($this->tracker->isFreeItem($this->ruleFor('gift', 'cap'), $cap));
     }
 
+    public function testOnlyOneOfTwoLinesWithTheSameSkuIsFree(): void
+    {
+        $first = $this->item(sku: 'mug', price: 10.0);
+        $second = $this->item(sku: 'mug', price: 10.0);
+        $this->inOneCart($first, $second);
+        $rule = $this->ruleFor('mug');
+
+        self::assertTrue($this->tracker->isFreeItem($rule, $first));
+        self::assertFalse($this->tracker->isFreeItem($rule, $second));
+    }
+
+    public function testACopyOfTheLineForOneOfSeveralAddresses(): void
+    {
+        $first = $this->item(sku: 'mug', price: 10.0);
+        $second = $this->item(sku: 'mug', price: 10.0);
+        $quote = $this->quoteWithItems(5, [$first, $second]);
+        $rule = $this->ruleFor('mug');
+
+        foreach ([[$first, true], [$second, false]] as [$line, $isFree]) {
+            $copy = $this->createStub(AddressItem::class);
+            $copy->method('getQuote')->willReturn($quote);
+            $copy->method('__call')->willReturnMap([['getQuoteItem', [], $line]]);
+
+            self::assertSame($isFree, $this->tracker->isFreeItem($rule, $copy));
+        }
+    }
+
     public function testAChangedCartIsDecidedAgain(): void
     {
         $rule = $this->ruleFor('shoes', 'cap');
@@ -152,10 +180,8 @@ class QualifyingSetTrackerTest extends TestCase
     }
 
     /**
-     * Deliberately does NOT mock getItemId() — real discount collection calls this with a
-     * Quote\Address\Item whose getItemId() is reliably null (see
-     * Model\Rule\Action\Discount\QualifyingSetTracker's docblock and VERIFICATION.md #17),
-     * which is exactly the real bug a getItemId()-based mock here would have hidden.
+     * Deliberately does NOT mock getItemId(): it is null for a cart that was not saved yet (see
+     * VERIFICATION.md #17), which a getItemId()-based mock here would hide.
      */
     private function item(
         string $sku,
