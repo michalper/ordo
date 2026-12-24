@@ -55,7 +55,7 @@ class CollectionTest extends TestCase
         self::assertSame(
             [
                 'view_count' => 'COALESCE(ordo_pp.view_count, 0)',
-                'purchase_count' => 'COALESCE(ordo_pp.purchase_count, 0)',
+                'purchase_count' => 'COALESCE(ordo_pp.purchase_count, 0) + 0e0',
                 'abandon_rate' => 'ordo_pp.abandon_rate',
             ],
             array_map('strval', $joinCalls[0][2])

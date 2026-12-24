@@ -27,7 +27,7 @@ class PublishButton extends GenericButton implements ButtonProviderInterface
             'label' => __('Publish'),
             'class' => 'action-secondary',
             'on_click' => $this->confirmedPostOnClick(
-                __('Publish this draft onto the live template? This immediately changes what send_email sends.'),
+                __('Publish this draft? Campaign emails will use it right away.'),
                 '*/*/publish'
             ),
             'sort_order' => 40,

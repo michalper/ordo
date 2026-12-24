@@ -217,8 +217,8 @@ class ProductPerformanceGridCollectionTest extends TestCase
         $rows = $this->loadRows();
 
         self::assertSame(
-            5,
-            (int) $this->findRow($rows, $sku)->getData('purchase_count'),
+            '5',
+            (string) $this->findRow($rows, $sku)->getData('purchase_count'),
             'purchase_count must be the real SUM(qty_ordered) across every non-canceled order for this sku.'
         );
     }

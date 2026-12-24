@@ -5,6 +5,10 @@
 /** @var \Ordo\Automation\Block\Adminhtml\Dashboard\DashboardViewModel $viewModel */
 $viewModel = $block->getData('view_model');
 $campaigns = $viewModel->getCampaigns();
+$whatsAppNavDesc = __('Manage and submit the templates your WhatsApp campaigns can use');
+$emailDraftNavDesc = __(
+    'Edit an email template as a draft without changing the emails sent now, then publish it when ready'
+);
 $segmentNavDesc = __(
     'Saved, reusable customer conditions — reference from any campaign via the "In Segment" condition'
 );
@@ -394,16 +398,13 @@ $segmentNavDesc = __(
                 [
                     'url' => $block->getUrl('ordo/whatsapptemplate/index'),
                     'title' => __('WhatsApp Templates'),
-                    'desc' => __('Manage and submit templates the send_whatsapp campaign action can use'),
+                    'desc' => $whatsAppNavDesc,
                     'icon' => 'message',
                 ],
                 [
                     'url' => $block->getUrl('ordo/emailtemplatedraft/index'),
                     'title' => __('Email Template Drafts'),
-                    'desc' => __(
-                        'Edit an email template as a draft without touching what send_email currently sends, '
-                        . 'then publish when ready'
-                    ),
+                    'desc' => $emailDraftNavDesc,
                     'icon' => 'inbox',
                 ],
                 [
