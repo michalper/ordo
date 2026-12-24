@@ -200,6 +200,18 @@ QUnit.module('Ordo_Automation/js/tracker (polling)', function () {
         assert.strictEqual(new URLSearchParams(env.fetchCalls[0].options.body).get('event_type'), 'page_view');
     });
 
+    QUnit.test('requests go to the address of the store', async function (assert) {
+        const env = loadTracker({ 'data-track-path': '/shop/pl/ordo/track/' });
+
+        env.dom.window.ordoTrack('page_view');
+        await env.dom.window.ordoSubscribeToPriceWatch(7, 'price_drop');
+
+        assert.deepEqual(
+            env.fetchCalls.map(function (call) { return call.url; }),
+            ['/shop/pl/ordo/track/event', '/shop/pl/ordo/track/registerpricewatch']
+        );
+    });
+
     QUnit.test('no polling starts when data-poll-enabled is not "1"', function (assert) {
         const env = loadTracker();
 
