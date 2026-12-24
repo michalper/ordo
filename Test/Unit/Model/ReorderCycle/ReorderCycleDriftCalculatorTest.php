@@ -8,6 +8,7 @@ use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
 use Magento\Framework\Stdlib\DateTime\DateTime;
 use Ordo\Automation\Model\ReorderCycle\ReorderCycleDriftCalculator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class ReorderCycleDriftCalculatorTest extends TestCase
@@ -144,5 +145,50 @@ class ReorderCycleDriftCalculatorTest extends TestCase
         $calculator->getDriftRatiosForAllCustomers();
         $calculator->resetSnapshotCache();
         $calculator->getDriftRatiosForAllCustomers();
+    }
+
+    /**
+     * @param array<string, string> $ageCondition
+     */
+    #[DataProvider('ageLimits')]
+    public function testAtRiskCustomersAreThoseWhoseOrderIsNotOverdueForTooLong(
+        int $maxAgeDays,
+        array $ageCondition
+    ): void {
+        $where = [];
+        $select = $this->createStub(Select::class);
+        $select->method('distinct')->willReturnSelf();
+        $select->method('from')->willReturnSelf();
+        $select->method('where')->willReturnCallback(
+            static function (string $condition, mixed $value) use (&$where, $select): Select {
+                $where[$condition] = $value;
+
+                return $select;
+            }
+        );
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchCol')->willReturn(['5', '7']);
+
+        self::assertSame(
+            [5, 7],
+            $this->makeCalculator($connection, 1700000000)->getAtRiskCustomerIds(0.75, $maxAgeDays)
+        );
+        self::assertSame([
+            'avg_interval_days >= ?' => 1,
+            'GREATEST(1700000000 - UNIX_TIMESTAMP(last_order_date), 0) / 86400 / avg_interval_days >= ?' => '0.75',
+        ] + $ageCondition, $where);
+    }
+
+    /**
+     * @return array<string, array{int, array<string, string>}>
+     */
+    public static function ageLimits(): array
+    {
+        return [
+            'limit' => [30, ['next_expected_date >= ?' => '2023-10-15']],
+            'one day' => [1, ['next_expected_date >= ?' => '2023-11-13']],
+            'no limit' => [0, []],
+        ];
     }
 }

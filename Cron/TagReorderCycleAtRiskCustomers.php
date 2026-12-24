@@ -32,22 +32,25 @@ class TagReorderCycleAtRiskCustomers
     {
         $groups = $this->storeSettingGroups->group(
             fn (int $storeId): ?array => $this->config->isReorderReminderEnabled($storeId)
-                ? ['threshold' => $this->config->getReorderAtRiskDriftRatio($storeId)]
+                ? [
+                    'threshold' => $this->config->getReorderAtRiskDriftRatio($storeId),
+                    'maxAgeDays' => $this->config->getReorderMaxAgeDays($storeId),
+                ]
                 : null
         );
         if ($groups === []) {
             return;
         }
 
-        $ratios = $this->driftCalculator->getDriftRatiosForAllCustomers();
-
         // Anyone previously tagged whose drift ratio has since dropped back below the threshold
-        // (they ordered again, or the cycle was recalculated) is no longer at risk -
-        // StoreTagSync clears the tag so a future drift can flag them fresh.
+        // (they ordered again, or the cycle was recalculated), or whose order is so overdue that
+        // reminders have stopped too, is no longer at risk - StoreTagSync clears the tag so a
+        // future drift can flag them fresh.
         $result = $this->storeTagSync->sync(
             $groups,
-            static fn (array $settings): array => array_keys(
-                array_filter($ratios, static fn (float $ratio): bool => $ratio >= $settings['threshold'])
+            fn (array $settings): array => $this->driftCalculator->getAtRiskCustomerIds(
+                $settings['threshold'],
+                $settings['maxAgeDays']
             ),
             self::TAG_REORDER_AT_RISK
         );

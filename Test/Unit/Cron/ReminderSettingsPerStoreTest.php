@@ -143,9 +143,15 @@ class ReminderSettingsPerStoreTest extends TestCase
 
     public function testAtRiskTagKeepsCustomersOfStoresWhereItIsOff(): void
     {
-        $config = $this->config('isReorderReminderEnabled', ['getReorderAtRiskDriftRatio' => [2 => 0.5, 3 => 0.9]]);
+        $config = $this->config('isReorderReminderEnabled', [
+            'getReorderAtRiskDriftRatio' => [2 => 0.5, 3 => 0.9],
+            'getReorderMaxAgeDays' => [2 => 30, 3 => 0],
+        ]);
         $calculator = $this->createStub(ReorderCycleDriftCalculator::class);
-        $calculator->method('getDriftRatiosForAllCustomers')->willReturn([10 => 1.0, 20 => 0.7, 30 => 0.7, 31 => 0.9]);
+        $calculator->method('getAtRiskCustomerIds')->willReturnMap([
+            [0.5, 30, [10, 20, 30, 31]],
+            [0.9, 0, [10, 31]],
+        ]);
         $tagManager = $this->createMock(CustomerTagManager::class);
         $tagManager->method('getCustomerIdsWithTag')->willReturn([11, 30]);
         $tagManager->expects(self::once())->method('syncTagForSet')
