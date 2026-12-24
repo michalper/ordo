@@ -6,6 +6,7 @@ namespace Ordo\Automation\Test\Unit\Controller\Adminhtml\Segment;
 use Magento\Backend\Model\View\Result\Redirect;
 use Ordo\Automation\Controller\Adminhtml\Segment\Delete;
 use Ordo\Automation\Model\Segment;
+use Ordo\Automation\Model\Segment\SegmentDeleter;
 use Ordo\Automation\Model\SegmentFactory;
 use Ordo\Automation\Model\ResourceModel\Segment as SegmentResource;
 use Ordo\Automation\Test\Unit\Controller\AbstractAdminActionTestCase;
@@ -29,7 +30,7 @@ class DeleteTest extends AbstractAdminActionTestCase
         $segmentFactory->expects(self::never())->method('create');
         $segmentResource = $this->createStub(SegmentResource::class);
 
-        $controller = new Delete($context, $segmentFactory, $segmentResource);
+        $controller = new Delete($context, $segmentFactory, $segmentResource, $this->createStub(SegmentDeleter::class));
         self::assertSame($redirect, $controller->execute());
     }
 
@@ -51,9 +52,10 @@ class DeleteTest extends AbstractAdminActionTestCase
 
         $segmentResource = $this->createMock(SegmentResource::class);
         $segmentResource->expects(self::once())->method('load')->with($segment, 5);
-        $segmentResource->expects(self::once())->method('delete')->with($segment);
+        $segmentDeleter = $this->createMock(SegmentDeleter::class);
+        $segmentDeleter->expects(self::once())->method('delete')->with(self::identicalTo($segment));
 
-        $controller = new Delete($context, $segmentFactory, $segmentResource);
+        $controller = new Delete($context, $segmentFactory, $segmentResource, $segmentDeleter);
         self::assertSame($redirect, $controller->execute());
     }
 
@@ -73,10 +75,15 @@ class DeleteTest extends AbstractAdminActionTestCase
         $segmentFactory = $this->createMock(SegmentFactory::class);
         $segmentFactory->method('create')->willReturn($segment);
 
-        $segmentResource = $this->createMock(SegmentResource::class);
-        $segmentResource->method('delete')->willThrowException(new \RuntimeException('locked'));
+        $segmentDeleter = $this->createStub(SegmentDeleter::class);
+        $segmentDeleter->method('delete')->willThrowException(new \RuntimeException('locked'));
 
-        $controller = new Delete($context, $segmentFactory, $segmentResource);
+        $controller = new Delete(
+            $context,
+            $segmentFactory,
+            $this->createStub(SegmentResource::class),
+            $segmentDeleter
+        );
         self::assertSame($redirect, $controller->execute());
     }
 }
