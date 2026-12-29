@@ -125,7 +125,7 @@ jobs:
         # workflow's own run summary) — same action already used for coverage below, just a
         # second invocation with a different report_type and file.
         if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./junit.xml
@@ -138,7 +138,7 @@ jobs:
         # the old action's embedded wrapper couldn't verify it ("gpg: Can't check signature: No
         # public key") — a Codecov-side issue, not this repo's config; v7 ships an updated
         # wrapper that trusts the current key.
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./clover.xml
