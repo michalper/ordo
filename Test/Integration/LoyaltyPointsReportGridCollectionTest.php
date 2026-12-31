@@ -77,9 +77,18 @@ class LoyaltyPointsReportGridCollectionTest extends TestCase
             'customer_id' => $customerId,
             'type' => $type,
             'points_delta' => $pointsDelta,
-            'created_at' => date('Y-m-15 00:00:00', (int) strtotime("-{$monthsAgo} months")),
+            'created_at' => date('Y-m-15 00:00:00', strtotime($this->monthStart($monthsAgo))),
         ]);
         $this->ledgerIds[] = (int) $connection->lastInsertId($table);
+    }
+
+    /**
+     * Counted from the first day of the month: "-37 months" from the 31st lands on a day that a
+     * 30-day month doesn't have and rolls over into the next month, merging two of the test's months.
+     */
+    private function monthStart(int $monthsAgo): string
+    {
+        return (new \DateTimeImmutable('first day of this month'))->modify("-{$monthsAgo} months")->format('Y-m-d');
     }
 
     public function testGetItemsAggregatesEarnRedeemExpireIntoACorrectMonthlyRunningTotal(): void
@@ -107,9 +116,9 @@ class LoyaltyPointsReportGridCollectionTest extends TestCase
         $collection = self::$objectManager->create(Collection::class);
         $rows = $collection->getItems();
 
-        $monthA = date('Y-m-01', strtotime('-37 months'));
-        $monthB = date('Y-m-01', strtotime('-36 months'));
-        $monthC = date('Y-m-01', strtotime('-35 months'));
+        $monthA = $this->monthStart(37);
+        $monthB = $this->monthStart(36);
+        $monthC = $this->monthStart(35);
 
         $byMonth = [];
         foreach ($rows as $row) {
@@ -153,7 +162,7 @@ class LoyaltyPointsReportGridCollectionTest extends TestCase
 
     public function testTheReportFollowsTheLedgerOnlyAfterARebuildIncludingRemovedRows(): void
     {
-        $month = date('Y-m-01', (int) strtotime('-38 months'));
+        $month = $this->monthStart(38);
         $this->insertLedgerRow(900003, LoyaltyPointsManager::TYPE_EARN, 70, monthsAgo: 38);
         $totals = self::$objectManager->create(LoyaltyMonthlyTotals::class);
         $totals->recount();
