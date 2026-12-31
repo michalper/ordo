@@ -53,7 +53,7 @@
         ],
         "cs-check": "php-cs-fixer fix --dry-run --diff",
         "phpcs-check": "phpcs",
-        "phpcs-marketplace-check": "phpcs --standard=Magento2 --extensions=php,phtml --error-severity=10 --warning-severity=0 --ignore-annotations --parallel=4 --ignore=vendor/*,node_modules/*,.magento_cache/* .",
+        "phpcs-marketplace-check": "phpcs --standard=Magento2 --extensions=php,phtml --error-severity=10 --warning-severity=0 --ignore-annotations --parallel=4 --ignore=vendor/*,node_modules/*,.magento_cache/*,demo/* .",
         "rector-check": "rector process --dry-run",
         "fuzz-check": [
             "php-fuzzer fuzz Test/Fuzz/group_walker_target.php Test/Fuzz/corpus --max-runs=20000",

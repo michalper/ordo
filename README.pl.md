@@ -190,6 +190,9 @@ bin/magento setup:upgrade
 bin/magento cache:flush
 ```
 
+Żeby wypróbować Ordo bez własnego sklepu, uruchom [sklep demo](demo/README.md): jedno polecenie Dockera stawia sklep
+z przykładowymi danymi i trzema kampaniami.
+
 ## Dokumentacja
 
 - [ROADMAP.md](ROADMAP.md) — co jest jeszcze otwarte.

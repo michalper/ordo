@@ -18,6 +18,7 @@
 /.playwright-mcp/ export-ignore
 /Test/Perf/ export-ignore
 /clover.xml export-ignore
+/demo/ export-ignore
 /junit.xml export-ignore
 /node_modules/ export-ignore
 /vendor/ export-ignore

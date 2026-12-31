@@ -1,0 +1,22 @@
+# A test store with Ordo, sample data and three campaigns. See README.md.
+name: ordo-demo
+
+services:
+  store:
+    image: ghcr.io/controlaltdelete-nl/magento2-in-a-box/mage-os-community-edition:php85-fpm-mage-os4.2.0
+    ports:
+      - "127.0.0.1:8090:80"
+      - "127.0.0.1:8091:8025"
+    environment:
+      URL: http://localhost:8090/
+      ENABLE_MAILPIT: "true"
+      # Test login, only for this store on your own computer.
+      ADMIN_USER: demo
+      ADMIN_PASSWORD: ordo-demo-123
+      ORDO_VERSION: ${ORDO_VERSION:-}
+      CUSTOM_ENTRYPOINT_ONCE_COMMAND: bash /demo/setup.sh
+      CUSTOM_ENTRYPOINT_COMMAND: bash /demo/cron.sh > /dev/null 2>&1 &
+    volumes:
+      - .:/demo:ro
+    healthcheck:
+      start_period: 30m

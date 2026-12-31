@@ -187,6 +187,9 @@ bin/magento setup:upgrade
 bin/magento cache:flush
 ```
 
+To try Ordo without your own store, start [the demo store](demo/README.md): one Docker command gives you a store with
+sample data and three campaigns.
+
 ### Before removing the module
 
 Cart price rules are stored by Magento and stay after the module is gone. Rules that use something from this module then
