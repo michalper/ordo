@@ -33,7 +33,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  images:
+    uses: ./.github/workflows/ci-images.yml
+
   zap-full-scan:
+    needs: images
     runs-on: ubuntu-24.04
     # A real full/active scan of this app was confirmed (2026-09-23 CI run) to still be running
     # at the 60-minute mark and get killed by the job timeout before ever producing a report -
@@ -44,7 +48,7 @@ jobs:
 
     services:
       mysql:
-        image: mysql:8.0
+        image: ${{ needs.images.outputs.mysql }}
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
           MYSQL_DATABASE: magento
@@ -55,7 +59,7 @@ jobs:
           --health-interval=10s --health-timeout=5s --health-retries=10
 
       opensearch:
-        image: opensearchproject/opensearch:2.19.9
+        image: ${{ needs.images.outputs.opensearch }}
         env:
           discovery.type: single-node
           DISABLE_SECURITY_PLUGIN: "true"

@@ -53,10 +53,14 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Enable auto-merge for patch/minor bumps
+        # Not for the browser and mail catcher images: only MFTF uses them, and that doesn't run on
+        # pull requests. Start it by hand on such a branch before merging.
         if: >-
           ${{
-            steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
-            steps.metadata.outputs.update-type == 'version-update:semver-minor'
+            !contains(steps.metadata.outputs.dependency-names, 'selenium') &&
+            !contains(steps.metadata.outputs.dependency-names, 'mailhog') &&
+            (steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+            steps.metadata.outputs.update-type == 'version-update:semver-minor')
           }}
         # --squash: the only merge method this repo allows (squash-merge-only, see repo settings).
         run: gh pr merge --auto --squash "$PR_URL"

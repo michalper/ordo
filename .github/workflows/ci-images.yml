@@ -1,0 +1,40 @@
+name: CI images
+
+# Called by the workflows that start Magento. Reads the image versions from
+# .github/ci-images/docker-compose.yml, the file Dependabot updates - docs/adr/0173.
+
+on:
+  workflow_call:
+    outputs:
+      mysql:
+        value: ${{ jobs.read.outputs.mysql }}
+      opensearch:
+        value: ${{ jobs.read.outputs.opensearch }}
+      selenium:
+        value: ${{ jobs.read.outputs.selenium }}
+      mailhog:
+        value: ${{ jobs.read.outputs.mailhog }}
+
+permissions:
+  contents: read
+
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    outputs:
+      mysql: ${{ steps.images.outputs.mysql }}
+      opensearch: ${{ steps.images.outputs.opensearch }}
+      selenium: ${{ steps.images.outputs.selenium }}
+      mailhog: ${{ steps.images.outputs.mailhog }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read the image versions
+        id: images
+        # Fails on a missing image: GitHub silently skips a service whose image is empty.
+        run: |
+          for name in mysql opensearch selenium mailhog; do
+            image="$(yq -e ".services.${name}.image" .github/ci-images/docker-compose.yml)"
+            echo "${name}=${image}" | tee -a "$GITHUB_OUTPUT"
+          done

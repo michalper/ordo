@@ -50,3 +50,15 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+
+  # The images the test workflows start - see .github/ci-images/docker-compose.yml. Which MySQL and
+  # OpenSearch lines are allowed is decided by the Magento versions we test on, not by what is newest.
+  - package-ecosystem: docker-compose
+    directory: "/.github/ci-images"
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "mysql"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "opensearchproject/opensearch"
+        update-types: ["version-update:semver-major"]
