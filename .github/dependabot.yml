@@ -15,6 +15,11 @@ version: 2
 # an earlier version of this comment claimed secrets are withheld outright for every
 # Dependabot-triggered run regardless of ecosystem, which was wrong). CODECOV_TOKEN/SONAR_TOKEN
 # were added here too for the same reason — see ci.yml/coverage.yml's own comments.
+#
+# This block only supplies the login. Where to look for packages comes from "repositories" in
+# composer.json, so repo.magento.com has to be listed there too; without it every composer run failed
+# with "magento/framework could not be found". Keep that entry a list ([{...}]): Dependabot ignores
+# the {"name": {...}} form.
 registries:
   magento-repo:
     type: composer-repository
