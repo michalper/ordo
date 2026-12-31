@@ -113,15 +113,26 @@ slogan or feature text, no Adobe/Magento name or logo, per Adobe's icon content 
 
 ## Screenshots
 
-At least 2 required; both below are ready, the first becomes the listing's thumbnail:
+At least 2 required; all below are ready, the first becomes the listing's thumbnail:
 
 1. `docs/marketplace/screenshots/01-campaign-builder.jpg` — the Flow canvas: an `Order Placed` trigger
    feeding a `Send Email` action into a `Generate Coupon` action, showing the core visual campaign builder.
 2. `docs/marketplace/screenshots/02-trigger-condition-action.jpg` — the same canvas with all three node
    types in one chain: `Tag Added` trigger → `Has Tag` condition → `Send Email` action, showing the
    conditions layer the first screenshot doesn't.
+3. `docs/marketplace/screenshots/03-flow-trigger-menu.jpg` — everything that can start a campaign.
+4. `docs/marketplace/screenshots/04-segment-count.jpg` — a segment written in plain sentences, with a count of
+   matching customers.
+5. `docs/marketplace/screenshots/05-order-approval-grid.jpg` — orders held for approval and the decisions.
+6. `docs/marketplace/screenshots/06-free-gift-offer-edit.jpg` — free gifts that grow with the cart value.
+7. `docs/marketplace/screenshots/07-conversations.jpg` — SMS and WhatsApp replies answered from the admin.
+8. `docs/marketplace/screenshots/08-report-revenue.jpg` — orders with their revenue, coupon and campaign.
+9. `docs/marketplace/screenshots/09-rfm-report.jpg` — customers scored by how recently, often and much they buy.
+10. `docs/marketplace/screenshots/10-referrals-grid.jpg` — who invited whom, with a duplicate sign-up warning.
 
-Both captured from `magento-ordo-test/`'s admin (`ordo/campaign/new`, a template loaded from "Load a
+Screenshots 3-10 are the wiki's own images (test store data only), scaled to 2000 px wide.
+
+The first two were captured from `magento-ordo-test/`'s admin (`ordo/campaign/new`, a template loaded from "Load a
 Template" then one trigger chain removed for a single clean flow, canvas fit-to-screen). Neither was saved
 as a real campaign — the sandbox's own campaign grid is untouched.
 
