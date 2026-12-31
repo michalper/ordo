@@ -31,7 +31,7 @@
         "ext-pdo": "*",
         "bitexpert/phpstan-magento": "^0.45",
         "friendsofphp/php-cs-fixer": "^3.95",
-        "infection/infection": "0.35.9",
+        "infection/infection": "0.35.16",
         "magento/magento-coding-standard": "^41",
         "magento/magento2-functional-testing-framework": "^5.0 || ^6.0 || ^7.0",
         "nikic/php-fuzzer": "^0.0.11",
