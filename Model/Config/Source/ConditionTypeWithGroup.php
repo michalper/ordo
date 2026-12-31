@@ -24,8 +24,10 @@ class ConditionTypeWithGroup implements OptionSourceInterface
     }
 
     /**
-     * @return array<int, array{value: string, label: string|\Magento\Framework\Phrase}
-     *     |array{value: array<int, array{value: string, label: string}>, label: string}>
+     * @return array<int, array{
+     *     value: string|array<int, array{value: string, label: string}>,
+     *     label: string|\Magento\Framework\Phrase
+     * }>
      */
     public function toOptionArray(): array
     {

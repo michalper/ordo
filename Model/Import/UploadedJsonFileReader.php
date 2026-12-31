@@ -45,8 +45,8 @@ class UploadedJsonFileReader
 
         try {
             $contents = $this->fileDriver->fileGetContents($tmpName);
-        } catch (\Exception) {
-            throw new \InvalidArgumentException('That file is not valid JSON.');
+        } catch (\Exception $e) {
+            throw new \InvalidArgumentException('That file is not valid JSON.', previous: $e);
         }
 
         $decoded = json_decode($contents, true);
