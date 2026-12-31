@@ -14,6 +14,8 @@
          are still caught: `composer phpcs-marketplace-check` (and its CI step) scans the whole
          repo, Test/ included, the way Adobe's Marketplace review does. -->
     <exclude-pattern>*/Test/*</exclude-pattern>
+    <!-- A script for the demo store (demo/README.md), not part of the module. -->
+    <exclude-pattern>*/demo/*</exclude-pattern>
 
     <rule ref="Magento2">
         <!--
