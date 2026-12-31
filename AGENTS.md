@@ -114,7 +114,7 @@ grep it for `'` and reword around it (drop the apostrophe, don't try to escape i
 
 ## PRs auto-merge once CI is green
 
-`main` has branch protection with required status checks: `unit-tests`, `static-analysis`, `rector`, `coding-standard`, `php-coverage`, `js-coverage`, `sonar`, `mutation-testing` (80% on a PR's changed lines alone - ADR 0101; the whole module, gated at `minMsi`/`minCoveredMsi` 69 in `infection.json5`, runs only on `main` after a merge - ADR 0127), `codecov/patch`, `codecov/project`, `api-tests`, `integration-tests`. Repo settings have `allow_auto_merge` and `delete_branch_on_merge` both on.
+`main` has branch protection with required status checks: `unit-tests`, `static-analysis`, `rector`, `coding-standard`, `php-coverage`, `js-coverage`, `sonar`, `mutation-testing` (80% on a PR's changed lines alone - ADR 0101; the whole module, gated at `minMsi`/`minCoveredMsi` 69 in `infection.json5`, runs only on `main` after a merge - ADR 0127 - and not when only Markdown changed since the last green run there - ADR 0174), `codecov/patch`, `codecov/project`, `api-tests`, `integration-tests`. Repo settings have `allow_auto_merge` and `delete_branch_on_merge` both on.
 
 This list was already caught drifting from the live API once (see git history of this paragraph) — re-verify it against `gh api repos/{owner}/{repo}/branches/main/protection` occasionally rather than trusting this paragraph on faith.
 
