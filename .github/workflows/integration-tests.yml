@@ -43,6 +43,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  images:
+    uses: ./.github/workflows/ci-images.yml
+
   changes:
     # Same path-filter gate ci.yml's own "changes" job uses - see that file's comment for the
     # full reasoning. This workflow's full Magento install + matrix is one of the most expensive
@@ -69,7 +72,7 @@ jobs:
         run: echo "code=true" >> "$GITHUB_OUTPUT"
 
   integration-tests-magento:
-    needs: changes
+    needs: [changes, images]
     if: needs.changes.outputs.code == 'true'
     # Paired, not a full cross-product: README/composer.json claim support for both Magento
     # 2.4.8 and 2.4.9, but every PHP version each one actually supports differs (2.4.8: 8.3/8.4;
@@ -91,7 +94,7 @@ jobs:
 
     services:
       mysql:
-        image: mysql:8.0
+        image: ${{ needs.images.outputs.mysql }}
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
           MYSQL_DATABASE: magento
@@ -102,7 +105,7 @@ jobs:
           --health-interval=10s --health-timeout=5s --health-retries=10
 
       opensearch:
-        image: opensearchproject/opensearch:2.19.9
+        image: ${{ needs.images.outputs.opensearch }}
         env:
           discovery.type: single-node
           DISABLE_SECURITY_PLUGIN: "true"
@@ -233,14 +236,15 @@ jobs:
     # unit-tests-php split already uses, for the same reason: a matrixed job's own context would
     # otherwise stop satisfying that check, and renaming the branch-protection entry itself needs
     # an admin edit AGENTS.md already flags as too sensitive to make without asking.
-    needs: integration-tests-magento
+    needs: [integration-tests-magento, images]
     if: always()
     runs-on: ubuntu-24.04
     steps:
       - name: Fail if any leg of the Magento version matrix failed
         # 'skipped' is fine here too - the changes job's own gate decided nothing PHP-relevant
         # changed, so integration-tests-magento never ran at all rather than ran and failed.
-        if: ${{ needs.integration-tests-magento.result != 'success' && needs.integration-tests-magento.result != 'skipped' }}
+        # A failed 'images' job skips the tests as well, so that one has to be checked itself.
+        if: ${{ needs.images.result != 'success' || (needs.integration-tests-magento.result != 'success' && needs.integration-tests-magento.result != 'skipped') }}
         run: exit 1
 
   trigger-release:
