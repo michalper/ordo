@@ -8,6 +8,7 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/michalper/ordo/badge)](https://scorecard.dev/viewer/?uri=github.com/michalper/ordo)
 [![PHP](https://img.shields.io/badge/php-8.3%2B-777bb4)](composer.json)
 [![Magento](https://img.shields.io/badge/magento-2.4.8%20%7C%202.4.9-orange)](composer.json)
+[![Mage-OS](https://img.shields.io/badge/mage--os-4.2-orange)](#kompatybilność)
 [![License: OSL-3.0](https://img.shields.io/badge/license-OSL--3.0-blue)](LICENSE)
 [![Dependabot](https://img.shields.io/badge/dependabot-enabled-025E8C?logo=dependabot&logoColor=white)](.github/dependabot.yml)
 [![Code Style](https://img.shields.io/badge/code%20style-Magento2%20Coding%20Standard-orange)](phpcs.xml.dist)
@@ -169,6 +170,8 @@ Każda funkcja ma własny przełącznik w **Stores → Configuration → Ordo Au
 
 ## Kompatybilność
 
+- **Mage-OS** — moduł zainstalowany z Packagista i sprawdzony na Mage-OS 4.2.0 (na bazie Magento 2.4.9) z PHP 8.5:
+  instalacja, strony panelu i kampania uruchomiona testowym zamówieniem.
 - **Hyvä** — każdy element po stronie sklepu (skrypt do śledzenia zachowań, service worker Web Push, widgety
   popup/powiadomień/ankiet, strona "Moje oferty" w panelu klienta) to ręcznie pisany, bezzależnościowy JavaScript
   i zwykły HTML renderowany po stronie serwera — żadnego jQuery, Knockout, `x-magento-init` ani modułu RequireJS

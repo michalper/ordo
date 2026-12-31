@@ -9,6 +9,7 @@
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17032/badge)](https://www.bestpractices.dev/projects/17032)
 [![PHP](https://img.shields.io/badge/php-8.3%2B-777bb4)](composer.json)
 [![Magento](https://img.shields.io/badge/magento-2.4.8%20%7C%202.4.9-orange)](composer.json)
+[![Mage-OS](https://img.shields.io/badge/mage--os-4.2-orange)](#compatibility)
 [![License: OSL-3.0](https://img.shields.io/badge/license-OSL--3.0-blue)](LICENSE)
 [![Dependabot](https://img.shields.io/badge/dependabot-enabled-025E8C?logo=dependabot&logoColor=white)](.github/dependabot.yml)
 [![Code Style](https://img.shields.io/badge/code%20style-Magento2%20Coding%20Standard-orange)](phpcs.xml.dist)
@@ -167,6 +168,8 @@ Every feature has its own config toggle under **Stores → Configuration → Ord
 
 ## Compatibility
 
+- **Mage-OS** — installed from Packagist and tested on Mage-OS 4.2.0 (based on Magento 2.4.9) with PHP 8.5: setup,
+  the admin pages, and a campaign started by a test order.
 - **Hyvä** — every storefront-facing piece (on-site tracking snippet, Web Push service worker, popup/notification/
   survey widgets, the account-area "My Offers" page) is hand-written, dependency-free JavaScript and plain server-
   rendered HTML — no jQuery, Knockout, `x-magento-init`, or RequireJS module anywhere in `view/frontend/`, so none
