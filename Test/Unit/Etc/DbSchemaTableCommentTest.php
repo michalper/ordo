@@ -29,4 +29,21 @@ class DbSchemaTableCommentTest extends TestCase
         }
         self::assertGreaterThan(50, $tables);
     }
+
+    /**
+     * MySQL drops a backslash from a comment, so the stored text never matches this file and
+     * setup:db:status asks for setup:upgrade forever. Write class names with a slash.
+     */
+    public function testNoCommentContainsABackslash(): void
+    {
+        $schema = simplexml_load_file(__DIR__ . '/../../../etc/db_schema.xml');
+        self::assertNotFalse($schema);
+
+        $comments = $schema->xpath('//@comment');
+        self::assertIsArray($comments);
+        self::assertGreaterThan(500, count($comments));
+        foreach ($comments as $comment) {
+            self::assertStringNotContainsString('\\', (string) $comment);
+        }
+    }
 }

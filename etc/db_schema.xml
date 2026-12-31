@@ -39,8 +39,8 @@
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="quote_id" padding="10" unsigned="true" nullable="false" comment="quote.entity_id"/>
         <column xsi:type="timestamp" name="sent_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Sent At"/>
-        <column xsi:type="int" name="message_log_id" padding="10" unsigned="true" nullable="true" comment="ordo_message_log.entity_id this reminder's own real send was logged as, if it was a real customer (not a guest) - Cron\SendAbandonedCartFallbackReminders reads ordo_message_log_event through this to check whether the reminder was opened before falling back to SMS/WhatsApp"/>
-        <column xsi:type="timestamp" name="fallback_sent_at" nullable="true" comment="When Cron\SendAbandonedCartFallbackReminders attempted a cross-channel fallback for this reminder, if ever - null means either not yet due, opened before it became due, or fallback is disabled"/>
+        <column xsi:type="int" name="message_log_id" padding="10" unsigned="true" nullable="true" comment="ordo_message_log.entity_id this reminder's own real send was logged as, if it was a real customer (not a guest) - Cron/SendAbandonedCartFallbackReminders reads ordo_message_log_event through this to check whether the reminder was opened before falling back to SMS/WhatsApp"/>
+        <column xsi:type="timestamp" name="fallback_sent_at" nullable="true" comment="When Cron/SendAbandonedCartFallbackReminders attempted a cross-channel fallback for this reminder, if ever - null means either not yet due, opened before it became due, or fallback is disabled"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="entity_id"/>
         </constraint>
@@ -238,8 +238,8 @@
         <column xsi:type="int" name="referrer_customer_id" padding="10" unsigned="true" nullable="false" comment="Customer whose referral code was used"/>
         <column xsi:type="int" name="referred_customer_id" padding="10" unsigned="true" nullable="false" comment="Customer who registered using the code - can only be referred once"/>
         <column xsi:type="varchar" name="status" nullable="false" length="20" default="pending" comment="pending|converted - converted once the referred customer places their first order"/>
-        <column xsi:type="varchar" name="signup_ip" nullable="true" length="45" comment="Referred customer's registration IP (RemoteAddress, captured by Observer\RedeemReferralCode) - long enough for IPv6. Null if it could not be read. See docs/adr/0056."/>
-        <column xsi:type="boolean" name="duplicate_ip_flag" nullable="false" default="0" comment="Set at insert time by Model\ReferralManager::recordSignup() when signup_ip matches another referred signup already recorded under the same referrer - a fraud/duplicate-identity signal, not a block. See docs/adr/0056."/>
+        <column xsi:type="varchar" name="signup_ip" nullable="true" length="45" comment="Referred customer's registration IP (RemoteAddress, captured by Observer/RedeemReferralCode) - long enough for IPv6. Null if it could not be read. See docs/adr/0056."/>
+        <column xsi:type="boolean" name="duplicate_ip_flag" nullable="false" default="0" comment="Set at insert time by Model/ReferralManager::recordSignup() when signup_ip matches another referred signup already recorded under the same referrer - a fraud/duplicate-identity signal, not a block. See docs/adr/0056."/>
         <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
         <column xsi:type="timestamp" name="converted_at" nullable="true" comment="Set when status becomes converted"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
@@ -326,17 +326,17 @@
         <column xsi:type="varchar" name="name" nullable="false" length="255" comment="Admin-facing name"/>
         <column xsi:type="boolean" name="enabled" nullable="false" default="1" comment="Enabled"/>
         <column xsi:type="boolean" name="customer_facing" nullable="false" default="0" comment="Opt-in: exposes this segment's id/name via the ordoMySegments GraphQL query for storefront personalization. Off by default - most segments (e.g. ones built only for segment_blast/in_segment) are internal/operational and name/exist for an admin's own purposes, not a customer-safe label - see docs/adr/0096-graphql-my-segments.md"/>
-        <column xsi:type="varchar" name="condition_logic" nullable="false" length="3" default="all" comment="'all' (AND, default) or 'any' (OR) across this segment's conditions - see Model\Segment\SegmentMatcher/SegmentMemberResolver"/>
+        <column xsi:type="varchar" name="condition_logic" nullable="false" length="3" default="all" comment="'all' (AND, default) or 'any' (OR) across this segment's conditions - see Model/Segment/SegmentMatcher/SegmentMemberResolver"/>
         <column xsi:type="int" name="estimated_audience_size" padding="10" unsigned="true" nullable="true"
-                comment="Cached count of customers currently matching this segment, refreshed periodically by Cron\RecalculateSegmentAudienceSizes for the segment grid. Null means never computed yet (e.g. brand new segment) - see Model\Segment\SegmentMemberResolver for the live, on-demand equivalent used on the edit page and by BulkAction."/>
+                comment="Cached count of customers currently matching this segment, refreshed periodically by Cron/RecalculateSegmentAudienceSizes for the segment grid. Null means never computed yet (e.g. brand new segment) - see Model/Segment/SegmentMemberResolver for the live, on-demand equivalent used on the edit page and by BulkAction."/>
         <column xsi:type="timestamp" name="audience_size_computed_at" nullable="true"
                 comment="When estimated_audience_size was last refreshed - shown next to the grid count so it reads as a snapshot, not a live number"/>
         <column xsi:type="varchar" name="audience_size_status" nullable="false" length="8" default="idle"
-                comment="idle, queued (an admin asked for a recount, waiting in the ordo.automation.segment.audience_size queue) or running (being counted by the queue consumer or the hourly cron). The per-segment lock for every recount path - see Model\Segment\AudienceSizeRecountState"/>
+                comment="idle, queued (an admin asked for a recount, waiting in the ordo.automation.segment.audience_size queue) or running (being counted by the queue consumer or the hourly cron). The per-segment lock for every recount path - see Model/Segment/AudienceSizeRecountState"/>
         <column xsi:type="timestamp" name="audience_size_requested_at" nullable="true"
                 comment="When audience_size_status last left idle - a queued/running status older than AudienceSizeRecountState::STALE_AFTER_SECONDS counts as idle again (crashed consumer)"/>
         <column xsi:type="timestamp" name="members_computed_at" nullable="true"
-                comment="When ordo_segment_member was last rewritten for this segment (same recount pass as estimated_audience_size). Null means no stored membership for the current definition yet - never counted, or saved since - see Model\Segment\SegmentMemberStore and docs/adr/0117"/>
+                comment="When ordo_segment_member was last rewritten for this segment (same recount pass as estimated_audience_size). Null means no stored membership for the current definition yet - never counted, or saved since - see Model/Segment/SegmentMemberStore and docs/adr/0117"/>
         <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
         <column xsi:type="timestamp" name="updated_at" on_update="true" nullable="false" default="CURRENT_TIMESTAMP" comment="Updated At"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
@@ -365,7 +365,7 @@
     <table name="ordo_segment_condition" resource="default" engine="innodb" comment="One AND-ed condition on a segment — same type/params shape as ordo_campaign_condition, evaluated through the same ConditionPool">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="segment_id" padding="10" unsigned="true" nullable="false" comment="ordo_segment.entity_id"/>
-        <column xsi:type="varchar" name="type" nullable="false" length="64" comment="Condition type key, matches Model\Campaign\ConditionPool registration"/>
+        <column xsi:type="varchar" name="type" nullable="false" length="64" comment="Condition type key, matches Model/Campaign/ConditionPool registration"/>
         <column xsi:type="text" name="params" nullable="true" comment="JSON-encoded condition configuration"/>
         <column xsi:type="smallint" name="sort_order" unsigned="true" nullable="false" default="0" comment="Sort Order"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
@@ -398,9 +398,9 @@
         </index>
     </table>
 
-    <table name="ordo_segment_bulk_action_claim" resource="default" engine="innodb" comment="Per-customer claim for one Model\Queue\SegmentBulkActionPublisher chunk (batch_id) - closes a real redelivery gap: the Magento queue can redeliver a message after a consumer crash, and the per-customer loop in Model\Queue\SegmentBulkActionConsumer has no other checkpoint, so a redelivered chunk would otherwise re-apply the action (e.g. add_points) to every customer already processed before the crash, not just the ones never reached. No FK to ordo_customer_tag/customer_entity - same small-table, no-cascade-needed reasoning as ordo_customer_tag itself. Pruned by Cron\PruneSegmentBulkActionClaims - a claim only needs to outlive the redelivery window of the broker itself, not accumulate forever. NOTE: table-level comments are wrapped in single quotes by the Magento schema generator - never use an apostrophe here (see docs/adr/0079).">
+    <table name="ordo_segment_bulk_action_claim" resource="default" engine="innodb" comment="Per-customer claim for one Model/Queue/SegmentBulkActionPublisher chunk (batch_id) - closes a real redelivery gap: the Magento queue can redeliver a message after a consumer crash, and the per-customer loop in Model/Queue/SegmentBulkActionConsumer has no other checkpoint, so a redelivered chunk would otherwise re-apply the action (e.g. add_points) to every customer already processed before the crash, not just the ones never reached. No FK to ordo_customer_tag/customer_entity - same small-table, no-cascade-needed reasoning as ordo_customer_tag itself. Pruned by Cron/PruneSegmentBulkActionClaims - a claim only needs to outlive the redelivery window of the broker itself, not accumulate forever. NOTE: table-level comments are wrapped in single quotes by the Magento schema generator - never use an apostrophe here (see docs/adr/0079).">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
-        <column xsi:type="varchar" name="batch_id" length="36" nullable="false" comment="UUID generated once per published chunk (Model\Queue\SegmentBulkActionPublisher::publish()) - identifies exactly one message, not the segment/action it came from, since the same segment+action can legitimately be re-run later as a fresh bulk action with a new batch_id"/>
+        <column xsi:type="varchar" name="batch_id" length="36" nullable="false" comment="UUID generated once per published chunk (Model/Queue/SegmentBulkActionPublisher::publish()) - identifies exactly one message, not the segment/action it came from, since the same segment+action can legitimately be re-run later as a fresh bulk action with a new batch_id"/>
         <column xsi:type="int" name="customer_id" padding="10" unsigned="true" nullable="false" comment="Customer ID"/>
         <column xsi:type="timestamp" name="claimed_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Claimed At"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
@@ -415,7 +415,7 @@
         </index>
     </table>
 
-    <table name="ordo_segment_audience_size_history" resource="default" engine="innodb" comment="Append-only snapshot history for ordo_segment.estimated_audience_size - one row per segment each time a Model\Segment\SegmentAudienceSizeRecalculator pass finds its size changed. Closes the how-has-this-segment-grown-or-shrunk-over-the-last-3-months gap, where ordo_segment itself only ever holds the latest snapshot.">
+    <table name="ordo_segment_audience_size_history" resource="default" engine="innodb" comment="Append-only snapshot history for ordo_segment.estimated_audience_size - one row per segment each time a Model/Segment/SegmentAudienceSizeRecalculator pass finds its size changed. Closes the how-has-this-segment-grown-or-shrunk-over-the-last-3-months gap, where ordo_segment itself only ever holds the latest snapshot.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="segment_id" padding="10" unsigned="true" nullable="false" comment="ordo_segment.entity_id"/>
         <column xsi:type="int" name="audience_size" padding="10" unsigned="true" nullable="false" comment="Matching-customer count as of this snapshot"/>
@@ -488,7 +488,7 @@
     <table name="ordo_campaign" resource="default" engine="innodb" comment="A configurable when-X-happens-and-Y-is-true-do-Z marketing rule">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="varchar" name="name" nullable="false" length="255" comment="Admin-facing name"/>
-        <column xsi:type="varchar" name="trigger_event" nullable="true" length="64" comment="DEPRECATED — superseded by ordo_campaign_trigger (a campaign can have more than one trigger now). Kept nullable, unread by any code path, purely so Setup\Patch\Data\MigrateCampaignTriggerToChildTable has a column to read from on upgrade. Safe to drop in a follow-up schema-only release once every install has run that patch."/>
+        <column xsi:type="varchar" name="trigger_event" nullable="true" length="64" comment="DEPRECATED — superseded by ordo_campaign_trigger (a campaign can have more than one trigger now). Kept nullable, unread by any code path, purely so Setup/Patch/Data/MigrateCampaignTriggerToChildTable has a column to read from on upgrade. Safe to drop in a follow-up schema-only release once every install has run that patch."/>
         <column xsi:type="boolean" name="enabled" nullable="false" default="0" comment="Enabled"/>
         <column xsi:type="varchar" name="condition_logic" nullable="false" length="3" default="all" comment="'all' (AND, default) or 'any' (OR) across this campaign's conditions - see CampaignDispatcher::allConditionsSatisfied()"/>
         <column xsi:type="smallint" name="holdout_percent" padding="5" unsigned="true" nullable="true" comment="Percent (0-100) of matching customers to randomly, deterministically hold out with no action run at all, for incremental-lift measurement against the sent group in CampaignOutcomeLogger - null/0 (the default) means holdout is off, same 0-is-meaningful convention as this module's store-config toggles, see Helper/Config::intConfig(). Checked in CampaignDispatcher::runCampaign(), see docs/adr/0057."/>
@@ -526,7 +526,7 @@
     <table name="ordo_campaign_condition" resource="default" engine="innodb" comment="One AND-ed condition on a campaign">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="campaign_id" padding="10" unsigned="true" nullable="false" comment="ordo_campaign.entity_id"/>
-        <column xsi:type="varchar" name="type" nullable="false" length="64" comment="Condition type key, matches Model\Campaign\ConditionPool registration"/>
+        <column xsi:type="varchar" name="type" nullable="false" length="64" comment="Condition type key, matches Model/Campaign/ConditionPool registration"/>
         <column xsi:type="text" name="params" nullable="true" comment="JSON-encoded condition configuration"/>
         <column xsi:type="smallint" name="sort_order" unsigned="true" nullable="false" default="0" comment="Sort Order"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
@@ -543,7 +543,7 @@
     <table name="ordo_campaign_action" resource="default" engine="innodb" comment="One action a campaign runs, in sort_order, once all its conditions pass">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="campaign_id" padding="10" unsigned="true" nullable="false" comment="ordo_campaign.entity_id"/>
-        <column xsi:type="varchar" name="type" nullable="false" length="64" comment="Action type key, matches Model\Campaign\ActionPool registration"/>
+        <column xsi:type="varchar" name="type" nullable="false" length="64" comment="Action type key, matches Model/Campaign/ActionPool registration"/>
         <column xsi:type="text" name="params" nullable="true" comment="JSON-encoded action configuration"/>
         <column xsi:type="smallint" name="sort_order" unsigned="true" nullable="false" default="0" comment="Sort Order"/>
         <column xsi:type="int" name="delay_minutes" padding="10" unsigned="true" nullable="false" default="0" comment="Minutes to wait after the previous action (or the trigger, if this is the first) before running this one. 0 runs immediately, in the same dispatch as everything before it."/>
@@ -577,11 +577,11 @@
         </index>
     </table>
 
-    <table name="ordo_campaign_scheduled_action" resource="default" engine="innodb" comment="A paused campaign action chain waiting on a delay_minutes step — CampaignDispatcher stops running its actions synchronously the moment it reaches one with a delay and writes one of these instead of blocking. Cron\RunScheduledCampaignActions resumes the chain (starting at, and including, resume_action_id) once run_at has passed.">
+    <table name="ordo_campaign_scheduled_action" resource="default" engine="innodb" comment="A paused campaign action chain waiting on a delay_minutes step — CampaignDispatcher stops running its actions synchronously the moment it reaches one with a delay and writes one of these instead of blocking. Cron/RunScheduledCampaignActions resumes the chain (starting at, and including, resume_action_id) once run_at has passed.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="campaign_id" padding="10" unsigned="true" nullable="false" comment="ordo_campaign.entity_id"/>
         <column xsi:type="int" name="resume_action_id" padding="10" unsigned="true" nullable="false" comment="ordo_campaign_action.entity_id — the delayed action to run when this row is resumed, then continue on to the rest of the chain"/>
-        <column xsi:type="int" name="customer_id" padding="10" unsigned="true" nullable="true" comment="Denormalized copy of context['customer_id'] at scheduleResume() time, nullable since not every dispatch context necessarily identifies a customer — exists purely so Campaign\CampaignEntryGuard can look up 'does this customer already have a pending resume in this campaign' without decoding the context JSON blob per row. No FK: same small-table, no-cascade-needed reasoning as other customer_id-bearing tables in this module that don't reference customer_entity directly."/>
+        <column xsi:type="int" name="customer_id" padding="10" unsigned="true" nullable="true" comment="Denormalized copy of context['customer_id'] at scheduleResume() time, nullable since not every dispatch context necessarily identifies a customer — exists purely so Campaign/CampaignEntryGuard can look up 'does this customer already have a pending resume in this campaign' without decoding the context JSON blob per row. No FK: same small-table, no-cascade-needed reasoning as other customer_id-bearing tables in this module that don't reference customer_entity directly."/>
         <column xsi:type="text" name="context" nullable="false" comment="JSON-encoded dispatch context (customer_id, order_id, etc. — whatever the trigger observer originally passed in, including any mutations earlier, non-delayed actions in the same chain made before the delay was hit)"/>
         <column xsi:type="datetime" name="run_at" nullable="false" comment="Earliest time this row is eligible to resume"/>
         <column xsi:type="datetime" name="executed_at" nullable="true" comment="Set the moment the cron claims this row, before running it — not just on success — so a row can never be picked up twice even if execution itself throws"/>
@@ -605,14 +605,14 @@
             <column name="executed_at"/>
         </index>
     </table>
-    <table name="ordo_campaign_action_retry" resource="default" engine="innodb" comment="A resumeScheduledAction() call that failed (Cron\RunScheduledCampaignActions) - previously just logged and abandoned, the row stayed marked executed and stayed failed forever. This is the persisted retry queue for that: one row per failed resume, re-attempted with exponential backoff (Model\Campaign\ActionRetryQueue) by Cron\RetryFailedCampaignActions until either it succeeds (row deleted) or attempts reaches the configured max, at which point it is left in place as a dead letter for manual investigation.">
+    <table name="ordo_campaign_action_retry" resource="default" engine="innodb" comment="A resumeScheduledAction() call that failed (Cron/RunScheduledCampaignActions) - previously just logged and abandoned, the row stayed marked executed and stayed failed forever. This is the persisted retry queue for that: one row per failed resume, re-attempted with exponential backoff (Model/Campaign/ActionRetryQueue) by Cron/RetryFailedCampaignActions until either it succeeds (row deleted) or attempts reaches the configured max, at which point it is left in place as a dead letter for manual investigation.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="campaign_id" padding="10" unsigned="true" nullable="false" comment="ordo_campaign.entity_id"/>
         <column xsi:type="int" name="resume_action_id" padding="10" unsigned="true" nullable="false" comment="ordo_campaign_action.entity_id - same meaning as ordo_campaign_scheduled_action.resume_action_id"/>
         <column xsi:type="text" name="context" nullable="false" comment="JSON-encoded dispatch context, copied from the ordo_campaign_scheduled_action row at the moment its resume first failed"/>
-        <column xsi:type="smallint" name="attempts" unsigned="true" nullable="false" default="0" comment="How many times this has been retried so far - a row stops being selected once this reaches Cron\RetryFailedCampaignActions::MAX_ATTEMPTS, becoming a permanent dead letter"/>
+        <column xsi:type="smallint" name="attempts" unsigned="true" nullable="false" default="0" comment="How many times this has been retried so far - a row stops being selected once this reaches Cron/RetryFailedCampaignActions::MAX_ATTEMPTS, becoming a permanent dead letter"/>
         <column xsi:type="text" name="last_error" nullable="true" comment="The most recent failure's exception message"/>
-        <column xsi:type="datetime" name="next_retry_at" nullable="false" comment="Earliest time this row is eligible to be retried again - bumped forward as the claim itself (see ResourceModel\CampaignActionRetry::claim()), then corrected to the real backoff delay once the retry's own outcome is known"/>
+        <column xsi:type="datetime" name="next_retry_at" nullable="false" comment="Earliest time this row is eligible to be retried again - bumped forward as the claim itself (see ResourceModel/CampaignActionRetry::claim()), then corrected to the real backoff delay once the retry's own outcome is known"/>
         <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="entity_id"/>
@@ -625,14 +625,14 @@
             <column name="attempts"/>
         </index>
     </table>
-    <table name="ordo_message_send_retry" resource="default" engine="innodb" comment="A send_email/send_sms/send_whatsapp campaign action whose SendRetrier in-process retries (3 attempts) were all exhausted - previously Send{Email,Sms,WhatsApp} just wrote an ordo_message_log STATUS_FAILED row and moved on, nothing ever revisited it. This is the persisted retry queue for that gap, same shape as ordo_campaign_action_retry: one row per exhausted send, re-attempted with exponential backoff (Model\Campaign\MessageSendRetryQueue) by Cron\RetryFailedMessageSends by simply re-running the whole action (Model\Campaign\ActionPool::get($action_type)-execute()) against the same context+params, until either it succeeds (row deleted) or attempts reaches the configured max, at which point it is left in place as a dead letter for manual investigation. send_push is deliberately excluded - it fans out to every one of a customers subscriptions per execute() call, so re-running it whole would risk re-sending to subscriptions that already succeeded the first time.">
+    <table name="ordo_message_send_retry" resource="default" engine="innodb" comment="A send_email/send_sms/send_whatsapp campaign action whose SendRetrier in-process retries (3 attempts) were all exhausted - previously Send{Email,Sms,WhatsApp} just wrote an ordo_message_log STATUS_FAILED row and moved on, nothing ever revisited it. This is the persisted retry queue for that gap, same shape as ordo_campaign_action_retry: one row per exhausted send, re-attempted with exponential backoff (Model/Campaign/MessageSendRetryQueue) by Cron/RetryFailedMessageSends by simply re-running the whole action (Model/Campaign/ActionPool::get($action_type)-execute()) against the same context+params, until either it succeeds (row deleted) or attempts reaches the configured max, at which point it is left in place as a dead letter for manual investigation. send_push is deliberately excluded - it fans out to every one of a customers subscriptions per execute() call, so re-running it whole would risk re-sending to subscriptions that already succeeded the first time.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="varchar" name="action_type" nullable="false" length="32" comment="ActionPool key to re-invoke, e.g. send_email/send_sms/send_whatsapp"/>
         <column xsi:type="text" name="context" nullable="false" comment="JSON-encoded dispatch context, copied at the moment the send's retries were exhausted"/>
         <column xsi:type="text" name="params" nullable="false" comment="JSON-encoded action params (template/message/etc.), copied at the same moment"/>
-        <column xsi:type="smallint" name="attempts" unsigned="true" nullable="false" default="0" comment="How many times this has been retried so far - a row stops being selected once this reaches Cron\RetryFailedMessageSends::MAX_ATTEMPTS, becoming a permanent dead letter"/>
+        <column xsi:type="smallint" name="attempts" unsigned="true" nullable="false" default="0" comment="How many times this has been retried so far - a row stops being selected once this reaches Cron/RetryFailedMessageSends::MAX_ATTEMPTS, becoming a permanent dead letter"/>
         <column xsi:type="text" name="last_error" nullable="true" comment="The most recent failure's exception message"/>
-        <column xsi:type="datetime" name="next_retry_at" nullable="false" comment="Earliest time this row is eligible to be retried again - bumped forward as the claim itself (see ResourceModel\MessageSendRetry::claim()), then corrected to the real backoff delay once the retry's own outcome is known"/>
+        <column xsi:type="datetime" name="next_retry_at" nullable="false" comment="Earliest time this row is eligible to be retried again - bumped forward as the claim itself (see ResourceModel/MessageSendRetry::claim()), then corrected to the real backoff delay once the retry's own outcome is known"/>
         <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="entity_id"/>
@@ -642,16 +642,16 @@
             <column name="attempts"/>
         </index>
     </table>
-    <table name="ordo_push_send_retry" resource="default" engine="innodb" comment="The send_push counterpart to ordo_message_send_retry, deliberately shaped differently: send_push fans out to every one of a customers registered subscriptions per execute() call (Model\Campaign\Action\SendPush), so a whole-action retry (like ordo_message_send_retry does for send_email/send_sms/send_whatsapp) would risk re-sending to subscriptions that already succeeded the first time. Instead, one row here is a single subscriptions send whose SendRetrier in-process retries were exhausted - Model\Push\PushSendRetryQueue creates these, Cron\RetryFailedPushSends re-attempts them with the same exponential-backoff/atomic-claim/dead-letter shape as ordo_message_send_retry, going straight through Model\Push\PushSubscriptionSender rather than Model\Campaign\ActionPool since this isnt a whole campaign action.">
+    <table name="ordo_push_send_retry" resource="default" engine="innodb" comment="The send_push counterpart to ordo_message_send_retry, deliberately shaped differently: send_push fans out to every one of a customers registered subscriptions per execute() call (Model/Campaign/Action/SendPush), so a whole-action retry (like ordo_message_send_retry does for send_email/send_sms/send_whatsapp) would risk re-sending to subscriptions that already succeeded the first time. Instead, one row here is a single subscriptions send whose SendRetrier in-process retries were exhausted - Model/Push/PushSendRetryQueue creates these, Cron/RetryFailedPushSends re-attempts them with the same exponential-backoff/atomic-claim/dead-letter shape as ordo_message_send_retry, going straight through Model/Push/PushSubscriptionSender rather than Model/Campaign/ActionPool since this isnt a whole campaign action.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="subscription_id" padding="10" unsigned="true" nullable="false" comment="ordo_push_subscription.entity_id this row is retrying - if the subscription was deleted (unsubscribe, or SubscriptionGoneException) before this retry runs, the row is simply dropped, nothing left to retry"/>
-        <column xsi:type="int" name="customer_id" padding="10" unsigned="true" nullable="false" comment="Copied from the original send, for Model\Sms\MessageLogWriter's recordSent()/recordFailed() calls on retry"/>
+        <column xsi:type="int" name="customer_id" padding="10" unsigned="true" nullable="false" comment="Copied from the original send, for Model/Sms/MessageLogWriter's recordSent()/recordFailed() calls on retry"/>
         <column xsi:type="int" name="campaign_id" padding="10" unsigned="true" nullable="true" comment="Copied from the original send's context, for message-log/outcome attribution on retry"/>
         <column xsi:type="varchar" name="variant" nullable="true" length="32" comment="Copied ordo_split_variant from the original send's context, same field MessageLogWriter's other callers pass"/>
         <column xsi:type="text" name="payload" nullable="false" comment="The already-built JSON push payload (title/body/url) from the original send - built once by SendPush::execute() and shared across every subscription, so no need to re-render it on retry"/>
-        <column xsi:type="smallint" name="attempts" unsigned="true" nullable="false" default="0" comment="How many times this has been retried so far - a row stops being selected once this reaches Cron\RetryFailedPushSends::MAX_ATTEMPTS, becoming a permanent dead letter"/>
+        <column xsi:type="smallint" name="attempts" unsigned="true" nullable="false" default="0" comment="How many times this has been retried so far - a row stops being selected once this reaches Cron/RetryFailedPushSends::MAX_ATTEMPTS, becoming a permanent dead letter"/>
         <column xsi:type="text" name="last_error" nullable="true" comment="The most recent failure's exception message"/>
-        <column xsi:type="datetime" name="next_retry_at" nullable="false" comment="Earliest time this row is eligible to be retried again - bumped forward as the claim itself (see ResourceModel\PushSendRetry::claim()), then corrected to the real backoff delay once the retry's own outcome is known"/>
+        <column xsi:type="datetime" name="next_retry_at" nullable="false" comment="Earliest time this row is eligible to be retried again - bumped forward as the claim itself (see ResourceModel/PushSendRetry::claim()), then corrected to the real backoff delay once the retry's own outcome is known"/>
         <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="entity_id"/>
@@ -672,7 +672,7 @@
         </constraint>
     </table>
 
-    <table name="ordo_campaign_scheduled_trigger_state" resource="default" engine="innodb" comment="Fire-tracking for scheduled_at/recurring_schedule campaign triggers, kept separate from ordo_campaign_trigger itself: CampaignSaveProcessor deletes and recreates every trigger row on every campaign save (see its own saveTriggers() comment), which would silently wipe fire-tracking on an unrelated re-save (e.g. renaming the campaign) if it lived on that row instead. config_hash guards the other direction: an actual change to the scheduled date/cron expression changes the hash too, so Model\Campaign\ScheduledTriggerScanner treats it as a fresh, not-yet-fired config rather than something already fired under the old value.">
+    <table name="ordo_campaign_scheduled_trigger_state" resource="default" engine="innodb" comment="Fire-tracking for scheduled_at/recurring_schedule campaign triggers, kept separate from ordo_campaign_trigger itself: CampaignSaveProcessor deletes and recreates every trigger row on every campaign save (see its own saveTriggers() comment), which would silently wipe fire-tracking on an unrelated re-save (e.g. renaming the campaign) if it lived on that row instead. config_hash guards the other direction: an actual change to the scheduled date/cron expression changes the hash too, so Model/Campaign/ScheduledTriggerScanner treats it as a fresh, not-yet-fired config rather than something already fired under the old value.">
         <column xsi:type="int" name="campaign_id" padding="10" unsigned="true" nullable="false" comment="ordo_campaign.entity_id"/>
         <column xsi:type="varchar" name="trigger_event" nullable="false" length="64" comment="scheduled_at or recurring_schedule"/>
         <column xsi:type="varchar" name="config_hash" nullable="false" length="64" comment="sha256 of the trigger row's params JSON at the time it last fired (or was last checked)"/>
@@ -719,12 +719,12 @@
         </index>
     </table>
 
-    <table name="ordo_product_performance" resource="default" engine="innodb" comment="Running per-SKU view count and units ordered, kept current by Cron\CalculateProductPerformance - views from ordo_visitor_event before PruneVisitorEvents deletes it, purchases from new orders past a watermark with cancellations recounted, see Model\ProductPerformance\PurchaseCountUpdater. Read by Model\ResourceModel\ProductPerformance\Grid\Collection.">
+    <table name="ordo_product_performance" resource="default" engine="innodb" comment="Running per-SKU view count and units ordered, kept current by Cron/CalculateProductPerformance - views from ordo_visitor_event before PruneVisitorEvents deletes it, purchases from new orders past a watermark with cancellations recounted, see Model/ProductPerformance/PurchaseCountUpdater. Read by Model/ResourceModel/ProductPerformance/Grid/Collection.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="varchar" name="sku" nullable="false" length="64" comment="Product SKU, matches ordo_visitor_event.event_key for a product_view row"/>
         <column xsi:type="int" name="view_count" padding="10" unsigned="true" nullable="false" default="0" comment="Running count of product_view events seen for this SKU"/>
         <column xsi:type="decimal" name="purchase_count" scale="4" precision="20" unsigned="false" nullable="false" default="0" comment="Units ordered (sum of qty_ordered) over non-canceled orders for this SKU"/>
-        <column xsi:type="decimal" name="abandon_rate" scale="1" precision="4" unsigned="true" nullable="true" comment="Percent of the views of the last 7 days that did not end in an order, null without views, see Model\ProductPerformance\AbandonRateUpdater"/>
+        <column xsi:type="decimal" name="abandon_rate" scale="1" precision="4" unsigned="true" nullable="true" comment="Percent of the views of the last 7 days that did not end in an order, null without views, see Model/ProductPerformance/AbandonRateUpdater"/>
         <column xsi:type="timestamp" name="updated_at" on_update="true" nullable="false" default="CURRENT_TIMESTAMP" comment="Updated At"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="entity_id"/>
@@ -734,7 +734,7 @@
         </constraint>
     </table>
 
-    <table name="ordo_product_co_purchase" resource="default" engine="innodb" comment="Bought together index for product recommendations (docs/adr/0128): for each ordered SKU, the SKUs its recent buyers also bought and how many of them did, top Model\Recommendation\CoPurchaseIndex::RELATED_PER_SKU only. Rebuilt SKU by SKU by Cron\RefreshCoPurchaseIndex, read by Model\Recommendation\ProductRecommender instead of scanning order history per request.">
+    <table name="ordo_product_co_purchase" resource="default" engine="innodb" comment="Bought together index for product recommendations (docs/adr/0128): for each ordered SKU, the SKUs its recent buyers also bought and how many of them did, top Model/Recommendation/CoPurchaseIndex::RELATED_PER_SKU only. Rebuilt SKU by SKU by Cron/RefreshCoPurchaseIndex, read by Model/Recommendation/ProductRecommender instead of scanning order history per request.">
         <column xsi:type="varchar" name="sku" nullable="false" length="64" comment="SKU the related SKUs were bought together with"/>
         <column xsi:type="varchar" name="related_sku" nullable="false" length="64" comment="SKU also bought by buyers of sku"/>
         <column xsi:type="int" name="buyers" padding="10" unsigned="true" nullable="false" default="0" comment="How many of the sampled recent buyers of sku also bought related_sku"/>
@@ -748,7 +748,7 @@
         </index>
     </table>
 
-    <table name="ordo_campaign_stats" resource="default" engine="innodb" comment="Per-campaign totals for the campaign comparison report (docs/adr/0130): sends, conversions, attributed revenue and the average CLV of converted customers, recounted campaign by campaign by Cron\RefreshCampaignStats so the report grid never aggregates the outcome and attribution logs itself.">
+    <table name="ordo_campaign_stats" resource="default" engine="innodb" comment="Per-campaign totals for the campaign comparison report (docs/adr/0130): sends, conversions, attributed revenue and the average CLV of converted customers, recounted campaign by campaign by Cron/RefreshCampaignStats so the report grid never aggregates the outcome and attribution logs itself.">
         <column xsi:type="int" name="campaign_id" padding="10" unsigned="true" nullable="false" comment="Campaign ID"/>
         <column xsi:type="int" name="sent" padding="10" unsigned="true" nullable="false" default="0" comment="ordo_campaign_outcome_log rows of this campaign"/>
         <column xsi:type="int" name="converted" padding="10" unsigned="true" nullable="false" default="0" comment="Of those, rows with acted_at set"/>
@@ -766,7 +766,7 @@
         </index>
     </table>
 
-    <table name="ordo_loyalty_points_monthly" resource="default" engine="innodb" comment="Per-month loyalty point totals for the loyalty points report (docs/adr/0131), rebuilt hourly from ordo_loyalty_points_ledger by Cron\RefreshLoyaltyPointsMonthly so the report grid never aggregates the ledger itself.">
+    <table name="ordo_loyalty_points_monthly" resource="default" engine="innodb" comment="Per-month loyalty point totals for the loyalty points report (docs/adr/0131), rebuilt hourly from ordo_loyalty_points_ledger by Cron/RefreshLoyaltyPointsMonthly so the report grid never aggregates the ledger itself.">
         <column xsi:type="date" name="month" nullable="false" comment="First day of the month"/>
         <column xsi:type="bigint" name="earned" padding="20" unsigned="false" nullable="false" default="0" comment="Points earned in the month"/>
         <column xsi:type="bigint" name="redeemed" padding="20" unsigned="false" nullable="false" default="0" comment="Points redeemed in the month, positive"/>
@@ -777,13 +777,13 @@
         </constraint>
     </table>
 
-    <table name="ordo_funnel_daily_stats" resource="default" engine="innodb" comment="Daily per-stage distinct-customer counts for the purchase funnel report (docs/adr/0031), kept current by Cron\CalculateFunnelMetrics reading ordo_visitor_event before PruneVisitorEvents deletes it, plus completed_order_visitors from sales_order (docs/adr/0129) so the report grid never aggregates the order history itself.">
+    <table name="ordo_funnel_daily_stats" resource="default" engine="innodb" comment="Daily per-stage distinct-customer counts for the purchase funnel report (docs/adr/0031), kept current by Cron/CalculateFunnelMetrics reading ordo_visitor_event before PruneVisitorEvents deletes it, plus completed_order_visitors from sales_order (docs/adr/0129) so the report grid never aggregates the order history itself.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="date" name="date" nullable="false" comment="Calendar day these counts cover"/>
         <column xsi:type="int" name="product_view_visitors" padding="10" unsigned="true" nullable="false" default="0" comment="Distinct customer_id count of product_view events this day - guest (customer_id NULL) events are excluded, see docs/adr/0031"/>
         <column xsi:type="int" name="cart_add_visitors" padding="10" unsigned="true" nullable="false" default="0" comment="Distinct customer_id count of cart_add events this day - already logged-in-only by Observer/TrackCartAdd's own design"/>
         <column xsi:type="int" name="checkout_start_visitors" padding="10" unsigned="true" nullable="false" default="0" comment="Distinct customer_id count of checkout_start events this day"/>
-        <column xsi:type="int" name="completed_order_visitors" padding="10" unsigned="true" nullable="false" default="0" comment="Distinct customer_id count of non-canceled sales_order rows created this day, recounted for the last 30 days on every run of Cron\CalculateFunnelMetrics"/>
+        <column xsi:type="int" name="completed_order_visitors" padding="10" unsigned="true" nullable="false" default="0" comment="Distinct customer_id count of non-canceled sales_order rows created this day, recounted for the last 30 days on every run of Cron/CalculateFunnelMetrics"/>
         <column xsi:type="timestamp" name="updated_at" on_update="true" nullable="false" default="CURRENT_TIMESTAMP" comment="Updated At"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="entity_id"/>
@@ -813,7 +813,7 @@
         </index>
     </table>
 
-    <table name="ordo_pending_popup" resource="default" engine="innodb" comment="A popup/banner a campaign popup action queued for a visitor or customer to see on their next poll — claimed (delivered_at set) the moment Controller\Track\Poll hands it out, the same claim-before-use pattern as ordo_campaign_scheduled_action, so a slow/duplicate poll can never deliver the same popup twice.">
+    <table name="ordo_pending_popup" resource="default" engine="innodb" comment="A popup/banner a campaign popup action queued for a visitor or customer to see on their next poll — claimed (delivered_at set) the moment Controller/Track/Poll hands it out, the same claim-before-use pattern as ordo_campaign_scheduled_action, so a slow/duplicate poll can never deliver the same popup twice.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="customer_id" padding="10" unsigned="true" nullable="true" comment="Set when the campaign context that produced this popup had a logged-in customer"/>
         <column xsi:type="varchar" name="visitor_id" nullable="true" length="64" comment="Set when the campaign context that produced this popup had an anonymous visitor_id — at least one of customer_id/visitor_id is always set"/>
@@ -822,7 +822,7 @@
         <column xsi:type="varchar" name="cta_label" nullable="true" length="128" comment="Call-to-action button label"/>
         <column xsi:type="varchar" name="cta_url" nullable="true" length="255" comment="Call-to-action button target URL"/>
         <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
-        <column xsi:type="datetime" name="delivered_at" nullable="true" comment="Set the moment Controller\Track\Poll claims and hands this row out — not before, or a slow concurrent poll could double-deliver"/>
+        <column xsi:type="datetime" name="delivered_at" nullable="true" comment="Set the moment Controller/Track/Poll claims and hands this row out — not before, or a slow concurrent poll could double-deliver"/>
         <column xsi:type="datetime" name="expires_at" nullable="true" comment="If never polled by this time, PrunePendingPopups deletes it as stale rather than delivering something no longer relevant"/>
         <column xsi:type="varchar" name="reward_label" nullable="true" length="255" comment="Winning reward tier label when this popup action supplied weighted reward_tiers, e.g. 10 percent off - null for an ordinary static popup"/>
         <column xsi:type="varchar" name="coupon_code" nullable="true" length="64" comment="Single-use coupon code minted for the winning reward tier when that tier had a coupon_rule_id - null for a non-coupon tier such as Try again, or an ordinary static popup"/>
@@ -837,7 +837,7 @@
         </index>
     </table>
 
-    <table name="ordo_notification" resource="default" engine="innodb" comment="A persistent, non-modal in-site notification a campaign notify action queued for a visitor or customer — unlike ordo_pending_popup, this is NEVER claimed-and-gone: Controller\Track\Poll returns every unread, unexpired row on EVERY poll, so it survives a page reload and keeps showing until the visitor explicitly dismisses it (Controller\Track\DismissNotification sets read_at) or it expires.">
+    <table name="ordo_notification" resource="default" engine="innodb" comment="A persistent, non-modal in-site notification a campaign notify action queued for a visitor or customer — unlike ordo_pending_popup, this is NEVER claimed-and-gone: Controller/Track/Poll returns every unread, unexpired row on EVERY poll, so it survives a page reload and keeps showing until the visitor explicitly dismisses it (Controller/Track/DismissNotification sets read_at) or it expires.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="customer_id" padding="10" unsigned="true" nullable="true" comment="Set when the campaign context that produced this notification had a logged-in customer"/>
         <column xsi:type="varchar" name="visitor_id" nullable="true" length="64" comment="Set when the campaign context that produced this notification had an anonymous visitor_id — at least one of customer_id/visitor_id is always set"/>
@@ -847,7 +847,7 @@
         <column xsi:type="varchar" name="cta_url" nullable="true" length="255" comment="Call-to-action button target URL"/>
         <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
         <column xsi:type="datetime" name="read_at" nullable="true" comment="Set only when the visitor/customer explicitly dismisses this notification - never set automatically on delivery, unlike ordo_pending_popup.delivered_at"/>
-        <column xsi:type="datetime" name="expires_at" nullable="true" comment="If never read by this time, Cron\PruneNotifications deletes it as stale rather than continuing to show something no longer relevant"/>
+        <column xsi:type="datetime" name="expires_at" nullable="true" comment="If never read by this time, Cron/PruneNotifications deletes it as stale rather than continuing to show something no longer relevant"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="entity_id"/>
         </constraint>
@@ -859,16 +859,16 @@
         </index>
     </table>
 
-    <table name="ordo_survey_prompt" resource="default" engine="innodb" comment="A single-question prompt a campaign nps_survey or generic_survey action queued for a visitor or customer — one row is both the queued prompt and its eventual response: claimed (delivered_at set) the moment Controller\Track\Poll hands it out, same claim-before-use pattern as ordo_pending_popup, then optionally answered once by Controller\Track\SubmitSurveyResponse (score for the legacy 0-10 NPS shape, response_text for a text/choice question_type). Model\Campaign\Condition\NpsScoreAtLeast and SurveyResponseEquals each read the most recent responded row per customer.">
+    <table name="ordo_survey_prompt" resource="default" engine="innodb" comment="A single-question prompt a campaign nps_survey or generic_survey action queued for a visitor or customer — one row is both the queued prompt and its eventual response: claimed (delivered_at set) the moment Controller/Track/Poll hands it out, same claim-before-use pattern as ordo_pending_popup, then optionally answered once by Controller/Track/SubmitSurveyResponse (score for the legacy 0-10 NPS shape, response_text for a text/choice question_type). Model/Campaign/Condition/NpsScoreAtLeast and SurveyResponseEquals each read the most recent responded row per customer.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="customer_id" padding="10" unsigned="true" nullable="true" comment="Set when the campaign context that produced this prompt had a logged-in customer"/>
         <column xsi:type="varchar" name="visitor_id" nullable="true" length="64" comment="Set when the campaign context that produced this prompt had an anonymous visitor_id — at least one of customer_id/visitor_id is always set"/>
         <column xsi:type="varchar" name="question" nullable="false" length="255" comment="The single question asked, e.g. How likely are you to recommend us to a friend?"/>
         <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
-        <column xsi:type="datetime" name="delivered_at" nullable="true" comment="Set the moment Controller\Track\Poll claims and hands this row out — not before, or a slow concurrent poll could double-deliver"/>
+        <column xsi:type="datetime" name="delivered_at" nullable="true" comment="Set the moment Controller/Track/Poll claims and hands this row out — not before, or a slow concurrent poll could double-deliver"/>
         <column xsi:type="smallint" name="score" padding="3" unsigned="true" nullable="true" comment="The 0-10 response — nullable until answered, and never overwritten once set"/>
         <column xsi:type="datetime" name="responded_at" nullable="true" comment="Set only when the visitor/customer submits a score or response_text — never set automatically on delivery"/>
-        <column xsi:type="datetime" name="expires_at" nullable="true" comment="If never polled by this time, Cron\PruneSurveyPrompts deletes it as stale rather than delivering something no longer relevant"/>
+        <column xsi:type="datetime" name="expires_at" nullable="true" comment="If never polled by this time, Cron/PruneSurveyPrompts deletes it as stale rather than delivering something no longer relevant"/>
         <column xsi:type="varchar" name="question_type" nullable="true" length="16" comment="text or choice, set only by the generic_survey action; null means the legacy nps_survey action, whose answer is always a 0-10 score"/>
         <column xsi:type="varchar" name="choices" nullable="true" length="1024" comment="Comma-separated list of options offered for a choice question; null for text/nps questions"/>
         <column xsi:type="varchar" name="response_text" nullable="true" length="500" comment="The free-text answer, or the chosen option's own text, for a text/choice question; never set for a legacy nps question, which stores its answer in score instead"/>
@@ -883,7 +883,7 @@
         </index>
     </table>
 
-    <table name="ordo_customer_consent" resource="default" engine="innodb" comment="Per-customer, per-channel marketing consent state - the source of truth Model\ConsentManager reads before send_email/send_sms actually send anything. One row per customer_id+channel pair (see the unique constraint below); a customer with no row for a channel is treated as consented by default (opt-out register, not opt-in) - see the ConsentManager class doc for why.">
+    <table name="ordo_customer_consent" resource="default" engine="innodb" comment="Per-customer, per-channel marketing consent state - the source of truth Model/ConsentManager reads before send_email/send_sms actually send anything. One row per customer_id+channel pair (see the unique constraint below); a customer with no row for a channel is treated as consented by default (opt-out register, not opt-in) - see the ConsentManager class doc for why.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="customer_id" padding="10" unsigned="true" nullable="false" comment="The customer this consent state applies to"/>
         <column xsi:type="varchar" name="channel" nullable="false" length="32" comment="email, sms, or push"/>
@@ -900,7 +900,7 @@
     </table>
 
     <table name="ordo_background_job" resource="default" engine="innodb" comment="One row per store-wide job an admin can run now (reorder cycle recalculation, ...): its queue lock and last result - see Model BackgroundJob BackgroundJobState. Fixed size, one row per job code, never appended to.">
-        <column xsi:type="varchar" name="job_code" nullable="false" length="64" comment="Job code registered for Model\Queue\BackgroundJobConsumer in di.xml"/>
+        <column xsi:type="varchar" name="job_code" nullable="false" length="64" comment="Job code registered for Model/Queue/BackgroundJobConsumer in di.xml"/>
         <column xsi:type="varchar" name="status" nullable="false" length="8" default="idle" comment="idle, queued (waiting in the ordo.automation.background_job queue) or running"/>
         <column xsi:type="timestamp" name="requested_at" nullable="true" comment="When status last left idle - a queued/running status older than BackgroundJobState::STALE_AFTER_SECONDS counts as idle again (crashed consumer)"/>
         <column xsi:type="timestamp" name="finished_at" nullable="true" comment="When the last queued run finished"/>
@@ -930,7 +930,7 @@
         </constraint>
     </table>
 
-    <table name="ordo_cron_run_log" resource="default" engine="innodb" comment="Persisted mirror of every Model\Cron\CronRunLogger::logFailure()/logSummary() call - previously only ever written to var/log (Psr\Log\LoggerInterface), so whether a given cron actually ran on a given day was invisible without log-tailing.">
+    <table name="ordo_cron_run_log" resource="default" engine="innodb" comment="Persisted mirror of every Model/Cron/CronRunLogger::logFailure()/logSummary() call - previously only ever written to var/log (Psr/Log/LoggerInterface), so whether a given cron actually ran on a given day was invisible without log-tailing.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="varchar" name="level" nullable="false" length="16" comment="summary or failure - see CronRunLog::LEVEL_* constants"/>
         <column xsi:type="text" name="message" nullable="false" comment="The same fully formatted text CronRunLogger already sends to the PSR logger"/>
@@ -949,11 +949,11 @@
         </index>
     </table>
 
-    <table name="ordo_customer_consent_log" resource="default" engine="innodb" comment="Append-only audit trail of every Model\ConsentManager::setConsent()/setTopicConsent() call - unlike ordo_customer_consent/ordo_customer_consent_topic (which only ever hold the current state, upserted in place), a row here is never updated once written, so who consented/opted out on which channel (and, for a topic-level change, which topic) and when is still answerable after the current state has since changed again.">
+    <table name="ordo_customer_consent_log" resource="default" engine="innodb" comment="Append-only audit trail of every Model/ConsentManager::setConsent()/setTopicConsent() call - unlike ordo_customer_consent/ordo_customer_consent_topic (which only ever hold the current state, upserted in place), a row here is never updated once written, so who consented/opted out on which channel (and, for a topic-level change, which topic) and when is still answerable after the current state has since changed again.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="customer_id" padding="10" unsigned="true" nullable="false" comment="The customer this consent change applies to"/>
         <column xsi:type="varchar" name="channel" nullable="false" length="32" comment="email, sms, push, whatsapp, or ads"/>
-        <column xsi:type="varchar" name="topic" nullable="true" length="32" comment="Set only for a Model\ConsentManager::setTopicConsent() call - null means this log entry is a channel-level change, see ConsentTopic for the possible values"/>
+        <column xsi:type="varchar" name="topic" nullable="true" length="32" comment="Set only for a Model/ConsentManager::setTopicConsent() call - null means this log entry is a channel-level change, see ConsentTopic for the possible values"/>
         <column xsi:type="boolean" name="consented" nullable="false" comment="1=opted in, 0=opted out, as of this log entry"/>
         <column xsi:type="varchar" name="source" nullable="true" length="64" comment="Where this change was recorded from, e.g. admin, unsubscribe_link, checkout"/>
         <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
@@ -983,7 +983,7 @@
         </constraint>
     </table>
 
-    <table name="ordo_coupon_campaign_log" resource="default" engine="innodb" comment="Which campaign (if any) a generate_coupon action minted a given salesrule_coupon code for - CouponGenerator::generate() only ever inserts here, never updates (a coupon code is immutable once minted). Model\ResourceModel\RevenueAnalytics\Grid\Collection joins through this to show which campaign a used coupon came from, closing the gap ADR 0017 left open (whether a coupon was used was already visible in the revenue/channel report, but not which campaign generated it).">
+    <table name="ordo_coupon_campaign_log" resource="default" engine="innodb" comment="Which campaign (if any) a generate_coupon action minted a given salesrule_coupon code for - CouponGenerator::generate() only ever inserts here, never updates (a coupon code is immutable once minted). Model/ResourceModel/RevenueAnalytics/Grid/Collection joins through this to show which campaign a used coupon came from, closing the gap ADR 0017 left open (whether a coupon was used was already visible in the revenue/channel report, but not which campaign generated it).">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="coupon_id" padding="10" unsigned="true" nullable="false" comment="salesrule_coupon.coupon_id (that table's own PK column, not entity_id - a core Magento quirk) - no FK, same reasoning as ordo_campaign_attribution.campaign_id: this row must survive the coupon (or its rule) being deleted, so a historical report doesn't silently lose its own join target"/>
         <column xsi:type="int" name="campaign_id" padding="10" unsigned="true" nullable="false" comment="ordo_campaign.entity_id whose generate_coupon action minted this coupon - no FK, same reasoning as coupon_id above"/>
@@ -997,7 +997,7 @@
         </index>
     </table>
 
-    <table name="ordo_coupon_expiry" resource="default" engine="innodb" comment="Expiry of a coupon a generate_coupon action minted with a valid-for-N-days limit - Magento itself never checks the expiration date of a single coupon, so Plugin\SalesRule\RejectExpiredOrdoCoupon enforces this one, and Cron\SendCouponExpiringReminders reminds the customer before it - see docs/adr/0107">
+    <table name="ordo_coupon_expiry" resource="default" engine="innodb" comment="Expiry of a coupon a generate_coupon action minted with a valid-for-N-days limit - Magento itself never checks the expiration date of a single coupon, so Plugin/SalesRule/RejectExpiredOrdoCoupon enforces this one, and Cron/SendCouponExpiringReminders reminds the customer before it - see docs/adr/0107">
         <column xsi:type="int" name="coupon_id" padding="10" unsigned="true" nullable="false" comment="salesrule_coupon.coupon_id"/>
         <column xsi:type="int" name="customer_id" padding="10" unsigned="true" nullable="true" comment="Customer the coupon was minted for - null when the campaign ran without one, which only skips the reminder"/>
         <column xsi:type="timestamp" name="expires_at" nullable="false" comment="When the coupon stops working (UTC)"/>
@@ -1014,7 +1014,7 @@
         </index>
     </table>
 
-    <table name="ordo_ad_audience" resource="default" engine="innodb" comment="A segment configured to sync as a remarketing audience to an external ad platform (google_ads or meta) - Cron\SyncAdAudiences hashes each matching segment members email (Model\AdAudience\PiiHasher) and pushes the list via the platform SyncClientInterface implementation, refreshed on a cron.">
+    <table name="ordo_ad_audience" resource="default" engine="innodb" comment="A segment configured to sync as a remarketing audience to an external ad platform (google_ads or meta) - Cron/SyncAdAudiences hashes each matching segment members email (Model/AdAudience/PiiHasher) and pushes the list via the platform SyncClientInterface implementation, refreshed on a cron.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="varchar" name="name" nullable="false" length="255" comment="Admin-facing name"/>
         <column xsi:type="int" name="segment_id" padding="10" unsigned="true" nullable="false" comment="The segment whose current members are synced"/>
@@ -1211,7 +1211,7 @@
         </constraint>
     </table>
 
-    <table name="ordo_customer_rfm_score" resource="default" engine="innodb" comment="Precomputed RFM percentile ranks and 1-5 quintile buckets per customer, refreshed by Cron\RecomputeRfmScores instead of RfmCalculator::getPercentileRanks() scanning/sorting the whole customer base on every campaign dispatch or segment resolve">
+    <table name="ordo_customer_rfm_score" resource="default" engine="innodb" comment="Precomputed RFM percentile ranks and 1-5 quintile buckets per customer, refreshed by Cron/RecomputeRfmScores instead of RfmCalculator::getPercentileRanks() scanning/sorting the whole customer base on every campaign dispatch or segment resolve">
         <column xsi:type="int" name="customer_id" padding="10" unsigned="true" nullable="false" comment="Customer ID"/>
         <column xsi:type="decimal" name="recency_percentile" scale="2" precision="5" unsigned="false" nullable="false" comment="0-100, 100 = most recent"/>
         <column xsi:type="decimal" name="frequency_percentile" scale="2" precision="5" unsigned="false" nullable="false" comment="0-100, 100 = most orders"/>
@@ -1222,13 +1222,13 @@
         <column xsi:type="int" name="frequency" padding="10" unsigned="true" nullable="false" default="0" comment="Non-canceled order count at the time of the last recompute, shown by the RFM report grid"/>
         <column xsi:type="decimal" name="monetary" scale="4" precision="20" unsigned="false" nullable="false" default="0" comment="Sum of base_grand_total over non-canceled orders at the time of the last recompute, shown by the RFM report grid"/>
         <column xsi:type="datetime" name="last_order_at" nullable="true" comment="Newest non-canceled order created_at at the time of the last recompute, null for a customer with no orders"/>
-        <column xsi:type="timestamp" name="computed_at" nullable="false" default="CURRENT_TIMESTAMP" comment="When Cron\RecomputeRfmScores last wrote this row"/>
+        <column xsi:type="timestamp" name="computed_at" nullable="false" default="CURRENT_TIMESTAMP" comment="When Cron/RecomputeRfmScores last wrote this row"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="customer_id"/>
         </constraint>
     </table>
 
-    <table name="ordo_cohort_retention" resource="default" engine="innodb" comment="Cohort retention report rows, rebuilt nightly by Cron\RecomputeCohortRetention so the report grid never groups the whole order history in an admin request. One row per acquisition campaign (0 = all customers), cohort month and months since first purchase.">
+    <table name="ordo_cohort_retention" resource="default" engine="innodb" comment="Cohort retention report rows, rebuilt nightly by Cron/RecomputeCohortRetention so the report grid never groups the whole order history in an admin request. One row per acquisition campaign (0 = all customers), cohort month and months since first purchase.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="acquisition_campaign_id" padding="10" unsigned="true" nullable="false" default="0" comment="Campaign credited with the customers first order (highest attributed revenue), 0 = every customer"/>
         <column xsi:type="date" name="cohort_month" nullable="false" comment="First day of the calendar month of the customers first non-canceled order"/>
@@ -1246,10 +1246,10 @@
         </constraint>
     </table>
 
-    <table name="ordo_customer_clv_score" resource="default" engine="innodb" comment="Precomputed projected Customer Lifetime Value per customer, refreshed by Cron\RecomputeClvScores instead of ClvCalculator::getClvScores() scanning the whole customer base on every campaign dispatch or segment resolve">
+    <table name="ordo_customer_clv_score" resource="default" engine="innodb" comment="Precomputed projected Customer Lifetime Value per customer, refreshed by Cron/RecomputeClvScores instead of ClvCalculator::getClvScores() scanning the whole customer base on every campaign dispatch or segment resolve">
         <column xsi:type="int" name="customer_id" padding="10" unsigned="true" nullable="false" comment="Customer ID"/>
         <column xsi:type="decimal" name="clv_score" scale="4" precision="20" unsigned="false" nullable="false" comment="Projected lifetime value: average order value times annualized purchase frequency times the configured projection window"/>
-        <column xsi:type="timestamp" name="computed_at" nullable="false" default="CURRENT_TIMESTAMP" comment="When Cron\RecomputeClvScores last wrote this row"/>
+        <column xsi:type="timestamp" name="computed_at" nullable="false" default="CURRENT_TIMESTAMP" comment="When Cron/RecomputeClvScores last wrote this row"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="customer_id"/>
         </constraint>
@@ -1258,7 +1258,7 @@
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="varchar" name="identifier" nullable="false" length="64" comment="Unique machine identifier"/>
         <column xsi:type="varchar" name="name" nullable="false" length="255" comment="Admin-facing display name"/>
-        <column xsi:type="varchar" name="type" nullable="false" length="32" comment="Content producer type: snippet, rss, product_feed — matches Model\ContentBlock\ProducerPool registration"/>
+        <column xsi:type="varchar" name="type" nullable="false" length="32" comment="Content producer type: snippet, rss, product_feed — matches Model/ContentBlock/ProducerPool registration"/>
         <column xsi:type="text" name="config" nullable="true" comment="JSON-encoded type-specific config: snippet {html}; rss {feed_url, item_count}; product_feed {source: category|rule, category_id, rule_id, item_count}"/>
         <column xsi:type="boolean" name="enabled" nullable="false" default="1" comment="Whether this block can currently be resolved by a campaign action"/>
         <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
@@ -1267,7 +1267,7 @@
         <constraint xsi:type="unique" referenceId="ORDO_CONTENT_BLOCK_IDENTIFIER"><column name="identifier"/></constraint>
     </table>
 
-    <table name="ordo_content_block_rss_cache" resource="default" engine="innodb" comment="Last successfully fetched+rendered HTML for an RSS-type content block, refreshed every 30 min by Cron\RefreshRssContentBlocks — dispatch-time reads never hit the network">
+    <table name="ordo_content_block_rss_cache" resource="default" engine="innodb" comment="Last successfully fetched+rendered HTML for an RSS-type content block, refreshed every 30 min by Cron/RefreshRssContentBlocks — dispatch-time reads never hit the network">
         <column xsi:type="int" name="content_block_id" padding="10" unsigned="true" nullable="false" comment="ordo_content_block.entity_id"/>
         <column xsi:type="text" name="rendered_html" nullable="false" comment="Cached inline-styled HTML fragment ready to embed in an email"/>
         <column xsi:type="timestamp" name="fetched_at" nullable="false" default="CURRENT_TIMESTAMP" comment="When this feed was last successfully fetched and rendered"/>
@@ -1278,7 +1278,7 @@
                     referenceTable="ordo_content_block" referenceColumn="entity_id" onDelete="CASCADE"/>
     </table>
 
-    <table name="ordo_product_feed_cache" resource="default" engine="innodb" comment="Last successfully generated shopping feed XML, refreshed by Cron\RefreshProductFeed - Controller\ProductFeed\Index serves this cached row on every public request, never generating on demand. One row per (feed_code, store_id) - only google_merchant today, kept per-code rather than a singleton row so a second feed format can be added without a schema change; store_id lets each stores own price/currency/base-URL scope get its own cached feed instead of one stores generation silently overwriting another one.">
+    <table name="ordo_product_feed_cache" resource="default" engine="innodb" comment="Last successfully generated shopping feed XML, refreshed by Cron/RefreshProductFeed - Controller/ProductFeed/Index serves this cached row on every public request, never generating on demand. One row per (feed_code, store_id) - only google_merchant today, kept per-code rather than a singleton row so a second feed format can be added without a schema change; store_id lets each stores own price/currency/base-URL scope get its own cached feed instead of one stores generation silently overwriting another one.">
         <column xsi:type="varchar" name="feed_code" nullable="false" length="32" comment="google_merchant today"/>
         <column xsi:type="int" name="store_id" padding="5" unsigned="true" nullable="false" comment="core_store.store_id"/>
         <column xsi:type="longtext" name="xml" nullable="false" comment="The full, ready-to-serve feed XML"/>
@@ -1290,7 +1290,7 @@
             <column name="store_id"/>
         </constraint>
     </table>
-    <table name="ordo_product_feed_run_log" resource="default" engine="innodb" comment="Append-only history of every ordo_product_feed_cache write (Model\ProductFeed\ProductFeedCacheWriter), one row per (feed_code, store_id) generation attempt - the feed cache table above only ever holds the LATEST attempt per store, so a transient failure that was later retried successfully left no trace; this is what the new admin health grid reads to answer whether a given stores feed generation has actually been failing lately, and when it last succeeded.">
+    <table name="ordo_product_feed_run_log" resource="default" engine="innodb" comment="Append-only history of every ordo_product_feed_cache write (Model/ProductFeed/ProductFeedCacheWriter), one row per (feed_code, store_id) generation attempt - the feed cache table above only ever holds the LATEST attempt per store, so a transient failure that was later retried successfully left no trace; this is what the new admin health grid reads to answer whether a given stores feed generation has actually been failing lately, and when it last succeeded.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="varchar" name="feed_code" nullable="false" length="32" comment="google_merchant today"/>
         <column xsi:type="int" name="store_id" padding="5" unsigned="true" nullable="false" comment="core_store.store_id"/>
@@ -1397,7 +1397,7 @@
         </index>
     </table>
 
-    <table name="ordo_campaign_outcome_log" resource="default" engine="innodb" comment="Sent/converted stats per campaign (and split-test variant) — the campaign-scoped counterpart of ordo_trigger_outcome_log, same first-plausible-match attribution philosophy (Observer\RecordCampaignOutcome sets acted_at/order_id once the customer places an order, not exact/billing-grade attribution). Additive to ordo_message_log, which already records the send itself; this table exists purely to answer did this campaign convert.">
+    <table name="ordo_campaign_outcome_log" resource="default" engine="innodb" comment="Sent/converted stats per campaign (and split-test variant) — the campaign-scoped counterpart of ordo_trigger_outcome_log, same first-plausible-match attribution philosophy (Observer/RecordCampaignOutcome sets acted_at/order_id once the customer places an order, not exact/billing-grade attribution). Additive to ordo_message_log, which already records the send itself; this table exists purely to answer did this campaign convert.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="campaign_id" padding="10" unsigned="true" nullable="false" comment="ordo_campaign.entity_id"/>
         <column xsi:type="varchar" name="variant" nullable="true" length="32" comment="Split-test variant key, if this send was inside a split action — null otherwise"/>
@@ -1426,7 +1426,7 @@
             <column name="sent_at"/>
         </index>
     </table>
-    <table name="ordo_campaign_outcome_rollup" resource="default" engine="innodb" comment="Sends pruned from ordo_campaign_outcome_log by Cron\PruneCampaignOutcomeLog (only ones that never converted), counted per campaign, variant and holdout flag, so all-time totals stay the same after the prune (docs/adr/0137). No foreign key: outcome rows of a deleted campaign are pruned too.">
+    <table name="ordo_campaign_outcome_rollup" resource="default" engine="innodb" comment="Sends pruned from ordo_campaign_outcome_log by Cron/PruneCampaignOutcomeLog (only ones that never converted), counted per campaign, variant and holdout flag, so all-time totals stay the same after the prune (docs/adr/0137). No foreign key: outcome rows of a deleted campaign are pruned too.">
         <column xsi:type="int" name="campaign_id" padding="10" unsigned="true" nullable="false" comment="ordo_campaign.entity_id"/>
         <column xsi:type="varchar" name="variant" nullable="false" length="32" default="" comment="Split-test variant key, empty string for none (the outcome log's null)"/>
         <column xsi:type="boolean" name="is_holdout" nullable="false" default="0" comment="Same as ordo_campaign_outcome_log.is_holdout"/>
@@ -1438,7 +1438,7 @@
         </constraint>
     </table>
 
-    <table name="ordo_campaign_attribution" resource="default" engine="innodb" comment="Multi-touch revenue attribution split for a placed order across every campaign click-through (ordo_message_log_event TYPE_CLICKED row) recorded for that customer within the configurable attribution window (Helper\Config::getAttributionWindowDays()). Additive to, not a replacement for, the existing first-plausible-match single-touch conversion tracking in ordo_campaign_outcome_log (see that tables own comment) - this table answers a different question, how much of the order total each touched campaign should be credited with, using equal-weight linear attribution across every distinct campaign touched (Model\Campaign\AttributionCalculator - see its own docblock for why linear was chosen over first/last-touch/time-decay). Recomputed idempotently by Cron\ComputeCampaignAttribution, one row per order_id+campaign_id pair.">
+    <table name="ordo_campaign_attribution" resource="default" engine="innodb" comment="Multi-touch revenue attribution split for a placed order across every campaign click-through (ordo_message_log_event TYPE_CLICKED row) recorded for that customer within the configurable attribution window (Helper/Config::getAttributionWindowDays()). Additive to, not a replacement for, the existing first-plausible-match single-touch conversion tracking in ordo_campaign_outcome_log (see that tables own comment) - this table answers a different question, how much of the order total each touched campaign should be credited with, using equal-weight linear attribution across every distinct campaign touched (Model/Campaign/AttributionCalculator - see its own docblock for why linear was chosen over first/last-touch/time-decay). Recomputed idempotently by Cron/ComputeCampaignAttribution, one row per order_id+campaign_id pair.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="order_id" padding="10" unsigned="true" nullable="false" comment="sales_order.entity_id this attribution split belongs to"/>
         <column xsi:type="int" name="campaign_id" padding="10" unsigned="true" nullable="false" comment="ordo_campaign.entity_id credited with a share of this order - no FK, same reasoning as ordo_message_log.campaign_id: a historical attribution row must survive the campaign it references being deleted"/>
@@ -1521,8 +1521,8 @@
         <column xsi:type="smallint" name="store_id" padding="5" unsigned="true" nullable="true" comment="Store view the watch was set on - decides the price, the setting and the email of a guest; null before the column existed"/>
         <column xsi:type="int" name="product_id" padding="10" unsigned="true" nullable="false" comment="catalog_product_entity.entity_id being watched"/>
         <column xsi:type="varchar" name="watch_type" nullable="false" length="20" comment="price_drop|back_in_stock"/>
-        <column xsi:type="decimal" name="last_known_price" scale="4" precision="20" unsigned="false" nullable="true" comment="Product's final price the last time this subscription was registered or scanned - Cron\ScanPriceDropAlerts compares the current price against this"/>
-        <column xsi:type="boolean" name="last_known_in_stock" nullable="true" comment="Product's stock status the last time this subscription was registered or scanned - Cron\ScanBackInStockAlerts compares the current status against this"/>
+        <column xsi:type="decimal" name="last_known_price" scale="4" precision="20" unsigned="false" nullable="true" comment="Product's final price the last time this subscription was registered or scanned - Cron/ScanPriceDropAlerts compares the current price against this"/>
+        <column xsi:type="boolean" name="last_known_in_stock" nullable="true" comment="Product's stock status the last time this subscription was registered or scanned - Cron/ScanBackInStockAlerts compares the current status against this"/>
         <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
         <column xsi:type="datetime" name="notified_at" nullable="true" comment="Set (claimed) right before a matching cron dispatches its campaign trigger for this row - crash-safe claim-before-send, same pattern as the reminder log tables"/>
         <column xsi:type="timestamp" name="last_scanned_at" nullable="true" comment="Rotating scan cursor - stamped every time a scan cron reads this row. The scans order by it ascending (NULLs first), so every watch is eventually visited instead of the same first batch being rescanned forever"/>
@@ -1556,7 +1556,7 @@
         </index>
     </table>
 
-    <table name="ordo_provider_rate_limit" resource="default" engine="innodb" comment="One row per outbound provider channel (twilio/whatsapp/push/webhook - the channel argument Model\RateLimit\OutboundRateLimiter takes), replacing that classes previous CacheInterface-backed pacing - the cache version was a read-then-write race across processes (its own old docblock admitted a handful of truly concurrent callers could each read the same pre-update last-call time and under-throttle briefly). This table exists purely so Model\RateLimit\ProviderRateLimitStore::claim() can space out calls to the same provider with a single atomic INSERT..ON DUPLICATE KEY UPDATE, genuinely enforcing the configured interval across every queue consumer/cron process, not just within one.">
+    <table name="ordo_provider_rate_limit" resource="default" engine="innodb" comment="One row per outbound provider channel (twilio/whatsapp/push/webhook - the channel argument Model/RateLimit/OutboundRateLimiter takes), replacing that classes previous CacheInterface-backed pacing - the cache version was a read-then-write race across processes (its own old docblock admitted a handful of truly concurrent callers could each read the same pre-update last-call time and under-throttle briefly). This table exists purely so Model/RateLimit/ProviderRateLimitStore::claim() can space out calls to the same provider with a single atomic INSERT..ON DUPLICATE KEY UPDATE, genuinely enforcing the configured interval across every queue consumer/cron process, not just within one.">
         <column xsi:type="varchar" name="channel" nullable="false" length="32" comment="Rate-limit channel key - a natural key, no entity_id needed since this isnt a domain entity, just one shared counter row per channel"/>
         <column xsi:type="bigint" name="next_available_at_micros" unsigned="true" nullable="false" comment="Unix microtime (microtime(true) * 1_000_000) at/after which the next call on this channel may proceed - not a datetime(6) column, to avoid MySQL fractional-seconds/engine-version portability quirks for a value this module only ever compares to its own PHP-computed microtime"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
@@ -1567,10 +1567,10 @@
     <table name="ordo_ai_agent_api_key" resource="default" engine="innodb" comment="Credentials for the AI-agent commerce endpoints (Model/AiAgent), issued/revoked via the ordo:ai-agent:api-key:* CLI commands - no admin grid, since these are machine credentials handed to an agent operator out of band, not something an admin browses day to day. Only the sha256 hash is stored, never the plaintext key - the same shown-once-at-creation, never-retrievable-again model as any API token screen. NOTE: table-level comments are wrapped in single quotes by the Magento schema generator - never use an apostrophe here (see docs/adr/0079).">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="varchar" name="label" nullable="false" length="255" comment="Admin-facing label for whichever agent/integration this key was issued to"/>
-        <column xsi:type="varchar" name="token_hash" nullable="false" length="64" comment="sha256 hex digest of the plaintext key (Model\AiAgent\ApiKeyGenerator) - the plaintext itself is never persisted, only ever returned once at creation time"/>
+        <column xsi:type="varchar" name="token_hash" nullable="false" length="64" comment="sha256 hex digest of the plaintext key (Model/AiAgent/ApiKeyGenerator) - the plaintext itself is never persisted, only ever returned once at creation time"/>
         <column xsi:type="boolean" name="is_active" nullable="false" default="1" comment="Revoked keys are kept (is_active=0), not deleted, so a revoked key's past last_used_at history isn't lost"/>
         <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
-        <column xsi:type="timestamp" name="last_used_at" nullable="true" comment="Set by Model\AiAgent\ApiKeyAuthenticator on every successful authentication - lets an admin tell a live integration from an abandoned one before deciding whether to revoke it"/>
+        <column xsi:type="timestamp" name="last_used_at" nullable="true" comment="Set by Model/AiAgent/ApiKeyAuthenticator on every successful authentication - lets an admin tell a live integration from an abandoned one before deciding whether to revoke it"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="entity_id"/>
         </constraint>
@@ -1581,13 +1581,13 @@
 
     <table name="ordo_anomaly_alert" resource="default" engine="innodb" comment="One row per notable deviation Cron DetectAnomalies flags - a campaign revenue dropping vs its own trailing baseline, or a campaign conversion rate deviating from its peers average (see docs/adr/0025). An immutable log, same shape as ordo_cron_run_log/ordo_admin_action_log - no acknowledged/resolved state, see that ADR Consequences section.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
-        <column xsi:type="varchar" name="alert_type" nullable="false" length="32" comment="campaign_revenue_drop or campaign_conversion_outlier - see Model\Anomaly\AnomalyAlertType"/>
+        <column xsi:type="varchar" name="alert_type" nullable="false" length="32" comment="campaign_revenue_drop or campaign_conversion_outlier - see Model/Anomaly/AnomalyAlertType"/>
         <column xsi:type="int" name="campaign_id" padding="10" unsigned="true" nullable="false" comment="ordo_campaign.entity_id - no FK, same reasoning as ordo_message_log.campaign_id: this row must survive the campaign it references being deleted"/>
         <column xsi:type="text" name="message" nullable="false" comment="Human-readable summary of the deviation, e.g. 'Campaign #12 revenue dropped 42% (320.00 -> 185.50 over 7 days)'"/>
         <column xsi:type="decimal" name="current_value" scale="4" precision="20" unsigned="false" nullable="false" comment="The metric's value in the current window (revenue or conversion rate, depending on alert_type)"/>
         <column xsi:type="decimal" name="baseline_value" scale="4" precision="20" unsigned="false" nullable="false" comment="What current_value was compared against - the campaign's own trailing-window value for campaign_revenue_drop, or the peer average for campaign_conversion_outlier"/>
         <column xsi:type="decimal" name="deviation_percent" scale="2" precision="6" unsigned="false" nullable="false" comment="Signed percent deviation of current_value from baseline_value"/>
-        <column xsi:type="datetime" name="detected_at" nullable="false" comment="When this alert was detected - also the column Model\Cron\ReminderLogStore::claim() checks the cooldown window against"/>
+        <column xsi:type="datetime" name="detected_at" nullable="false" comment="When this alert was detected - also the column Model/Cron/ReminderLogStore::claim() checks the cooldown window against"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="entity_id"/>
         </constraint>
@@ -1598,15 +1598,15 @@
         </index>
     </table>
 
-    <table name="ordo_loyalty_points_ledger" resource="default" engine="innodb" comment="An append-only points ledger - a real balance is always SUM(points_delta), never a mutated running total, same shape as ordo_campaign_outcome_log. See Model\LoyaltyPointsManager and docs/adr/0044.">
+    <table name="ordo_loyalty_points_ledger" resource="default" engine="innodb" comment="An append-only points ledger - a real balance is always SUM(points_delta), never a mutated running total, same shape as ordo_campaign_outcome_log. See Model/LoyaltyPointsManager and docs/adr/0044.">
         <column xsi:type="int" name="entity_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="customer_id" padding="10" unsigned="true" nullable="false" comment="customer_entity.entity_id - no FK, same reasoning as ordo_message_log.campaign_id: this row must survive the customer account it references regardless of the store own data-retention policy"/>
-        <column xsi:type="varchar" name="type" nullable="false" length="16" comment="earn, redeem, or expire - see Model\LoyaltyPointsManager::TYPE_* consts"/>
+        <column xsi:type="varchar" name="type" nullable="false" length="16" comment="earn, redeem, or expire - see Model/LoyaltyPointsManager::TYPE_* consts"/>
         <column xsi:type="int" name="points_delta" nullable="false" comment="Signed - positive for earn, negative for redeem/expire"/>
         <column xsi:type="int" name="order_id" padding="10" unsigned="true" nullable="true" comment="sales_order.entity_id these points were earned from - null for redeem/expire rows. Checked for an existing earn row before inserting a new one, so a re-saved order never double-earns"/>
         <column xsi:type="varchar" name="coupon_code" nullable="true" length="32" comment="The coupon this redemption row generated - null for earn/expire rows"/>
-        <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At - also what Cron\ExpireLoyaltyPoints ages the points on this earn row against"/>
-        <column xsi:type="timestamp" name="expired_at" nullable="true" comment="Set by Cron\ExpireLoyaltyPoints once the points on this earn row have been fully accounted for (expired, or found already consumed by a later redemption) - null means still pending. Only ever set on earn rows."/>
+        <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At - also what Cron/ExpireLoyaltyPoints ages the points on this earn row against"/>
+        <column xsi:type="timestamp" name="expired_at" nullable="true" comment="Set by Cron/ExpireLoyaltyPoints once the points on this earn row have been fully accounted for (expired, or found already consumed by a later redemption) - null means still pending. Only ever set on earn rows."/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="entity_id"/>
         </constraint>
