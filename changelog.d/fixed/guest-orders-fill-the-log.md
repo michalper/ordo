@@ -1,1 +1,0 @@
-- An order placed without an account no longer writes an error to the log for every campaign action that needs an account, such as an SMS or a popup. These actions still do nothing for a guest.
