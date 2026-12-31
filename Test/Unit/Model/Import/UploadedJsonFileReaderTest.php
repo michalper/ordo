@@ -5,6 +5,7 @@ namespace Ordo\Automation\Test\Unit\Model\Import;
 
 use Magento\Framework\App\Request\Http;
 use Magento\Framework\App\RequestInterface;
+use Magento\Framework\Exception\FileSystemException;
 use Magento\Framework\Filesystem\Driver\File;
 use Ordo\Automation\Model\Import\UploadedJsonFileReader;
 use PHPUnit\Framework\TestCase;
@@ -116,9 +117,13 @@ class UploadedJsonFileReaderTest extends TestCase
             'error' => UPLOAD_ERR_OK,
         ]);
 
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('That file is not valid JSON.');
-        $this->reader->read($request, 'import_file');
+        try {
+            $this->reader->read($request, 'import_file');
+            self::fail('An unreadable upload must be rejected.');
+        } catch (\InvalidArgumentException $e) {
+            self::assertSame('That file is not valid JSON.', $e->getMessage());
+            self::assertInstanceOf(FileSystemException::class, $e->getPrevious());
+        }
     }
 
     public function testReadRejectsARequestThatIsNotTheRealHttpImplementation(): void
