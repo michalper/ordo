@@ -1,0 +1,1 @@
+- Updated the bundled Drawflow library, which draws the campaign Flow editor, from 0.0.59 to 0.0.60.
