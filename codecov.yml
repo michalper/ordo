@@ -44,6 +44,7 @@ ignore:
   - "rector.php"
   - ".php-cs-fixer.dist.php"
   - "Test/**/*"
+  - "demo/**/*"
   - "vendor/**/*"
 
 # No PR comment: the codecov/patch and codecov/project checks above already show the result on
