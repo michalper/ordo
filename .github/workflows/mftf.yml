@@ -94,7 +94,7 @@ jobs:
           --health-interval=10s --health-timeout=5s --health-retries=10
 
       opensearch:
-        image: opensearchproject/opensearch:2.19.4
+        image: opensearchproject/opensearch:2.19.9
         env:
           discovery.type: single-node
           DISABLE_SECURITY_PLUGIN: "true"
@@ -110,7 +110,7 @@ jobs:
         # Pinned by digest, not :latest — a floating tag here means an unannounced Chrome/driver
         # upgrade can change test behavior (or break it) with no diff to review. Update by bumping
         # both the tag comment and the digest together.
-        image: selenium/standalone-chrome@sha256:7efe71e7e4a83bdf574b26bd354690928075e8f443223d2ced16a2c208eae1d7 # 4.49.0
+        image: selenium/standalone-chrome@sha256:581f15bc9b0c9a57bab3fdc1c46341e3b769e0d3a342639242bdee5855d9c905 # 4.55.0
         ports:
           - 4444:4444
         options: --shm-size=2g
