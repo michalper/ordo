@@ -13,6 +13,23 @@ release time. `## [Unreleased]` below stays empty.
 
 ## [Unreleased]
 
+## [1.27.1] - 2026-12-31
+
+### Changed
+
+- Updated the bundled Drawflow library, which draws the campaign Flow editor, from 0.0.59 to 0.0.60.
+- Revenue analytics: the "New Customer" filter is about ten times faster on a big store (0.3 s instead of 3 s with 500,000 orders).
+- A campaign sent to a whole segment goes out through the queue, without a break after every 1,000 customers. Before, 1,000 customers were reached every 5 minutes at most. If your server starts queue consumers from a list of its own, it has to include `ordo.automation.campaign.dispatch_bulk`.
+
+### Fixed
+
+- The tag "reorder_cycle_at_risk" is taken off a customer whose expected order is overdue by more than the number of days after which reminders stop (30 by default). Before, a customer who stopped buying a product kept the tag for good and came back in every weekly email to the sales rep.
+- The "Send GA4 event" action no longer reports all guest orders as one and the same person in Google Analytics; every guest order has its own ID now.
+- A free gift is still treated as a gift after a guest logs in to an account that already has a cart. Before, it became an ordinary product for 0 that stayed in the cart even after the paid products were taken out.
+- An order placed without an account no longer writes an error to the log for every campaign action that needs an account, such as an SMS or a popup. These actions still do nothing for a guest.
+- A price alert set by a guest follows the store view it was set on: its price, its on/off setting and its email. Before, the default store view decided, so a guest of a second website heard about prices of the first one.
+- A campaign popup that the customer has not seen within 30 days is discarded. Before, it waited forever, so an old offer could show up a year later. The number of days is a new setting (0 = no limit).
+
 ## [1.27.0] - 2026-12-24
 
 ### Added
